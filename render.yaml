@@ -1,0 +1,25 @@
+# Описание на сървърната част за Render.
+# Базата данни е в Neon, затова тук няма база — само връзката към нея.
+services:
+  - type: web
+    name: svatbatami-api
+    runtime: python
+    region: frankfurt
+    plan: free
+    rootDir: backend
+    buildCommand: bash build.sh
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: DEBUG
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      # Връзката към базата от таблото на Neon (въвежда се на ръка в Render).
+      - key: DATABASE_URL
+        sync: false
+      # Адресът на сайта във Vercel (въвежда се на ръка в Render).
+      - key: FRONTEND_ORIGINS
+        sync: false

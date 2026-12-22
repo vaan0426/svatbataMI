@@ -1,0 +1,21 @@
+# Тайни и местни настройки — никога в GitHub
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+db.sqlite3
+staticfiles/
+
+# Лицева част (Node / Next.js / Vercel)
+node_modules/
+.next/
+.vercel/
+
+# Други
+.DS_Store
+Thumbs.db
+.claude/settings.local.json

@@ -1,0 +1,112 @@
+from decimal import Decimal
+
+from django.test import TestCase
+
+from apps.accounts.models import Role, User
+from apps.directory.models import ServiceCategory
+from apps.directory.testing import make_business
+from apps.guests.models import Guest, RsvpStatus
+from apps.venues.models import Hall, HallLayout, Menu
+from apps.weddings.models import Wedding
+
+from .models import BudgetLine
+from .services import summarize
+
+
+class BudgetSummaryTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        owner = User.objects.create_user(email="zala@example.com", role=Role.VENUE)
+        cls.venue = make_business(owner, "Ресторант")
+        cls.hall = Hall.objects.create(
+            business=cls.venue, name="Зала", rental_price=Decimal("500")
+        )
+        cls.layout = HallLayout.objects.create(hall=cls.hall, name="Кръгли маси")
+        cls.menu = Menu.objects.create(
+            business=cls.venue, name="Класик", price_per_person=Decimal("60")
+        )
+        cls.premium = Menu.objects.create(
+            business=cls.venue, name="Премиум", price_per_person=Decimal("80")
+        )
+        couple = User.objects.create_user(email="maria@example.com")
+        cls.wedding = Wedding.objects.create(
+            owner=couple,
+            title="Мария и Иван",
+            expected_guests=100,
+            venue=cls.venue,
+            layout=cls.layout,
+            menu=cls.menu,
+        )
+
+    def test_empty_wedding_costs_nothing(self):
+        bare = Wedding.objects.create(owner=self.wedding.owner, title="Празна")
+        summary = summarize(bare)
+        self.assertEqual(summary.total, Decimal("0.00"))
+        self.assertEqual(summary.currency, "EUR")
+        self.assertFalse(summary.over_budget)
+
+    def test_total_is_food_plus_hall_plus_services_plus_reserve(self):
+        self.wedding.reserve_percent = Decimal("10")
+        self.wedding.budget_total = Decimal("9000")
+        self.wedding.venue_paid = Decimal("1000")
+        self.wedding.save()
+        BudgetLine.objects.create(
+            wedding=self.wedding,
+            category=ServiceCategory.DECOR,
+            title="Украса",
+            planned=Decimal("1000"),
+        )
+        BudgetLine.objects.create(
+            wedding=self.wedding,
+            category=ServiceCategory.PHOTO,
+            title="Фотограф",
+            planned=Decimal("1000"),
+            agreed=Decimal("800"),
+            paid=Decimal("300"),
+        )
+
+        summary = summarize(self.wedding)
+
+        self.assertEqual(summary.guest_count, 100)
+        self.assertEqual(summary.food, Decimal("6000.00"))
+        self.assertEqual(summary.hall, Decimal("500.00"))
+        self.assertEqual(summary.services, Decimal("1800.00"))
+        self.assertEqual(summary.reserve, Decimal("830.00"))
+        self.assertEqual(summary.total, Decimal("9130.00"))
+        self.assertEqual(summary.paid, Decimal("1300.00"))
+        self.assertEqual(summary.remaining, Decimal("7830.00"))
+        self.assertTrue(summary.over_budget)
+
+    def test_guest_list_replaces_the_expected_number(self):
+        Guest.objects.create(wedding=self.wedding, full_name="Ана", rsvp=RsvpStatus.YES)
+        Guest.objects.create(wedding=self.wedding, full_name="Борис")
+        Guest.objects.create(wedding=self.wedding, full_name="Васил", rsvp=RsvpStatus.NO)
+
+        summary = summarize(self.wedding)
+
+        self.assertEqual(summary.guest_count, 2)
+        self.assertEqual(summary.food, Decimal("120.00"))
+
+    def test_guest_with_own_menu_is_counted_at_its_price(self):
+        Guest.objects.create(wedding=self.wedding, full_name="Ана", menu_choice=self.premium)
+        Guest.objects.create(wedding=self.wedding, full_name="Борис")
+        self.assertEqual(summarize(self.wedding).food, Decimal("140.00"))
+
+    def test_everyone_declined_means_no_food_cost(self):
+        Guest.objects.create(wedding=self.wedding, full_name="Васил", rsvp=RsvpStatus.NO)
+        summary = summarize(self.wedding)
+        self.assertEqual(summary.guest_count, 0)
+        self.assertEqual(summary.food, Decimal("0.00"))
+
+    def test_minimum_spend_applies_when_food_is_below_it(self):
+        self.hall.min_spend = Decimal("5000")
+        self.hall.save()
+        Guest.objects.create(wedding=self.wedding, full_name="Ана")
+        summary = summarize(self.wedding)
+        self.assertEqual(summary.food, Decimal("5000.00"))
+        self.assertEqual(summary.total, Decimal("5500.00"))
+
+    def test_remaining_never_goes_below_zero(self):
+        self.wedding.venue_paid = Decimal("99999")
+        self.wedding.save()
+        self.assertEqual(summarize(self.wedding).remaining, Decimal("0"))
