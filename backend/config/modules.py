@@ -16,8 +16,13 @@ apps/core/tests_modules.py.
 - folders — кодът му извън backend/apps, който вече го има (лицевата част):
   папки спрямо корена на проекта;
 - planned_folders — същото, но предстои: папката още я няма;
-- mark — цветният знак и иконата на модула (🟧 🍽️): показват се заедно със
-  съкращението, щом се работи по модула; „banner“ дава „🟧 🍽️ RES — Ресторант“;
+- mark — знакът на модула в разговора: сърце в цвета му и икона (🧡 🍽️).
+  Показват се заедно със съкращението, щом се работи по модула; „banner“ дава
+  „🧡 🍽️ RES — Ресторант“;
+- color, color_name — цветът на модула (#D9660B, „оранжево“). Никои два модула
+  нямат един и същ цвят. Същият цвят е и на сайта;
+- icon — нарисуваната икона на модула: файл в docs/moduli-ikoni/. Същата икона
+  е и на сайта;
 - depends_on — чий код има право да ползва и защо: съкращение на модул ->
   причина с едно изречение. Модул, който го няма тук, не се ползва.
 
@@ -37,6 +42,12 @@ from types import MappingProxyType
 # Всички наши части живеят в backend/apps и името им започва така.
 APPS_PACKAGE = "apps"
 
+# Нарисуваните икони на модулите — по един файл на модул, с името на съкращението.
+ICONS_FOLDER = "docs/moduli-ikoni"
+# Бял модул (CER) се показва с тъмна рамка и тъмна икона — иначе не се вижда.
+WHITE = "#FFFFFF"
+INK = "#1F232B"
+
 
 @dataclass(frozen=True)
 class Module:
@@ -50,6 +61,9 @@ class Module:
     # Знакът на модула: цветен знак и икона. Показват се заедно със съкращението,
     # щом се работи по модула, за да се види от пръв поглед кой е.
     mark: str = ""
+    # Цветът на модула — един и същ в документа, в кода и на сайта — и името му.
+    color: str = ""
+    color_name: str = ""
     # За модул, чийто код не е в backend/apps: къде ще бъде.
     note: str = ""
     # Код извън backend/apps (лицевата част) — папки спрямо корена на проекта:
@@ -59,8 +73,18 @@ class Module:
 
     @property
     def banner(self) -> str:
-        """Заглавието на модула: „🟧 🍽️ RES — Ресторант“ (без знак, ако няма такъв)."""
+        """Заглавието на модула: „🧡 🍽️ RES — Ресторант“ (без знак, ако няма такъв)."""
         return f"{self.mark} {self.code}".strip() + f" — {self.name}"
+
+    @property
+    def icon(self) -> str:
+        """Файлът с нарисуваната икона на модула, спрямо корена на проекта."""
+        return f"{ICONS_FOLDER}/{self.code.lower()}.svg"
+
+    @property
+    def on_color(self) -> str:
+        """Цветът на буквите и иконата върху цвета на модула: бял, а върху бяло — тъмен."""
+        return INK if self.color.upper() == WHITE else WHITE
 
     @property
     def has_code(self) -> bool:
@@ -86,7 +110,9 @@ MODULES: Mapping[str, Module] = MappingProxyType(
         for module in (
             Module(
                 code="FE",
-                mark="🟪 🎨",
+                mark="💜 🎨",
+                color="#6D3FC4",
+                color_name="лилаво",
                 name="Фронтенд — дизайн и визия на всичко",
                 # Лицевата част не внася код от сървъра: говори с него само
                 # през адресите му (API). Затова не зависи от никой модул тук.
@@ -98,7 +124,9 @@ MODULES: Mapping[str, Module] = MappingProxyType(
             ),
             Module(
                 code="BE",
-                mark="⬛ ⚙️",
+                mark="🖤 ⚙️",
+                color="#1F232B",
+                color_name="черно",
                 name="Бекенд — админ панел и ползване от потребители",
                 apps=(
                     "apps.core",
@@ -123,7 +151,9 @@ MODULES: Mapping[str, Module] = MappingProxyType(
             ),
             Module(
                 code="MG",
-                mark="🟥 💍",
+                mark="❤️ 💍",
+                color="#C62839",
+                color_name="червено",
                 name="Младоженци и гости",
                 apps=("apps.weddings", "apps.guests", "apps.budget"),
                 depends_on={
@@ -146,7 +176,9 @@ MODULES: Mapping[str, Module] = MappingProxyType(
             ),
             Module(
                 code="RES",
-                mark="🟧 🍽️",
+                mark="🧡 🍽️",
+                color="#D9660B",
+                color_name="оранжево",
                 name="Ресторант",
                 apps=("apps.venues",),
                 depends_on={
@@ -160,56 +192,72 @@ MODULES: Mapping[str, Module] = MappingProxyType(
             ),
             Module(
                 code="DJ",
-                mark="🟦 🎧",
+                mark="💙 🎧",
+                color="#1F5FBF",
+                color_name="синьо",
                 name="Диджей",
                 planned_apps=("apps.dj",),
                 depends_on=DEFAULT_DEPENDS_ON,
             ),
             Module(
                 code="AG",
-                mark="🟩 💼",
+                mark="💚 💼",
+                color="#1E8A4C",
+                color_name="зелено",
                 name="Сватбена агенция",
                 planned_apps=("apps.agency",),
                 depends_on=DEFAULT_DEPENDS_ON,
             ),
             Module(
                 code="MAG",
-                mark="🟨 👗",
+                mark="🩷 👗",
+                color="#D6458B",
+                color_name="розово",
                 name="Сватбени магазини / къщи",
                 planned_apps=("apps.salons",),
                 depends_on=DEFAULT_DEPENDS_ON,
             ),
             Module(
                 code="FV",
-                mark="🟫 📸",
+                mark="🤎 📸",
+                color="#7A4A2B",
+                color_name="кафяво",
                 name="Фотограф и видео",
                 planned_apps=("apps.photo_video",),
                 depends_on=DEFAULT_DEPENDS_ON,
             ),
             Module(
                 code="PC",
-                mark="🟣 💐",
+                mark="💛 🎁",
+                color="#B88A00",
+                color_name="жълто",
                 name="Подаръци и цветя",
                 planned_apps=("apps.gifts_flowers",),
                 depends_on=DEFAULT_DEPENDS_ON,
             ),
             Module(
                 code="AP",
-                mark="🟠 🍾",
+                mark="🩶 🍾",
+                color="#6B7280",
+                color_name="сиво",
                 name="Алкохол и пиротехника",
                 planned_apps=("apps.drinks_pyro",),
                 depends_on=DEFAULT_DEPENDS_ON,
             ),
             Module(
                 code="KET",
-                mark="⬜ 🥘",
+                mark="🩵 🥘",
+                color="#19A0C9",
+                color_name="светлосиньо",
                 name="Кетъринг",
                 planned_apps=("apps.catering",),
                 depends_on=DEFAULT_DEPENDS_ON,
             ),
             Module(
                 code="CER",
-                mark="🔵 💒",
+                mark="🤍 💒",
+                color="#FFFFFF",
+                color_name="бяло",
                 name="Сватбени церемонии",
                 planned_apps=("apps.rituals", "apps.paperwork"),
                 depends_on=DEFAULT_DEPENDS_ON,

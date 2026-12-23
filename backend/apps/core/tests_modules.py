@@ -570,20 +570,106 @@ class RegistryMarkTests(SimpleTestCase):
         self.assertEqual(
             {code: module.mark for code, module in modules.MODULES.items()},
             {
-                "FE": "🟪 🎨", "BE": "⬛ ⚙️", "MG": "🟥 💍", "RES": "🟧 🍽️",
-                "DJ": "🟦 🎧", "AG": "🟩 💼", "MAG": "🟨 👗", "FV": "🟫 📸",
-                "PC": "🟣 💐", "AP": "🟠 🍾", "KET": "⬜ 🥘", "CER": "🔵 💒",
+                "FE": "💜 🎨", "BE": "🖤 ⚙️", "MG": "❤️ 💍", "RES": "🧡 🍽️",
+                "DJ": "💙 🎧", "AG": "💚 💼", "MAG": "🩷 👗", "FV": "🤎 📸",
+                "PC": "💛 🎁", "AP": "🩶 🍾", "KET": "🩵 🥘", "CER": "🤍 💒",
             },
         )  # fmt: skip
 
     def test_the_banner_is_mark_code_and_name(self):
-        self.assertEqual(modules.MODULES["RES"].banner, "🟧 🍽️ RES — Ресторант")
+        self.assertEqual(modules.MODULES["RES"].banner, "🧡 🍽️ RES — Ресторант")
         for code, module in modules.MODULES.items():
             with self.subTest(module=code):
                 self.assertEqual(module.banner, f"{module.mark} {code} — {module.name}")
 
     def test_a_module_without_a_mark_still_has_a_banner(self):
         self.assertEqual(Module(code="XX", name="Нещо").banner, "XX — Нещо")
+
+
+def luminance(colour: str) -> float:
+    """Колко светъл е цветът „#RRGGBB“ — по правилото за четимост (WCAG)."""
+    parts = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    red, green, blue = (
+        part / 12.92 if part <= 0.03928 else ((part + 0.055) / 1.055) ** 2.4 for part in parts
+    )
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def contrast(first: str, second: str) -> float:
+    lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+class RegistryColourTests(SimpleTestCase):
+    def test_every_module_has_its_own_colour(self):
+        for code, module in modules.MODULES.items():
+            with self.subTest(module=code):
+                self.assertRegex(module.color, r"^#[0-9A-F]{6}$")
+                self.assertTrue(module.color_name.strip(), "Цвят без име.")
+        colours = [module.color for module in modules.MODULES.values()]
+        names = [module.color_name for module in modules.MODULES.values()]
+        self.assertEqual(len(set(colours)), len(colours), "Два модула имат един и същ цвят.")
+        self.assertEqual(len(set(names)), len(names), "Два цвята имат едно и също име.")
+
+    def test_the_colours_are_the_ones_on_the_signs_page(self):
+        self.assertEqual(
+            {code: (module.color, module.color_name) for code, module in modules.MODULES.items()},
+            {
+                "FE": ("#6D3FC4", "лилаво"), "BE": ("#1F232B", "черно"),
+                "MG": ("#C62839", "червено"), "RES": ("#D9660B", "оранжево"),
+                "DJ": ("#1F5FBF", "синьо"), "AG": ("#1E8A4C", "зелено"),
+                "MAG": ("#D6458B", "розово"), "FV": ("#7A4A2B", "кафяво"),
+                "PC": ("#B88A00", "жълто"), "AP": ("#6B7280", "сиво"),
+                "KET": ("#19A0C9", "светлосиньо"), "CER": ("#FFFFFF", "бяло"),
+            },
+        )  # fmt: skip
+
+    def test_the_letters_on_the_colour_can_be_read(self):
+        # Едрите букви и иконата върху цвета на модула трябва да се четат: поне 3 към 1.
+        self.assertEqual(modules.MODULES["CER"].on_color, modules.INK)
+        self.assertEqual(modules.MODULES["RES"].on_color, modules.WHITE)
+        for code, module in modules.MODULES.items():
+            with self.subTest(module=code):
+                self.assertGreaterEqual(contrast(module.color, module.on_color), 3.0)
+
+    def test_the_contrast_check_bites(self):
+        self.assertLess(contrast("#FFFFFF", "#FFE45C"), 3.0)  # бяло върху светложълто
+        self.assertAlmostEqual(contrast("#FFFFFF", "#000000"), 21.0, places=1)
+
+
+class IconTests(SimpleTestCase):
+    """Нарисуваните икони: по един файл на модул в docs/moduli-ikoni/."""
+
+    def test_every_module_has_its_icon_file_and_there_is_no_other(self):
+        folder = REPO / modules.ICONS_FOLDER
+        self.assertEqual(
+            sorted(path.name for path in folder.iterdir()),
+            sorted(f"{code.lower()}.svg" for code in modules.MODULES),
+        )
+        for code, module in modules.MODULES.items():
+            with self.subTest(module=code):
+                self.assertEqual(module.icon, f"docs/moduli-ikoni/{code.lower()}.svg")
+
+    def test_the_icon_is_drawn_in_the_colour_of_its_module(self):
+        for code, module in modules.MODULES.items():
+            with self.subTest(module=code):
+                text = (REPO / module.icon).read_text(encoding="utf-8")
+                # Бялото не се вижда върху бяло: иконата на бял модул е тъмна.
+                shown = modules.INK if module.color == modules.WHITE else module.color
+                self.assertTrue(text.startswith('<svg xmlns="http://www.w3.org/2000/svg"'))
+                self.assertIn('viewBox="0 0 24 24"', text)
+                self.assertIn(f'color="{shown}"', text)
+                # Чертите взимат цвета отвън, за да може сайтът да ги оцвети сам.
+                self.assertIn('stroke="currentColor"', text)
+                self.assertEqual(re.findall(r"#[0-9A-Fa-f]{6}", text), [shown])
+                self.assertNotIn("<script", text)
+
+    def test_no_two_modules_share_a_drawing(self):
+        drawings = [
+            re.sub(r"^<svg[^>]*>", "", (REPO / module.icon).read_text(encoding="utf-8"))
+            for module in modules.MODULES.values()
+        ]
+        self.assertEqual(len(set(drawings)), len(drawings), "Два модула имат една и съща икона.")
 
 
 class FolderCheckerTests(MadeUpRepoMixin, SimpleTestCase):
@@ -1135,6 +1221,18 @@ class DocumentTests(SimpleTestCase):
             with self.subTest(module=code):
                 self.assertEqual(self.rows[code][1], module.mark)
 
+    def test_modules_md_shows_the_colour_and_icon_of_every_module(self):
+        found = re.findall(
+            r"^\| ([^|\n]+?) \| ([A-Z]{2,4}) \| ([^|\n]+?) \| `(#[0-9A-F]{6})` \| `([^`\n]+)` \|$",
+            self.text,
+            re.MULTILINE,
+        )
+        self.assertEqual(
+            found,
+            [(m.mark, m.code, m.color_name, m.color, m.icon) for m in modules.MODULES.values()],
+            "Таблицата „Знак, цвят и икона“ в MODULES.md не съвпада с backend/config/modules.py.",
+        )
+
     def test_modules_md_has_the_rules_about_marks_and_notes(self):
         self.assertIn("едри букви", self.text)
         self.assertIn("без знака", self.text)
@@ -1413,11 +1511,11 @@ class TestModuleCommandTests(SimpleTestCase):
         output = self.run_command("RES")
         self.assertEqual(self.started(), ["apps.venues", BOUNDARY_TESTS])
         self.assertIn(
-            "🟧 🍽️ RES — Ресторант: пускам пробите на apps.venues и проверките на границите "
+            "🧡 🍽️ RES — Ресторант: пускам пробите на apps.venues и проверките на границите "
             "между модулите.",
             output,
         )
-        self.assertIn("🟧 🍽️ RES — Ресторант: пробите минаха.", output)
+        self.assertIn("🧡 🍽️ RES — Ресторант: пробите минаха.", output)
 
     def test_the_banner_is_the_first_and_the_last_line(self):
         banner = modules.MODULES["RES"].banner
@@ -1552,7 +1650,7 @@ class TestModuleCommandTests(SimpleTestCase):
         with self.assertRaises(CommandError) as raised:
             self.run_command("RES", "-k", "no_such_test", returncode=NOTHING_RAN)
         self.assertEqual(raised.exception.returncode, NOTHING_RAN)
-        self.assertIn("🟧 🍽️ RES — Ресторант: не е пусната нито една проба", str(raised.exception))
+        self.assertIn("🧡 🍽️ RES — Ресторант: не е пусната нито една проба", str(raised.exception))
         self.assertNotIn("пробите минаха", self.out)
 
     def test_the_runner_refuses_a_run_without_tests(self):
@@ -1583,7 +1681,7 @@ class TestModuleCommandTests(SimpleTestCase):
         self.assertEqual(self.run.call_args.kwargs["env"]["PYTHONIOENCODING"], "utf-8")
         self.assertEqual(self.run.call_args.kwargs["env"]["PATH"], os.environ["PATH"])
         stream.flush()
-        self.assertIn("🟧 🍽️ RES — Ресторант: пробите минаха.", raw.getvalue().decode("utf-8"))
+        self.assertIn("🧡 🍽️ RES — Ресторант: пробите минаха.", raw.getvalue().decode("utf-8"))
 
         # Изход, който не се пренастройва: средата на пробите не се пипа.
         self.run_command("RES")
@@ -1610,6 +1708,6 @@ class RealRunTests(SimpleTestCase):
         # Пренасоченият изход е UTF-8 и на Windows — иначе тук ще спре.
         out, err = finished.stdout.decode("utf-8"), finished.stderr.decode("utf-8")
         self.assertEqual(finished.returncode, NOTHING_RAN, out + err)
-        self.assertIn("🟧 🍽️ RES — Ресторант: пускам пробите на apps.venues", out)
+        self.assertIn("🧡 🍽️ RES — Ресторант: пускам пробите на apps.venues", out)
         self.assertNotIn("пробите минаха", out)
-        self.assertIn("CommandError: 🟧 🍽️ RES — Ресторант: не е пусната нито една проба", err)
+        self.assertIn("CommandError: 🧡 🍽️ RES — Ресторант: не е пусната нито една проба", err)
