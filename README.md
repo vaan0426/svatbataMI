@@ -37,6 +37,17 @@ cd backend
 
 Същите проби се пускат сами в GitHub при всяко качване.
 
+## Модули
+
+Проектът е разделен на дванайсет модула със съкращения (BE, MG, RES …). Кой
+какво държи и правилата за работа са в [MODULES.md](MODULES.md).
+
+```powershell
+cd backend
+..\.venv\Scripts\python.exe manage.py modules           # картата на модулите
+..\.venv\Scripts\python.exe manage.py test_module RES   # пробите само на един модул
+```
+
 ## Какво има в сървърната част
 
 | Част | Какво държи |
