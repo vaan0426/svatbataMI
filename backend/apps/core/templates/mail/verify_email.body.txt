@@ -1,0 +1,10 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% translate "Please confirm your e-mail address for svatbataMI by opening this link:" %}
+
+{{ url }}
+
+{% blocktranslate count hours=hours %}The link works for {{ hours }} hour.{% plural %}The link works for {{ hours }} hours.{% endblocktranslate %} {% translate "Until you confirm the address, you can only look around the site." %}
+
+{% translate "If you did not create an account at svatbataMI, you can ignore this letter." %}
+{% endautoescape %}

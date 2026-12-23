@@ -1,24 +1,92 @@
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ObjectDoesNotExist
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 
-from .models import Role, User, clean_email
+from apps.core.models import validate_country
 
-# Администратор не се става с регистрация — прави го само екипът.
-PUBLIC_ROLES = [choice for choice in Role.choices if choice[0] != Role.ADMIN]
+from .models import AccountKind, Role, User, clean_email, hint_fits_kind
+from .tokens import RESET_PASSWORD, VERIFY_EMAIL, BadToken, read_token
+
+# Подсказките, които човек може да даде при регистрация. Администратор не се
+# става с регистрация — прави го само екипът.
+HINT_ROLES = [choice for choice in Role.choices if choice[0] != Role.ADMIN]
+
+BAD_LINK = _("This link is not valid any more. Ask for a new one.")
 
 
-class RegisterSerializer(serializers.ModelSerializer):
-    email = serializers.EmailField()
-    password = serializers.CharField(write_only=True, style={"input_type": "password"})
-    role = serializers.ChoiceField(choices=PUBLIC_ROLES, default=Role.COUPLE)
+def check_password_rules(password: str, user) -> None:
+    """Правилата за парола от настройките; грешките излизат при полето password."""
+    try:
+        validate_password(password, user=user)
+    except DjangoValidationError as error:
+        raise serializers.ValidationError({"password": error.messages}) from error
+
+
+class RegisterSerializer(serializers.Serializer):
+    """Нов профил. Приема се само изброеното тук: никой не си дава сам
+    администратор, достъп до таблото или потвърден имейл."""
+
+    email = serializers.EmailField(max_length=254)
+    password = serializers.CharField(
+        write_only=True, max_length=128, trim_whitespace=False, style={"input_type": "password"}
+    )
+    # Видът се казва изрично — личен или служебен. Не се извежда от подсказката.
+    account_kind = serializers.ChoiceField(choices=AccountKind.choices)
+    # Само подсказка за първия екран; не решава нищо.
+    role = serializers.ChoiceField(choices=HINT_ROLES, required=False)
+    first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    phone = serializers.CharField(max_length=32, required=False, allow_blank=True)
+    country = serializers.CharField(
+        max_length=2, required=False, allow_blank=True, validators=[validate_country]
+    )
+    language = serializers.CharField(max_length=8, required=False, allow_blank=True)
+    accept_terms = serializers.BooleanField(write_only=True)
+
+    def validate_email(self, value):
+        # Тук нарочно не се проверява дали имейлът е зает: отговорът е един и
+        # същ и в двата случая (виж services.register).
+        return clean_email(value)
+
+    def validate_accept_terms(self, value):
+        if not value:
+            raise serializers.ValidationError(
+                _("You need to accept the terms and the privacy policy to create an account.")
+            )
+        return value
+
+    def validate(self, attrs):
+        role = attrs.get("role")
+        kind = attrs["account_kind"]
+        if role is not None and not hint_fits_kind(role, kind):
+            raise serializers.ValidationError(
+                {"role": _("This does not match the kind of account you chose.")}
+            )
+        if role is None:
+            role = Role.COUPLE if kind == AccountKind.PERSONAL else ""
+        attrs["role"] = role
+        attrs.pop("accept_terms")
+
+        # Правилата за парола се проверяват спрямо написаното в заявката, не
+        # спрямо базата — така отговорът не издава нищо за чужд профил.
+        names = {name: attrs.get(name, "") for name in ("email", "first_name", "last_name")}
+        check_password_rules(attrs["password"], User(**names))
+        return attrs
+
+
+class ProfileSerializer(serializers.ModelSerializer):
+    """Собственият профил: променят се само имената, телефонът, държавата и езикът."""
 
     class Meta:
         model = User
         fields = [
             "id",
             "email",
-            "password",
+            "account_kind",
             "role",
             "first_name",
             "last_name",
@@ -26,25 +94,86 @@ class RegisterSerializer(serializers.ModelSerializer):
             "country",
             "language",
         ]
-        read_only_fields = ["id"]
+        read_only_fields = ["id", "email", "account_kind", "role"]
+
+    def update(self, instance, validated_data):
+        # Записват се само подадените полета: промяна на името не връща
+        # обратно парола, сменена междувременно от друго устройство.
+        for name, value in validated_data.items():
+            setattr(instance, name, value)
+        instance.save(update_fields=list(validated_data))
+        return instance
+
+
+class EmailSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
 
     def validate_email(self, value):
-        value = clean_email(value)
-        if User.objects.filter(email=value).exists():
-            raise serializers.ValidationError(_("An account with this email already exists."))
+        return clean_email(value)
+
+
+class TokenSerializer(serializers.Serializer):
+    """Ключът от връзка в писмо. След проверката човекът е в `self.user`."""
+
+    purpose = None
+    token = serializers.CharField(max_length=512)
+
+    def validate_token(self, value):
+        try:
+            self.user = read_token(value, self.purpose)
+        except BadToken:
+            raise serializers.ValidationError(BAD_LINK, code="invalid_token") from None
         return value
 
-    def validate_password(self, value):
-        validate_password(value)
-        return value
 
-    def create(self, validated_data):
-        password = validated_data.pop("password")
-        return User.objects.create_user(password=password, **validated_data)
+class VerifyEmailSerializer(TokenSerializer):
+    """Потвърждаване на имейла: ключът от писмото и паролата на профила.
+
+    Само връзката не стига. Писмото стига до пощата и когато регистрацията е
+    направена от чужд човек с негова парола; ако връзката потвърждаваше сама,
+    собственикът на пощата би потвърдил профил, в който влиза другият.
+    С паролата потвърждава само този, който е направил регистрацията и чете
+    пощата. Който не я знае, се регистрира отново или иска нова парола.
+    """
+
+    purpose = VERIFY_EMAIL
+    password = serializers.CharField(
+        write_only=True, max_length=128, trim_whitespace=False, style={"input_type": "password"}
+    )
+
+    def validate(self, attrs):
+        if not self.user.check_password(attrs["password"]):
+            raise serializers.ValidationError(
+                {
+                    "password": _(
+                        "This is not the password this account was registered with. "
+                        "Register again or ask for a new password."
+                    )
+                },
+                code="wrong_password",
+            )
+        return attrs
 
 
-class MeSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = User
-        fields = ["id", "email", "role", "first_name", "last_name", "phone", "country", "language"]
-        read_only_fields = ["id", "email", "role"]
+class PasswordResetConfirmSerializer(TokenSerializer):
+    purpose = RESET_PASSWORD
+    password = serializers.CharField(
+        write_only=True, max_length=128, trim_whitespace=False, style={"input_type": "password"}
+    )
+
+    def validate(self, attrs):
+        check_password_rules(attrs["password"], self.user)
+        return attrs
+
+
+class RefreshSerializer(TokenRefreshSerializer):
+    """Подновяване на входа. Ключ на изтрит профил е просто невалиден ключ
+    (отговор 401), а не грешка на сървъра."""
+
+    def validate(self, attrs):
+        try:
+            return super().validate(attrs)
+        except ObjectDoesNotExist:
+            raise AuthenticationFailed(
+                self.error_messages["no_active_account"], "no_active_account"
+            ) from None

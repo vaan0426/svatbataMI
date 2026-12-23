@@ -8,7 +8,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import TimeStamped
 from apps.venues.models import HallTable, Menu
-from apps.weddings.models import Wedding
+from apps.weddings.models import Side, Wedding
 
 
 class Invitation(TimeStamped):
@@ -34,12 +34,6 @@ class RsvpStatus(models.TextChoices):
     PENDING = "pending", _("No answer yet")
     YES = "yes", _("Coming")
     NO = "no", _("Not coming")
-
-
-class Side(models.TextChoices):
-    BRIDE = "bride", _("Bride's side")
-    GROOM = "groom", _("Groom's side")
-    BOTH = "both", _("Both")
 
 
 class Guest(TimeStamped):

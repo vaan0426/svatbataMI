@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% translate "The paid part of svatbataMI is switched on" %}{% endautoescape %}

@@ -1,20 +1,140 @@
-from rest_framework import generics, permissions
+from django.utils.translation import gettext_lazy as _
+from rest_framework import permissions, status
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from .serializers import MeSerializer, RegisterSerializer
+from . import services
+from .me import who_am_i
+from .serializers import (
+    EmailSerializer,
+    PasswordResetConfirmSerializer,
+    ProfileSerializer,
+    RefreshSerializer,
+    RegisterSerializer,
+    VerifyEmailSerializer,
+)
+
+# Отговорите към непознат човек. Едни и същи са, има ли такъв имейл или не.
+REGISTERED = _("Check your e-mail: we sent you a link to confirm the address.")
+VERIFICATION_SENT = _(
+    "If there is an account with this e-mail that is waiting to be confirmed, "
+    "we sent the link again."
+)
+RESET_SENT = _("If there is an account with this e-mail, we sent a link for a new password.")
+EMAIL_CONFIRMED = _("Your e-mail address is confirmed.")
+PASSWORD_CHANGED = _("Your password is changed. Log in with the new one.")
 
 
-class RegisterView(generics.CreateAPIView):
-    """Нов профил: младоженци, ресторант, доставчик или агенция."""
+class PublicView(APIView):
+    """Адрес за хора, които още не са влезли."""
 
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
-    serializer_class = RegisterSerializer
+
+    def checked(self, serializer_class):
+        serializer = serializer_class(data=self.request.data)
+        serializer.is_valid(raise_exception=True)
+        return serializer
 
 
-class MeView(generics.RetrieveUpdateAPIView):
-    """Профилът на влезлия човек — по него лицевата част избира кой екран да покаже."""
+class GuardedPublicView(PublicView):
+    """Адрес, който праща писмо или прави профил: опитите от един адрес са броени."""
 
-    serializer_class = MeSerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_register"
 
-    def get_object(self):
-        return self.request.user
+
+class RegisterView(GuardedPublicView):
+    """Нов профил — личен или служебен. Отговорът не казва дали имейлът е бил зает."""
+
+    def post(self, request):
+        data = self.checked(RegisterSerializer).validated_data
+        services.register(**data)
+        return Response(
+            {"detail": REGISTERED, "email": data["email"]}, status=status.HTTP_201_CREATED
+        )
+
+
+class VerifyEmailView(PublicView):
+    """Потвърждава имейла с ключа от писмото и паролата на профила.
+
+    Тук се проверява парола, затова опитите са броени заедно с тези за вход.
+    """
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_token"
+
+    def post(self, request):
+        self.checked(VerifyEmailSerializer).user.mark_email_verified()
+        return Response({"detail": EMAIL_CONFIRMED})
+
+
+class ResendVerificationView(GuardedPublicView):
+    """Праща пак писмото за потвърждаване."""
+
+    def post(self, request):
+        services.resend_verification(self.checked(EmailSerializer).validated_data["email"])
+        return Response({"detail": VERIFICATION_SENT})
+
+
+class PasswordResetView(GuardedPublicView):
+    """„Забравена парола“: праща писмо с връзка за нова парола."""
+
+    def post(self, request):
+        services.request_password_reset(self.checked(EmailSerializer).validated_data["email"])
+        return Response({"detail": RESET_SENT})
+
+
+class PasswordResetConfirmView(PublicView):
+    """Задава нова парола с ключа от писмото и спира всички отворени входове."""
+
+    def post(self, request):
+        serializer = self.checked(PasswordResetConfirmSerializer)
+        services.set_new_password(serializer.user, serializer.validated_data["password"])
+        return Response({"detail": PASSWORD_CHANGED})
+
+
+class LoginView(TokenObtainPairView):
+    """Вход: имейл и парола срещу ключове за достъп. Опитите от един адрес са броени."""
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_token"
+
+
+class RefreshView(TokenRefreshView):
+    """Подновява входа: дава нов дълъг ключ и отказва стария."""
+
+    serializer_class = RefreshSerializer
+
+
+class LogoutAllView(APIView):
+    """Изход от всички устройства: отказва всички дълги ключове на влезлия човек."""
+
+    def post(self, request):
+        services.logout_everywhere(request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MeView(APIView):
+    """„Кой съм аз“ и промяна на собствения профил.
+
+    GET връща човека, сватбите му и фирмите му (виж me.py). PATCH и PUT
+    променят само имената, телефона, държавата и езика.
+    """
+
+    def get(self, request):
+        return Response(who_am_i(request.user))
+
+    def patch(self, request):
+        return self.update(request, partial=True)
+
+    def put(self, request):
+        return self.update(request, partial=False)
+
+    def update(self, request, partial):
+        serializer = ProfileSerializer(request.user, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)

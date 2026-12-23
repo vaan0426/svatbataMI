@@ -1,12 +1,19 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
+from django.contrib.admin.models import LogEntry
+from django.contrib.auth.models import AnonymousUser
 from django.db import IntegrityError, transaction
+from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import Role, User
+from apps.accounts.testing import make_staff
+from apps.core.models import AdminAction
+from apps.weddings.models import MemberPreset, Wedding, WeddingMember
 
-from .models import BusinessPhoto, BusyDate, City, ServiceCategory, ServicePackage
+from .models import Business, BusinessPhoto, BusyDate, City, ServiceCategory, ServicePackage
 from .testing import city, make_business
 
 SOFIA = {"lat": 42.6977, "lon": 23.3219}
@@ -118,3 +125,356 @@ class BusinessRulesTests(APITestCase):
         owner = User.objects.create_user(email="x@example.com", role=Role.VENDOR)
         with self.assertRaises(IntegrityError), transaction.atomic():
             make_business(owner, "Грешна", price_from=Decimal("500"), price_to=Decimal("100"))
+
+
+class ManagedByTests(TestCase):
+    """Business.objects.managed_by: кой управлява фирмата."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user(email="zala@example.com", role=Role.VENUE)
+        cls.other_owner = User.objects.create_user(email="foto@example.com", role=Role.VENDOR)
+        cls.venue = make_business(cls.owner, "Ресторант")
+        cls.waiting = make_business(cls.owner, "Нов ресторант", is_approved=False)
+        cls.studio = make_business(cls.other_owner, "Фото студио", ServiceCategory.PHOTO)
+
+    def names(self, user):
+        return sorted(Business.objects.managed_by(user).values_list("name", flat=True))
+
+    def test_owner_manages_the_own_businesses_also_before_approval(self):
+        self.assertEqual(self.names(self.owner), ["Нов ресторант", "Ресторант"])
+        self.assertEqual(self.names(self.other_owner), ["Фото студио"])
+
+    def test_nobody_else_manages_them(self):
+        couple = User.objects.create_user(email="maria@example.com")
+        staff = User.objects.create_superuser(email="ekip@example.com")
+        for user in (couple, staff, AnonymousUser(), None):
+            with self.subTest(user=str(user)):
+                self.assertEqual(self.names(user), [])
+
+    def test_people_of_a_wedding_in_the_venue_do_not_manage_it(self):
+        couple = User.objects.create_user(email="maria@example.com")
+        partner = User.objects.create_user(email="ivan@example.com")
+        wedding = Wedding.objects.create(owner=couple, title="Наша", venue=self.venue)
+        WeddingMember.objects.create(wedding=wedding, user=partner, preset=MemberPreset.PARTNER)
+        self.assertEqual(self.names(couple), [])
+        self.assertEqual(self.names(partner), [])
+
+    def test_it_combines_with_the_other_filters(self):
+        approved = Business.objects.approved().managed_by(self.owner)
+        self.assertEqual([business.name for business in approved], ["Ресторант"])
+
+
+class ApprovalAdminTests(TestCase):
+    """Одобряване и скриване на фирма от таблото: само с писмена причина и със запис."""
+
+    LIST = "/admin/directory/business/"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user(email="zala@example.com", role=Role.VENUE)
+        cls.moderator = make_staff("moderator@example.com", "moderator")
+        cls.billing = make_staff("billing@example.com", "billing")
+        cls.new = make_business(cls.owner, "Нова зала", is_approved=False)
+        cls.also_new = make_business(cls.owner, "Нова градина", is_approved=False)
+        cls.old = make_business(cls.owner, "Стара зала")
+        # „Последна промяна“ на всички фирми е отдавна — за да се види кога се сменя.
+        cls.long_ago = timezone.now() - timedelta(days=30)
+        Business.objects.update(updated_at=cls.long_ago)
+
+    def setUp(self):
+        self.client.force_login(self.moderator)
+
+    def choose(self, action, *businesses, **confirmation):
+        """Избира действието за тези фирми; с `reason=` — потвърждава го от междинната страница."""
+        data = {"action": action, "_selected_action": [business.pk for business in businesses]}
+        if confirmation:
+            data |= {"apply": "Confirm", **confirmation}
+        return self.client.post(self.LIST, data)
+
+    def state(self, business):
+        return Business.objects.values_list("is_approved", "updated_at").get(pk=business.pk)
+
+    def test_choosing_the_action_first_asks_for_a_reason(self):
+        response = self.choose("approve", self.new)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "admin/action_with_reason.html")
+        self.assertContains(response, "Нова зала")
+        self.assertContains(response, 'name="reason"')
+        self.assertContains(response, 'name="apply"')
+        self.assertContains(response, f'name="_selected_action" value="{self.new.pk}"')
+        self.assertContains(response, 'name="action" value="approve"')
+        # Още нищо не е станало.
+        self.assertEqual(self.state(self.new), (False, self.long_ago))
+        self.assertFalse(AdminAction.objects.exists())
+
+    def test_approving_without_a_reason_is_refused(self):
+        for reason in ("", "   ", "\n\t"):
+            with self.subTest(reason=reason):
+                response = self.choose("approve", self.new, reason=reason)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("reason", response.context["form"].errors)
+                self.assertEqual(self.state(self.new), (False, self.long_ago))
+        # И когато полето изобщо липсва в пратеното.
+        response = self.client.post(
+            self.LIST, {"action": "approve", "_selected_action": [self.new.pk], "apply": "Confirm"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.state(self.new), (False, self.long_ago))
+        self.assertFalse(AdminAction.objects.exists())
+        self.assertFalse(LogEntry.objects.exists())
+
+    def test_approving_with_a_reason_is_done_and_written_down(self):
+        response = self.choose("approve", self.new, reason="  Проверена по телефона.  ")
+        self.assertEqual(response.status_code, 302)
+        approved, updated_at = self.state(self.new)
+        self.assertTrue(approved)
+        self.assertGreater(updated_at, self.long_ago)
+        self.assertIn(self.new, Business.objects.approved())
+
+        row = AdminAction.objects.get()
+        self.assertEqual(row.actor, self.moderator)
+        self.assertEqual(row.action, "business_approved")
+        self.assertEqual(
+            (row.target_type, row.target_id, row.target_text),
+            ("directory.business", str(self.new.pk), "Нова зала"),
+        )
+        self.assertEqual(row.reason, "Проверена по телефона.")
+        # И в историята на самата фирма в таблото.
+        history = LogEntry.objects.get()
+        self.assertEqual((history.user, history.object_id), (self.moderator, str(self.new.pk)))
+        self.assertIn("Проверена по телефона.", history.change_message)
+
+    def test_hiding_needs_a_reason_too(self):
+        self.assertEqual(self.choose("hide", self.old, reason="").status_code, 200)
+        self.assertEqual(self.state(self.old), (True, self.long_ago))
+        self.assertFalse(AdminAction.objects.exists())
+
+        response = self.choose("hide", self.old, reason="Сигнал за чужди снимки.")
+        self.assertEqual(response.status_code, 302)
+        approved, updated_at = self.state(self.old)
+        self.assertFalse(approved)
+        self.assertGreater(updated_at, self.long_ago)
+        self.assertNotIn(self.old, Business.objects.approved())
+        row = AdminAction.objects.get()
+        self.assertEqual(
+            (row.actor, row.action, row.target_id, row.reason),
+            (self.moderator, "business_hidden", str(self.old.pk), "Сигнал за чужди снимки."),
+        )
+
+    def test_every_business_gets_its_own_record(self):
+        response = self.choose("approve", self.new, self.also_new, reason="Проверени.")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            set(AdminAction.objects.values_list("action", "target_id", "reason")),
+            {
+                ("business_approved", str(self.new.pk), "Проверени."),
+                ("business_approved", str(self.also_new.pk), "Проверени."),
+            },
+        )
+        self.assertEqual(LogEntry.objects.count(), 2)
+
+    def test_business_already_in_that_state_is_left_alone(self):
+        response = self.choose("approve", self.new, self.old, reason="Проверена.")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.state(self.old), (True, self.long_ago))
+        self.assertEqual(
+            list(AdminAction.objects.values_list("target_id", flat=True)), [str(self.new.pk)]
+        )
+
+    def test_approval_is_not_a_tick_in_the_form(self):
+        page = f"{self.LIST}{self.new.pk}/change/"
+        opened = self.client.get(page)
+        self.assertContains(opened, 'name="name"')
+        self.assertNotContains(opened, 'name="is_approved"')
+        response = self.client.post(
+            page,
+            {
+                "owner": self.owner.pk,
+                "category": "venue",
+                "name": "Нова зала „Бояна“",
+                "description": "",
+                "city": city().pk,
+                "address": "",
+                "latitude": "",
+                "longitude": "",
+                "currency": "EUR",
+                "price_from": "",
+                "price_to": "",
+                "phone": "",
+                "website": "",
+                "is_approved": "on",
+                "photos-TOTAL_FORMS": 0,
+                "photos-INITIAL_FORMS": 0,
+                "photos-MIN_NUM_FORMS": 0,
+                "photos-MAX_NUM_FORMS": 1000,
+            },
+        )
+        self.assertEqual(response.status_code, 302, getattr(response, "context", None))
+        self.new.refresh_from_db()
+        # Останалото е записано; одобрението — не.
+        self.assertEqual(self.new.name, "Нова зала „Бояна“")
+        self.assertFalse(self.new.is_approved)
+        self.assertFalse(AdminAction.objects.exists())
+
+    def test_team_member_who_only_views_businesses_cannot_approve_or_hide(self):
+        self.client.force_login(self.billing)
+        self.assertEqual(self.client.get(self.LIST).status_code, 200)
+        self.choose("approve", self.new, reason="Аз реших.")
+        self.choose("hide", self.old, reason="Аз реших.")
+        self.assertEqual(self.state(self.new), (False, self.long_ago))
+        self.assertEqual(self.state(self.old), (True, self.long_ago))
+        self.assertFalse(AdminAction.objects.exists())
+
+    def test_moderator_does_not_add_or_delete_businesses(self):
+        self.assertEqual(self.client.get(f"{self.LIST}add/").status_code, 403)
+        deleted = self.client.post(f"{self.LIST}{self.old.pk}/delete/", {"post": "yes"})
+        self.assertEqual(deleted.status_code, 403)
+        chosen = {"action": "delete_selected", "_selected_action": [self.old.pk], "post": "yes"}
+        self.client.post(self.LIST, chosen)
+        self.assertTrue(Business.objects.filter(pk=self.old.pk).exists())
+
+    def test_main_administrator_gives_a_reason_too(self):
+        boss = User.objects.create_superuser(email="boss@example.com", password="x")
+        self.client.force_login(boss)
+        self.assertEqual(self.choose("approve", self.new, reason="").status_code, 200)
+        self.assertEqual(self.state(self.new), (False, self.long_ago))
+        self.assertEqual(self.choose("approve", self.new, reason="Позната фирма.").status_code, 302)
+        self.assertEqual(AdminAction.objects.get().actor, boss)
+
+
+class OwnerAdminTests(TestCase):
+    """Чия е фирмата, решава само главният администратор — с причина и със запис."""
+
+    LIST = "/admin/directory/business/"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user(email="zala@example.com", role=Role.VENUE)
+        cls.other = User.objects.create_user(email="drug@example.com")
+        cls.moderator = make_staff("moderator@example.com", "moderator")
+        cls.everything = make_staff("vsichko@example.com", every_permission=True)
+        cls.boss = User.objects.create_superuser(email="boss@example.com", password="x")
+        cls.business = make_business(cls.owner, "Ресторант Бояна")
+        cls.page = f"{cls.LIST}{cls.business.pk}/change/"
+
+    def form(self, inlines=("photos",), **changes) -> dict:
+        """Каквото праща страницата на фирмата, без нищо променено."""
+        data = {
+            "owner": self.owner.pk,
+            "category": "venue",
+            "name": "Ресторант Бояна",
+            "description": "",
+            "city": city().pk,
+            "address": "",
+            "latitude": "",
+            "longitude": "",
+            "currency": "EUR",
+            "price_from": "",
+            "price_to": "",
+            "phone": "",
+            "website": "",
+        }
+        for prefix in inlines:
+            data |= {
+                f"{prefix}-TOTAL_FORMS": 0,
+                f"{prefix}-INITIAL_FORMS": 0,
+                f"{prefix}-MIN_NUM_FORMS": 0,
+                f"{prefix}-MAX_NUM_FORMS": 1000,
+            }
+        return data | changes
+
+    ALL_INLINES = ("photos", "packages", "busy_dates")
+
+    def owner_now(self):
+        return Business.objects.values_list("owner", flat=True).get(pk=self.business.pk)
+
+    def test_team_member_sees_the_owner_but_cannot_change_it(self):
+        self.client.force_login(self.moderator)
+        opened = self.client.get(self.page)
+        self.assertEqual(opened.status_code, 200)
+        self.assertContains(opened, "zala@example.com")
+        self.assertContains(opened, 'name="name"')
+        self.assertNotContains(opened, 'name="owner"')
+        self.assertNotContains(opened, 'name="reason"')
+
+    def test_moderator_cannot_make_a_business_their_own(self):
+        self.client.force_login(self.moderator)
+        attempts = {
+            "themselves": self.moderator.pk,
+            "someone else": self.other.pk,
+        }
+        for name, new_owner in attempts.items():
+            with self.subTest(owner=name):
+                response = self.client.post(
+                    self.page, self.form(owner=new_owner, reason="Аз реших.", phone="0888 1")
+                )
+                self.assertEqual(response.status_code, 302, getattr(response, "context", None))
+                # Останалото е записано; собственикът — не.
+                self.business.refresh_from_db()
+                self.assertEqual(self.business.phone, "0888 1")
+                self.assertEqual(self.owner_now(), self.owner.pk)
+        self.assertFalse(AdminAction.objects.exists())
+        self.assertFalse(Business.objects.managed_by(self.moderator).exists())
+        self.assertEqual(list(Business.objects.managed_by(self.owner)), [self.business])
+
+    def test_every_permission_given_by_hand_does_not_open_the_owner_either(self):
+        self.client.force_login(self.everything)
+        response = self.client.post(
+            self.page, self.form(self.ALL_INLINES, owner=self.everything.pk, reason="Аз реших.")
+        )
+        self.assertEqual(response.status_code, 302, getattr(response, "context", None))
+        self.assertEqual(self.owner_now(), self.owner.pk)
+        self.assertFalse(AdminAction.objects.exists())
+
+    def test_main_administrator_changes_the_owner_only_with_a_reason(self):
+        self.client.force_login(self.boss)
+        opened = self.client.get(self.page)
+        self.assertContains(opened, 'name="owner"')
+        self.assertContains(opened, 'name="reason"')
+        for reason in (None, "", "   ", "\n\t"):
+            with self.subTest(reason=reason):
+                data = self.form(self.ALL_INLINES, owner=self.other.pk)
+                if reason is not None:
+                    data["reason"] = reason
+                response = self.client.post(self.page, data)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(list(response.context["adminform"].form.errors), ["reason"])
+                self.assertEqual(self.owner_now(), self.owner.pk)
+        self.assertFalse(AdminAction.objects.exists())
+
+    def test_change_of_owner_is_written_in_the_log_of_actions(self):
+        self.client.force_login(self.boss)
+        data = self.form(self.ALL_INLINES, owner=self.other.pk, reason="  Продадена, по договор.  ")
+        response = self.client.post(self.page, data)
+        self.assertEqual(response.status_code, 302, getattr(response, "context", None))
+        self.assertEqual(self.owner_now(), self.other.pk)
+        row = AdminAction.objects.get()
+        self.assertEqual(
+            (row.actor, row.action, row.reason),
+            (self.boss, "business_owner_changed", "Продадена, по договор."),
+        )
+        self.assertEqual(
+            (row.target_type, row.target_id, row.target_text),
+            ("directory.business", str(self.business.pk), "Ресторант Бояна"),
+        )
+        # Кой е бил и кой е станал — по номер, без имена и имейли.
+        self.assertEqual(row.details, f"owner: user #{self.owner.pk} → user #{self.other.pk}")
+        self.assertEqual(list(Business.objects.managed_by(self.other)), [self.business])
+        self.assertFalse(Business.objects.managed_by(self.owner).exists())
+
+    def test_other_changes_by_the_main_administrator_need_no_reason(self):
+        self.client.force_login(self.boss)
+        response = self.client.post(self.page, self.form(self.ALL_INLINES, phone="0888 2"))
+        self.assertEqual(response.status_code, 302, getattr(response, "context", None))
+        self.business.refresh_from_db()
+        self.assertEqual((self.business.phone, self.business.owner), ("0888 2", self.owner))
+        self.assertFalse(AdminAction.objects.exists())
+
+    def test_new_business_gets_its_first_owner_without_a_reason(self):
+        self.client.force_login(self.boss)
+        data = self.form(self.ALL_INLINES, name="Нова градина", owner=self.other.pk)
+        response = self.client.post(f"{self.LIST}add/", data)
+        self.assertEqual(response.status_code, 302, getattr(response, "context", None))
+        self.assertEqual(Business.objects.get(name="Нова градина").owner, self.other)
+        self.assertFalse(AdminAction.objects.exists())

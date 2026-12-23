@@ -1,0 +1,207 @@
+"""Работата около профила: регистрация, писмата за вход и изход отвсякъде.
+
+Правилата, които важат за всичко тук:
+- отговорът към непознат човек е един и същ, има ли такъв имейл или не;
+- потвърден профил не се променя от нова регистрация. Регистрация, която още
+  никой не е потвърдил, не е ничий профил: следващата регистрация за същия
+  имейл я заменя изцяло (парола, вид, имена) — важи последната;
+- имейл се потвърждава с връзката от писмото И с паролата на профила, никога
+  само с връзката;
+- писмата тръгват през apps/core/mail.py, след края на заявката, и никога не
+  я спират.
+"""
+
+from urllib.parse import urlencode
+
+from django.conf import settings
+from django.contrib.auth.hashers import make_password
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
+from apps.core import mail
+
+from .models import AccountKind, User, clean_email
+from .tokens import RESET_PASSWORD, VERIFY_EMAIL, lifetime_hours, make_token
+
+# Страниците на лицевата част, към които водят връзките в писмата.
+FRONTEND_PATHS = {
+    VERIFY_EMAIL: "/verify-email",
+    RESET_PASSWORD: "/reset-password",
+}
+LETTERS = {
+    VERIFY_EMAIL: "verify_email",
+    RESET_PASSWORD: "reset_password",
+}
+
+
+def link_for(user, purpose: str) -> str:
+    """Връзката за писмото: страница на сайта с ключа в адреса."""
+    query = urlencode({"token": make_token(user, purpose)})
+    return f"{settings.FRONTEND_URL}{FRONTEND_PATHS[purpose]}?{query}"
+
+
+def _send_link(user, purpose: str) -> None:
+    # Писмото тръгва след края на заявката (mail.send_later): по времето за
+    # отговор не личи дали е пратено, тоест дали има такъв профил.
+    context = {"url": link_for(user, purpose), "hours": lifetime_hours(purpose)}
+    mail.send_later(LETTERS[purpose], user.email, context, language=user.language)
+
+
+def send_verification(user) -> None:
+    """Писмото с връзка за потвърждаване на имейла."""
+    _send_link(user, VERIFY_EMAIL)
+
+
+def send_password_reset(user) -> None:
+    """Писмото с връзка за нова парола."""
+    _send_link(user, RESET_PASSWORD)
+
+
+# Каквото човек пише за себе си при регистрация. При заменяне на непотвърдена
+# регистрация всяко от тях се записва наново — и празно, ако не е подадено.
+PROFILE_DEFAULTS = {
+    "account_kind": AccountKind.PERSONAL,
+    "role": "",
+    "first_name": "",
+    "last_name": "",
+    "phone": "",
+    "country": "",
+    "language": "",
+}
+
+
+def is_unclaimed_registration(user) -> bool:
+    """Регистрация, която още никой не е потвърдил и към която няма нищо.
+
+    Само такава се заменя от нова регистрация. Не се пипат, дори имейлът им
+    да не е потвърден:
+    - профил на човек от екипа и спрян профил;
+    - профил, който не идва от регистрацията (няма записано съгласие с
+      условията): направен от екипа в таблото или заварен отпреди
+      потвърждаването на имейла;
+    - профил, на който вече има записана сватба, фирма или достъп до чужда
+      сватба.
+    """
+    if user.email_verified or not user.is_active or user.is_staff or user.is_superuser:
+        return False
+    if user.terms_accepted_at is None:
+        return False
+    return not (
+        user.weddings.exists() or user.businesses.exists() or user.wedding_memberships.exists()
+    )
+
+
+def register(*, email: str, password: str, **profile) -> None:
+    """Прави нов профил и праща писмото за потвърждаване.
+
+    Не връща нищо нарочно: навън не се казва дали имейлът вече е бил зает.
+
+    - Свободен имейл: нов профил и писмо.
+    - Потвърден профил: не се пипа — нито паролата, нито имената — и писмо
+      няма. Не се пипа и непотвърден профил, който не е просто чакаща
+      регистрация (виж is_unclaimed_registration); той само получава писмото пак.
+    - Регистрация, която чака потвърждение: заменя се с новата (парола, вид,
+      имена, съгласие) и писмото тръгва пак. Така чужд човек не може да
+      „запази“ нечий имейл със своя парола: собственикът на пощата се
+      регистрира и потвърждава със своята (виж VerifyEmailSerializer).
+    """
+    email = clean_email(email)
+    existing = User.objects.filter(email=email).first()
+    if existing is None:
+        try:
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    email=email,
+                    password=password,
+                    terms_accepted_at=timezone.now(),
+                    privacy_version=settings.PRIVACY_VERSION,
+                    **profile,
+                )
+        except IntegrityError:
+            # Двама са записали един и същ имейл в една и съща секунда.
+            return
+        send_verification(user)
+        return
+    if is_unclaimed_registration(existing):
+        _replace_registration(existing, password, profile)
+        send_verification(existing)
+        return
+    # Същата работа, както при нов профил: по времето на отговора да не личи,
+    # че имейлът е зает.
+    make_password(password)
+    if existing.is_active and not existing.email_verified:
+        # Непотвърден профил, към който вече има нещо: писмото тръгва пак,
+        # но профилът не се пипа.
+        send_verification(existing)
+
+
+def _replace_registration(user, password: str, profile: dict) -> None:
+    """Новата регистрация заема мястото на старата, непотвърдена.
+
+    Смяната на паролата спира и всички входове, отворени със старата
+    (виж User.save).
+    """
+    now = timezone.now()
+    values = {**PROFILE_DEFAULTS, **profile}
+    for name, value in values.items():
+        setattr(user, name, value)
+    user.set_password(password)
+    user.terms_accepted_at = now
+    user.privacy_version = settings.PRIVACY_VERSION
+    # Срокът за потвърждаване тече от новата регистрация.
+    user.date_joined = now
+    user.save(
+        update_fields=[
+            *values,
+            "password",
+            "terms_accepted_at",
+            "privacy_version",
+            "date_joined",
+        ]
+    )
+
+
+def resend_verification(email: str) -> None:
+    """Праща пак писмото за потвърждаване — ако има профил, който го чака."""
+    user = User.objects.filter(email=clean_email(email), is_active=True).first()
+    if user is not None and not user.email_verified:
+        send_verification(user)
+
+
+def request_password_reset(email: str) -> None:
+    """Праща писмо за нова парола — ако има такъв действащ профил с парола."""
+    user = User.objects.filter(email=clean_email(email), is_active=True).first()
+    if user is not None and user.has_usable_password():
+        send_password_reset(user)
+
+
+def set_new_password(user, password: str) -> None:
+    """Сменя паролата след връзка от писмо.
+
+    Който е отворил връзката, чете пощата на този имейл — затова имейлът се
+    брои и за потвърден. Смяната на паролата спира всички отворени входове
+    (виж User.save).
+    """
+    user.set_password(password)
+    fields = ["password"]
+    if not user.email_verified:
+        user.email_verified_at = timezone.now()
+        fields.append("email_verified_at")
+    user.save(update_fields=fields)
+
+
+def logout_everywhere(user) -> int:
+    """Отказва всички издадени дълги ключове за вход на човека. Връща колко са.
+
+    Късите ключове (до 30 минути) не се пазят никъде и не могат да бъдат
+    отказани един по един; след смяна на паролата спират и те
+    (SIMPLE_JWT["CHECK_REVOKE_TOKEN"]).
+    """
+    alive = OutstandingToken.objects.filter(
+        user=user, expires_at__gt=timezone.now(), blacklistedtoken__isnull=True
+    )
+    refused = BlacklistedToken.objects.bulk_create(
+        [BlacklistedToken(token=token) for token in alive], ignore_conflicts=True
+    )
+    return len(refused)

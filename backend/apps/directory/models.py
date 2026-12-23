@@ -60,6 +60,16 @@ class BusinessQuerySet(models.QuerySet):
         """Само това, което младоженците могат да виждат."""
         return self.filter(is_approved=True, city__is_active=True)
 
+    def managed_by(self, user):
+        """Фирмите, които този човек управлява — и още неодобрените.
+
+        Засега това е собственикът; когато фирмите получат екип, сменя се
+        само тук. Достъпът до сватба (WeddingMember) не дава нищо във фирма.
+        """
+        if user is None or not user.is_authenticated:
+            return self.none()
+        return self.filter(owner=user)
+
     def free_on(self, day):
         return self.exclude(busy_dates__date=day)
 

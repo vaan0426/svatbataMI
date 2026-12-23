@@ -20,6 +20,35 @@ services:
       # Връзката към базата от таблото на Neon (въвежда се на ръка в Render).
       - key: DATABASE_URL
         sync: false
+      # Адресът на таблото за екипа — труден за отгатване, не „admin“
+      # (въвежда се на ръка в Render; без него таблото е на /admin/).
+      - key: ADMIN_PATH
+        sync: false
+      # През колко посредника минава заявката до сървъра — по него се намира
+      # истинският адрес на посетителя за броенето на опитите за вход
+      # (въвежда се на ръка в Render; без него е 1).
+      - key: NUM_PROXIES
+        sync: false
       # Адресът на сайта във Vercel (въвежда се на ръка в Render).
       - key: FRONTEND_ORIGINS
+        sync: false
+      # Адресът на сайта за връзките в писмата (въвежда се на ръка в Render).
+      - key: FRONTEND_URL
+        sync: false
+      # Пощенската услуга за писмата: потвърждение на имейла и нова парола
+      # (стойностите са от таблото ѝ и се въвеждат на ръка в Render).
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_PORT
+        sync: false
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: EMAIL_USE_TLS
+        sync: false
+      - key: EMAIL_USE_SSL
+        sync: false
+      # От чие име и от кой адрес тръгват писмата.
+      - key: DEFAULT_FROM_EMAIL
         sync: false

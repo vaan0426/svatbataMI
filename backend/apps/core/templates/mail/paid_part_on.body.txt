@@ -1,0 +1,8 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% translate "The paid part of svatbataMI is now switched on for you. Open the site to see what is included and until when:" %}
+
+{{ url }}
+
+{% translate "Thank you!" %}
+{% endautoescape %}

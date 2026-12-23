@@ -1,17 +1,30 @@
+"""Гостите и поканите в таблото: само за главния администратор."""
+
 from django.contrib import admin
+
+from apps.core.admin_tools import SuperuserOnly
 
 from .models import Guest, Invitation
 
 
 @admin.register(Invitation)
-class InvitationAdmin(admin.ModelAdmin):
+class InvitationAdmin(SuperuserOnly, admin.ModelAdmin):
     list_display = ("recipient_name", "wedding", "sent_at", "opened_at")
     search_fields = ("recipient_name", "email", "wedding__title")
-    readonly_fields = ("token",)
+    # Личната връзка (token) не се показва никъде в таблото — нито за четене,
+    # нито за търсене: с нея всеки би отворил поканата вместо госта.
+    # Затова полетата са изброени едно по едно и тя не е сред тях.
+    fields = ("wedding", "recipient_name", "email", "phone", "message", "sent_at", "opened_at")
+
+    def lookup_allowed(self, lookup, value, request):
+        # И отсяването през адреса би я издало — буква по буква.
+        if lookup.split("__", 1)[0] == "token":
+            return False
+        return super().lookup_allowed(lookup, value, request)
 
 
 @admin.register(Guest)
-class GuestAdmin(admin.ModelAdmin):
+class GuestAdmin(SuperuserOnly, admin.ModelAdmin):
     list_display = ("full_name", "wedding", "rsvp", "table")
     list_filter = ("rsvp", "side")
     search_fields = ("full_name", "email", "wedding__title")
