@@ -12137,6 +12137,41 @@
     "tier": "team",
     "said_by_owner": false,
     "area": "be-deals"
+   },
+   {
+    "module": "MG",
+    "item_bg": "„Моят сайт“ — сватбеният сайт на двойката с готовите шаблони и личните връзки за гостите; влиза в пакета за сватбата, без отделна такса",
+    "tier": "couple_paid",
+    "said_by_owner": true,
+    "area": "mg"
+   },
+   {
+    "module": "MG",
+    "item_bg": "„Моят сайт“ в пробата — истински сайт за до 10 гости и 10 покани и настаняване на 2 маси; предложение: портфолио за всички няма в пробата",
+    "tier": "couple_paid",
+    "said_by_owner": true,
+    "area": "mg"
+   },
+   {
+    "module": "MG",
+    "item_bg": "„Моят сайт“ — албуми, портфолио, „На живо“ и споделяне на снимки влизат в пакета по-късно; дотогава стои „Предстои“, без дата, и не се обещават при плащането",
+    "tier": "couple_paid",
+    "said_by_owner": false,
+    "area": "mg"
+   },
+   {
+    "module": "MG",
+    "item_bg": "„Моят сайт“ — разглеждане на всички шаблони с имената и датата на двойката, без изпращане",
+    "tier": "couple_free",
+    "said_by_owner": false,
+    "area": "mg"
+   },
+   {
+    "module": "MG",
+    "item_bg": "„Моят сайт“ — за госта всичко е безплатно и той никога не вижда дали двойката е платила",
+    "tier": "guest",
+    "said_by_owner": true,
+    "area": "mg"
    }
   ],
   "rules_bg": [
@@ -12153,7 +12188,8 @@
    "BE, всички модули: Админ панелът показва бройки. Съдържание на една сватба — само с временен достъп за помощ и с причина; никога алергии, скрити части, отговори за ритуала и снимки на хора.",
    "BE, всички модули: Сроковете и числата са в една таблица в BE, а видовете фирми — в един списък в BE. Модулите не пазят свои срокове; страниците си в админ панела всеки модул добавя сам.",
    "RES, MUZ, AG, MAG, FV, PC, AP, KET, CER: Фирмените модули не се ползват пряко един друг. Общото минава през BE или MG (условията на ресторанта се четат през MG); всяка нова връзка се записва с причина.",
-   "FE, всички модули: Всеки екран има един модул стопанин; другите добавят само част или колона. Страниците на госта са без реклами и без цени."
+   "FE, всички модули: Всеки екран има един модул стопанин; другите добавят само част или колона. Страниците на госта са без реклами и без цени.",
+   "MG, BE, FE: „Моят сайт“ е услуга в платения пакет на двойката, одобрена на 28.12.2026: стопанин е MG, общото (файлове, сигнали, срокове, пакет) е в BE, а екраните са на FE."
   ],
   "module_rules_bg": [
    "MG: Има един списък с хора и един списък със задачи; другите модули само добавят редове в тях, не нови полета.",
@@ -12299,7 +12335,22 @@
    "BE: Число за клиента няма; сигнали само отварят преглед от човек, без автоматично спиране.",
    "BE: Екипът отваря една сделка само при сигнал, с писмена причина и запис; никога скрити части и алергии.",
    "BE: Всяко скриване или ограничаване на фирма иска писмена причина до нея; промяна на условия — 15 дни по-рано.",
-   "BE: Нищо не се включва само; ключовете за плащане ги включва главният администратор с причина и запис."
+   "BE: Нищо не се включва само; ключовете за плащане ги включва главният администратор с причина и запис.",
+   "MG: „Моят сайт“ — гостът влиза само с личната си връзка, без профил и парола; непознат не може да се запише сам. Общият адрес показва само портфолиото.",
+   "MG: „Моят сайт“ — по начало нищо не е публично: портфолиото е изключено, докато двойката не го включи, и всяка снимка е скрита, докато не бъде пусната.",
+   "MG: „Моят сайт“ — снимки пускат само младоженците (решено на 28.12.2026); помощник може само да качва.",
+   "MG: „Моят сайт“ — портфолиото не излиза в Google (решено на 28.12.2026).",
+   "MG: „Моят сайт“ — сайтът живее 90 дни след сватбата (решено на 28.12.2026). Дотогава двойката може да добавя, пуска и скрива снимки; всичко друго се затваря в 12:00 на следващия ден, а личните части за госта — на 30-ия ден.",
+   "MG: „Моят сайт“ — няма качване направо в личен профил във Facebook или Instagram; вместо това бутон „Сподели“, с който човекът публикува сам (решено на 28.12.2026).",
+   "MG: „Моят сайт“ — „На живо“ минава през профила на самата двойка в YouTube или Facebook, не през нашия сървър (решено на 28.12.2026).",
+   "MG: „Моят сайт“ — гостът не вижда цени и сметки; алергените в ястията се показват само след потвърждение от ресторанта.",
+   "MG: „Моят сайт“ — редът е: версия 1 във вълна 3 (първа стъпка и втора стъпка), версия 2 във вълна 4; прието с общото „да, по препоръките“, без да е изписано отделно във въпроса.",
+   "MG: „Моят сайт“ — страниците на сватбата имат свои цветове (всеки шаблон свои), а не цветовете на платформата; прието с общото „да“, без да е изписано отделно, и потвърдено с избора на шестте шаблона.",
+   "MG: „Моят сайт“ — шаблоните са шест: „Класика“, „Романтика“, „Градина“, „Модерна“, „Бохо“ и „Полунощ“ (решено; „Полунощ“ е тъмен). Предположение: първо излизат „Класика“, „Романтика“ и „Градина“, а във втората стъпка — другите три.",
+   "MG: „Моят сайт“ — на началната страница двойка се показва само ако сама го включи; градът се вижда винаги, а точното място — само ако двойката го включи отделно (решено на 28.12.2026).",
+   "FE: „Моят сайт“ — докато няма сватби за деня, горната част на началната страница показва свободни снимки; видът на „Двойката на деня“ е избран (вариант А „Романтика“).",
+   "BE: „Моят сайт“ — на сигналите за снимки отговаря човек, а екипът може да отвори само снимка със сигнал, с причина и запис; това е изключение от правилото екипът да не вижда снимки на хора. Прието по принцип с общото „да“, без да е изписано отделно; кой е човекът, още не е решено.",
+   "BE: „Моят сайт“ — само тук сигнал за снимка може да подаде всеки, без профил; снимката се скрива веднага и двойката научава. За фирмите и за двойките другаде правилата за сигналите не се променят."
   ],
   "legal_bg": [
    {
@@ -13638,6 +13689,12 @@
     "proposal_bg": "Да, за пробния период, с промяна след 3 месеца. (да / други числа)",
     "area": "be-deals",
     "needed_for_bg": "вълна 3"
+   },
+   {
+    "module": "BE",
+    "question_bg": "BE: Кой човек ще отговаря на сигналите за снимки в „Моят сайт“, и в почивните дни?",
+    "proposal_bg": "Определете човек, преди да пуснем албумите; по плана ви трябва втори човек в екипа.",
+    "needed_for_bg": "вълна 4"
    }
   ],
   "module_proposals_bg": [
@@ -13814,7 +13871,18 @@
      "MG: помощници с вход — до 5 души",
      "MG: алергии и особености в храненето — само след одобрен от юрист текст на съгласието",
      "RES: ресторантът получава листа за ресторанта — на безплатен план само бройки",
-     "FE: екраните на платената сватба и страниците на госта — без реклами и без цени"
+     "FE: екраните на платената сватба и страниците на госта — без реклами и без цени",
+     "MG: „Моят сайт“ вместо картичка — лична връзка с отговор, места, церемония, програма, облекло (първа стъпка; допълва точката за подробния списък с гости и покани с потвърждение)",
+     "MG: „Моят сайт“ — схеми на залата и настаняване по масите с бутон „Обяви настаняването“ за гостите; лист за ресторанта и лист за кухнята (първа стъпка; допълва точката за схемите)",
+     "MG: „Моят сайт“ — алергии и особености в храненето вътре в сайта, само след одобрен от юрист текст на съгласието (допълва точката за алергиите; сайтът не я чака, за да тръгне)",
+     "FE: „Моят сайт“ — екраните на платената сватба и страниците на госта с първите три шаблона „Класика“, „Романтика“ и „Градина“ (кои три са първи е предположение) — без реклами и без цени (първа стъпка)",
+     "MG: „Моят сайт“ — преглед на личната връзка в съобщенията: рисунка, имена и дата (първа стъпка)",
+     "BE: „Моят сайт“ в пакета за сватбата и в пробата (първа стъпка)",
+     "BE: „Моят сайт“ — условия, „Поверителност“ и сигнал за текст или главна снимка (първа стъпка)",
+     "BE: „Моят сайт“ — ежедневно изтриване по таблицата със сроковете: гости на 30-ия и 90-ия ден, после и сайтът (първа стъпка; преди да съберем истински данни на гости)",
+     "BE: „Моят сайт“ — общо място за файлове с отделно смаляване на снимки (втора стъпка, веднага след първите продажби)",
+     "MG: „Моят сайт“ — главна снимка, „Нашата история“, част „За вас“ по роля и „Виж като гост, кум, непознат“ (втора стъпка)",
+     "FE: „Моят сайт“ — още три шаблона „Модерна“, „Бохо“ и „Полунощ“ и повече цветове и шрифтове (втора стъпка)"
     ],
     "changed_bg": "Плащането на пакета с карта идва тук от старата вълна 5; добавени са помощниците, листовете и съгласието за алергиите.",
     "needs_bg": "Регистрирана фирма, договор с платежен доставчик, среща с юрист, счетоводител и начални цени."
@@ -13837,7 +13905,16 @@
      "BE: запазен час; известия в сайта; екип на фирмата",
      "BE: „Проведе ли се?“ и двустранни отзиви; рейтингът се събира тихо",
      "MG: след сватбата — едно благодарствено писмо до гостите",
-     "FE: екраните за всичко това"
+     "FE: екраните за всичко това",
+     "MG: „Моят сайт“ — албуми „Подготовката“, „Денят“, „След сватбата“ с пускане на всяка снимка от двойката; за гостите изключено, докато юрист не отговори писмено (втора версия)",
+     "BE: „Моят сайт“ — „Скрийте тази снимка“ без профил, с отговор и причина; излиза в същия ден с албумите и без човек, който отговаря на сигналите, албумите не се пускат за гости (втора версия)",
+     "MG: „Моят сайт“ — портфолио на сватбата с общ адрес; изключено, докато юрист не отговори писмено (втора версия)",
+     "MG: „Моят сайт“ — „На живо“: връзка към предаването от профила на двойката и албум „Днес“; изключено, докато юрист не отговори писмено (втора версия)",
+     "FE: „Моят сайт“ — „Сподели“ и сваляне на снимка и „Свали всичко“, с проба на истински телефони (втора версия)",
+     "MG: „Моят сайт“ — общ надпис с „#“ с бутон за копиране и връзка към профила на двойката (втора версия)",
+     "MG: „Моят сайт“ — благодарственото писмо до гостите стои и в сайта (допълва точката за писмото след сватбата; текстът е един и същ)",
+     "MG: „Моят сайт“ — „За вас“ взима часовете на ролята от сценария на вечерта (втора версия)",
+     "MG: „Моят сайт“ — „Двойката на деня“ в горната част на началната страница, само ако двойката сама я включи; идва с албумите и портфолиото и чака същия писмен отговор от юрист (втора версия)"
     ],
     "changed_bg": "Нова по съдържание: симулациите отиват накрая (вълна 7), а тук идва общата работа на двойката с фирмите.",
     "needs_bg": "Отговор дали календарът със свободни часове е безплатен или платен за фирмата и отговорите на юриста за отзивите и подреждането на фирмите."
@@ -13886,7 +13963,10 @@
      "MAG: модели в общия каталог на BE; PC: изделия в същия каталог и одобрение на макет",
      "CER: страници на общини и храмове; места и фирми за изнесен ритуал — след вашето „да“",
      "AG: разрешение от двойката с отметки, „Моите сватби“ и екип на агенцията",
-     "AP: разрешения на пиро фирмите и страница „Заря и ефекти“; напитките — след писмен отговор от юрист"
+     "AP: разрешения на пиро фирмите и страница „Заря и ефекти“; напитките — след писмен отговор от юрист",
+     "FV: „Моят сайт“ — „Прати в Моят сайт“: избрани снимки от предаването на фотографа",
+     "FV: „Моят сайт“ — в офертата: предаване на живо и разрешение двойката да публикува снимките",
+     "MUZ: „Моят сайт“ — в офертата: съгласие изпълнението да се снима и предава"
     ],
     "changed_bg": "Вече не са шест бранша, а девет модула със съкращения; всеки започва с малка първа версия и се допълва на стъпки.",
     "needs_bg": "Отговор как KET ползва менютата, писмен отговор от юрист за алкохола и място за пазене на снимките и филмите на FV."
@@ -13932,7 +14012,13 @@
      "BE: онлайн магазин с тарифи и процент",
      "BE: вещи под наем по дати — за MAG, PC и KET",
      "RES: план за сервиране, хора от персонала и „сервирано“ в деня",
-     "FV: албум за гости и бутон „Скрийте тази снимка“"
+     "FV: албум за гости и бутон „Скрийте тази снимка“",
+     "FV: „Моят сайт“ — албумът за гости и бутонът „Скрийте тази снимка“ от тази вълна не се строят отделно във FV: качването от гости минава в MG, а бутонът идва по-рано, във вълна 4",
+     "MG: „Моят сайт“ — снимки от гостите с одобрение от двойката за всяка снимка",
+     "MG: „Моят сайт“ — следенето на програмата в деня се вижда и като „Сега и следва“ в страницата на госта (допълва точката за следенето)",
+     "MG: „Моят сайт“ — втори език",
+     "BE: „Моят сайт“ — свой адрес на сайта и по-дълъг живот на портфолиото, само след ваше решение",
+     "BE: „Моят сайт“ — качване направо в професионален профил в Instagram, само ако двойките го търсят"
     ],
     "changed_bg": "Нова вълна: събира онлайн магазина от старата вълна 5 и всичко друго, оставено за по-късно.",
     "needs_bg": "Втори човек в екипа за обжалванията и отговор от юрист за магазина."
@@ -14929,6 +15015,151 @@
      "reviews"
     ],
     "area": "be-deals"
+   },
+   {
+    "module": "MG",
+    "title": "Wedding site: templates, parts and the couple's settings",
+    "priority": "next",
+    "apps": [
+     "weddings"
+    ],
+    "detail": "'Моят сайт', version 1, first step. One WeddingSite per wedding. Six template codes (classic, romantic, garden, modern, boho, midnight = Класика, Романтика, Градина, Модерна, Бохо, Полунощ); version 1 starts with the first three (assumption of the lead), the second step adds the other three. Each template has its own colours, not the platform's (two ready colour sets at the start). Texts, order and on/off of parts, and per invitation which places are shown (civil, church, photos, restaurant). Changing the template keeps texts, photos, answers and sent links. Before paying the couple can look at every template with its own names and date, without sending. Rules: nothing is public by default; an empty part is shown nowhere; a home address is never shown to guests.",
+    "area": "mg"
+   },
+   {
+    "module": "MG",
+    "title": "Wedding site: guest page behind the personal link",
+    "priority": "next",
+    "apps": [
+     "guests",
+     "weddings"
+    ],
+    "detail": "Version 1, first step. Reuses the invitation, answer, menu, allergies, table and programme already planned; nothing is entered twice. One server check decides what a link sees (not answered / coming / not coming / role). Rules: personal link only (no guest account or password, no self sign-up, no search by name); no prices or bills to guests; dish allergens only when confirmed by the restaurant; allergy input stays off until a lawyer approves the consent text; never other tables, other families' answers or phone numbers. Opening the link is not an answer; 'Тази покана не е за мен' stops the link at once and notifies the couple; 'Нова връзка' replaces it. Banner on a changed time or place; part 'Вашите данни'; no ads, tracking or third-party buttons that load by themselves.",
+    "area": "mg"
+   },
+   {
+    "module": "MG",
+    "title": "Wedding site: announce the seating, each guest sees only their own table",
+    "priority": "next",
+    "apps": [
+     "guests"
+    ],
+    "detail": "Version 1, first step. Button 'Обяви настаняването'; until then a fixed sentence, afterwards the table number and a hall scheme with only that table lit, the entrance and the dance floor; a moved guest sees the new table. First names at the same table only if the couple allows it. Reminder to the couple 3 days before the wedding; announcing is always the couple's own click. Rules: personal link only, only guests who are coming, never other tables.",
+    "area": "mg"
+   },
+   {
+    "module": "MG",
+    "title": "Wedding site: link preview and printed code for the personal link",
+    "priority": "next",
+    "apps": [
+     "guests",
+     "weddings"
+    ],
+    "detail": "Version 1, first step. Preview in messaging apps shows the template drawing, the couple's names and the date, never the guest's name. Send by Viber, WhatsApp or 'Копирай връзката' from the couple's own phone (or by e-mail); print sheet with a scan code in the same template, and the couple can record an answer by hand. Rules: personal link only; the platform sends no advertising to guests; never promise upload into a profile.",
+    "area": "mg"
+   },
+   {
+    "module": "MG",
+    "title": "Wedding site: main photo, our story, part for you by role, view-as",
+    "priority": "next",
+    "apps": [
+     "weddings",
+     "guests"
+    ],
+    "detail": "Version 1, second step (the main photo needs the BE file store). 'Нашата история', 'За вас' for kum, parents and attendants (written by the couple, shown only to guests with that role who are coming), 'Виж като гост, кум, непознат'. Rules: what each person sees is decided on the server; a hidden programme block shows only as 'Изненада', also in the guest preview; a field warns not to write a home address; nothing public by default.",
+    "area": "mg"
+   },
+   {
+    "module": "BE",
+    "title": "Wedding site in the couple's package and in the trial",
+    "priority": "next",
+    "apps": [
+     "plans"
+    ],
+    "detail": "Version 1, first step. Part of the paid wedding package of the couple, no separate fee; up to 300 guests, up to 5 helpers. Trial: a real site for up to 10 guests and 10 invitations, seating of 2 tables, no public portfolio; the label 'Проба' is seen only by the couple and what was sent keeps working. Rules: the guest never pays and never sees whether the couple paid; features not built yet show 'Предстои' without a date and are not promised at payment.",
+    "area": "be-ag"
+   },
+   {
+    "module": "BE",
+    "title": "Wedding site: terms, privacy page and report for text and main photo",
+    "priority": "next",
+    "apps": [
+     "core"
+    ],
+    "detail": "Version 1, first step. 'Подайте сигнал' on the one Report queue; the sender gets an answer with a reason, and if something is hidden the couple gets the reason too. The first guest page and the paper invitation say where the name came from, what is kept, until when and how to ask for deletion. Rule: nothing public by default.",
+    "area": "be-ag"
+   },
+   {
+    "module": "BE",
+    "title": "Wedding site: daily deletion by the deadlines table",
+    "priority": "next",
+    "apps": [
+     "core",
+     "guests",
+     "weddings"
+    ],
+    "detail": "Version 1, first step; must run before real guest data is collected. Day 30 after the wedding: phones, e-mails and food notes are deleted and the personal parts close; the link shows only the photos released for guests (version 2). The site lives 90 days after the wedding: then the site and portfolio close and photos, texts, link previews and the address are deleted. A wedding with no date or no login: warning and deletion after 12 months. 'Изтрий сайта сега', switching off and blocking a link always work.",
+    "area": "be-ag"
+   },
+   {
+    "module": "BE",
+    "title": "Shared file store with a separate photo-resizing worker",
+    "priority": "next",
+    "apps": [
+     "core"
+    ],
+    "detail": "Version 1, second step, right after the first sales; later used by FV and the simulations. Private storage, direct upload, resizing outside the web server; place and time of shooting removed, author name and copyright mark kept; keep a 2560 px copy, a 1280 px copy and a thumbnail, not the original; 20 MB per file, 300 photos per wedding; unfinished uploads removed within 24 hours; no video files. Rules: nothing public by default; the team sees only counts and size and may open only a reported photo, with a reason and a record. Storage provider proposed: Cloudflare R2; the owner is told the monthly sums before anything is paid.",
+    "area": "be-ag"
+   },
+   {
+    "module": "MG",
+    "title": "Wedding site: albums with four visibility states, released only by the couple",
+    "priority": "later",
+    "apps": [
+     "weddings"
+    ],
+    "detail": "Version 2 (wave 4). Albums 'Подготовката', 'Денят', 'След сватбата'; states 'Само аз', 'Само двамата', 'За гостите', 'За всички'; preparation photos start as 'Само аз', the others as 'Само двамата'. Rules: only the couple releases photos (a helper may only upload); nothing public by default; a declaration of the right to publish before the first upload; a second confirmation for 'За всички'; a child question before release, a photo with a child is never 'За всички'. Exception: the couple may add, release and hide photos until day 90, although the rest of the wedding closes at 12:00 the next day; the site lives 90 days. 'Свали всичко', reminders 30, 7 and 1 days before deletion. The existing thank-you text is shown in the site. Guest view stays off until a lawyer answers in writing.",
+    "area": "mg"
+   },
+   {
+    "module": "BE",
+    "title": "Wedding site: hide-this-photo without login, with reply and reason",
+    "priority": "later",
+    "apps": [
+     "core"
+    ],
+    "detail": "Version 2, ships the same day as the albums. The photo is hidden at once and the couple is told; 'it is me / my child' stays hidden until a written decision, with a team review on request. Limits by device and IP: 10 per person and 30 per wedding a day, above that the report still arrives but hides nothing; a photo shown again after a report is not hidden automatically a second time, the new report goes to the team. The team opens only a reported photo, with a reason and a record (accepted in principle). Who answers reports, also at weekends, is still open; without that person albums are not released to guests.",
+    "area": "be-ag"
+   },
+   {
+    "module": "MG",
+    "title": "Wedding site: public portfolio, off by default and not indexed",
+    "priority": "later",
+    "apps": [
+     "weddings"
+    ],
+    "detail": "Version 2. Separate page at a public address (names plus random characters): first names, a short text and only photos released 'За всички' (up to 60), without captions; the date only if the couple switches it on; no guest names, answers, tables, programme or addresses; no search by name. When off: 'Тази страница е за поканени гости'. Rules: the portfolio is not indexed by Google; off until the couple turns it on; 'Сподели' (phone share menu) and download instead of direct upload into Facebook or Instagram profiles; hashtag with a copy button and a plain link to the couple's profile; the site lives 90 days; off until a lawyer answers in writing.",
+    "area": "mg"
+   },
+   {
+    "module": "MG",
+    "title": "Wedding site: live through the couple's own profile and the album for today",
+    "priority": "later",
+    "apps": [
+     "weddings"
+    ],
+    "detail": "Version 2. A link to the couple's own YouTube or Facebook stream and the album 'Днес'. Rules: live goes through the couple's own profile, never through our server; personal link only; a third-party video loads only after a click and after a line naming whose page it is; the link is switched on only after the box that guests were told, musicians and host agree and the temple and ritual hall were asked; the invitation then says the wedding is filmed and streamed; off until a lawyer answers in writing.",
+    "area": "mg"
+   },
+   {
+    "module": "MG",
+    "title": "Wedding site: couple of the day on the home page",
+    "priority": "later",
+    "apps": [
+     "weddings"
+    ],
+    "detail": "Version 2 (wave 4, with albums and portfolio). Shown only if the couple switches it on (off by default, gone at once when switched off): first names, date, town and photos released 'За всички'; the town is always shown, the exact place only with a separate switch; link to the portfolio only if it is on. From 00:00 on the wedding day to 12:00 the next day; several couples rotate, no paid priority, no hand picking by the team. With no wedding for the day the top of the home page shows free photos. Off until a lawyer answers in writing.",
+    "area": "mg"
    }
   ],
   "data_model": [
@@ -16752,6 +16983,129 @@
      "appeal_decided_by (must differ)"
     ],
     "area": "be-deals"
+   },
+   {
+    "module": "MG",
+    "model": "WeddingSite (new)",
+    "app": "weddings",
+    "purpose_bg": "„Моят сайт“ на една сватба: шаблон, цвят, текстове, кои части се виждат и ключовете за показване пред всички (по начало изключени).",
+    "key_fields": [
+     "wedding (one to one)",
+     "template (classic|romantic|garden|modern|boho|midnight)",
+     "colour_set",
+     "texts",
+     "parts (order, on/off)",
+     "our_story (second step)",
+     "main_photo (second step)",
+     "seating_announced_at",
+     "portfolio_on (default false)",
+     "portfolio_slug (names + random)",
+     "portfolio_text",
+     "portfolio_date_on (default false)",
+     "home_page_on (default false)",
+     "home_place_on (default false)",
+     "live_url (couple's own YouTube or Facebook, version 2)",
+     "closes_at (wedding date + 90 days)"
+    ],
+    "area": "mg"
+   },
+   {
+    "module": "MG",
+    "model": "Invitation (existing; fields for the wedding site)",
+    "app": "guests",
+    "purpose_bg": "Личната връзка на поканения: кои места вижда и дали връзката е спряна.",
+    "key_fields": [
+     "places_shown (civil|church|photos|restaurant)",
+     "revoked_at (already planned; set by 'Тази покана не е за мен' or 'Нова връзка')",
+     "token_hash (already planned; the personal link is long and random)"
+    ],
+    "area": "mg"
+   },
+   {
+    "module": "MG",
+    "model": "SitePhoto (new, version 2)",
+    "app": "weddings",
+    "purpose_bg": "Снимка в албумите: кой я вижда; пускат я само младоженците.",
+    "key_fields": [
+     "wedding",
+     "file -> core.StoredFile",
+     "album (preparation|day|after)",
+     "visibility (only_me|couple|guests|everyone)",
+     "uploaded_by",
+     "released_by (couple only)",
+     "has_child (unanswered|yes|no)",
+     "hidden_at",
+     "hidden_reason"
+    ],
+    "area": "mg"
+   },
+   {
+    "module": "BE",
+    "model": "StoredFile (new)",
+    "app": "core",
+    "purpose_bg": "Общото място за файлове: копията на всяка снимка; ползват го „Моят сайт“, а по-късно и други модули.",
+    "key_fields": [
+     "owner (wedding or business)",
+     "copy_2560",
+     "copy_1280",
+     "thumbnail",
+     "size_bytes",
+     "author_name and copyright mark (kept)",
+     "no place or time of shooting",
+     "upload_state"
+    ],
+    "area": "be-ag"
+   },
+   {
+    "module": "BE",
+    "model": "Report (kinds used by the wedding site)",
+    "app": "core",
+    "purpose_bg": "Сигнали за текст и снимка в „Моят сайт“, включително „Скрийте тази снимка“ без профил.",
+    "key_fields": [
+     "kind site_text|main_photo|hide_photo",
+     "no login required",
+     "device and IP counters",
+     "hides_at_once",
+     "reason_sent_to_reporter",
+     "reason_sent_to_couple",
+     "team_opened_at and reason"
+    ],
+    "area": "be-ag"
+   },
+   {
+    "module": "BE",
+    "model": "ConsentRecord (kinds used by the wedding site)",
+    "app": "core",
+    "purpose_bg": "Записани отметки: право да се публикуват снимките и условия преди предаване на живо.",
+    "key_fields": [
+     "kind publish_photos|live_stream",
+     "user",
+     "wedding",
+     "text_version",
+     "given_at",
+     "withdrawn_at"
+    ],
+    "area": "be-ag"
+   },
+   {
+    "module": "BE",
+    "model": "Setting (numbers for the wedding site)",
+    "app": "core",
+    "purpose_bg": "Числата на „Моят сайт“ стоят в общата таблица със сроковете и екипът може да ги сменя.",
+    "key_fields": [
+     "site_days_after_wedding=90 (owner's decision)",
+     "guest_personal_days=30",
+     "photos_per_wedding=300",
+     "trial_photos=10",
+     "max_upload_mb=20",
+     "portfolio_photos=60",
+     "hide_requests_per_person_day=10",
+     "hide_requests_per_wedding_day=30",
+     "report_answer_days=3",
+     "delete_reminders_days=30,7,1",
+     "seating_reminder_days=3"
+    ],
+    "area": "be-ag"
    }
   ],
   "not_in_first_version_bg": [
@@ -16774,7 +17128,10 @@
    "MAG, PC: Каталог на моделите и одобрение на макет — следваща вълна; картон на поръчката, мерки, наем по дати и файл за печат — по-късно; симулацията „аз в роклята / в костюма“ — последна.",
    "AP: Винарни и борси не се виждат, докато юрист не отговори писмено; пиро фирмите се отварят, когато екипът може да вижда разрешенията им.",
    "CER: Справочникът и документите за брак като задачи — следваща вълна; църковен обред се записва само след одобрен от юрист текст на отметката.",
-   "AG: Разрешение от двойката, „Моите сватби“ и екип — след като RES, FV и MUZ работят; дотогава агенцията е фирма като всяка друга."
+   "AG: Разрешение от двойката, „Моите сватби“ и екип — след като RES, FV и MUZ работят; дотогава агенцията е фирма като всяка друга.",
+   "MG: „Моят сайт“ — албумите, портфолиото, „На живо“ и „Двойката на деня“ идват във втората версия (вълна 4): чакат мястото за файлове, човек за сигналите и отговор от юрист.",
+   "MG: „Моят сайт“ — качване на снимки от гостите идва по-късно (вълна 8), с одобрение от двойката за всяка снимка.",
+   "BE: „Моят сайт“ — качване направо в личен профил във Facebook или Instagram не се обещава; направо в Instagram — по-късно и само за професионални профили."
   ],
   "not_in_first_version_by_area_bg": [
    "MG: Помощници с вход — следваща вълна; в началото стига името върху задачата.",
@@ -16847,7 +17204,22 @@
    "BE: Точки, нива на открито и „Препоръчани“ по рейтинг — без плащане през платформата две от трите числа не могат да се пресметнат.",
    "BE: Онлайн магазин с процент и бонус — процентът се отделя само от доставчика при плащане към фирми.",
    "BE: Число за клиента — не се планира без юрист.",
-   "BE: Електронни фактури в задължителния формат — срокът е 01.07.2028; дотогава документите са от счетоводната програма."
+   "BE: Електронни фактури в задължителния формат — срокът е 01.07.2028; дотогава документите са от счетоводната програма.",
+   "BE: „Моят сайт“ — главната снимка идва чак във втората стъпка на първата версия, защото иска място за файлове; дотогава сайтът е с рисунка от шаблона.",
+   "MG: „Моят сайт“ — албумите от подготовката, деня и след сватбата идват във втората версия; чакат мястото за файлове, човек за сигналите и отговор от юрист.",
+   "MG: „Моят сайт“ — портфолиото с общ адрес идва заедно с албумите; без снимки то е празно.",
+   "MG: „Моят сайт“ — предаване на живо и албум „Днес“ идват във втората версия.",
+   "MG: „Моят сайт“ — „Двойката на деня“ на началната страница идва с албумите и портфолиото.",
+   "MG: „Моят сайт“ — алергиите на госта се включват едва след одобрен от юрист текст; останалата част от сайта не ги чака.",
+   "MG: „Моят сайт“ — качване на снимки от гости идва по-късно, защото всяка снимка трябва да се одобри.",
+   "MG: „Моят сайт“ — публикации от Instagram или Facebook вътре в сайта не се предвиждат засега; двойката може да сложи обикновена връзка.",
+   "MG: „Моят сайт“ — втори език и следене на програмата в самия ден идват по-късно.",
+   "MG: „Моят сайт“ — видео файлове, книга за пожелания с анимации, игри и свободно местене на елементи не се предвиждат засега.",
+   "FV: „Моят сайт“ — снимките от фотографа влизат с един бутон едва когато предаването през платформата заработи; дотогава двойката качва избрани сама.",
+   "BE: „Моят сайт“ — качване направо в Instagram идва по-късно и само за професионални профили.",
+   "BE: „Моят сайт“ — свой адрес и живот на сайта след 90-ия ден идват само след ваше решение.",
+   "FE: „Моят сайт“ — сайт, написан или нарисуван от изкуствен интелект, не се предвижда.",
+   "BE: „Моят сайт“ — не е възможно и не се обещава: качване в личен профил, група или събитие във Facebook или в личен профил в Instagram; предаване от Instagram вътре в сайта; автоматично събиране на снимки по общ надпис с „#“; предаване във Facebook да остане 90 дни."
   ],
   "lawyer_session_bg": [
    "MG, RES, KET — Алергии и особености в храненето (данни за здравето): кой дава изричното съгласие — гостът, родител за дете под 14 години, могат ли младоженците вместо госта; какъв е текстът, колко се пазят данните и брой алергии на малка маса без имена данни за здравето ли е.",
