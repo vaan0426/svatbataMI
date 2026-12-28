@@ -13,6 +13,8 @@ import { formatKm } from "./filters";
 
 // Карта на фирма в резултатите: снимка, име (връзка към страницата), вид, адресът с
 // града (градът — веднъж, както на страницата на фирмата), за ресторант — места, куверт, градина и паркинг, цена, „Свободна на …“ (когато се търси по дата) и „Примерна фирма“.
+// Връзката към страницата е с prefetch={false}: иначе всяка видяна карта праща заявка, която се
+// брои на посетителя, и след няколко страници с резултати менютата на ресторанта не се зареждат.
 
 export function FirmCard({ firm, freeOn }: { firm: BusinessListItem; freeOn?: string | null }) {
   const price = formatPriceRange(firm.price_from, firm.price_to, firm.currency);
@@ -27,7 +29,7 @@ export function FirmCard({ firm, freeOn }: { firm: BusinessListItem; freeOn?: st
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-sans text-18 font-bold">
-            <Link href={firmHref(firm.id)} className="text-ink underline-offset-4 hover:text-main hover:underline">
+            <Link href={firmHref(firm.id)} prefetch={false} className="text-ink underline-offset-4 hover:text-main hover:underline">
               {firm.name}
             </Link>
           </h3>
