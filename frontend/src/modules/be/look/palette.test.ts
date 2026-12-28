@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { hasMessage } from "@/i18n";
 import { SRC } from "@/test/files";
 
-import { BRAND_COLORS, CONTROL_COLORS, isLight, RADII, STATE_COLORS, TYPE_SCALE } from "./palette";
+import { BRAND_COLORS, CONTROL_COLORS, DRAWING_COLORS, isLight, RADII, SHADOWS, STATE_COLORS, TYPE_SCALE } from "./palette";
 
 const ALL = [...BRAND_COLORS, ...CONTROL_COLORS, ...STATE_COLORS];
 
@@ -42,13 +42,13 @@ describe("мострите на /vizia", () => {
   const css = cssColors();
 
   it("всеки цвят е същият като в globals.css", () => {
-    for (const swatch of ALL) {
+    for (const swatch of [...ALL, ...DRAWING_COLORS]) {
       expect(css.get(swatch.token), swatch.token).toBe(swatch.hex.toUpperCase());
     }
   });
 
   it("всеки цвят на сайта (без модулите и черно/бяло) е показан", () => {
-    const shown = new Set(ALL.map((swatch) => swatch.token));
+    const shown = new Set([...ALL, ...DRAWING_COLORS].map((swatch) => swatch.token));
     const missing = [...css.keys()].filter(
       (token) => !token.startsWith("mod-") && token !== "white" && token !== "black" && !shown.has(token),
     );
@@ -60,23 +60,23 @@ describe("мострите на /vizia", () => {
       expect(hasMessage(swatch.name), swatch.name).toBe(true);
       expect(hasMessage(swatch.use), swatch.use).toBe(true);
     }
-    for (const item of [...TYPE_SCALE, ...RADII]) expect(hasMessage(item.use), item.use).toBe(true);
+    for (const item of [...TYPE_SCALE, ...RADII, ...SHADOWS]) expect(hasMessage(item.use), item.use).toBe(true);
   });
 
-  it("рамката на полетата се вижда: поне 3:1 върху бяло, фона и светлото лилаво (WCAG 1.4.11)", () => {
+  it("рамката на полетата се вижда: поне 3:1 върху бяло, крема и мекото розово (WCAG 1.4.11)", () => {
     const control = css.get("line-control") ?? "";
     expect(contrast(control, css.get("surface") ?? "")).toBeGreaterThanOrEqual(3);
     expect(contrast(control, css.get("page") ?? "")).toBeGreaterThanOrEqual(3);
     expect(contrast(control, css.get("tint") ?? "")).toBeGreaterThanOrEqual(3);
     // Старата светла рамка не стига — затова е само за карти и неизбрани филтри.
     expect(contrast(css.get("line-strong") ?? "", css.get("surface") ?? "")).toBeLessThan(3);
-    expect(contrast(control, "#FFFFFF").toFixed(2)).toBe("4.31");
-    expect(contrast(control, css.get("page") ?? "").toFixed(2)).toBe("4.31");
+    // Числото, написано на /vizia.
+    expect(contrast(control, "#FFFFFF").toFixed(2)).toBe("4.37");
   });
 
   it("светлите мостри получават рамка", () => {
     expect(isLight("#FFFFFF")).toBe(true);
-    expect(isLight("#F4EEF7")).toBe(true);
-    expect(isLight("#2A1B33")).toBe(false);
+    expect(isLight("#FCEAED")).toBe(true);
+    expect(isLight("#2B1B33")).toBe(false);
   });
 });

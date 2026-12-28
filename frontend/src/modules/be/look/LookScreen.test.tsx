@@ -70,7 +70,7 @@ describe("LookScreen (/vizia)", () => {
     }
     // По-тъмната рамка на полетата е показана с кода си и като предложение.
     const colors = document.getElementById("cvetove") as HTMLElement;
-    expect(within(colors).getByText("#857394")).toBeInTheDocument();
+    expect(within(colors).getByText("#8F6F8A")).toBeInTheDocument();
     expect(within(colors).getByText(t("look.controlsTitle")).parentElement).toHaveTextContent(t("look.proposal"));
     expect(screen.getByText(t("nav.pagination.current", { page: 3, total: 12 }))).toBeInTheDocument();
   });

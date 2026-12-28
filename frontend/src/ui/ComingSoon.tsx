@@ -36,7 +36,7 @@ export function ComingSoon({
   const Heading = headingLevel === 3 ? "h3" : "h2";
   return (
     <section
-      className={cx("flex flex-wrap items-start gap-4 rounded-panel border border-dashed border-line-strong bg-surface p-5", className)}
+      className={cx("flex flex-wrap items-start gap-4 rounded-panel border border-dashed border-line-strong bg-lilac p-5", className)}
     >
       <ModuleSign code={module} size="md" />
       <div className="flex min-w-0 flex-1 basis-56 flex-col gap-2">

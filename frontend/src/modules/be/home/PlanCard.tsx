@@ -31,7 +31,7 @@ export function PlanCard({
   const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
     <Card as="article" className="h-full gap-5">
-      <Heading className="text-26">{title}</Heading>
+      <Heading className="font-display text-26 font-semibold text-main">{title}</Heading>
       <div className="flex flex-col gap-3">
         <PlanMark kind="free" className="self-start" />
         <ul className="flex flex-col gap-2">

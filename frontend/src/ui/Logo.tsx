@@ -5,14 +5,14 @@ import { routes } from "@/lib/routes";
 
 import { cx } from "./cx";
 
-// Логото: двете преплетени халки и словото „svatbata“ + курсивно „MI“ (Philosopher).
-// Лилавото му идва само от токена brand — не се сменя с темата на ролята.
+// Логото: двете преплетени халки и словото „svatbata“ + курсивно „MI“ в шрифта за заглавия.
+// Цветовете му идват само от токените brand и brand-gold — не се сменят с темата на ролята.
 // Подзаглавието е brand.tagline — сменя се само в речника.
 
 export function Rings({ className = "h-6 w-9" }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 72 48" className={className} fill="none" strokeWidth="4">
-      <circle cx="26" cy="24" r="18" className="stroke-gold" />
+      <circle cx="26" cy="24" r="18" className="stroke-brand-gold" />
       <circle cx="46" cy="24" r="18" className="stroke-brand" />
     </svg>
   );

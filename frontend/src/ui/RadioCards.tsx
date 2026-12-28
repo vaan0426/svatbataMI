@@ -74,7 +74,7 @@ export function RadioCards({
                 "relative flex cursor-pointer has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60",
                 segmented
                   ? "min-h-11 flex-1 items-center justify-center rounded-full border-2 border-transparent px-4 text-14 font-semibold text-ink has-[:checked]:border-main has-[:checked]:bg-tint has-[:checked]:text-main"
-                  : "min-h-11 flex-col gap-1 rounded-card border border-line-control bg-surface p-4 has-[:checked]:border-2 has-[:checked]:border-main has-[:checked]:bg-tint has-[:checked]:text-main",
+                  : "min-h-11 flex-col gap-1 rounded-control border border-line-control bg-surface p-4 has-[:checked]:border-2 has-[:checked]:border-main has-[:checked]:bg-tint has-[:checked]:text-main",
                 "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-main",
               )}
             >

@@ -2,15 +2,15 @@ import type { ElementType, ReactNode } from "react";
 
 import { cx } from "./cx";
 
-// Карта: бяла, с тънка рамка (без сянка). Страницата е бяла, затова всяка карта има рамка.
+// Карта: бяла, с тънка рамка и мека сянка върху кремавата страница.
 // tone: "default" — 1 px рамка; "paid" — 2 px златна рамка (платено/реклама);
-// "tint" — светла подложка в цвета на темата, с тънка рамка.
+// "tint" — светла подложка в цвета на темата, без сянка.
 
 export type CardTone = "default" | "paid" | "tint";
 
 const tones: Record<CardTone, string> = {
-  default: "border border-line bg-surface",
-  paid: "border-2 border-gold bg-surface",
+  default: "border border-line bg-surface shadow-card",
+  paid: "border-2 border-gold bg-surface shadow-card",
   tint: "border border-line bg-tint",
 };
 

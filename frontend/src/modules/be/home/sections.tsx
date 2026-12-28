@@ -5,7 +5,7 @@ import { t, tn } from "@/i18n";
 import type { City } from "@/lib/api/types";
 import type { Category } from "@/lib/categories";
 import { routes, searchHref } from "@/lib/routes";
-import { ButtonLink, Card, Container, ErrorState, ModuleSign } from "@/ui";
+import { ButtonLink, Card, Container, ErrorState, KindTile } from "@/ui";
 
 import { PlanCard } from "./PlanCard";
 import { couplePlan, firmPlan } from "./plans";
@@ -42,19 +42,13 @@ export function HomeSection({
   );
 }
 
-/** Видовете фирми като карти: знакът (икона и цвят) на модула и името; водят към търсенето. */
+/** Видовете фирми като плочки: иконата на вида и името; водят към търсенето. */
 export function KindCards({ kinds }: { kinds: readonly Category[] }) {
   return (
-    <ul className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-      {kinds.map((kind) => (
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-6">
+      {kinds.map((kind, index) => (
         <li key={kind.key}>
-          <Link
-            href={searchHref({ category: kind.key })}
-            className="flex min-h-11 items-center gap-3 rounded-card border border-line bg-surface p-4 font-bold text-ink no-underline hover:border-main hover:text-main"
-          >
-            <ModuleSign code={kind.module} size="md" />
-            <span>{kind.label}</span>
-          </Link>
+          <KindTile kind={kind.key} href={searchHref({ category: kind.key })} order={index} />
         </li>
       ))}
     </ul>
@@ -113,7 +107,7 @@ export function HowItWorks() {
             <span aria-hidden="true" className="font-display text-21 italic text-main">
               {String(index + 1).padStart(2, "0")}
             </span>
-            <h3 className="text-21">{step.title}</h3>
+            <h3 className="font-display text-21 font-semibold text-main">{step.title}</h3>
             <p className="text-14 text-muted">{step.text}</p>
           </Card>
         </li>

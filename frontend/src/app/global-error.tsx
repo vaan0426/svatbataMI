@@ -18,7 +18,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
           <button
             type="button"
             onClick={() => retry()}
-            className="min-h-11 self-start rounded-control bg-gold px-[18px] text-14 font-extrabold text-ink"
+            className="min-h-11 self-start rounded-full bg-gold px-5 text-14 font-extrabold text-ink"
           >
             {t("states.retry")}
           </button>

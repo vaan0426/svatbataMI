@@ -1,7 +1,7 @@
 import { t } from "@/i18n";
 import { Container } from "@/ui";
 
-// Горният блок на началната страница: бял, златна пилюла, едно заглавие в цвета на акцента,
+// Горният блок на началната страница: меко розов, златна пилюла, едно заглавие в цвета на акцента,
 // кратък увод и двете преплетени халки с ромба от образеца. Отдолу оставя място
 // за търсачката, която се качва върху него.
 
@@ -17,7 +17,7 @@ function HeroRings({ className }: { className?: string }) {
 
 export function HomeHero() {
   return (
-    <section className="bg-surface pb-24 pt-10 sm:pb-28 sm:pt-16">
+    <section className="bg-tint pb-24 pt-10 sm:pb-28 sm:pt-16">
       <Container className="flex flex-wrap items-center gap-10">
         <div className="flex min-w-0 flex-[999_1_520px] flex-col items-start gap-5">
           <p className="rounded-full bg-gold px-3.5 py-1.5 text-13 font-bold tracking-[0.04em] text-ink">

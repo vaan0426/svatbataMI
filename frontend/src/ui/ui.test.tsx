@@ -9,16 +9,22 @@ import { Checkbox } from "./Checkbox";
 import { Chip } from "./Chip";
 import { ComingHint, ComingSoon } from "./ComingSoon";
 import { DemoMark } from "./Demo";
+import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
 import { Field } from "./Field";
 import { Input } from "./Input";
 import { Logo } from "./Logo";
 import { ModuleSign } from "./ModuleSign";
 import { Notice } from "./Notice";
+import { PageHeader } from "./PageHeader";
 import { pageCount, pageWindow, Pagination } from "./Pagination";
 import { PasswordInput } from "./PasswordInput";
+import { Petals } from "./Petals";
 import { PlanMark } from "./PlanMark";
+import { Polaroid } from "./Polaroid";
 import { RadioCards } from "./RadioCards";
+import { Rose, RoseBranch, RoseCorner, RoseSprig } from "./Roses";
+import { SectionHeading } from "./SectionHeading";
 import { Select } from "./Select";
 
 vi.mock("next/link", () => ({
@@ -272,6 +278,8 @@ describe("марката и повърхностите при тема по ро
     const word = screen.getByText("svatbata", { exact: false, selector: "span.font-display" });
     expect(word.className.split(" ")).toContain("text-brand");
     expect(container.querySelectorAll("circle")[1]?.getAttribute("class")).toBe("stroke-brand");
+    // Старото златно на халката: новото златно е за бутоните.
+    expect(container.querySelectorAll("circle")[0]?.getAttribute("class")).toBe("stroke-brand-gold");
     expect(container.innerHTML).not.toMatch(/(text|stroke|fill)-main/);
   });
 
@@ -288,5 +296,85 @@ describe("марката и повърхностите при тема по ро
     const other = screen.getByText("2", { selector: "span[aria-hidden]" }).parentElement as HTMLElement;
     const weight = (element: HTMLElement) => element.className.split(" ").find((name) => /^font-/.test(name));
     expect(weight(other)).toBe(weight(current));
+  });
+});
+
+describe("визия „Романтика“: бутони и бележки", () => {
+  it("главният бутон е златен, вторият — плътен в акцента; и двата са със заоблени краища", () => {
+    render(
+      <>
+        <Button>Търсете</Button>
+        <Button variant="accent">Вижте</Button>
+      </>,
+    );
+    const main = screen.getByRole("button", { name: "Търсете" }).className.split(" ");
+    const second = screen.getByRole("button", { name: "Вижте" }).className.split(" ");
+    expect(main).toEqual(expect.arrayContaining(["bg-gold", "text-ink", "rounded-full"]));
+    expect(second).toEqual(expect.arrayContaining(["bg-main", "text-surface", "rounded-full"]));
+  });
+
+  it("всяка бележка има икона, която четците не чуват", () => {
+    for (const tone of ["info", "success", "warning", "error"] as const) {
+      const { container, unmount } = render(<Notice tone={tone}>Текст</Notice>);
+      expect(container.querySelectorAll('svg[aria-hidden="true"]'), tone).toHaveLength(1);
+      expect(screen.getByRole(tone === "error" ? "alert" : "status")).toHaveTextContent(/^Текст$/);
+      unmount();
+    }
+  });
+});
+
+describe("визия „Романтика“: украсата", () => {
+  it("розите, клонките и листенцата не се четат и не пречат на натискането", () => {
+    const { container } = render(
+      <>
+        <Rose />
+        <RoseSprig />
+        <RoseBranch flip />
+        <RoseCorner />
+        <Petals />
+      </>,
+    );
+    expect(container.children).toHaveLength(5);
+    for (const element of container.children) expect(element).toHaveAttribute("aria-hidden", "true");
+    expect(container.children[3]).toHaveClass("pointer-events-none");
+    expect(container.children[4]).toHaveClass("pointer-events-none");
+  });
+
+  it("шест листенца, а с many — дванайсет", () => {
+    const { container, rerender } = render(<Petals />);
+    expect(container.querySelectorAll("svg")).toHaveLength(6);
+    rerender(<Petals many />);
+    expect(container.querySelectorAll("svg")).toHaveLength(12);
+  });
+
+  it("рамката „полароид“: надписът описва снимката вътре", () => {
+    render(
+      <Polaroid caption="Елена и Георги">
+        <Rose />
+      </Polaroid>,
+    );
+    expect(screen.getByRole("figure")).toHaveTextContent("Елена и Георги");
+  });
+
+  it("заглавие на раздел: h2 или h3, с id и клонка по желание", () => {
+    const { container, rerender } = render(<SectionHeading id="a" title="Видове" lead="Увод" accent="Наздраве" />);
+    expect(screen.getByRole("heading", { level: 2, name: "Видове" })).toHaveAttribute("id", "a");
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
+    rerender(<SectionHeading title="Видове" as="h3" align="center" ornament={false} />);
+    expect(screen.getByRole("heading", { level: 3, name: "Видове" })).toBeInTheDocument();
+    expect(container.querySelector("svg")).toBeNull();
+  });
+
+  it("заглавие на страница и празно състояние: един h1, а клонката е само украса", () => {
+    const { container } = render(
+      <>
+        <PageHeader title="Търсене" lead="Увод" />
+        <EmptyState title="Няма нищо" />
+      </>,
+    );
+    expect(screen.getAllByRole("heading")).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1, name: "Търсене" })).toBeInTheDocument();
+    expect(screen.getByText("Няма нищо")).toBeInTheDocument();
+    for (const drawing of container.querySelectorAll("svg")) expect(drawing).toHaveAttribute("aria-hidden", "true");
   });
 });
