@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 
 import { cx } from "./cx";
 
-// Чип-пилюла, 44 px висок. Избран: тъмнолилав с бели букви; иначе бял с рамка.
+// Чип-пилюла, 44 px висок. Избран: светла подложка, по-дебела рамка и букви в цвета на
+// акцента; иначе бял с тънка рамка.
 // С href е връзка (филтри в адреса); с onClick — бутон (в Client Component); иначе — само текст.
 
 export interface ChipProps {
@@ -18,8 +19,10 @@ export interface ChipProps {
 
 export function chipClasses(selected = false, interactive = true, className?: string): string {
   return cx(
-    "inline-flex min-h-11 items-center gap-2 rounded-full border px-[18px] text-14 font-semibold no-underline",
-    selected ? "border-main-dark bg-main-dark text-white hover:text-white" : "border-line-strong bg-surface text-ink hover:text-ink",
+    "inline-flex min-h-11 items-center gap-2 rounded-full text-14 font-semibold no-underline",
+    selected
+      ? "border-2 border-main bg-tint px-[17px] text-main hover:text-main"
+      : "border border-line-strong bg-surface px-[18px] text-ink hover:text-ink",
     interactive && !selected && "hover:border-main",
     className,
   );

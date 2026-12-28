@@ -63,16 +63,16 @@ export function ForFirmsScreen() {
         </ol>
       </section>
 
-      <Card tone="dark" className="items-start gap-4">
-        <h2 className="text-26 text-white">{t("forFirms.cta.title")}</h2>
-        <p className="max-w-lead text-16 text-on-dark">{t("forFirms.cta.text")}</p>
+      <Card tone="tint" className="items-start gap-4">
+        <h2 className="text-26">{t("forFirms.cta.title")}</h2>
+        <p className="max-w-lead text-16 text-muted">{t("forFirms.cta.text")}</p>
         <div className="flex flex-wrap items-center gap-3">
           <ButtonLink href={registerHref({ kind: "business" })} size="lg">
             {t("forFirms.cta.register")}
           </ButtonLink>
-          <span className="text-14 text-on-dark">
+          <span className="text-14 text-muted">
             {t("forFirms.cta.haveAccount")}{" "}
-            <Link href={routes.signIn} className="inline-flex min-h-11 items-center font-bold text-white underline">
+            <Link href={routes.signIn} className="inline-flex min-h-11 items-center font-bold underline">
               {t("forFirms.cta.signIn")}
             </Link>
           </span>

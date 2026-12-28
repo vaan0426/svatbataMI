@@ -3,16 +3,15 @@ import type { ReactNode } from "react";
 import { cx } from "./cx";
 
 // Малка значка. tone:
-// "gold" — „Реклама“, „Платено“; "dark" — „Одобрена“, „избран“; "outline" — „Безплатно“;
-// "tint" — цена/сума; "success" | "warning" | "error" — състояния.
+// "gold" — „Реклама“, „Платено“; "outline" — „Безплатно“, „Свободна на …“;
+// "tint" — цена/сума; "success" | "warning" | "error" — състояния (и „Одобрена“).
 // shape: "pill" (по подразбиране) или "box" (правоъгълна, 8 px, за цени).
 
-export type BadgeTone = "gold" | "dark" | "outline" | "tint" | "success" | "warning" | "error";
+export type BadgeTone = "gold" | "outline" | "tint" | "success" | "warning" | "error";
 
 const tones: Record<BadgeTone, string> = {
   gold: "bg-gold text-ink",
-  dark: "bg-main-dark text-white",
-  outline: "border-[1.5px] border-main-dark bg-surface text-main-dark",
+  outline: "border border-main bg-surface text-main",
   tint: "bg-tint text-ink",
   success: "bg-success-bg text-success",
   warning: "bg-warning-bg text-warning",

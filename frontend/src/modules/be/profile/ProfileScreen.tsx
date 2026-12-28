@@ -92,7 +92,7 @@ export async function ProfileScreen() {
             {t("profile.password.title")}
           </h2>
           <p className="text-14 text-muted">{t("profile.password.text")}</p>
-          <Link href={routes.forgotPassword} className="inline-flex min-h-11 items-center font-bold">
+          <Link href={routes.forgotPassword} className="inline-flex min-h-11 items-center font-bold underline">
             {t("profile.password.link")}
           </Link>
         </Card>

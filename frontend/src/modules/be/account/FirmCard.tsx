@@ -18,7 +18,7 @@ export function FirmCard({ firm }: { firm: MeBusiness }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h3 className="min-w-0 text-18 font-bold [overflow-wrap:anywhere]">{firm.name}</h3>
         {approved ? (
-          <Badge tone="dark">{t("firmHome.list.approved")}</Badge>
+          <Badge tone="success">{t("firmHome.list.approved")}</Badge>
         ) : (
           <Badge tone="warning">{t("firmHome.list.pending")}</Badge>
         )}
@@ -28,7 +28,7 @@ export function FirmCard({ firm }: { firm: MeBusiness }) {
       </div>
       <p className="text-14 text-muted">{t(`firmHome.list.${text}`)}</p>
       {listed ? (
-        <Link href={firmHref(firm.id)} className="inline-flex min-h-11 items-center font-bold">
+        <Link href={firmHref(firm.id)} className="inline-flex min-h-11 items-center font-bold underline">
           {t("firmHome.list.view")}
         </Link>
       ) : null}

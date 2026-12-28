@@ -5,6 +5,11 @@
   Стандартните цветове, размери на буквите, радиуси и сенки на Tailwind са махнати
   („initial“), за да се ползват само тези токени. Класове: bg-page, text-ink,
   text-16, rounded-control, shadow-float, font-display …
+
+  Видът е бял. Лилавото е само акцент: логото, заглавията, връзките, иконите, контурите,
+  тънките рамки и светлите подложки. С main не се запълва нищо по-голямо от малък знак
+  (пази го src/test/rules/surfaces.test.ts). След вход всяка роля има своя тема — виж
+  блоковете [data-theme] най-долу.
 */
 @theme {
   --color-*: initial;
@@ -12,7 +17,7 @@
   --color-black: #000000;
 
   /* Повърхности и текст */
-  --color-page: #fbf9fc;
+  --color-page: #ffffff;
   --color-surface: #ffffff;
   --color-ink: #2a1b33;
   --color-muted: #5e5266;
@@ -20,18 +25,19 @@
   --color-link: #5b2a6e;
   --color-link-hover: #3a1b47;
 
-  /* Лилавите */
+  /* Марката: само за логото и името svatbataMI — не се сменя с темата на ролята */
+  --color-brand: #5b2a6e;
+
+  /* Акцентът (лилаво за основната тема) и светлите му подложки */
   --color-main: #5b2a6e;
   --color-main-dark: #3a1b47;
-  --color-night: #2a1b33;
-  --color-on-dark: #eadff0;
   --color-tint: #f4eef7;
   --color-tint-strong: #efe6f4;
 
   /* Линии */
   --color-line: #e6dcec;
   --color-line-strong: #cdbfd6;
-  /* Рамката на полетата (предложение, чака „да“ на /vizia): 4,31:1 върху бяло, 4,11:1 върху фона */
+  /* Рамката на полетата (предложение, чака „да“ на /vizia): 4,31:1 върху бяло */
   --color-line-control: #857394;
 
   /* Злато: главното действие и „платено“ (никога текст върху бяло) */
@@ -130,6 +136,7 @@
 
   h1,
   h2 {
+    color: var(--color-main);
     font-family: var(--font-display);
     font-weight: 700;
     text-wrap: balance;
@@ -156,15 +163,10 @@
     accent-color: var(--color-main);
   }
 
-  /* Фокусът никога не се маха: лилав на светло, златен на тъмно. */
+  /* Фокусът никога не се маха: рамка от 3 px в цвета на акцента. */
   :focus-visible {
     outline: 3px solid var(--color-main);
     outline-offset: 2px;
-  }
-
-  [data-surface="dark"] :focus-visible,
-  [data-surface="dark"]:focus-visible {
-    outline-color: var(--color-gold);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -177,4 +179,165 @@
       scroll-behavior: auto !important;
     }
   }
+}
+
+/*
+  Темите по роли (кой коя получава: src/lib/themes.ts; мострите са на /vizia).
+  Темата сменя само акцента и светлите повърхности около него. Текстът, бялото, златото,
+  марката и цветовете за състояния остават еднакви. Основната тема (младоженци и гости,
+  и всички публични страници) е без атрибут — стойностите горе.
+
+  [data-theme="…"] оцветява всичко вътре в елемента. body:has(…) пренася темата и върху
+  горната и долната лента, но само когато рамката след вход е сложила data-theme-area —
+  мострите на /vizia нямат този атрибут и не оцветяват страницата.
+*/
+[data-theme],
+body:has([data-theme-area][data-theme]) {
+  --color-link: var(--color-main);
+  --color-link-hover: var(--color-main-dark);
+  --color-info: var(--color-main);
+  --color-info-bg: var(--color-tint);
+}
+
+/* Ресторанти и зали */
+[data-theme="res"],
+body:has([data-theme-area][data-theme="res"]) {
+  --color-main: #9c4a08;
+  --color-main-dark: #6a3205;
+  --color-page: #fdfaf9;
+  --color-tint: #f9f4f0;
+  --color-tint-strong: #f4ebe4;
+  --color-line: #f0e4da;
+  --color-line-strong: #e1c9b5;
+  --color-line-control: #bb8255;
+}
+
+/* Музика */
+[data-theme="muz"],
+body:has([data-theme-area][data-theme="muz"]) {
+  --color-main: #1f5fbf;
+  --color-main-dark: #154182;
+  --color-page: #f9fbfd;
+  --color-tint: #f2f5fb;
+  --color-tint-strong: #e6edf8;
+  --color-line: #dde7f5;
+  --color-line-strong: #bccfec;
+  --color-line-control: #6491d3;
+}
+
+/* Сватбени агенции */
+[data-theme="ag"],
+body:has([data-theme-area][data-theme="ag"]) {
+  --color-main: #17703d;
+  --color-main-dark: #104c29;
+  --color-page: #f9fbfa;
+  --color-tint: #f1f6f3;
+  --color-tint-strong: #e5efea;
+  --color-line: #dceae2;
+  --color-line-strong: #b9d4c5;
+  --color-line-control: #5f9c79;
+}
+
+/* Сватбени магазини и къщи */
+[data-theme="mag"],
+body:has([data-theme-area][data-theme="mag"]) {
+  --color-main: #b02e6e;
+  --color-main-dark: #781f4b;
+  --color-page: #fdfafb;
+  --color-tint: #faf2f6;
+  --color-tint-strong: #f6e8ef;
+  --color-line: #f3e0e9;
+  --color-line-strong: #e7c0d4;
+  --color-line-control: #ca739e;
+}
+
+/* Фотограф и видео */
+[data-theme="fv"],
+body:has([data-theme-area][data-theme="fv"]) {
+  --color-main: #7a4a2b;
+  --color-main-dark: #53321d;
+  --color-page: #fcfafa;
+  --color-tint: #f7f4f2;
+  --color-tint-strong: #f0ebe8;
+  --color-line: #ebe4df;
+  --color-line-strong: #d7c9bf;
+  --color-line-control: #a98975;
+}
+
+/* Подаръци и цветя */
+[data-theme="pc"],
+body:has([data-theme-area][data-theme="pc"]) {
+  --color-main: #7a5c00;
+  --color-main-dark: #533f00;
+  --color-page: #fcfbf9;
+  --color-tint: #f7f5f0;
+  --color-tint-strong: #f0ede3;
+  --color-line: #ebe7d9;
+  --color-line-strong: #d7ceb2;
+  --color-line-control: #a28d4c;
+}
+
+/* Напитки и пиротехника */
+[data-theme="ap"],
+body:has([data-theme-area][data-theme="ap"]) {
+  --color-main: #555b66;
+  --color-main-dark: #3a3e45;
+  --color-page: #fbfbfb;
+  --color-tint: #f5f5f6;
+  --color-tint-strong: #ecedee;
+  --color-line: #e6e6e8;
+  --color-line-strong: #ccced1;
+  --color-line-control: #8b8f97;
+}
+
+/* Кетъринг */
+[data-theme="ket"],
+body:has([data-theme-area][data-theme="ket"]) {
+  --color-main: #0f6e8c;
+  --color-main-dark: #0a4b5f;
+  --color-page: #f9fbfc;
+  --color-tint: #f1f6f8;
+  --color-tint-strong: #e5eff2;
+  --color-line: #dbe9ee;
+  --color-line-strong: #b7d4dc;
+  --color-line-control: #5598ad;
+}
+
+/* Церемонии */
+[data-theme="cer"],
+body:has([data-theme-area][data-theme="cer"]) {
+  --color-main: #4f5b73;
+  --color-main-dark: #363e4e;
+  --color-page: #fbfbfc;
+  --color-tint: #f4f5f7;
+  --color-tint-strong: #ecedf0;
+  --color-line: #e5e6ea;
+  --color-line-strong: #caced5;
+  --color-line-control: #878fa0;
+}
+
+/* Друга фирма или още без фирма */
+[data-theme="firm"],
+body:has([data-theme-area][data-theme="firm"]) {
+  --color-main: #475569;
+  --color-main-dark: #303a47;
+  --color-page: #fafbfb;
+  --color-tint: #f4f5f6;
+  --color-tint-strong: #ebecef;
+  --color-line: #e3e6e8;
+  --color-line-strong: #c8ccd2;
+  --color-line-control: #87909d;
+}
+
+/* Екипът */
+[data-theme="team"],
+body:has([data-theme-area][data-theme="team"]) {
+  --color-main: #1f232b;
+  --color-main-dark: #15181d;
+  --color-page: #f5f6f8;
+  --color-tint: #f2f2f2;
+  --color-tint-strong: #e6e7e8;
+  --color-line: #dddedf;
+  --color-line-strong: #bcbdbf;
+  --color-line-control: #8d8f93;
 }

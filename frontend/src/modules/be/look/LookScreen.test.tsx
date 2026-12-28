@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
 import { MODULE_CODES, MODULES } from "@/lib/modules";
+import { THEME_KEYS } from "@/lib/themes";
 
 import { LookScreen } from "./LookScreen";
 
@@ -34,6 +35,23 @@ describe("LookScreen (/vizia)", () => {
     expect(screen.getAllByText(t("modules.names.RES")).length).toBeGreaterThan(0);
   });
 
+  it("темите по роли: по една мостра с името и „за кого“; страницата остава в основната", () => {
+    const { container } = render(<LookScreen />);
+    const section = document.getElementById("temi") as HTMLElement;
+    const samples = [...section.querySelectorAll<HTMLElement>("[data-theme]")];
+    expect(samples.map((sample) => sample.dataset.theme)).toEqual([...THEME_KEYS]);
+    for (const key of THEME_KEYS) {
+      const sample = within(section.querySelector(`[data-theme="${key}"]`) as HTMLElement);
+      expect(sample.getByRole("heading", { level: 3, name: t(`look.themes.roles.${key}.name`) })).toBeInTheDocument();
+      expect(sample.getByText(t(`look.themes.roles.${key}.who`))).toBeInTheDocument();
+      expect(sample.getByRole("link", { name: t("look.themes.sample.link") })).toBeInTheDocument();
+      expect(sample.getByRole("button", { name: t("look.themes.sample.outline") })).toBeInTheDocument();
+      expect(sample.getByRole("button", { name: t("look.themes.sample.gold") })).toBeInTheDocument();
+    }
+    // Без data-theme-area: мострите не оцветяват горната и долната лента на /vizia.
+    expect(container.querySelector("[data-theme-area]")).toBeNull();
+  });
+
   it("сред видовете фирми ги няма затворените", () => {
     render(<LookScreen />);
     expect(screen.getAllByText(t("kinds.catering")).length).toBeGreaterThan(0);
@@ -46,7 +64,7 @@ describe("LookScreen (/vizia)", () => {
     render(<LookScreen page={3} />);
     expect(screen.getAllByText(t("look.proposal")).length).toBeGreaterThanOrEqual(4);
     // Това го няма в образеца на екраните — всеки раздел носи „Предложение“.
-    for (const id of ["sastoyaniya", "poleta", "belezhki", "prazno", "stranici", "fokus", "moduli", "shirini"]) {
+    for (const id of ["temi", "sastoyaniya", "poleta", "belezhki", "prazno", "stranici", "fokus", "moduli", "shirini"]) {
       const section = document.getElementById(id) as HTMLElement;
       expect(within(section).getAllByText(t("look.proposal")).length, id).toBeGreaterThan(0);
     }

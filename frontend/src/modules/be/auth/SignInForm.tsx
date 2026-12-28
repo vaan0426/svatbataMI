@@ -25,7 +25,7 @@ export function SignInForm({ next }: { next: string | null }) {
       <Field label={t("auth.password")} error={state.fieldErrors?.password} required>
         <PasswordInput name="password" autoComplete="current-password" />
       </Field>
-      <SubmitButton variant="main" size="lg" fullWidth>
+      <SubmitButton size="lg" fullWidth>
         {t("auth.signIn.submit")}
       </SubmitButton>
       <p className="text-14">

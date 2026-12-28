@@ -5,7 +5,7 @@ import { formatDate, formatDaysLeft } from "@/lib/format";
 import { planCard } from "./plan";
 
 // Горната част на „Моята сватба“: името (единственото h1), датата с оставащите дни,
-// градът, броят гости и картата „Вашият план“ — без цена.
+// градът, броят гости и картата „Вашият план“ — без цена. Бяла карта с тънка рамка.
 
 export function WeddingHero({
   wedding,
@@ -30,16 +30,15 @@ export function WeddingHero({
         : me?.my_role === "owner"
           ? t("wedding.summary.roleOwner")
           : null;
-  const chip = "rounded-full bg-main-dark px-3 py-1 text-14 font-semibold";
+  const chip = "rounded-full bg-tint px-3 py-1 text-14 font-semibold text-ink";
 
   return (
     <section
-      data-surface="dark"
       aria-labelledby="wedding-title"
-      className="flex flex-wrap items-center justify-between gap-4 rounded-panel bg-main p-5 text-white sm:p-6"
+      className="flex flex-wrap items-center justify-between gap-4 rounded-panel border border-line bg-surface p-5 sm:p-6"
     >
       <div className="flex min-w-0 flex-1 basis-72 flex-col gap-3">
-        <p className="text-13 font-bold uppercase tracking-[0.12em] text-on-dark">{t("wedding.eyebrow")}</p>
+        <p className="text-13 font-bold uppercase tracking-[0.12em] text-main">{t("wedding.eyebrow")}</p>
         <h1 id="wedding-title" className="text-26 [overflow-wrap:anywhere] sm:text-34">
           {wedding.title}
         </h1>
@@ -55,9 +54,9 @@ export function WeddingHero({
           <li className={chip}>{cityName ?? t("wedding.summary.cityUnknown")}</li>
           {wedding.expected_guests > 0 ? <li className={chip}>{tn("common.count.guests", wedding.expected_guests)}</li> : null}
         </ul>
-        {role ? <p className="text-14 text-on-dark">{role}</p> : null}
+        {role ? <p className="text-14 text-muted">{role}</p> : null}
       </div>
-      <div className="flex flex-col gap-1 rounded-button-lg bg-surface px-[18px] py-3.5 text-ink">
+      <div className="flex flex-col gap-1 rounded-button-lg border border-line bg-surface px-[18px] py-3.5">
         <span className="text-13 font-bold text-muted">{t("wedding.planCard.label")}</span>
         <span className="font-display text-21 font-bold">{plan.name}</span>
         {plan.note ? <span className="text-13 text-muted">{plan.note}</span> : null}

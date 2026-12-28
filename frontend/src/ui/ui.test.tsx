@@ -6,11 +6,13 @@ import { t } from "@/i18n";
 
 import { Button } from "./Button";
 import { Checkbox } from "./Checkbox";
+import { Chip } from "./Chip";
 import { ComingHint, ComingSoon } from "./ComingSoon";
 import { DemoMark } from "./Demo";
 import { ErrorState } from "./ErrorState";
 import { Field } from "./Field";
 import { Input } from "./Input";
+import { Logo } from "./Logo";
 import { ModuleSign } from "./ModuleSign";
 import { Notice } from "./Notice";
 import { pageCount, pageWindow, Pagination } from "./Pagination";
@@ -200,6 +202,23 @@ describe("рамката на полетата (по-тъмна, поне 3:1)",
   });
 });
 
+describe("избраното е светло, с рамка в акцента", () => {
+  it("чип и номер на страница: подложка, по-дебела рамка и букви в акцента", () => {
+    render(
+      <>
+        <Chip selected>Избран</Chip>
+        <Chip>Друг</Chip>
+        <Pagination page={2} totalPages={3} hrefFor={(p) => `/?p=${p}`} />
+      </>,
+    );
+    const current = document.querySelector('[aria-current="page"]') as HTMLElement;
+    for (const element of [screen.getByText("Избран"), current]) {
+      expect(element.className.split(" ")).toEqual(expect.arrayContaining(["border-2", "border-main", "bg-tint", "text-main"]));
+    }
+    expect(screen.getByText("Друг").className.split(" ")).not.toContain("border-2");
+  });
+});
+
 describe("грешки и фокус", () => {
   it("червената бележка може да получи фокус от кода, без да влиза в реда на Tab", () => {
     render(<Notice tone="error">Грешка</Notice>);
@@ -244,5 +263,30 @@ describe("страниците за грешка", () => {
       expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
       unmount();
     }
+  });
+});
+
+describe("марката и повърхностите при тема по роля", () => {
+  it("логото ползва само --color-brand, за да не се сменя с темата", () => {
+    const { container } = render(<Logo />);
+    const word = screen.getByText("svatbata", { exact: false, selector: "span.font-display" });
+    expect(word.className.split(" ")).toContain("text-brand");
+    expect(container.querySelectorAll("circle")[1]?.getAttribute("class")).toBe("stroke-brand");
+    expect(container.innerHTML).not.toMatch(/(text|stroke|fill)-main/);
+  });
+
+  it("полето е бяло, а не в оцветения цвят на страницата (иначе изглежда спряно)", () => {
+    render(<Input aria-label="Име" />);
+    const classes = screen.getByRole("textbox").className.split(" ");
+    expect(classes).toContain("bg-surface");
+    expect(classes).not.toContain("bg-page");
+  });
+
+  it("текущата страница не изглежда по-слаба от останалите", () => {
+    render(<Pagination page={1} totalPages={3} hrefFor={(p) => `/tarsene?page=${p}`} />);
+    const current = screen.getByText("1", { selector: "span[aria-hidden]" }).parentElement as HTMLElement;
+    const other = screen.getByText("2", { selector: "span[aria-hidden]" }).parentElement as HTMLElement;
+    const weight = (element: HTMLElement) => element.className.split(" ").find((name) => /^font-/.test(name));
+    expect(weight(other)).toBe(weight(current));
   });
 });
