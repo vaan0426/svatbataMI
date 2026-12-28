@@ -237,6 +237,33 @@ class Business(TimeStamped):
         return self.name
 
 
+class VenueFacts(models.Model):
+    """Каквото търсачката знае за залите и менютата на един ресторант.
+
+    BE не пита залите сам: местата и цената ги записва тук модул „Ресторант“ при
+    всяка промяна в залите и менютата (apps/venues/services.py). Градината и
+    паркингът ги отбелязва собственикът. Фирма, за която няма нищо, няма ред.
+    """
+
+    business = models.OneToOneField(
+        Business, on_delete=models.CASCADE, related_name="venue_facts"
+    )
+    # Местата в най-малката и в най-голямата подредба на масите.
+    seats_min = models.PositiveIntegerField(null=True, blank=True)
+    seats_max = models.PositiveIntegerField(null=True, blank=True)
+    # Най-ниският куверт сред действащите менюта, във валутата на фирмата.
+    price_per_person_from = money_field(null=True, blank=True)
+    has_garden = models.BooleanField(default=False)
+    has_parking = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "venue facts"
+
+    def __str__(self):
+        return f"{self.business}: {self.seats_min}-{self.seats_max}"
+
+
 class BusinessPhoto(models.Model):
     """Снимка на фирмата. Самият файл стои в хранилище за снимки; тук е адресът му."""
 

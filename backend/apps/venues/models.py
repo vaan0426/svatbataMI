@@ -30,6 +30,9 @@ class Hall(TimeStamped):
     width_cm = models.PositiveIntegerField(default=2000)
     length_cm = models.PositiveIntegerField(default=1500)
 
+    class Meta:
+        ordering = ["id"]
+
     def clean(self):
         if self.business_id:
             check_is_venue(self.business)
@@ -48,6 +51,7 @@ class HallLayout(TimeStamped):
     name = models.CharField(max_length=160)
 
     class Meta:
+        ordering = ["id"]
         constraints = [
             models.UniqueConstraint(fields=["hall", "name"], name="layout_name_once_per_hall"),
         ]
@@ -74,6 +78,9 @@ class HallTable(models.Model):
     x_cm = models.PositiveIntegerField(default=0)
     y_cm = models.PositiveIntegerField(default=0)
     rotation_deg = models.SmallIntegerField(default=0)
+    # Масата на младоженците. Стойността я има и в самата база (db_default):
+    # докато се качва нова версия, старата още прави маси и не познава полето.
+    is_head = models.BooleanField(_("head table"), default=False, db_default=False)
 
     class Meta:
         ordering = ["label"]
@@ -93,6 +100,9 @@ class Menu(TimeStamped):
     description = models.TextField(blank=True)
     price_per_person = money_field()
     is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["id"]
 
     def clean(self):
         if self.business_id:

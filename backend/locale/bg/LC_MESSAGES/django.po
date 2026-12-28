@@ -222,3 +222,24 @@ msgstr "Одобрени, но не се показват на младожен�
 #: apps/core/admin.py
 msgid "There is no such module switch. Write module_on_ and the code of a module in lower case, for example module_on_mag."
 msgstr "Няма такъв изключвател на модул. Напишете module_on_ и съкращението на модул с малки букви, например module_on_mag."
+
+#: apps/venues/models.py
+msgid "Only a restaurant / venue can have halls and menus."
+msgstr "Само ресторант или зала може да има зали и менюта."
+
+#: apps/venues/models.py
+msgid "head table"
+msgstr "маса на младоженците"
+
+#: apps/venues/serializers.py
+msgid "This layout already has a table with this number."
+msgstr "В тази подредба вече има маса с този номер."
+
+#: apps/venues/serializers.py
+msgid "This hall already has a layout with this name."
+msgstr "В тази зала вече има подредба с това име."
+
+#: apps/venues/views.py
+#, python-format
+msgid "This hall already has the most seating layouts allowed (%(limit)d)."
+msgstr "Тази зала вече има най-многото позволени подредби (%(limit)d)."

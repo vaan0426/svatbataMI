@@ -1,9 +1,18 @@
+from decimal import Decimal
+
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from config.modules import all_codes
 
-from .models import Business, BusinessPhoto, City, ServiceCategory, ServicePackage
+from .models import (
+    Business,
+    BusinessPhoto,
+    City,
+    ServiceCategory,
+    ServicePackage,
+    VenueFacts,
+)
 
 
 class CitySerializer(serializers.ModelSerializer):
@@ -31,6 +40,14 @@ class BusinessSearchSerializer(serializers.Serializer):
     lat = serializers.FloatField(min_value=-90, max_value=90, required=False)
     lon = serializers.FloatField(min_value=-180, max_value=180, required=False)
     radius_km = serializers.FloatField(min_value=1, max_value=500, default=50)
+    # По залите и менютата (VenueFacts): фирма без такива факти не излиза,
+    # щом се пита за някое от долните. garden=0 и parking=0 не отсяват нищо.
+    seats = serializers.IntegerField(min_value=1, max_value=100_000, required=False)
+    price_to = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal("0"), required=False
+    )
+    garden = serializers.BooleanField(required=False)
+    parking = serializers.BooleanField(required=False)
 
     def validate(self, attrs):
         if ("lat" in attrs) != ("lon" in attrs):
@@ -44,12 +61,27 @@ class BusinessPhotoSerializer(serializers.ModelSerializer):
         fields = ["id", "image_url", "caption"]
 
 
+class VenueFactsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = VenueFacts
+        fields = [
+            "seats_min",
+            "seats_max",
+            "price_per_person_from",
+            "has_garden",
+            "has_parking",
+        ]
+        read_only_fields = fields
+
+
 class BusinessSerializer(serializers.ModelSerializer):
     """Фирма в резултатите от търсенето."""
 
     city = CitySerializer(read_only=True)
     cover_photo = serializers.SerializerMethodField()
     distance_km = serializers.SerializerMethodField()
+    # null, когато за фирмата няма факти.
+    venue_facts = VenueFactsSerializer(read_only=True)
 
     class Meta:
         model = Business
@@ -71,6 +103,7 @@ class BusinessSerializer(serializers.ModelSerializer):
             "distance_km",
             # Примерна фирма от пробните данни: сайтът я показва със знак.
             "is_demo",
+            "venue_facts",
         ]
         read_only_fields = fields
 
