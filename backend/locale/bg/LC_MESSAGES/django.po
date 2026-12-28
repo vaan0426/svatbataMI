@@ -1424,3 +1424,7 @@ msgstr "Този ред е със закован час и не се мести.
 #: apps/weddings/programme_views.py
 msgid "There is no room for it there: the day runs from 05:00 to 05:00."
 msgstr "Там няма място за него: денят е от 05:00 до 05:00 ч."
+
+#: apps/venues/models.py
+msgid "rent and minimum spend shown to couples"
+msgstr "наемът и минималната консумация се виждат от двойките"

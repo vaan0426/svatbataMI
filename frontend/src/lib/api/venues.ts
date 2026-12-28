@@ -40,6 +40,8 @@ export interface VenueHall {
   description: string;
   rental_price: Money;
   min_spend: Money | null;
+  /** Виждат ли двойките горните две суми; решава го ресторантът. */
+  prices_public: boolean;
   width_cm: number;
   length_cm: number;
   layouts: VenueLayout[];
@@ -59,6 +61,7 @@ export interface VenueHallInput {
   description?: string;
   rental_price?: Money;
   min_spend?: Money | null;
+  prices_public?: boolean;
   width_cm?: number;
   length_cm?: number;
 }
@@ -167,6 +170,14 @@ export interface VenueTerms extends VenueTermsInput {
 export type PublicDish = Omit<VenueDish, "allergens"> & { allergens: string[] | null };
 
 export type PublicMenu = Omit<VenueMenu, "items" | "allergens_confirmed_at"> & { items: PublicDish[] };
+
+/** Залата за хората извън фирмата: без разрешение на ресторанта двете суми са null. */
+export type PublicHall = Omit<VenueHall, "rental_price" | "min_spend" | "prices_public"> & {
+  rental_price: Money | null;
+  min_spend: Money | null;
+  /** Наемът и минималната консумация се казват при запитване. */
+  prices_on_request: boolean;
+};
 
 function firmPath(business: number, tail: string): string {
   return `/api/businesses/${encodeURIComponent(String(business))}/${tail}`;
@@ -362,11 +373,15 @@ export function replaceVenueTerms(
 
 // ——— Публичното четене ———
 // Без ключ: сървърът тогава дава само каквото вижда всеки (действащите менюта, алергени само
-// след потвърждение). Залите и условията се пазят колкото страницата на фирмата; менютата — не.
+// след потвърждение, сумите на залите само с разрешение). Условията се пазят колкото страницата
+// на фирмата; залите и менютата — не.
 
-/** GET …/halls/ без вход. */
-export function getPublicVenueHalls(business: number): Promise<ApiResult<VenueHall[]>> {
-  return api<VenueHall[]>({ path: firmPath(business, "halls/"), cache: "listing" });
+/**
+ * GET …/halls/ без вход. Не се пази заради сумите: пазеният отговор се дава още веднъж и след
+ * срока си, а спряна отметка не бива да показва стария наем.
+ */
+export function getPublicVenueHalls(business: number): Promise<ApiResult<PublicHall[]>> {
+  return api<PublicHall[]>({ path: firmPath(business, "halls/"), cache: "none" });
 }
 
 /**

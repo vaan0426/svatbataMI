@@ -97,7 +97,10 @@ class HallLayoutSerializer(UniqueInParent, serializers.ModelSerializer):
 
 
 class HallSerializer(serializers.ModelSerializer):
+    """Залата, както я вижда и записва собственикът."""
+
     layouts = HallLayoutSerializer(many=True, read_only=True)
+    prices_public = KeptBooleanField(required=False)
 
     class Meta:
         model = Hall
@@ -107,12 +110,38 @@ class HallSerializer(serializers.ModelSerializer):
             "description",
             "rental_price",
             "min_spend",
+            "prices_public",
             "width_cm",
             "length_cm",
             "layouts",
         ]
         read_only_fields = ["id"]
         extra_kwargs = {"width_cm": WHOLE, "length_cm": WHOLE}
+
+
+class PublicHallSerializer(HallSerializer):
+    """Залата за хората извън фирмата.
+
+    Без разрешение на ресторанта (Hall.prices_public) наемът и минималната
+    консумация са null, а `prices_on_request` казва защо: „при запитване“.
+    """
+
+    prices_on_request = serializers.SerializerMethodField()
+
+    class Meta(HallSerializer.Meta):
+        fields = [name for name in HallSerializer.Meta.fields if name != "prices_public"] + [
+            "prices_on_request"
+        ]
+
+    def get_prices_on_request(self, hall) -> bool:
+        return not hall.prices_public
+
+    def to_representation(self, hall):
+        data = super().to_representation(hall)
+        if data["prices_on_request"]:
+            data["rental_price"] = None
+            data["min_spend"] = None
+        return data
 
 
 class AllergensField(serializers.ListField):

@@ -28,6 +28,13 @@ class Hall(TimeStamped):
     rental_price = money_field(default=0)
     # Минимална консумация: ако храната излезе по-малко, плаща се тази сума.
     min_spend = money_field(null=True, blank=True)
+    # Виждат ли двойките горните две суми. Решава го самият ресторант; без него на
+    # страницата му пише „при запитване“ и сървърът не дава сумите на никого извън
+    # фирмата. db_default, както при HallTable.is_head: докато се качва новата
+    # версия, старата още прави зали и не познава полето.
+    prices_public = models.BooleanField(
+        _("rent and minimum spend shown to couples"), default=False, db_default=False
+    )
     # Размерът на залата — рамката, в която се чертае схемата.
     width_cm = models.PositiveIntegerField(default=2000)
     length_cm = models.PositiveIntegerField(default=1500)

@@ -4,7 +4,7 @@ import { useActionState, useRef } from "react";
 
 import { t } from "@/i18n";
 import { initialFormState } from "@/lib/forms";
-import { ButtonLink, Field, Input, Notice, SubmitButton, Textarea, useFocusOnError } from "@/ui";
+import { ButtonLink, Checkbox, Field, Input, Notice, SubmitButton, Textarea, useFocusOnError } from "@/ui";
 
 import { createHallAction, updateHallAction } from "./actions";
 import { NAME_MAX, type HallFormField } from "./form";
@@ -68,6 +68,16 @@ export function HallForm({ mode, firm, hall, currency, initial, cancelHref }: Ha
         >
           <Input name="min_spend" inputMode="decimal" autoComplete="off" defaultValue={value("min_spend")} />
         </Field>
+      </div>
+
+      <Checkbox
+        name="prices_public"
+        label={t("res.hall.showPrices")}
+        hint={t("res.hall.showPricesHint")}
+        defaultChecked={value("prices_public") === "1"}
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t("res.hall.width")} hint={sizeHint} error={errors.width_cm}>
           <Input name="width_cm" inputMode="numeric" autoComplete="off" defaultValue={value("width_cm")} />
         </Field>

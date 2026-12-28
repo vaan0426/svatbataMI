@@ -154,12 +154,14 @@ describe("адресите на условията и публичното че�
     ]);
   });
 
-  it.each([
-    ["залите", getPublicVenueHalls, "halls"],
-    ["условията", getPublicVenueTerms, "terms"],
-  ] as const)("%s за всички: без ключ и пазени колкото страницата на фирмата", async (_name, call, tail) => {
-    await call(5);
-    expect(client.api).toHaveBeenCalledExactlyOnceWith({ path: `/api/businesses/5/${tail}/`, cache: "listing" });
+  it("условията за всички: без ключ и пазени колкото страницата на фирмата", async () => {
+    await getPublicVenueTerms(5);
+    expect(client.api).toHaveBeenCalledExactlyOnceWith({ path: "/api/businesses/5/terms/", cache: "listing" });
+  });
+
+  it("залите за всички: без ключ и никога пазени — спряна отметка не показва стария наем", async () => {
+    await getPublicVenueHalls(5);
+    expect(client.api).toHaveBeenCalledExactlyOnceWith({ path: "/api/businesses/5/halls/", cache: "none" });
   });
 
   it("менютата за всички: без ключ и никога пазени — паднало потвърждение не показва стар списък с алергени", async () => {

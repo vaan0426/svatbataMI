@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t, tn } from "@/i18n";
 import { toFailure } from "@/lib/api/core";
-import type { PublicDish, PublicMenu, VenueHall, VenueTerms } from "@/lib/api/venues";
+import type { PublicDish, PublicHall, PublicMenu, VenueTerms } from "@/lib/api/venues";
 
 const api = vi.hoisted(() => ({
   getAllergens: vi.fn(),
@@ -36,12 +36,13 @@ const ALLERGENS = [
   { code: "milk", label: "Мляко" },
 ];
 
-const HALL: VenueHall = {
+const HALL: PublicHall = {
   id: 1,
   name: "Голяма зала",
   description: "С изглед към градината.",
-  rental_price: "777.00",
-  min_spend: "8888.00",
+  rental_price: null,
+  min_spend: null,
+  prices_on_request: true,
   width_cm: 2000,
   length_cm: 1500,
   layouts: [
@@ -89,7 +90,7 @@ function business(extra: Record<string, unknown> = {}) {
   api.getBusiness.mockResolvedValue({ ok: true, data: { id: 5, category: "venue", currency: "EUR", is_demo: false, ...extra } });
 }
 
-function has({ halls = [] as VenueHall[], menus = [] as PublicMenu[], said = NOTHING } = {}) {
+function has({ halls = [] as PublicHall[], menus = [] as PublicMenu[], said = NOTHING } = {}) {
   api.getPublicVenueHalls.mockResolvedValue({ ok: true, data: halls });
   api.getPublicVenueMenus.mockResolvedValue({ ok: true, data: menus });
   api.getPublicVenueTerms.mockResolvedValue({ ok: true, data: said });
@@ -164,14 +165,74 @@ describe("кога изобщо има раздели", () => {
 });
 
 describe("залите", () => {
-  it("име, описание и подредби с местата — без списък с маси, наем и минимална консумация", async () => {
+  it("име, описание и подредби с местата — без списък с маси", async () => {
     has({ halls: [HALL] });
     await show();
     const own = card("Голяма зала");
     expect(own).toHaveTextContent("С изглед към градината.");
     expect(own).toHaveTextContent(t("res.public.layoutSeats", { name: "Кръгли маси", seats: tn("res.count.seats", 120) }));
     expect(own).not.toHaveTextContent("Празна подредба");
-    expect(text()).not.toMatch(/Кумове|777|8\s?888|€/);
+    expect(text()).not.toContain("Кумове");
+  });
+});
+
+describe("наемът и минималната консумация", () => {
+  const shown = (rental_price: string, min_spend: string | null): PublicHall => ({
+    ...HALL,
+    rental_price,
+    min_spend,
+    prices_on_request: false,
+  });
+  const own = async (hall: PublicHall, currency = "EUR") => {
+    business({ currency });
+    has({ halls: [hall] });
+    await show();
+    return card("Голяма зала");
+  };
+
+  it("при запитване: един ред, без суми и без „Без наем“", async () => {
+    const hall = await own(HALL);
+    expect(hall).toHaveTextContent("Наем и минимална консумация: при запитване");
+    expect(text()).not.toContain(t("res.hall.noRent"));
+    expect(text()).not.toContain("€");
+  });
+
+  it("при запитване: суми не се пишат, дори отговорът погрешно да ги носи", async () => {
+    await own({ ...HALL, rental_price: "777.00", min_spend: "8888.00" });
+    expect(text()).not.toMatch(/777|8\s?888|€/);
+  });
+
+  it("стар отговор без отметката не се приема за разрешение", async () => {
+    const old = { ...shown("777.00", "8888.00"), prices_on_request: undefined as unknown as boolean };
+    await own(old);
+    expect(text()).not.toMatch(/777|8\s?888|€/);
+    expect(card("Голяма зала")).toHaveTextContent(t("res.public.pricesOnRequest"));
+  });
+
+  it("разрешени: наемът и минималната консумация", async () => {
+    const hall = await own(shown("250.00", "4000.00"));
+    expect(hall).toHaveTextContent(/Наем на залата: 250\s€/);
+    expect(hall).toHaveTextContent(/Минимална консумация: 4\s000\s€/);
+    expect(text()).not.toContain("при запитване");
+  });
+
+  it.each([null, "0.00"])("нулев наем и минимална консумация „%s“: „Без наем“ и нищо за консумацията", async (minSpend) => {
+    const hall = await own(shown("0.00", minSpend));
+    expect(hall).toHaveTextContent(t("res.hall.noRent"));
+    expect(text()).not.toContain("Минимална консумация");
+    expect(text()).not.toContain("€");
+  });
+
+  it("в парите на фирмата", async () => {
+    const hall = await own(shown("250.00", null), "BGN");
+    expect(hall).toHaveTextContent(/Наем на залата: 250\sBGN/);
+  });
+
+  it("всяка зала според своята отметка", async () => {
+    has({ halls: [HALL, { ...shown("250.00", null), id: 9, name: "Малка зала" }] });
+    await show();
+    expect(card("Голяма зала")).toHaveTextContent(t("res.public.pricesOnRequest"));
+    expect(card("Малка зала")).toHaveTextContent(/250\s€/);
   });
 });
 

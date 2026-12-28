@@ -461,7 +461,8 @@ class PublicReadTests(VenueData):
         self.assertEqual(response.status_code, 200)
         (hall,) = response.json()
         self.assertEqual(hall["name"], "Голяма зала")
-        self.assertEqual(hall["rental_price"], "500.00")
+        # Без разрешение на ресторанта сумите не се дават (tests_prices.py).
+        self.assertEqual((hall["rental_price"], hall["prices_on_request"]), (None, True))
         (layout,) = hall["layouts"]
         self.assertEqual(layout["capacity"], 10)
         (table,) = layout["tables"]

@@ -61,6 +61,7 @@ const HALL: VenueHall = {
   description: "С тераса",
   rental_price: "500.00",
   min_spend: "3000.00",
+  prices_public: false,
   width_cm: 1200,
   length_cm: 2400,
   layouts: [
@@ -150,6 +151,56 @@ describe("кой може да отвори екраните", () => {
     render(await halls());
     expect(screen.getByRole("alert")).toHaveTextContent(t("errors.unreachable"));
     expect(screen.queryByText(t("res.halls.emptyTitle"))).toBeNull();
+  });
+});
+
+describe("виждат ли двойките наема и минималната консумация", () => {
+  const SHOWN: VenueHall = { ...GARDEN, prices_public: true };
+
+  it.each([
+    ["собственика", false],
+    ["пробния профил", true],
+  ])("списъкът със залите казва състоянието на всяка зала (%s)", async (_who, isDemo) => {
+    signIn({ isDemo });
+    api.listVenueHalls.mockResolvedValue({ ok: true, data: [HALL, SHOWN] });
+    render(await halls());
+    const card = (name: string) => screen.getByRole("heading", { level: 3, name }).closest("li")!;
+    expect(card("Голяма зала")).toHaveTextContent(t("res.hall.pricesOnRequest"));
+    expect(card("Голяма зала")).not.toHaveTextContent(t("res.hall.pricesShown"));
+    expect(card("Градина")).toHaveTextContent(t("res.hall.pricesShown"));
+    // Собственикът вижда сумите си и когато двойките не ги виждат.
+    expect(card("Голяма зала")).toHaveTextContent(/500\s€/);
+    expect(card("Голяма зала")).toHaveTextContent(/3\s000\s€/);
+  });
+
+  it.each([
+    [false, "res.hall.pricesOnRequest"],
+    [true, "res.hall.pricesShown"],
+  ] as const)("екранът на залата (prices_public: %s)", async (prices_public, key) => {
+    api.getVenueHall.mockResolvedValue({ ok: true, data: { ...HALL, prices_public } });
+    render(await hall());
+    expect(screen.getByText(t(key))).toBeInTheDocument();
+  });
+
+  it.each([false, true])("формата за промяна носи отметката, както е записана (%s)", async (prices_public) => {
+    api.getVenueHall.mockResolvedValue({ ok: true, data: { ...HALL, prices_public } });
+    render(await hall({ promyana: "zala" }));
+    const box = screen.getByRole("checkbox", { name: t("res.hall.showPrices") });
+    expect((box as HTMLInputElement).checked).toBe(prices_public);
+    expect(box).toHaveAccessibleDescription(t("res.hall.showPricesHint"));
+  });
+
+  it("новата зала тръгва без отметка", async () => {
+    api.listVenueHalls.mockResolvedValue({ ok: true, data: [] });
+    render(await halls());
+    expect(screen.getByRole("checkbox", { name: t("res.hall.showPrices") })).not.toBeChecked();
+  });
+
+  it("пробният профил вижда състоянието, но няма отметка за смяна", async () => {
+    signIn({ isDemo: true });
+    render(await hall({ promyana: "zala" }));
+    expect(screen.getByText(t("res.hall.pricesOnRequest"))).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });
 

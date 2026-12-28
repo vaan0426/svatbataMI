@@ -110,9 +110,17 @@ describe("зали", () => {
       description: "",
       rental_price: "500",
       min_spend: null,
+      prices_public: false,
     });
     expect(cache.refresh).toHaveBeenCalled();
     expect(state).toEqual({ ok: true, message: t("res.hall.added", { name: "Голяма" }) });
+  });
+
+  it("отметката за сумите стига до сървъра — и отметната, и махната", async () => {
+    // Успешната промяна води обратно към залата.
+    await expect(updateHallAction({}, form({ ...HALL, prices_public: "on" }))).rejects.toThrow("redirect:");
+    await expect(updateHallAction({}, form(HALL))).rejects.toThrow("redirect:");
+    expect(api.updateVenueHall.mock.calls.map((call) => call[3].prices_public)).toEqual([true, false]);
   });
 
   it("грешно поле: сървърът не се пита, написаното остава", async () => {

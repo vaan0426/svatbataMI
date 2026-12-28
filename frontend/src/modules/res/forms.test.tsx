@@ -98,6 +98,21 @@ describe("формата за зала", () => {
     expect(screen.getByText(t("res.fields.moneyInvalid"))).toBeInTheDocument();
   });
 
+  it("отметката за сумите се праща с формата и след отказ остава, както е сложена", async () => {
+    let sent: FormData | null = null;
+    actions.createHallAction.mockImplementation(async (_prev: FormState, data: FormData): Promise<FormState> => {
+      sent = data;
+      return { ok: false, message: t("errors.checkFields"), values: { prices_public: "1" } };
+    });
+    render(<HallForm mode="create" firm={5} currency="EUR" />);
+    const box = () => screen.getByRole("checkbox", { name: t("res.hall.showPrices") }) as HTMLInputElement;
+    expect(box().checked).toBe(false);
+    fireEvent.click(box());
+    await press(t("res.hall.addSubmit"));
+    expect((sent as unknown as FormData).get("prices_public")).toBe("on");
+    expect(box().checked).toBe(true);
+  });
+
   it("друга валута на фирмата се пише в етикета", () => {
     render(<HallForm mode="create" firm={5} currency="BGN" />);
     expect(screen.getByLabelText(t("res.hall.currencyOther", { label: t("res.hall.rentalPriceName"), currency: "BGN" }))).toBeInTheDocument();

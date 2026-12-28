@@ -49,7 +49,9 @@ class WeddingApiTests(APITestCase):
         )
 
         cls.venue = make_business(cls.venue_owner, "Ресторант")
-        hall = Hall.objects.create(business=cls.venue, name="Зала", rental_price=Decimal("500"))
+        hall = Hall.objects.create(
+            business=cls.venue, name="Зала", rental_price=Decimal("500"), prices_public=True
+        )
         cls.layout = HallLayout.objects.create(hall=hall, name="Кръгли маси")
         cls.menu = Menu.objects.create(
             business=cls.venue, name="Класик", price_per_person=Decimal("60")

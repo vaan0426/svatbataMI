@@ -19,7 +19,7 @@ class BudgetSummaryTests(TestCase):
         owner = User.objects.create_user(email="zala@example.com", role=Role.VENUE)
         cls.venue = make_business(owner, "Ресторант")
         cls.hall = Hall.objects.create(
-            business=cls.venue, name="Зала", rental_price=Decimal("500")
+            business=cls.venue, name="Зала", rental_price=Decimal("500"), prices_public=True
         )
         cls.layout = HallLayout.objects.create(hall=cls.hall, name="Кръгли маси")
         cls.menu = Menu.objects.create(
