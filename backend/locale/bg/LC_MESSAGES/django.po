@@ -1424,3 +1424,83 @@ msgstr "Този ред е със закован час и не се мести.
 #: apps/weddings/programme_views.py
 msgid "There is no room for it there: the day runs from 05:00 to 05:00."
 msgstr "Там няма място за него: денят е от 05:00 до 05:00 ч."
+
+#: apps/deals/models.py
+msgctxt "deal stage"
+msgid "Agreed"
+msgstr "Уговорена"
+
+#: apps/deals/models.py
+msgctxt "deal stage"
+msgid "Cancelled"
+msgstr "Отменена"
+
+#: apps/deals/models.py
+msgctxt "instalment"
+msgid "Deposit"
+msgstr "Капаро"
+
+#: apps/deals/models.py
+msgctxt "instalment"
+msgid "Remainder"
+msgstr "Остатък"
+
+#: apps/deals/models.py
+msgid "amount"
+msgstr "сума"
+
+#: apps/deals/services.py
+msgid "The deal from this conversation was cancelled, so this offer cannot be accepted."
+msgstr "Сделката от този разговор е отменена и тази оферта не може да бъде приета."
+
+#: apps/deals/services.py
+msgid ""
+"This offer was sent before the deal was cancelled, so it cannot be accepted. "
+"Ask the firm to send a new one."
+msgstr ""
+"Офертата е пратена преди отмяната на сделката и не може да бъде приета. "
+"Помолете фирмата да прати нова."
+
+#: apps/deals/services.py
+msgid "This deal has already been cancelled."
+msgstr "Тази сделка вече е отменена."
+
+#: apps/deals/views.py
+msgid "Only the couple can cancel a deal."
+msgstr "Сделка отменят само булката и младоженецът."
+
+#: apps/inquiries/services.py
+msgid "The deal from this conversation was cancelled, so no new offer can be made here."
+msgstr "Сделката от този разговор е отменена и тук не може да се прави нова оферта."
+
+#: apps/core/templates/mail/deal_new.subject.txt
+msgid "You have a deal on svatbataMI"
+msgstr "Имате сделка в svatbataMI"
+
+#: apps/core/templates/mail/deal_new.body.txt
+msgid "You have a deal with the firm “%(firm)s”."
+msgstr "Имате сделка с фирма „%(firm)s“."
+
+#: apps/core/templates/mail/deal_new_firm.subject.txt
+msgid "Your firm has a deal on svatbataMI"
+msgstr "Вашата фирма има сделка в svatbataMI"
+
+#: apps/core/templates/mail/deal_new_firm.body.txt
+msgid "The accepted offer of your firm “%(firm)s” is now a deal."
+msgstr "Приетата оферта на вашата фирма „%(firm)s“ вече е сделка."
+
+#: apps/core/templates/mail/deal_cancelled.subject.txt
+msgid "A deal of yours on svatbataMI is cancelled"
+msgstr "Ваша сделка в svatbataMI е отменена"
+
+#: apps/core/templates/mail/deal_cancelled.body.txt
+msgid "The firm “%(firm)s” cancelled your deal."
+msgstr "Фирма „%(firm)s“ отмени сделката ви."
+
+#: apps/core/templates/mail/deal_cancelled_firm.subject.txt
+msgid "A deal of your firm on svatbataMI is cancelled"
+msgstr "Сделка на вашата фирма в svatbataMI е отменена"
+
+#: apps/core/templates/mail/deal_cancelled_firm.body.txt
+msgid "The couple cancelled the deal with your firm “%(firm)s”."
+msgstr "Младоженците отмениха сделката с вашата фирма „%(firm)s“."

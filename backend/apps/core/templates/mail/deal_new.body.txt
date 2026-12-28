@@ -1,0 +1,8 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% blocktranslate %}You have a deal with the firm “{{ firm }}”.{% endblocktranslate %}
+
+{% translate "Open the site to see it:" %}
+
+{{ url }}
+{% endautoescape %}

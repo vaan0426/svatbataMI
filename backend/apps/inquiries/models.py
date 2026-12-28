@@ -133,8 +133,9 @@ class Offer(TimeStamped):
     """Офертата на една фирма по запитване.
 
     Започва като чернова, в която всичко може да липсва. Изпращането иска всички
-    задължителни полета (`sending_errors`). Неоттеглената оферта при един
-    получател е най-много една — пази го и базата.
+    задължителни полета (`sending_errors`). Оферта, която още не е приета и не е
+    оттеглена, при един получател е най-много една — пази го и базата. Приетите
+    остават: всяка е версия на сделката (apps.deals).
     """
 
     recipient = models.ForeignKey(
@@ -163,7 +164,7 @@ class Offer(TimeStamped):
         constraints = [
             models.UniqueConstraint(
                 fields=["recipient"],
-                condition=~Q(status=OfferStatus.WITHDRAWN),
+                condition=~Q(status__in=(OfferStatus.WITHDRAWN, OfferStatus.ACCEPTED)),
                 name="one_live_offer_per_recipient",
                 violation_error_message=_(
                     "There is already an offer for this inquiry. Withdraw it before "

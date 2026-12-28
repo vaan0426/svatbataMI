@@ -1,0 +1,8 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% blocktranslate %}The couple cancelled the deal with your firm “{{ firm }}”.{% endblocktranslate %}
+
+{% translate "Open the site to see it:" %}
+
+{{ url }}
+{% endautoescape %}

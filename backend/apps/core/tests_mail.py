@@ -82,6 +82,10 @@ class SendTests(TestCase):
                 "offer_new",
                 "offer_decided",
                 "business_decision",
+                "deal_new",
+                "deal_new_firm",
+                "deal_cancelled",
+                "deal_cancelled_firm",
             ),
         )
         for key in mail.TEMPLATES:
@@ -404,6 +408,23 @@ ENGLISH = {
         "declined your inquiry.",
         "You can ask another firm.",
     ),
+    "deal_new": (
+        "You have a deal on svatbataMI",
+        "You have a deal with the firm “Зала Липа”.",
+        "Open the site to see it:",
+    ),
+    "deal_new_firm": (
+        "Your firm has a deal on svatbataMI",
+        "The accepted offer of your firm “Зала Липа” is now a deal.",
+    ),
+    "deal_cancelled": (
+        "A deal of yours on svatbataMI is cancelled",
+        "The firm “Зала Липа” cancelled your deal.",
+    ),
+    "deal_cancelled_firm": (
+        "A deal of your firm on svatbataMI is cancelled",
+        "The couple cancelled the deal with your firm “Зала Липа”.",
+    ),
 }
 BULGARIAN = {
     "verify_email": (
@@ -492,6 +513,27 @@ BULGARIAN = {
         "Фирма „Зала Липа“ отказа запитването Ви.",
         "Можете да попитате друга фирма.",
     ),
+    "deal_new": (
+        "Имате сделка в svatbataMI",
+        "Здравейте,",
+        "Имате сделка с фирма „Зала Липа“.",
+        "Отворете сайта, за да видите:",
+    ),
+    "deal_new_firm": (
+        "Вашата фирма има сделка в svatbataMI",
+        "Здравейте,",
+        "Приетата оферта на вашата фирма „Зала Липа“ вече е сделка.",
+    ),
+    "deal_cancelled": (
+        "Ваша сделка в svatbataMI е отменена",
+        "Здравейте,",
+        "Фирма „Зала Липа“ отмени сделката ви.",
+    ),
+    "deal_cancelled_firm": (
+        "Сделка на вашата фирма в svatbataMI е отменена",
+        "Здравейте,",
+        "Младоженците отмениха сделката с вашата фирма „Зала Липа“.",
+    ),
 }
 # С какво се пълни всяко писмо и кои писма носят връзка.
 LETTER_CONTEXT = {
@@ -511,9 +553,22 @@ WITH_LINK = (
     "offer_new",
     "offer_decided",
     "business_decision",
+    "deal_new",
+    "deal_new_firm",
+    "deal_cancelled",
+    "deal_cancelled_firm",
 )
-# Писмата за запитванията носят и връзка, и името на фирмата.
-INQUIRY_LETTERS = ("inquiry_new", "offer_new", "offer_decided", "business_decision")
+# Писмата за запитванията и сделките носят и връзка, и името на фирмата.
+INQUIRY_LETTERS = (
+    "inquiry_new",
+    "offer_new",
+    "offer_decided",
+    "business_decision",
+    "deal_new",
+    "deal_new_firm",
+    "deal_cancelled",
+    "deal_cancelled_firm",
+)
 
 
 def context_of(key):

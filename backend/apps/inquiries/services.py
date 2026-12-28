@@ -1,5 +1,8 @@
 """Какво може да се прави със запитване и оферта — единственото място, което ги записва.
 
+Приетата оферта става сделка или нейна следваща версия (apps.deals.services),
+в същата операция.
+
 Кой има право да стигне до реда (коя сватба, коя фирма), е проверено преди
 това във views.py. Тук се пазят правилата за състоянията и границите.
 
@@ -17,6 +20,7 @@ from django.utils.translation import ngettext
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.core.services import country_time_zone, get_setting
+from apps.deals.services import conversation_closed, open_from_offer
 from apps.directory.models import Business
 from apps.weddings.models import Wedding
 
@@ -204,6 +208,18 @@ def _only_a_draft(offer: Offer) -> None:
         )
 
 
+def _deal_not_cancelled(recipient: InquiryRecipient) -> None:
+    """След отменена сделка в същия разговор нова оферта не се прави и не се праща."""
+    if conversation_closed(recipient):
+        raise Refused(
+            _(
+                "The deal from this conversation was cancelled, so no new offer can be "
+                "made here."
+            ),
+            "deal_cancelled",
+        )
+
+
 def _offer_exists() -> Refused:
     return Refused(
         _("There is already an offer for this inquiry. Withdraw it before making a new one."),
@@ -212,11 +228,13 @@ def _offer_exists() -> Refused:
 
 
 def create_offer(recipient: InquiryRecipient, fields: dict) -> Offer:
-    """Нова чернова."""
+    """Нова чернова. След приета оферта — предложение за нова версия на сделката."""
     with transaction.atomic():
         row = _locked(recipient.pk)
         _not_declined(row)
-        if row.offers.exclude(status=OfferStatus.WITHDRAWN).exists():
+        _deal_not_cancelled(row)
+        closed = (OfferStatus.WITHDRAWN, OfferStatus.ACCEPTED)
+        if row.offers.exclude(status__in=closed).exists():
             raise _offer_exists()
         try:
             with transaction.atomic():
@@ -245,6 +263,7 @@ def send_offer(recipient: InquiryRecipient) -> Offer:
         offer = _current_offer(row)
         _not_declined(row)
         _only_a_draft(offer)
+        _deal_not_cancelled(row)
         _firm_is_on_the_site(row, _cannot_reach_the_couple())
         errors = offer.sending_errors(today_of(row.inquiry.wedding))
         if errors:
@@ -272,6 +291,13 @@ def _couple_was_just_told(recipient: InquiryRecipient, offer: Offer) -> bool:
     return recipient.offers.exclude(pk=offer.pk).filter(sent_at__gt=since).exists()
 
 
+def _without_a_waiting_offer(recipient: InquiryRecipient) -> str:
+    """Състоянието, когато новата оферта отпадне: приетата по-рано остава в сила."""
+    if recipient.offers.filter(status=OfferStatus.ACCEPTED).exists():
+        return RecipientStatus.ACCEPTED
+    return RecipientStatus.ANSWERED
+
+
 def withdraw_offer(recipient: InquiryRecipient) -> Offer:
     """Фирмата оттегля офертата си: чернова, пратена или отказана от двойката."""
     with transaction.atomic():
@@ -282,7 +308,7 @@ def withdraw_offer(recipient: InquiryRecipient) -> Offer:
         offer.status = OfferStatus.WITHDRAWN
         offer.save(update_fields=["status", "updated_at"])
         if row.status == RecipientStatus.OFFER:
-            row.status = RecipientStatus.ANSWERED
+            row.status = _without_a_waiting_offer(row)
             row.save(update_fields=["status", "updated_at"])
     return offer
 
@@ -333,9 +359,8 @@ def _decide(row: InquiryRecipient, offer: Offer, status: str, recipient_status: 
 def accept_offer(offer: Offer, *, by) -> Offer:
     """Двойката (`by`) приема офертата.
 
-    Днес само сменя състоянието и пише на фирмата. Тук, в същата операция, се
-    закача сделката (следващата точка на BE): тя заключва текста на офертата и
-    помни кой от двойката я е потвърдил.
+    В същата операция става сделка (или нейна следваща версия): тя заключва
+    текста на офертата и помни кой от двойката я е потвърдил.
     """
     with transaction.atomic():
         row, offer = _open_for_answer(offer.pk)
@@ -352,11 +377,13 @@ def accept_offer(offer: Offer, *, by) -> Offer:
                 _("The offer is incomplete. Ask the firm to send it again."),
                 "offer_incomplete",
             )
+        # Преди писмата: сделката може още да откаже.
+        open_from_offer(offer, by=by)
         return _decide(row, offer, OfferStatus.ACCEPTED, RecipientStatus.ACCEPTED)
 
 
 def decline_offer(offer: Offer) -> Offer:
-    """Двойката отказва офертата; разговорът продължава."""
+    """Двойката отказва офертата; разговорът продължава, а приета по-рано остава."""
     with transaction.atomic():
         row, offer = _open_for_answer(offer.pk)
-        return _decide(row, offer, OfferStatus.DECLINED, RecipientStatus.ANSWERED)
+        return _decide(row, offer, OfferStatus.DECLINED, _without_a_waiting_offer(row))

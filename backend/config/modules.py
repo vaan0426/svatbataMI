@@ -134,9 +134,10 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                     "apps.plans",
                     "apps.directory",
                     "apps.inquiries",
+                    "apps.deals",
                 ),
-                # Сделки, рейтинг и резервации — само когато потрябват.
-                planned_apps=("apps.deals", "apps.reviews", "apps.bookings"),
+                # Рейтинг и резервации — само когато потрябват.
+                planned_apps=("apps.reviews", "apps.bookings"),
                 depends_on={
                     # inquiries/models.py и plans/models.py сочат към Wedding, а
                     # Inquiry.task — към weddings.Task; inquiries/letters.py търси
@@ -148,6 +149,12 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                     # данни, seed_demo) прави сватбата на пробната двойка;
                     # core/views.py (сигналите) търси поканата по личната връзка
                     # на госта и пита Wedding.objects.visible_to.
+                    # deals/models.py сочи към Wedding; deals/visibility.py пита
+                    # weddings/privacy.py; deals/services.py отбелязва задачата
+                    # през weddings/agreements.py (то пише реда в сметката), а
+                    # сумата в реда на по-ранна задача сменя със save_task_line
+                    # от budget/services.py; deals/signals.py гледа изтритата
+                    # задача и пита budget/services.py чий е скритият ред.
                     "MG": (
                         "Запитването и платеният пакет са за конкретна сватба; запитването "
                         "може да сочи задачата на двойката, от която е тръгнало "
@@ -156,7 +163,10 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                         "на достъпа и „кой съм аз“ питат сватбата кой какво може; "
                         "платеното брои гостите и поканите ѝ; сигналът на гост се приема "
                         "по личната връзка на поканата, а сигнал срещу двойка — само от "
-                        "човек с достъп или поканен; пробните данни правят примерна сватба."
+                        "човек с достъп или поканен; пробните данни правят примерна сватба; "
+                        "сделката е на конкретна сватба, крие се заедно със задачата на "
+                        "двойката, а приетата оферта я отбелязва за уговорена и слага "
+                        "цената в сметката само през услугите на MG."
                     ),
                 },
             ),

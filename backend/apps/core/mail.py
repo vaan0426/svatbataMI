@@ -59,6 +59,11 @@ TEMPLATES = (
     "offer_new",
     "offer_decided",
     "business_decision",
+    # Сделките (apps/deals/letters.py): двойката и фирмата.
+    "deal_new",
+    "deal_new_firm",
+    "deal_cancelled",
+    "deal_cancelled_firm",
 )
 
 # Пощенски услуги, които не пращат писма до никого: показват ги в прозореца,

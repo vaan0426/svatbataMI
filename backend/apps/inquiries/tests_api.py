@@ -83,7 +83,8 @@ class InquiryCase(APITestCase):
         self.assertEqual(made.status_code, 201, made.data)
         sent = self.client.post(firm_url(business, recipient.pk, "offer", "send"))
         self.assertEqual(sent.status_code, 200, sent.data)
-        return recipient.offers.exclude(status=OfferStatus.WITHDRAWN).get()
+        # Най-новата: до нея може да стоят приети по-рано оферти.
+        return recipient.offers.exclude(status=OfferStatus.WITHDRAWN).first()
 
 
 class CoupleSendsTests(InquiryCase):
@@ -911,17 +912,16 @@ class OfferTests(InquiryCase):
         self.assertEqual((row["status"], row["offers"][0]["status"]), ("accepted", "accepted"))
         offer.refresh_from_db()
         self.assertIsNotNone(offer.decided_at)
-        (letter,) = django_mail.outbox
+        # Отговорът на офертата — до фирмата; писмата за сделката — в apps/deals.
+        (letter,) = [one for one in django_mail.outbox if "приеха" in one.body]
         self.assertEqual(letter.to, ["foto-a@example.com"])
-        self.assertIn("приеха", letter.body)
         self.assertIn(f"\n{SITE}/moyata-firma\n", letter.body)
         self.assertNotIn("1200", letter.body)
-        # Приетата оферта не се приема пак, не се оттегля и не се заменя.
+        # Приетата оферта не се приема пак и не се оттегля.
         self.assertEqual(self.answer(offer, "accept").data["code"], "offer_not_open")
         self.assertEqual(self.answer(offer, "decline").data["code"], "offer_not_open")
         self.assertEqual(self.withdraw().data["code"], "offer_accepted")
-        self.assertEqual(self.draft(offer_fields()).data["code"], "offer_exists")
-        self.assertEqual(len(django_mail.outbox), 1)
+        self.assertEqual(len(django_mail.outbox), 3)
 
     def test_decline(self):
         offer = self.send_offer(self.first)

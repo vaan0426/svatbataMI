@@ -1,0 +1,8 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% blocktranslate %}The accepted offer of your firm “{{ firm }}” is now a deal.{% endblocktranslate %}
+
+{% translate "Open the site to see it:" %}
+
+{{ url }}
+{% endautoescape %}

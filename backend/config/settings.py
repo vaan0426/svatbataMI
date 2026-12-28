@@ -118,6 +118,7 @@ INSTALLED_APPS = [
     "apps.weddings",
     "apps.guests",
     "apps.inquiries",
+    "apps.deals",
     "apps.budget",
     "apps.plans",
 ]
