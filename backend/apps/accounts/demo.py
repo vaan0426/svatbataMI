@@ -1,4 +1,4 @@
-"""Пробните данни: примерни фирми и пробна двойка, за да има какво да се разгледа на сайта.
+"""Пробните данни: примерни фирми и два пробни профила, за да има какво да се разгледа на сайта.
 
 Правят се с командата seed_demo и се махат с „seed_demo --remove“. Включват се
 само когато е включено DEMO_DATA (settings.DEMO_DATA).
@@ -12,10 +12,17 @@
   ѝ започва с „Примерен/Примерна/Примерно“ и описанието казва, че не е
   истинска. Нямат снимки, телефони и имейли;
 - една пробна двойка (DEMO_COUPLE_EMAIL, Елена) с една сватба в София след
-  около девет месеца и с бюджет.
+  около девет месеца и с бюджет;
+- един пробен профил на ресторант (DEMO_VENUE_EMAIL): той управлява точно една
+  примерна фирма (DEMO_VENUE_FIRM) и нищо друго. Фирмата е негова, а не на
+  профила „Примерни фирми“;
+- каквото модулите на фирмите добавят към своите примерни фирми (виж
+  register_firm_part): днес RES прави залите, подредбите, менютата и условията
+  на примерните ресторанти (apps/venues/demo.py).
 
-Двата профила нямат парола, с която да се влезе, и не са от екипа. В пробната
-двойка се влиза само през POST /api/auth/demo-token/ (виж views.DemoTokenView).
+Трите профила нямат парола, с която да се влезе, и не са от екипа. В пробните
+профили на двойката и на ресторанта се влиза само през
+POST /api/auth/demo-token/ (виж views.DemoTokenView).
 
 Правилата:
 - второ пускане не сменя нищо. Ако някой е променил пробните профили или
@@ -23,8 +30,9 @@
   описани тук; сватбата на двойката не се пипа, щом има поне една (освен
   датата на пробната, виж по-долу);
 - „--remove“ трие точно това, което прави seed_demo: примерните фирми на
-  профила „Примерни фирми“, самия профил (ако няма други фирми) и пробната
-  двойка заедно с всичко в нейните сватби. Нищо друго;
+  профила „Примерни фирми“ и на пробния ресторант (със залите и менютата им),
+  двата профила (ако нямат други фирми) и пробната двойка заедно с всичко в
+  нейните сватби. Нищо друго;
 - профил с тези имейли, който не е пробен (има парола или е от екипа), не се
   пипа и не се трие — командата спира с обяснение. Изключение: регистрация,
   която никой не е потвърдил (services.is_unclaimed_registration), не е ничий
@@ -37,6 +45,7 @@
   всяка промяна се отказва с код demo_read_only (apps/accounts/authentication.py).
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
@@ -65,8 +74,13 @@ from .services import is_unclaimed_registration
 DEMO_DOMAIN = "svatbatami.example"
 DEMO_COUPLE_EMAIL = f"demo@{DEMO_DOMAIN}"
 DEMO_FIRMS_EMAIL = f"demo-firmi@{DEMO_DOMAIN}"
+DEMO_VENUE_EMAIL = f"rest@{DEMO_DOMAIN}"
 
-# Какви са двата пробни профила. Пускането ги връща към това всеки път.
+# Примерният ресторант, който пробният профил на ресторант управлява: в София,
+# с най-пълните примерни данни. Името е като в CATALOGUE.
+DEMO_VENUE_FIRM = "Примерен ресторант „Липите“"
+
+# Какви са трите пробни профила. Пускането ги връща към това всеки път.
 COUPLE_FIELDS = {
     "account_kind": AccountKind.PERSONAL,
     "role": Role.COUPLE,
@@ -81,6 +95,17 @@ FIRMS_FIELDS = {
     "account_kind": AccountKind.BUSINESS,
     "role": Role.VENDOR,
     "first_name": "Примерни фирми",
+    "last_name": "",
+    "phone": "",
+    "country": "BG",
+    "language": "bg",
+    "is_active": True,
+}
+# Като профила на истински собственик на ресторант: за фирма, „Ресторант или зала“.
+VENUE_FIELDS = {
+    "account_kind": AccountKind.BUSINESS,
+    "role": Role.VENUE,
+    "first_name": "Мария",
     "last_name": "",
     "phone": "",
     "country": "BG",
@@ -125,6 +150,8 @@ KIND_WORDS = {
 
 # Цените по вид в евро: горната граница и до три готови услуги
 # (име, цена, за какво е цената). Горната граница е над всяка услуга.
+# Вид със собствени услуги от модула си (FIRM_PARTS) не ги ползва: там цените са
+# от най-евтината до най-скъпата негова услуга.
 PRICES = {
     ServiceCategory.VENUE: (
         "90",
@@ -399,6 +426,26 @@ class DemoError(Exception):
     """Пробните данни не могат да се направят или махнат; текстът казва защо."""
 
 
+@dataclass(frozen=True)
+class FirmPart:
+    """Каквото един модул на фирмите добавя към своите примерни фирми."""
+
+    # Име на фирмата -> (име, цена на човек) на услугите ѝ; празно — общите от PRICES.
+    services: Callable[[str], tuple[tuple[str, Decimal], ...]]
+    # Прави данните на фирмата или ги връща както са описани; True — нещо е сменено.
+    fill: Callable[[Business], bool]
+
+
+# Вид фирма -> добавката на модула. Модулът се записва сам при пускането
+# (AppConfig.ready), за да не зависи BE от модулите на фирмите. Данните му падат
+# заедно с фирмата, затова за „--remove“ не трябва нищо друго.
+FIRM_PARTS: dict[str, FirmPart] = {}
+
+
+def register_firm_part(category: str, *, services, fill) -> None:
+    FIRM_PARTS[category] = FirmPart(services=services, fill=fill)
+
+
 @dataclass
 class Counts:
     """Какво е направило едно пускане — за отчета на командата."""
@@ -424,6 +471,7 @@ class RemoveReport:
     accounts: int
     weddings: int
     kept_firms_account: bool
+    kept_venue_account: bool = False
 
 
 @dataclass(frozen=True)
@@ -464,11 +512,21 @@ def firm_plans(cities: dict[str, City]) -> list[FirmPlan]:
         packages = tuple(
             (name, rounded(Decimal(price) * factor), unit) for name, price, unit in chosen
         )
+        price_to = rounded(Decimal(top) * factor)
+        firm_name = f"{prefix} „{nickname}“"
+        # Модулът на фирмата казва своите услуги (ресторантът — менютата си), за
+        # да не показва страницата ѝ едни цени, а менютата ѝ — други. Затова и
+        # горният край на цените е най-скъпата от тях, а не общият таван.
+        part = FIRM_PARTS.get(category)
+        offers = part.services(firm_name) if part else ()
+        if offers:
+            packages = tuple((name, price, PriceUnit.PERSON) for name, price in offers)
+            price_to = max(price for _, price in offers)
         plans.append(
             FirmPlan(
                 city_slug=slug,
                 category=category,
-                name=f"{prefix} „{nickname}“",
+                name=firm_name,
                 description=(
                     f"Примерна фирма ({KIND_WORDS[category]}) в град {city.name}, "
                     "показана само за да се види как работи платформата — не е истинска."
@@ -479,7 +537,7 @@ def firm_plans(cities: dict[str, City]) -> list[FirmPlan]:
                 latitude=round(city.latitude + ((place * 7) % 11 - 5) * 0.004, 6),
                 longitude=round(city.longitude + ((place * 5) % 9 - 4) * 0.005, 6),
                 price_from=min(price for _, price, _ in packages),
-                price_to=rounded(Decimal(top) * factor),
+                price_to=price_to,
                 packages=packages,
             )
         )
@@ -549,19 +607,36 @@ def _ensure_account(email: str, fields: dict, counts: Counts) -> User:
     return user
 
 
-def demo_couple() -> User | None:
-    """Пробната двойка, ако я има и е пробна; иначе None."""
+def _usable_demo(email: str, account_kind: str) -> User | None:
     user = User.objects.filter(
-        email=DEMO_COUPLE_EMAIL,
+        email=email,
         is_active=True,
         is_staff=False,
         is_superuser=False,
-        account_kind=AccountKind.PERSONAL,
+        account_kind=account_kind,
         email_verified_at__isnull=False,
     ).first()
     if user is None or user.has_usable_password():
         return None
     return user
+
+
+def demo_couple() -> User | None:
+    """Пробната двойка, ако я има и е пробна; иначе None."""
+    return _usable_demo(DEMO_COUPLE_EMAIL, AccountKind.PERSONAL)
+
+
+def demo_venue() -> User | None:
+    """Пробният профил на ресторант, ако входът с него е наред; иначе None.
+
+    Трябва да управлява точно една фирма и тя да е примерен ресторант: профилът
+    е отворен за всеки и истинска фирма не бива да се вижда през него.
+    """
+    user = _usable_demo(DEMO_VENUE_EMAIL, AccountKind.BUSINESS)
+    if user is None:
+        return None
+    firms = list(Business.objects.managed_by(user).values_list("category", "is_demo")[:2])
+    return user if firms == [(ServiceCategory.VENUE, True)] else None
 
 
 # --- Фирмите ---------------------------------------------------------------------------
@@ -620,17 +695,28 @@ def _sync_packages(business: Business, plan: FirmPlan) -> bool:
     return changed
 
 
-def _sync_firms(owner: User, cities: dict[str, City], counts: Counts) -> None:
+def _fill_part(firm: Business) -> bool:
+    part = FIRM_PARTS.get(firm.category)
+    return part.fill(firm) if part else False
+
+
+def _sync_firms(
+    owner: User, venue_owner: User, cities: dict[str, City], counts: Counts
+) -> None:
     plans = firm_plans(cities)
-    ours = Business.objects.filter(owner=owner, is_demo=True)
+    ours = Business.objects.filter(owner__in=[owner, venue_owner], is_demo=True)
+    ours = ours.select_related("owner", "city").order_by("pk")
     existing = {(firm.name, firm.city_id): firm for firm in ours}
     for plan in plans:
         city = cities[plan.city_slug]
         values = _firm_values(plan, city)
+        # Пробният ресторант управлява своята фирма; всички други са на „Примерни фирми“.
+        values["owner"] = venue_owner if plan.name == DEMO_VENUE_FIRM else owner
         firm = existing.pop((plan.name, city.pk), None)
         if firm is None:
-            firm = Business.objects.create(owner=owner, name=plan.name, **values)
+            firm = Business.objects.create(name=plan.name, **values)
             _sync_packages(firm, plan)
+            _fill_part(firm)
             counts.created += 1
             continue
         different = [name for name, value in values.items() if getattr(firm, name) != value]
@@ -639,7 +725,8 @@ def _sync_firms(owner: User, cities: dict[str, City], counts: Counts) -> None:
         if different:
             firm.save(update_fields=[*different, "updated_at"])
         packages_changed = _sync_packages(firm, plan)
-        if different or packages_changed:
+        part_changed = _fill_part(firm)
+        if different or packages_changed or part_changed:
             counts.updated += 1
         else:
             counts.unchanged += 1
@@ -710,7 +797,8 @@ def seed(today=None) -> SeedReport:
         cities = {city.slug: city for city in City.objects.filter(slug__in=wanted_slugs)}
         owner = _ensure_account(DEMO_FIRMS_EMAIL, FIRMS_FIELDS, accounts)
         couple = _ensure_account(DEMO_COUPLE_EMAIL, COUPLE_FIELDS, accounts)
-        _sync_firms(owner, cities, firms)
+        venue_owner = _ensure_account(DEMO_VENUE_EMAIL, VENUE_FIELDS, accounts)
+        _sync_firms(owner, venue_owner, cities, firms)
         wedding_created, wedding_moved = _ensure_wedding(couple, today)
     return SeedReport(
         accounts=accounts,
@@ -724,10 +812,10 @@ def seed(today=None) -> SeedReport:
 def remove() -> RemoveReport:
     """Трие точно това, което прави seed(), и нищо друго."""
     firms = accounts = weddings = 0
-    kept_owner = False
+    kept = {DEMO_FIRMS_EMAIL: False, DEMO_VENUE_EMAIL: False}
     with transaction.atomic():
         found = []
-        for email in (DEMO_FIRMS_EMAIL, DEMO_COUPLE_EMAIL):
+        for email in (DEMO_FIRMS_EMAIL, DEMO_VENUE_EMAIL, DEMO_COUPLE_EMAIL):
             user = User.objects.filter(email=email).first()
             if user is not None and is_unclaimed_registration(user):
                 # Непотвърдена чужда регистрация на пробния имейл: не е ничий
@@ -738,23 +826,29 @@ def remove() -> RemoveReport:
             if user is not None and not looks_like_demo(user):
                 raise _foreign(email)
             found.append(user)
-        owner, couple = found
-        if owner is not None:
-            for firm in Business.objects.filter(owner=owner, is_demo=True):
+        owner, venue_owner, couple = found
+        for firm_owner in (owner, venue_owner):
+            if firm_owner is None:
+                continue
+            for firm in Business.objects.filter(owner=firm_owner, is_demo=True):
                 _delete_firm(firm)
                 firms += 1
-            if owner.businesses.exists():
+            if firm_owner.businesses.exists():
                 # Някой е дал на профила и истинска фирма: профилът остава.
-                kept_owner = True
+                kept[firm_owner.email] = True
             else:
-                _delete_account(owner)
+                _delete_account(firm_owner)
                 accounts += 1
         if couple is not None:
             weddings = couple.weddings.count()
             _delete_account(couple)
             accounts += 1
     return RemoveReport(
-        firms=firms, accounts=accounts, weddings=weddings, kept_firms_account=kept_owner
+        firms=firms,
+        accounts=accounts,
+        weddings=weddings,
+        kept_firms_account=kept[DEMO_FIRMS_EMAIL],
+        kept_venue_account=kept[DEMO_VENUE_EMAIL],
     )
 
 

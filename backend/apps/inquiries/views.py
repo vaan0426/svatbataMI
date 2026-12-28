@@ -11,7 +11,7 @@ from rest_framework import mixins, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.accounts.demo import is_demo_account
+from apps.accounts.demo import DEMO_DOMAIN, DEMO_VENUE_EMAIL, is_demo_account
 from apps.core.permissions import IsVerifiedEmail
 from apps.core.viewsets import BusinessScopedViewSet, WeddingScopedViewSet, find_or_404
 from apps.weddings.rights import Section
@@ -115,6 +115,10 @@ class FirmInquiryViewSet(
 
     def get_queryset(self):
         rows = super().get_queryset().select_related("business", "inquiry__wedding__city")
+        if self.request.user.email == DEMO_VENUE_EMAIL:
+            # В пробния профил на ресторант влиза всеки: запитване от истинска
+            # двойка не се показва в него.
+            rows = rows.filter(inquiry__wedding__owner__email__endswith=f"@{DEMO_DOMAIN}")
         if self.action != "list":
             rows = rows.prefetch_related("messages", "offers")
         return rows.order_by("-created_at", "-id")

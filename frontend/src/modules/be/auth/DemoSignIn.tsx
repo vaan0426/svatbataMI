@@ -4,15 +4,19 @@ import { Card } from "@/ui";
 
 import { DemoSignInForm } from "./DemoSignInForm";
 
-// Пробният профил — само когато сървърът го предлага (GET /api/status/, пази се 60 секунди).
-// Страницата го вика в <Suspense>, за да не чака входът заспалия сървър.
+// Пробните профили — на двойка и на ресторант, всеки само когато сървърът го предлага
+// (GET /api/status/, пази се 60 секунди). Страницата вика това в <Suspense>, за да не чака
+// входът заспалия сървър.
 
 export async function DemoSignIn({ next }: { next: string | null }) {
-  if (!(await getSiteStatus()).demo) return null;
+  const { demo, demo_venue: venue } = await getSiteStatus();
+  if (!demo && !venue) return null;
   return (
     <Card tone="tint" padding="sm">
       <h2 className="text-18">{t("auth.signIn.demoTitle")}</h2>
-      <DemoSignInForm next={next} />
+      {demo ? <DemoSignInForm next={next} /> : null}
+      {demo && venue ? <hr className="border-line" /> : null}
+      {venue ? <DemoSignInForm next={next} profile="venue" /> : null}
     </Card>
   );
 }

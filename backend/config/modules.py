@@ -197,12 +197,16 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                     # venues/models.py сочи към Business и ползва
                     # ServiceCategory, TimeStamped и money_field;
                     # venues/views.py — основата „вътре във фирма“ и проверките
-                    # от core; venues/services.py записва directory.VenueFacts.
+                    # от core; venues/services.py записва directory.VenueFacts;
+                    # venues/apps.py записва пробните данни на ресторантите в
+                    # accounts.demo.
                     "BE": (
                         "Залите и менютата са на фирма от търсачката; парите, общите "
                         "полета и проверките на достъпа идват от BE; фактите за "
                         "търсенето (места, куверт, градина, паркинг) RES записва в "
-                        "таблица на търсачката, защото тя не пита залите."
+                        "таблица на търсачката, защото тя не пита залите; залите и "
+                        "менютата на примерните ресторанти RES записва при seed_demo "
+                        "на BE (accounts.demo.register_firm_part)."
                     ),
                 },
             ),

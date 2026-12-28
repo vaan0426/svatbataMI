@@ -133,6 +133,20 @@ describe("demoSignInAction", () => {
   it("успех → първата страница", async () => {
     session.signInDemo.mockResolvedValue({ ok: true, data: { kind: "personal" } });
     await expect(demoSignInAction(initialFormState, form({}))).rejects.toThrow("REDIRECT:/moyata-svatba");
+    expect(session.signInDemo).toHaveBeenCalledWith("couple");
+  });
+
+  it("пробен ресторант → „Моята фирма“, и когато „next“ сочи другаде", async () => {
+    session.signInDemo.mockResolvedValue({ ok: true, data: { kind: "business" } });
+    const data = form({ profile: "venue", next: "/moyata-svatba" });
+    await expect(demoSignInAction(initialFormState, data)).rejects.toThrow("REDIRECT:/moyata-firma");
+    expect(session.signInDemo).toHaveBeenCalledWith("venue");
+  });
+
+  it("непозната стойност за профила → на двойка", async () => {
+    session.signInDemo.mockResolvedValue({ ok: false, status: 404 });
+    await demoSignInAction(initialFormState, form({ profile: "admin" }));
+    expect(session.signInDemo).toHaveBeenCalledWith("couple");
   });
 });
 

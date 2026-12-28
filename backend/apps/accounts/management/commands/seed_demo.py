@@ -108,10 +108,14 @@ class Command(BaseCommand):
             )
             % {"firms": report.firms, "accounts": report.accounts, "weddings": report.weddings}
         )
-        if report.kept_firms_account:
-            self.stderr.write(
-                _(
-                    "The account %(email)s was kept: it has businesses that are not demo ones."
+        for kept, email in (
+            (report.kept_firms_account, demo.DEMO_FIRMS_EMAIL),
+            (report.kept_venue_account, demo.DEMO_VENUE_EMAIL),
+        ):
+            if kept:
+                self.stderr.write(
+                    _(
+                        "The account %(email)s was kept: it has businesses that are not demo ones."
+                    )
+                    % {"email": email}
                 )
-                % {"email": demo.DEMO_FIRMS_EMAIL}
-            )

@@ -47,10 +47,13 @@ export async function signInAction(_prev: FormState, formData: FormData): Promis
   redirect(next ?? firstPageFor({ account_kind: result.data?.kind }));
 }
 
-/** Вход с пробния профил (двойката „Елена и Георги“). */
+/** Вход с пробен профил: на двойката „Елена и Георги“ или на примерния ресторант (profile=venue). */
 export async function demoSignInAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const result = await signInDemo();
+  const venue = formData.get("profile") === "venue";
+  const result = await signInDemo(venue ? "venue" : "couple");
   if (!result.ok) return authFailure(result, "demo");
+  // Пробният ресторант отива винаги в „Моята фирма“: „next“ може да е страница за двойки.
+  if (venue) redirect(routes.myFirm);
   const next = safeNext(formData.get("next"));
   redirect(next ?? firstPageFor({ account_kind: result.data?.kind }));
 }

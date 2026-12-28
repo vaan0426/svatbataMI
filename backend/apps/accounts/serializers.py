@@ -20,6 +20,12 @@ BAD_LINK = _("This link is not valid any more. Ask for a new one.")
 RESERVED_EMAIL = _("This e-mail address cannot be used for an account. Use your own e-mail.")
 
 
+class DemoTokenSerializer(serializers.Serializer):
+    """Кой пробен профил: на двойката (както винаги) или на ресторанта."""
+
+    profile = serializers.ChoiceField(choices=("couple", "venue"), default="couple")
+
+
 def check_password_rules(password: str, user) -> None:
     """Правилата за парола от настройките; грешките излизат при полето password."""
     try:

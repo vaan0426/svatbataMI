@@ -13,7 +13,6 @@ from functools import cached_property
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import mixins, serializers
 from rest_framework.permissions import SAFE_METHODS, AllowAny, IsAuthenticated
@@ -45,7 +44,7 @@ from .serializers import (
     PublicMenuSerializer,
     VenueTermsSerializer,
 )
-from .services import refresh_search_facts
+from .services import confirm_allergens, refresh_search_facts
 
 
 def require_venue(business):
@@ -142,8 +141,7 @@ class MenuViewSet(PublicListMixin, FirmViewSet):
             self.lock_menu()
             menu = self.get_object()
             require_venue(self.business)
-            menu.allergens_confirmed_at = timezone.now()
-            menu.save(update_fields=["allergens_confirmed_at", "updated_at"])
+            confirm_allergens(menu)
         return Response(self.get_serializer(menu).data)
 
 

@@ -2,7 +2,7 @@ import "server-only";
 
 import { cookies, headers } from "next/headers";
 
-import { getMe, logoutEverywhere, obtainDemoTokens, obtainTokens } from "@/lib/api";
+import { getMe, logoutEverywhere, obtainDemoTokens, obtainDemoVenueTokens, obtainTokens } from "@/lib/api";
 import type { ApiResult } from "@/lib/api/core";
 import type { TokenPair } from "@/lib/api/types";
 
@@ -50,9 +50,12 @@ export async function signIn(credentials: { email: string; password: string }): 
   return startSession(await obtainTokens(credentials));
 }
 
-/** Вход с пробния профил (когато сървърът го предлага). */
-export async function signInDemo(): Promise<ApiResult<Session | null>> {
-  return startSession(await obtainDemoTokens());
+/** Кой пробен профил: на двойка или на ресторант. */
+export type DemoProfile = "couple" | "venue";
+
+/** Вход с пробен профил (когато сървърът го предлага). */
+export async function signInDemo(profile: DemoProfile = "couple"): Promise<ApiResult<Session | null>> {
+  return startSession(await (profile === "venue" ? obtainDemoVenueTokens() : obtainDemoTokens()));
 }
 
 /**

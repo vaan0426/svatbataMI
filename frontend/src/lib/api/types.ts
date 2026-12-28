@@ -23,6 +23,8 @@ export interface Paginated<T> {
 export interface SiteStatus {
   /** Дали входът с пробния профил ще успее (POST /api/auth/demo-token/ ще даде ключове). */
   demo: boolean;
+  /** Същото за пробния профил на ресторант ({ profile: "venue" }). По-стар сървър не го праща — тогава false. */
+  demo_venue: boolean;
   /** Дали сървърът наистина праща писма (регистрация, нова парола). */
   mail: boolean;
 }
