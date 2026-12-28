@@ -170,9 +170,11 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                     ),
                     # weddings/models.py сочи към HallLayout и Menu;
                     # guests/models.py — към HallTable и Menu.
+                    # weddings/services.py чете venues.VenueTerms.
                     "RES": (
                         "Сватбата сочи към подредба на залата и меню, а гостът — към маса "
-                        "и избрано меню."
+                        "и избрано меню; условията на избрания ресторант другите модули "
+                        "четат през MG (weddings.services.venue_terms)."
                     ),
                 },
             ),

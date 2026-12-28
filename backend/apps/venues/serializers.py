@@ -1,4 +1,4 @@
-"""Залите, подредбите, масите и менютата през адресите.
+"""Залите, подредбите, масите, менютата и условията през адресите.
 
 Фирмата, залата, подредбата и менюто идват от адреса, никога от заявката —
 затова тук са само за гледане.
@@ -15,7 +15,7 @@ from rest_framework.fields import empty
 
 from apps.core.allergens import clean_allergens
 
-from .models import Hall, HallLayout, HallTable, Menu, MenuItem
+from .models import Hall, HallLayout, HallTable, Menu, MenuItem, VenueTerms
 
 # Границите на целите числа в базата на сървъра. Казани са тук, защото малката
 # база на компютъра приема и по-големи, а PostgreSQL спира с грешка.
@@ -205,6 +205,36 @@ class GuestMenuSerializer(
         model = Menu
         fields = ["id", "name", "description", "variant", "allergens_confirmed", "items"]
         read_only_fields = ["id", "name", "description", "variant"]
+
+
+class VenueTermsSerializer(serializers.ModelSerializer):
+    """Условията, както ги вижда всеки и както ги записва собственикът.
+
+    Записът заменя всичко: неизпратено поле става „не е казано“ (празен низ при
+    изборите, null при останалите). `answered` казва дали изобщо има отговор.
+    """
+
+    answered = serializers.BooleanField(source="has_answers", read_only=True)
+    has_kitchen = KeptBooleanField(required=False, allow_null=True, default=None)
+
+    class Meta:
+        model = VenueTerms
+        fields = ["answered", *VenueTerms.ANSWERS]
+        extra_kwargs = {
+            "own_drinks": {"default": ""},
+            "corkage_unit": {"default": ""},
+            "corkage_fee": {"default": None},
+            "outside_cake": {"default": ""},
+            "outside_catering": {"default": ""},
+            "outside_food_fee": {"default": None},
+            "final_count_days": {"default": None},
+        }
+
+    def validate(self, attrs):
+        errors = VenueTerms(**attrs).fee_errors()
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
 
 
 class AmenitiesSerializer(serializers.Serializer):

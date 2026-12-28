@@ -1,9 +1,9 @@
-"""Адресите на залите, подредбите, масите и менютата.
+"""Адресите на залите, подредбите, масите, менютата и условията.
 
 Всичко е за хората, които управляват фирмата (BusinessScopedViewSet): чужда
 или несъществуваща фирма, както и ред от чужда фирма, дават 404. Изключение са
-списъците със залите и с менютата: тях гледа всеки, но само за фирма, която
-младоженците виждат.
+списъците със залите и с менютата и гледането на условията: тях гледа всеки, но
+само за фирма, която младоженците виждат.
 
 Списъците не са на страници: залите, масите и ястията на една фирма са малко и
 екранът ги иска всички наведнъж.
@@ -26,7 +26,15 @@ from apps.core.viewsets import BusinessScopedViewSet, find_or_404
 from apps.directory.models import Business, ServiceCategory, VenueFacts
 from apps.directory.serializers import VenueFactsSerializer
 
-from .models import Hall, HallLayout, HallTable, Menu, MenuItem, check_is_venue
+from .models import (
+    Hall,
+    HallLayout,
+    HallTable,
+    Menu,
+    MenuItem,
+    VenueTerms,
+    check_is_venue,
+)
 from .serializers import (
     AmenitiesSerializer,
     HallLayoutSerializer,
@@ -35,6 +43,7 @@ from .serializers import (
     MenuItemSerializer,
     MenuSerializer,
     PublicMenuSerializer,
+    VenueTermsSerializer,
 )
 from .services import refresh_search_facts
 
@@ -68,9 +77,12 @@ class FirmViewSet(
 class PublicListMixin:
     """Списъкът се гледа и от хора, които не управляват фирмата — и без вход."""
 
+    # Кое действие е отворено за тях.
+    public_action = "list"
+
     @cached_property
     def is_public_read(self) -> bool:
-        if self.action != "list" or self.request.method not in SAFE_METHODS:
+        if self.action != self.public_action or self.request.method not in SAFE_METHODS:
             return False
         managed = Business.objects.managed_by(self.request.user)
         return not managed.filter(pk=self.kwargs["business_pk"]).exists()
@@ -244,3 +256,30 @@ class VenueFactsViewSet(BusinessScopedViewSet):
         sent.is_valid(raise_exception=True)
         require_venue(self.business)
         return self.answer(refresh_search_facts(self.business.pk, **sent.validated_data))
+
+
+class VenueTermsViewSet(PublicListMixin, BusinessScopedViewSet):
+    """Условията на ресторанта: един запис на фирма, гледа се и се заменя цял."""
+
+    permission_classes = [IsAuthenticated, IsVerifiedEmail]
+    public_action = "retrieve"
+
+    def retrieve(self, request, **kwargs):
+        rows = VenueTerms.objects.filter(business=self.get_scope())
+        if self.is_public_read:
+            rows = rows.filter(business__category=ServiceCategory.VENUE)
+        # Няма ли ред — празен, незаписан: „още нищо не е казано“.
+        return Response(VenueTermsSerializer(rows.first() or VenueTerms()).data)
+
+    def update(self, request, **kwargs):
+        if self.business.category != ServiceCategory.VENUE:
+            message = _("Only a restaurant / venue can have terms.")
+            raise serializers.ValidationError({"business": [message]})
+        with transaction.atomic():
+            # Две първи записвания в една и съща секунда не правят два реда.
+            Business.objects.select_for_update(no_key=True).filter(pk=self.business.pk).first()
+            own = VenueTerms.objects.filter(business=self.business).first()
+            sent = VenueTermsSerializer(own, data=request.data)
+            sent.is_valid(raise_exception=True)
+            sent.save(business=self.business)
+        return Response(sent.data)

@@ -355,3 +355,92 @@ msgstr "Постно"
 msgctxt "menu kind"
 msgid "Other"
 msgstr "Друго"
+
+#: apps/venues/models.py
+msgctxt "venue terms"
+msgid "Not allowed"
+msgstr "Не се позволява"
+
+#: apps/venues/models.py
+msgctxt "venue terms"
+msgid "Free of charge"
+msgstr "Без такса"
+
+#: apps/venues/models.py
+msgctxt "venue terms"
+msgid "For a fee"
+msgstr "Срещу такса"
+
+#: apps/venues/models.py
+msgctxt "venue terms"
+msgid "Ask us"
+msgstr "Питайте ни"
+
+#: apps/venues/models.py
+msgid "Per bottle"
+msgstr "На бутилка"
+
+#: apps/venues/models.py
+msgid "Per guest"
+msgstr "На гост"
+
+#: apps/venues/models.py
+msgid "own drinks"
+msgstr "собствени напитки"
+
+#: apps/venues/models.py
+msgid "corkage charged"
+msgstr "таксата „тапа“ се взима"
+
+#: apps/venues/models.py
+msgid "corkage fee"
+msgstr "такса „тапа“"
+
+#: apps/venues/models.py
+msgid "outside cake"
+msgstr "торта отвън"
+
+#: apps/venues/models.py
+msgid "outside catering"
+msgstr "кетъринг отвън"
+
+#: apps/venues/models.py
+msgid "fee for an outside cake or catering"
+msgstr "такса за торта или кетъринг отвън"
+
+#: apps/venues/models.py
+msgid "final guest count, days before"
+msgstr "краен брой гости, дни преди сватбата"
+
+#: apps/venues/models.py
+msgid "own kitchen"
+msgstr "собствена кухня"
+
+#: apps/venues/models.py
+msgid "venue terms"
+msgstr "условия на ресторанта"
+
+#: apps/venues/models.py
+msgid "Enter the corkage fee."
+msgstr "Напишете колко е таксата „тапа“."
+
+#: apps/venues/models.py
+msgid "Say whether the corkage fee is per bottle or per guest."
+msgstr "Посочете дали таксата „тапа“ е на бутилка или на гост."
+
+#: apps/venues/models.py
+msgid "Fill this in only when own drinks are allowed for a fee."
+msgstr "Попълва се само когато собствените напитки са срещу такса."
+
+#: apps/venues/models.py
+msgid "Enter the fee for an outside cake or catering."
+msgstr "Напишете колко е таксата за торта или кетъринг отвън."
+
+#: apps/venues/models.py
+msgid "Fill this in only when an outside cake or catering is allowed for a fee."
+msgstr "Попълва се само когато торта или кетъринг отвън са срещу такса."
+
+#: apps/venues/models.py
+#: apps/venues/views.py
+msgid "Only a restaurant / venue can have terms."
+msgstr "Само ресторант или зала може да има условия."

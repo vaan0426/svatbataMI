@@ -13,6 +13,7 @@ from .views import (
     MenuItemViewSet,
     MenuViewSet,
     VenueFactsViewSet,
+    VenueTermsViewSet,
 )
 
 LIST = {"get": "list", "post": "create"}
@@ -47,4 +48,5 @@ urlpatterns = [
         {"get": "retrieve", "patch": "partial_update"},
         "venue-facts",
     ),
+    firm("terms/", VenueTermsViewSet, {"get": "retrieve", "put": "update"}, "venue-terms"),
 ]

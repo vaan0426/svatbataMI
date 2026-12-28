@@ -4,7 +4,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.allergens import ALLERGENS
 
-from .models import Hall, HallLayout, HallTable, Menu, MenuItem
+from .models import Hall, HallLayout, HallTable, Menu, MenuItem, VenueTerms
 
 
 class HallLayoutInline(admin.TabularInline):
@@ -60,3 +60,18 @@ class MenuAdmin(admin.ModelAdmin):
     # Отметката е дума на собственика на ресторанта — екипът само я вижда.
     readonly_fields = ("allergens_confirmed_at",)
     inlines = [MenuItemInline]
+
+
+@admin.register(VenueTerms)
+class VenueTermsAdmin(admin.ModelAdmin):
+    list_display = (
+        "business",
+        "own_drinks",
+        "outside_cake",
+        "outside_catering",
+        "final_count_days",
+        "has_kitchen",
+    )
+    list_filter = ("own_drinks", "outside_cake", "outside_catering", "has_kitchen")
+    search_fields = ("business__name",)
+    list_select_related = ("business",)
