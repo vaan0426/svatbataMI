@@ -67,6 +67,43 @@ export function firmTermsHref(firm: number): string {
   return `${routes.myFirm}/${firm}/uslovia`;
 }
 
+// „Задачи“ на сватбата (модул MG). Филтрите и стъпките са в адреса — работят и без JavaScript.
+
+export const TASKS_PATH = `${routes.myWedding}/zadachi`;
+export const TASKS_SHOW_PARAM = "pokazhi";
+export const TASKS_LIST_PARAM = "spisak";
+export const TASKS_TURN_PARAM = "hod";
+
+export interface TasksHrefOptions {
+  /** Кое се показва: "sedmitsa", "prosrocheni", "gotovi"; нищо — всички. */
+  show?: string | null;
+  /** Чий списък: "obshti", "bulka", "mladozhenets"; нищо — всички. */
+  list?: string | null;
+  page?: number;
+  /** Номерът на задачата за стъпката „промяна“. */
+  edit?: number;
+  /** Номерът на задачата за потвърждението за триене. */
+  remove?: number;
+  /** Кодът на бележката „готово“ след записа. */
+  done?: string;
+  /** Кое поред действие е: всяко дава нов адрес, за да се види и второто еднакво. */
+  turn?: string;
+}
+
+/** Адрес на екрана „Задачи“: tasksHref({ show: "gotovi" }) → "/moyata-svatba/zadachi?pokazhi=gotovi" */
+export function tasksHref({ show, list, page, edit, remove, done, turn }: TasksHrefOptions = {}): string {
+  const params = new URLSearchParams();
+  if (show) params.set(TASKS_SHOW_PARAM, show);
+  if (list) params.set(TASKS_LIST_PARAM, list);
+  if (page && page > 1) params.set("page", String(page));
+  if (edit) params.set(EDIT_STEP_PARAM, String(edit));
+  if (remove) params.set(DELETE_STEP_PARAM, String(remove));
+  if (done) params.set(DONE_PARAM, done);
+  if (turn) params.set(TASKS_TURN_PARAM, turn);
+  const query = params.toString();
+  return query ? `${TASKS_PATH}?${query}` : TASKS_PATH;
+}
+
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";
 export const DELETE_STEP_PARAM = "iztrivane";

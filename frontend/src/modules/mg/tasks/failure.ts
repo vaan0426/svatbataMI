@@ -1,0 +1,38 @@
+import { t, type MessageKey } from "@/i18n";
+import type { ApiFailure } from "@/lib/api/core";
+import { failureState, type FormState } from "@/lib/forms";
+
+// Отказ на сървъра за задача → текст на български. Кодовете и полетата, които значат нещо
+// само тук, имат свой текст; останалото минава през общото describeError.
+
+const REFUSALS: Record<string, MessageKey> = {
+  not_track_owner: "tasks.refusals.notTrackOwner",
+  couple_only: "tasks.refusals.coupleOnly",
+  module_row_stays: "tasks.refusals.moduleRowStays",
+};
+
+/** Полето на сървъра -> полето на формата и текстът му. */
+const FIELDS: Record<string, [string, MessageKey]> = {
+  title: ["title", "tasks.errors.title"],
+  due_date: ["due_date", "tasks.errors.due"],
+  track: ["list", "tasks.errors.list"],
+  is_private: ["list", "tasks.errors.list"],
+  category: ["category", "tasks.errors.category"],
+  notes: ["notes", "tasks.errors.notes"],
+};
+
+export function taskFailureState(failure: ApiFailure, values?: Record<string, string>): FormState {
+  const state = failureState(failure, "general", values);
+  const fieldErrors = { ...state.fieldErrors };
+  for (const name of Object.keys(failure.fieldErrors ?? {})) {
+    const known = FIELDS[name];
+    if (!known) continue;
+    delete fieldErrors[name];
+    fieldErrors[known[0]] = t(known[1]);
+  }
+  const refusal = failure.code ? REFUSALS[failure.code] : undefined;
+  // 403 без код: помощник без право да променя задачите.
+  const forbidden = failure.status === 403 && !failure.code;
+  const message = refusal ? t(refusal) : forbidden ? t("tasks.refusals.forbidden") : state.message;
+  return { ...state, message, fieldErrors };
+}

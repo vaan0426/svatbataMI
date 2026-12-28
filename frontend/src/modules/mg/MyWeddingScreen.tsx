@@ -5,7 +5,7 @@ import { errorMessage } from "@/i18n/errors";
 import { getCities, getWeddingBudget, listWeddings } from "@/lib/api";
 import type { MeWedding, WeddingBudget } from "@/lib/api/types";
 import { todayIso } from "@/lib/format";
-import { routes, signInHref } from "@/lib/routes";
+import { routes, signInHref, TASKS_PATH } from "@/lib/routes";
 import { getAccessToken, requireUser } from "@/lib/session";
 import { ButtonLink, Card, ErrorState, IconPad, KindIcon, Notice, PageHeader, type SelectOption } from "@/ui";
 
@@ -140,8 +140,16 @@ function PlanningParts({ me }: { me: MeWedding | null }) {
           icon={<IconPad name="tasks" />}
           title={t("wedding.parts.tasks.title")}
           text={t("wedding.parts.tasks.text")}
+          ready
           free
           noAccess={!hasRight(me, "tasks:read")}
+          action={
+            hasRight(me, "tasks:read") ? (
+              <ButtonLink href={TASKS_PATH} variant="quiet">
+                {t("tasks.open")}
+              </ButtonLink>
+            ) : null
+          }
         />
         <PlanningTile
           icon={<IconPad name="budget" />}
