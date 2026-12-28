@@ -1,0 +1,105 @@
+import { t } from "@/i18n";
+import type { CategoryOption, City } from "@/lib/api/types";
+import { allCategories, categoryOf, isCategoryKey, type Category } from "@/lib/categories";
+import { parseIsoDate } from "@/lib/format";
+import type { SearchFilters } from "@/lib/routes";
+
+// Помощници на търсенето — без връзка със сървъра, за да се проверяват с проби.
+
+/** Най-дългото име, което сървърът приема (q, max 80 знака). */
+export const MAX_QUERY_LENGTH = 80;
+
+// „във“ пред град, който започва с „в“ или „ф“ (Варна, Велико Търново); иначе „в“.
+// Буквите са записани с кодовете си, защото в кода не се пише на кирилица.
+const VUV_LETTERS = /^[\u0412\u0432\u0424\u0444]/;
+
+/** „Ресторанти във Варна“, „Фирми в София“. */
+export function inCity(what: string, city: string): string {
+  return t(VUV_LETTERS.test(city.trim()) ? "search.inCityV" : "search.inCity", { what, city });
+}
+
+/** Филтрите след проверката: всяко поле е стойност или null, страницата е от 1. */
+export interface SearchQuery {
+  city: string | null;
+  category: string | null;
+  q: string | null;
+  free_on: string | null;
+  page: number;
+}
+
+export interface CleanFilters {
+  /** Филтрите, които сървърът ще приеме. */
+  filters: SearchQuery;
+  /** Дали нещо от адреса е било махнато, защото не е разпознато. */
+  ignored: boolean;
+}
+
+/**
+ * Чисти филтрите от адреса, за да не стигне до сървъра нещо, което той отказва:
+ * непознат вид (сървърът дава 400), невалидна дата, твърде дълго име, непознат град
+ * (когато списъкът с градовете е зареден).
+ */
+export function cleanFilters(raw: SearchFilters, knownCitySlugs: readonly string[] | null): CleanFilters {
+  let ignored = false;
+  let category = raw.category ?? null;
+  if (category !== null && !isCategoryKey(category)) {
+    category = null;
+    ignored = true;
+  }
+  let freeOn = raw.free_on ?? null;
+  if (freeOn !== null && parseIsoDate(freeOn) === null) {
+    freeOn = null;
+    ignored = true;
+  }
+  let city = raw.city ?? null;
+  if (city !== null && knownCitySlugs !== null && !knownCitySlugs.includes(city)) {
+    city = null;
+    ignored = true;
+  }
+  const q = raw.q ? raw.q.slice(0, MAX_QUERY_LENGTH) : null;
+  const page = typeof raw.page === "number" && Number.isInteger(raw.page) && raw.page > 1 ? raw.page : 1;
+  return { filters: { city, category, q, free_on: freeOn, page }, ignored };
+}
+
+/** Дали има поне един филтър (без страницата). */
+export function hasAnyFilter(filters: SearchFilters): boolean {
+  return Boolean(filters.city || filters.category || filters.q || filters.free_on);
+}
+
+/** Името на града по slug; непознат → null. */
+export function cityName(cities: readonly City[] | null, slug: string | null | undefined): string | null {
+  if (!slug || !cities) return null;
+  return cities.find((city) => city.slug === slug)?.name ?? null;
+}
+
+/** Заглавието на търсенето: „Ресторанти във Варна“, „Ресторанти“, „Фирми в София“ или „Търсене на фирми“. */
+export function searchTitle(category: string | null | undefined, city: string | null): string {
+  const kind = category && isCategoryKey(category) ? categoryOf(category).label : null;
+  if (kind && city) return inCity(kind, city);
+  if (kind) return kind;
+  if (city) return inCity(t("search.firms"), city);
+  return t("search.title");
+}
+
+/**
+ * Видовете фирми от сървъра (GET /api/categories/) по неговия ред, с нашите етикети.
+ * Непознатите ключове стават „Други“ и не се повтарят. Без списък от сървъра — нашият.
+ */
+export function kindsFrom(options: readonly CategoryOption[] | null): Category[] {
+  if (!options || options.length === 0) return allCategories();
+  const seen = new Set<string>();
+  const out: Category[] = [];
+  for (const option of options) {
+    const category = categoryOf(option.value);
+    if (seen.has(category.key)) continue;
+    seen.add(category.key);
+    out.push(category);
+  }
+  return out;
+}
+
+/** Разстоянието от сървъра (км, една десетична) на български: 2.3 → "2,3". */
+export function formatKm(km: number | null | undefined): string | null {
+  if (typeof km !== "number" || !Number.isFinite(km) || km < 0) return null;
+  return km.toFixed(1).replace(".", ",");
+}

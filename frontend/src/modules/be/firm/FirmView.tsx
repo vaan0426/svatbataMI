@@ -1,0 +1,149 @@
+import Link from "next/link";
+
+import { t } from "@/i18n";
+import type { BusinessDetail } from "@/lib/api/types";
+import { formatPriceRange } from "@/lib/format";
+import { searchHref } from "@/lib/routes";
+import { Card, ComingSoon, Container, DemoMark, DemoNotice, KindChip, PageHeader } from "@/ui";
+
+import { FirmPhoto } from "./FirmPhoto";
+import { displayUrl, firmPlace, fullAddress, packagePrice, safeHttpUrl, telHref } from "./helpers";
+
+// Видът на страницата на фирма — без връзка със сървъра (данните идват отвън).
+// „Запитване“ още го няма на сървъра — показва се като „Предстои“.
+
+export function FirmView({ firm }: { firm: BusinessDetail }) {
+  const place = firmPlace(firm);
+  const price = formatPriceRange(firm.price_from, firm.price_to, firm.currency);
+  const phone = telHref(firm.phone);
+  const website = safeHttpUrl(firm.website);
+  const address = firm.address.trim();
+  const description = firm.description.trim();
+  return (
+    <Container className="flex flex-col gap-6 pb-12 pt-4">
+      {firm.is_demo ? <DemoNotice /> : null}
+      <Link
+        href={searchHref({ city: firm.city.slug, category: firm.category })}
+        className="inline-flex min-h-11 items-center gap-2 self-start font-semibold text-link"
+      >
+        <span aria-hidden="true">{"\u2190"}</span>
+        {t("firm.backToResults", { place })}
+      </Link>
+      <PageHeader title={firm.name}>
+        <div className="flex flex-wrap items-center gap-2">
+          <KindChip kind={firm.category} />
+          {firm.is_demo ? <DemoMark /> : null}
+          <span className="text-14 text-muted">{firm.city.name}</span>
+        </div>
+      </PageHeader>
+
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-8">
+          <section aria-labelledby="firm-photos" className="flex flex-col gap-3">
+            <h2 id="firm-photos" className="text-21">
+              {t("firm.photos.title")}
+            </h2>
+            {firm.photos.length > 0 ? (
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {firm.photos.map((photo, index) => (
+                  <li key={photo.id} className={index === 0 ? "sm:col-span-2" : undefined}>
+                    <figure className="flex flex-col gap-1">
+                      <FirmPhoto
+                        src={photo.image_url}
+                        alt={photo.caption.trim() || t("firm.photos.alt", { number: index + 1, name: firm.name })}
+                        kind={firm.category}
+                      />
+                      {photo.caption.trim() ? (
+                        <figcaption className="text-13 text-muted">{photo.caption.trim()}</figcaption>
+                      ) : null}
+                    </figure>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <FirmPhoto src={null} alt="" kind={firm.category} className="sm:max-w-md" />
+            )}
+          </section>
+
+          <section aria-labelledby="firm-about" className="flex flex-col gap-3">
+            <h2 id="firm-about" className="text-21">
+              {t("firm.about")}
+            </h2>
+            <p className="max-w-prose whitespace-pre-line text-16">{description || t("firm.noDescription")}</p>
+          </section>
+
+          <section aria-labelledby="firm-packages" className="flex flex-col gap-3">
+            <h2 id="firm-packages" className="text-21">
+              {t("firm.packages.title")}
+            </h2>
+            {firm.packages.length > 0 ? (
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {firm.packages.map((pkg) => {
+                  const pkgPrice = packagePrice(pkg, firm.currency);
+                  return (
+                    <li key={pkg.id}>
+                      <Card as="article" padding="sm" className="h-full">
+                        <h3 className="font-sans text-16 font-bold">{pkg.name}</h3>
+                        {pkg.description.trim() ? (
+                          <p className="whitespace-pre-line text-14 text-muted">{pkg.description.trim()}</p>
+                        ) : null}
+                        {pkgPrice ? <p className="mt-auto text-16 font-extrabold text-main">{pkgPrice}</p> : null}
+                      </Card>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-14 text-muted">{t("firm.packages.none")}</p>
+            )}
+          </section>
+        </div>
+
+        <aside aria-labelledby="firm-details" className="flex min-w-0 flex-col gap-4">
+          <Card>
+            <h2 id="firm-details" className="text-21">
+              {t("firm.details")}
+            </h2>
+            <dl className="flex flex-col gap-3 text-14">
+              <div className="flex flex-col gap-0.5">
+                <dt className="font-bold text-muted">{t("firm.price")}</dt>
+                <dd className="text-16 font-bold">{price ?? t("firm.noPrice")}</dd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="font-bold text-muted">{t("firm.address")}</dt>
+                <dd className="text-16">{fullAddress(address, firm.city.name)}</dd>
+              </div>
+              {phone ? (
+                <div className="flex flex-col gap-0.5">
+                  <dt className="font-bold text-muted">{t("firm.phone")}</dt>
+                  <dd>
+                    <a href={phone} className="inline-flex min-h-11 items-center text-16 font-semibold">
+                      {firm.phone.trim()}
+                    </a>
+                  </dd>
+                </div>
+              ) : null}
+              {website ? (
+                <div className="flex flex-col gap-0.5">
+                  <dt className="font-bold text-muted">{t("firm.website")}</dt>
+                  <dd>
+                    <a
+                      href={website}
+                      rel="noopener noreferrer nofollow"
+                      className="inline-flex min-h-11 items-center break-all text-16 font-semibold"
+                    >
+                      {displayUrl(website)}
+                    </a>
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          </Card>
+          <ComingSoon module="BE" title={t("firm.inquiry.title")}>
+            {t("firm.inquiry.text")}
+          </ComingSoon>
+        </aside>
+      </div>
+    </Container>
+  );
+}

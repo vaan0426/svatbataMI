@@ -1,0 +1,180 @@
+@import "tailwindcss";
+
+/*
+  Визията на svatbataMI — стойностите са от образеца на екраните (design_map.json).
+  Стандартните цветове, размери на буквите, радиуси и сенки на Tailwind са махнати
+  („initial“), за да се ползват само тези токени. Класове: bg-page, text-ink,
+  text-16, rounded-control, shadow-float, font-display …
+*/
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  /* Повърхности и текст */
+  --color-page: #fbf9fc;
+  --color-surface: #ffffff;
+  --color-ink: #2a1b33;
+  --color-muted: #5e5266;
+  --color-muted-strong: #4a3d52;
+  --color-link: #5b2a6e;
+  --color-link-hover: #3a1b47;
+
+  /* Лилавите */
+  --color-main: #5b2a6e;
+  --color-main-dark: #3a1b47;
+  --color-night: #2a1b33;
+  --color-on-dark: #eadff0;
+  --color-tint: #f4eef7;
+  --color-tint-strong: #efe6f4;
+
+  /* Линии */
+  --color-line: #e6dcec;
+  --color-line-strong: #cdbfd6;
+  /* Рамката на полетата (предложение, чака „да“ на /vizia): 4,31:1 върху бяло, 4,11:1 върху фона */
+  --color-line-control: #857394;
+
+  /* Злато: главното действие и „платено“ (никога текст върху бяло) */
+  --color-gold: #f0b429;
+  --color-locked: #fdf3d6;
+  --color-on-locked: #4a3200;
+  --color-paid-text: #6b4a00;
+
+  /* Състояния (предложение, чака „да“ на /vizia) */
+  --color-success: #1e7a46;
+  --color-success-bg: #e6f4ec;
+  --color-warning: #4a3200;
+  --color-warning-bg: #fdf3d6;
+  --color-error: #b3261e;
+  --color-error-bg: #fbeae8;
+  --color-info: #5b2a6e;
+  --color-info-bg: #f4eef7;
+
+  /* Модулите — същите като в backend/config/modules.py */
+  --color-mod-fe: #6d3fc4;
+  --color-mod-be: #1f232b;
+  --color-mod-mg: #c62839;
+  --color-mod-res: #d9660b;
+  --color-mod-dj: #1f5fbf;
+  --color-mod-ag: #1e8a4c;
+  --color-mod-mag: #d6458b;
+  --color-mod-fv: #7a4a2b;
+  --color-mod-pc: #b88a00;
+  --color-mod-ap: #6b7280;
+  --color-mod-ket: #19a0c9;
+  --color-mod-cer: #ffffff;
+  --color-mod-ink: #1f232b;
+
+  /* Размери на буквите — само тези (предложение): 12, 13, 14, 16, 18, 21, 26, 34 и заглавието на началната */
+  --text-*: initial;
+  --text-12: 12px;
+  --text-12--line-height: 1.4;
+  --text-13: 13px;
+  --text-13--line-height: 1.5;
+  --text-14: 14px;
+  --text-14--line-height: 1.5;
+  --text-16: 16px;
+  --text-16--line-height: 1.5;
+  --text-18: 18px;
+  --text-18--line-height: 1.55;
+  --text-21: 21px;
+  --text-21--line-height: 1.25;
+  --text-26: 26px;
+  --text-26--line-height: 1.2;
+  --text-34: 34px;
+  --text-34--line-height: 1.12;
+  --text-hero: clamp(36px, 5vw, 60px);
+  --text-hero--line-height: 1.08;
+
+  /* Радиуси */
+  --radius-*: initial;
+  --radius-chip: 8px;
+  --radius-control: 12px;
+  --radius-button-lg: 14px;
+  --radius-card: 16px;
+  --radius-panel: 18px;
+  --radius-tile: 20px;
+
+  /* Една-единствена сянка: плаващата търсачка */
+  --shadow-*: initial;
+  --shadow-float: 0 18px 40px rgba(42, 27, 51, 0.14);
+
+  /* Ширини: съдържание до 1200 px; текст 58ch / 70ch */
+  --container-content: 1200px;
+  --container-prose: 70ch;
+  --container-lead: 58ch;
+
+  /* Точките на прекъсване: 640 / 768 / 1024 / 1280 */
+  --breakpoint-2xl: initial;
+}
+
+@theme inline {
+  --font-*: initial;
+  --font-sans: var(--font-manrope), "Segoe UI", Arial, sans-serif;
+  --font-display: var(--font-philosopher), Georgia, serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    text-wrap: balance;
+  }
+
+  a {
+    color: var(--color-link);
+    text-underline-offset: 3px;
+  }
+
+  a:hover {
+    color: var(--color-link-hover);
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-main);
+  }
+
+  /* Фокусът никога не се маха: лилав на светло, златен на тъмно. */
+  :focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: 2px;
+  }
+
+  [data-surface="dark"] :focus-visible,
+  [data-surface="dark"]:focus-visible {
+    outline-color: var(--color-gold);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

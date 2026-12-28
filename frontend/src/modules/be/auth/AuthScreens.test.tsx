@@ -1,0 +1,183 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { t } from "@/i18n";
+import type { FormState } from "@/lib/forms";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+const api = vi.hoisted(() => ({ getSiteStatus: vi.fn() }));
+vi.mock("@/lib/api", () => api);
+vi.mock("@/lib/session", () => ({ getSession: vi.fn(), firstPageFor: vi.fn() }));
+vi.mock("./pendingEmail", () => ({ readPendingEmail: vi.fn() }));
+// Пробният вход се проверява отделно (DemoSignIn); тук — празен.
+vi.mock("./DemoSignIn", () => ({ DemoSignIn: () => null }));
+
+const actions = vi.hoisted(() => ({
+  registerAction: vi.fn(async () => ({})),
+  signInAction: vi.fn(async () => ({})),
+  demoSignInAction: vi.fn(async () => ({})),
+  resendVerificationAction: vi.fn(async (): Promise<FormState> => ({})),
+  resendForSessionAction: vi.fn(async () => ({})),
+  forgotPasswordAction: vi.fn(async () => ({})),
+  verifyEmailAction: vi.fn(async () => ({})),
+  resetPasswordAction: vi.fn(async () => ({})),
+}));
+vi.mock("./actions", () => actions);
+
+import { MailOffNotice, SignInScreen } from "./AuthScreens";
+import { RegisterForm } from "./RegisterForm";
+import { ResendForm } from "./ResendForm";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("/vhod", () => {
+  it("отворен с next → „За тази страница е нужен вход.“", () => {
+    render(<SignInScreen next="/moyata-svatba" notice={null} />);
+    expect(screen.getByText(t("auth.signIn.nextNotice"))).toBeInTheDocument();
+  });
+
+  it("без next — без бележката", () => {
+    render(<SignInScreen next={null} notice={null} />);
+    expect(screen.queryByText(t("auth.signIn.nextNotice"))).toBeNull();
+  });
+});
+
+describe("писмата не са включени (GET /api/status/ → mail: false)", () => {
+  it("регистрация: честна бележка; препраща към пробния профил само ако той се предлага", async () => {
+    api.getSiteStatus.mockResolvedValue({ demo: true, mail: false });
+    const { unmount } = render(<>{await MailOffNotice({ about: "register" })}</>);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      `${t("auth.mailOff.register")} ${t("auth.mailOff.tryDemo")}`,
+    );
+    unmount();
+
+    api.getSiteStatus.mockResolvedValue({ demo: false, mail: false });
+    render(<>{await MailOffNotice({ about: "register" })}</>);
+    expect(screen.getByRole("status")).toHaveTextContent(t("auth.mailOff.register"));
+    expect(screen.queryByText(new RegExp(t("auth.mailOff.tryDemo")))).toBeNull();
+  });
+
+  it("забравена парола: своят текст", async () => {
+    api.getSiteStatus.mockResolvedValue({ demo: true, mail: false });
+    render(<>{await MailOffNotice({ about: "forgot" })}</>);
+    expect(screen.getByRole("status")).toHaveTextContent(t("auth.mailOff.forgot"));
+  });
+
+  it("писмата работят → нищо", async () => {
+    api.getSiteStatus.mockResolvedValue({ demo: true, mail: true });
+    expect(await MailOffNotice({ about: "register" })).toBeNull();
+  });
+});
+
+describe("„Изпрати писмото пак“ след изтекла бисквитка", () => {
+  it("действието иска имейла → полето се появява", async () => {
+    actions.resendVerificationAction.mockResolvedValueOnce({
+      ok: false,
+      message: t("auth.checkEmail.askEmail"),
+      fieldErrors: { email: t("auth.emailRequired") },
+    });
+    render(<ResendForm knownEmail />);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: t("auth.checkEmail.resendSubmit") }));
+    });
+    await waitFor(() => expect(screen.getByText(t("auth.checkEmail.askEmail"))).toBeInTheDocument());
+    expect(screen.getByRole("textbox", { name: new RegExp(t("auth.email")) })).toBeInTheDocument();
+  });
+});
+
+describe("RegisterForm", () => {
+  it("„Регистрация за фирма“ → профилът за фирма е избран отначало", () => {
+    render(<RegisterForm defaultKind="business" />);
+    expect(screen.getByRole("radio", { name: new RegExp(t("auth.register.kindBusiness")) })).toBeChecked();
+    expect(screen.getByRole("group", { name: t("auth.register.roleLegend") })).toBeInTheDocument();
+  });
+
+  it("две изпращания: избраните карти и отметката остават след отказ", async () => {
+    const sent: Array<Record<string, string>> = [];
+    actions.registerAction.mockImplementation(async (...args: unknown[]) => {
+      const data = args[1] as FormData;
+      const values: Record<string, string> = {};
+      for (const [key, value] of data.entries()) values[key] = String(value);
+      sent.push(values);
+      return {
+        ok: false,
+        message: t("errors.checkFields"),
+        values: { ...values, accept_terms: values.accept_terms ? "1" : "" },
+      };
+    });
+    render(<RegisterForm />);
+    fireEvent.click(screen.getByRole("radio", { name: new RegExp(t("auth.register.kindBusiness")) }));
+    fireEvent.click(screen.getByRole("radio", { name: new RegExp(t("auth.register.roleAgency")) }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    const submit = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: t("auth.register.submit") }));
+      });
+    await submit();
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await submit();
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toMatchObject({ account_kind: "business", role: "agency", accept_terms: "on" });
+  });
+
+  const submitRegister = () =>
+    act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: t("auth.register.submit") }));
+    });
+
+  it("отказ с грешка в поле → фокусът е на първото сгрешено поле (не на бутона)", async () => {
+    actions.registerAction.mockImplementation(async () => ({
+      ok: false,
+      message: t("errors.checkFields"),
+      fieldErrors: { email: t("errors.fields.email"), accept_terms: t("errors.fields.accept_terms") },
+      values: { account_kind: "personal" },
+    }));
+    render(<RegisterForm />);
+    await submitRegister();
+    await waitFor(() => expect(screen.getByRole("textbox", { name: /Имейл/ })).toHaveFocus());
+  });
+
+  it("неизбрано „Какво предлагате“ → радио бутоните носят грешката и първият получава фокус", async () => {
+    actions.registerAction.mockImplementation(async () => ({
+      ok: false,
+      message: t("errors.checkFields"),
+      fieldErrors: { role: t("auth.register.roleRequired") },
+      values: { account_kind: "business" },
+    }));
+    render(<RegisterForm defaultKind="business" />);
+    await submitRegister();
+    const venue = screen.getByRole("radio", { name: new RegExp(t("auth.register.roleVenue")) });
+    expect(venue).toHaveAccessibleDescription(t("auth.register.roleRequired"));
+    await waitFor(() => expect(venue).toHaveFocus());
+    // Изборът на вида профил е верен — той не е отбелязан.
+    expect(screen.getByRole("radio", { name: new RegExp(t("auth.register.kindBusiness")) })).not.toHaveAttribute("data-invalid");
+  });
+
+  it("отказ без поле (например сървърът спи) → фокусът е на бележката с грешката", async () => {
+    actions.registerAction.mockImplementation(async () => ({ ok: false, message: t("errors.unreachable") }));
+    render(<RegisterForm />);
+    await submitRegister();
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
+  });
+
+  it("отметката казва истината за пробния период и сочи към условията и правилата за поверителност", () => {
+    render(<RegisterForm />);
+    const box = screen.getByRole("checkbox");
+    const label = (box.closest("label")?.textContent ?? "").replaceAll(` ${t("auth.newTab")}`, "");
+    expect(label).toBe(
+      "Знам, че сайтът е в пробен период и че условията за ползване и правилата за поверителност още се подготвят.",
+    );
+    expect(screen.getByRole("link", { name: /условията за ползване/ })).toHaveAttribute("href", "/uslovia");
+    expect(screen.getByRole("link", { name: /правилата за поверителност/ })).toHaveAttribute("href", "/poveritelnost");
+  });
+});

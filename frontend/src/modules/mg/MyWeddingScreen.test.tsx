@@ -1,0 +1,107 @@
+import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { t } from "@/i18n";
+import type { MeWedding, Wedding } from "@/lib/api/types";
+import type { Session } from "@/lib/session";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+
+const api = vi.hoisted(() => ({ listWeddings: vi.fn(), getCities: vi.fn(), getWeddingBudget: vi.fn() }));
+vi.mock("@/lib/api", () => api);
+const session = vi.hoisted(() => ({ requireUser: vi.fn(), getAccessToken: vi.fn() }));
+vi.mock("@/lib/session", () => session);
+vi.mock("./wedding/actions", () => ({ createWeddingAction: vi.fn(), updateWeddingAction: vi.fn() }));
+
+import { MyWeddingScreen } from "./MyWeddingScreen";
+
+const WEDDING = {
+  id: 7,
+  title: "Елена и Георги",
+  date: "2099-09-24",
+  country: "BG",
+  city: "sofia",
+  latitude: null,
+  longitude: null,
+  expected_guests: 120,
+  currency: "EUR",
+  venue: null,
+  layout: null,
+  menu: null,
+  created_at: "2026-12-01T10:00:00Z",
+  updated_at: "2026-12-01T10:00:00Z",
+} satisfies Wedding;
+
+function meWedding(role: MeWedding["my_role"]): MeWedding {
+  return {
+    id: 7,
+    title: WEDDING.title,
+    date: WEDDING.date,
+    my_role: role,
+    rights: role === "helper" ? ["profile:read"] : ["profile:read", "profile:write"],
+    plan: { code: "wedding_free", state: "active", valid_until: null },
+    features: {},
+  };
+}
+
+function makeSession(role: MeWedding["my_role"], isDemo: boolean): Session {
+  return {
+    user: {
+      id: 1,
+      email: "x@primer.bg",
+      names: { first_name: "", last_name: "" },
+      is_staff: false,
+      email_verified: true,
+      account_kind: "personal",
+      role: "couple",
+      phone: "",
+      country: "",
+      language: "",
+      is_demo: isDemo,
+    },
+    weddings: [meWedding(role)],
+    businesses: [],
+    plan: null,
+    kind: "personal",
+    isDemo,
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  session.getAccessToken.mockResolvedValue("at");
+  api.listWeddings.mockResolvedValue({ ok: true, data: { count: 1, next: null, previous: null, results: [WEDDING] } });
+  api.getCities.mockResolvedValue({ ok: true, data: [] });
+});
+
+describe("„Моята сватба“", () => {
+  it("пробният профил: сватбата се вижда, но няма форма за промяна и за нова сватба", async () => {
+    session.requireUser.mockResolvedValue(makeSession("owner", true));
+    render(await MyWeddingScreen());
+    expect(screen.getByRole("heading", { level: 1, name: WEDDING.title })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("wedding.edit.submit") })).toBeNull();
+    expect(screen.queryByRole("button", { name: t("wedding.create.submit") })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("собственик (не пробен) — формата за промяна е там", async () => {
+    session.requireUser.mockResolvedValue(makeSession("owner", false));
+    render(await MyWeddingScreen());
+    expect(screen.getByRole("button", { name: t("wedding.edit.submit") })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("wedding.create.submit") })).toBeNull();
+  });
+
+  it("поканен (кум) в чужда предстояща сватба без своя → може да започне своя", async () => {
+    session.requireUser.mockResolvedValue(makeSession("helper", false));
+    render(await MyWeddingScreen());
+    expect(screen.getByRole("heading", { name: t("wedding.create.ownTitle") })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("wedding.create.submit") })).toBeInTheDocument();
+  });
+});

@@ -1,0 +1,103 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import type { BusinessDetail } from "@/lib/api/types";
+
+import { FirmView } from "./FirmView";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+
+function detail(overrides: Partial<BusinessDetail> = {}): BusinessDetail {
+  return {
+    id: 12,
+    name: "Примерен ресторант „Липите“",
+    category: "venue",
+    description: "Примерна фирма, не е истинска.",
+    city: { slug: "sofia", name: "София", name_en: "Sofia", country: "BG", latitude: 42.7, longitude: 23.3 },
+    address: "ул. „Примерна“ 5",
+    latitude: null,
+    longitude: null,
+    currency: "EUR",
+    price_from: "40.00",
+    price_to: null,
+    phone: "",
+    website: "",
+    cover_photo: null,
+    distance_km: null,
+    is_demo: true,
+    photos: [],
+    packages: [
+      { id: 1, name: "Основно меню", description: "Три ястия", price: "45.00", unit: "person" },
+      { id: 2, name: "Зала", description: "", price: "1500.00", unit: "event" },
+    ],
+    ...overrides,
+  };
+}
+
+describe("FirmView", () => {
+  it("едно h1, примерна фирма с бележка, адрес, цена, пакети и „Запитване“ като предстоящо", () => {
+    render(<FirmView firm={detail()} />);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Примерен ресторант „Липите“");
+    expect(screen.getByText("Примерна фирма")).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent("пробен период");
+    expect(screen.getByText("ул. „Примерна“ 5, София")).toBeInTheDocument();
+    expect(screen.getByText(`от 40 €`)).toBeInTheDocument();
+    expect(screen.getByText(`45 € на човек`)).toBeInTheDocument();
+    expect(screen.getByText(`1 500 € за събитието`)).toBeInTheDocument();
+    const inquiry = screen.getByRole("heading", { name: "Запитване" }).closest("section");
+    expect(inquiry).not.toBeNull();
+    expect(within(inquiry as HTMLElement).getByText("Предстои")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("връзката обратно води към търсенето по вида и града", () => {
+    render(<FirmView firm={detail()} />);
+    expect(screen.getByRole("link", { name: /Към резултатите: Ресторанти в София/ })).toHaveAttribute(
+      "href",
+      "/tarsene?city=sofia&category=venue",
+    );
+  });
+
+  it("без снимки — празното поле; със снимки — img с alt", () => {
+    const { container, rerender } = render(<FirmView firm={detail()} />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByText("Още няма снимки")).toBeInTheDocument();
+    rerender(
+      <FirmView
+        firm={detail({
+          is_demo: false,
+          photos: [
+            { id: 1, image_url: "https://example.com/1.jpg", caption: "Залата" },
+            { id: 2, image_url: "https://example.com/2.jpg", caption: "" },
+          ],
+        })}
+      />,
+    );
+    expect(screen.getByAltText("Залата")).toBeInTheDocument();
+    expect(screen.getByAltText("Снимка 2: Примерен ресторант „Липите“")).toBeInTheDocument();
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+
+  it("телефон и сайт стават връзки само когато са истински", () => {
+    const { rerender } = render(<FirmView firm={detail({ phone: "+359 88 123 4567", website: "https://example.com/" })} />);
+    expect(screen.getByRole("link", { name: "+359 88 123 4567" })).toHaveAttribute("href", "tel:+359881234567");
+    expect(screen.getByRole("link", { name: "example.com" })).toHaveAttribute("href", "https://example.com/");
+    rerender(<FirmView firm={detail({ website: "javascript:alert(1)" })} />);
+    expect(screen.queryByText("Сайт")).not.toBeInTheDocument();
+  });
+
+  it("без пакети, без описание и без цени — казва го", () => {
+    render(<FirmView firm={detail({ packages: [], description: "", price_from: null })} />);
+    expect(screen.getByText("Фирмата още няма пакети.")).toBeInTheDocument();
+    expect(screen.getByText("Фирмата още няма описание.")).toBeInTheDocument();
+    expect(screen.getByText("Фирмата още не е посочила цени.")).toBeInTheDocument();
+  });
+});

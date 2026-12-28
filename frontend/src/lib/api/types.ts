@@ -1,0 +1,353 @@
+// Типовете на отговорите и заявките на сървъра — точно както ги дава Django API
+// (картата е в api_map.json на стъпката). Пари: винаги низ като "1500.00", никога число.
+// Дати: "ГГГГ-ММ-ДД"; час и дата: ISO в UTC. Фирмите са с цели числа (id), градовете — със slug.
+
+/** Сума пари като низ от сървъра: "1500.00". */
+export type Money = string;
+/** Дата "ГГГГ-ММ-ДД". */
+export type IsoDate = string;
+/** Дата и час в ISO, UTC. */
+export type IsoDateTime = string;
+
+// ——— Общото ———
+
+/** Отговорът с номерирани страници (по 20 на страница). */
+export interface Paginated<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+/** GET /api/status/ — винаги 200. */
+export interface SiteStatus {
+  /** Дали входът с пробния профил ще успее (POST /api/auth/demo-token/ ще даде ключове). */
+  demo: boolean;
+  /** Дали сървърът наистина праща писма (регистрация, нова парола). */
+  mail: boolean;
+}
+
+/** GET / */
+export interface ApiInfo {
+  name: string;
+  api: string;
+  health: string;
+}
+
+// ——— Профил и вход ———
+
+export type AccountKind = "personal" | "business";
+export type AccountRole = "couple" | "venue" | "vendor" | "agency" | "admin" | "";
+
+/** POST /api/auth/token/ и /api/auth/token/refresh/ и /api/auth/demo-token/ */
+export interface TokenPair {
+  access: string;
+  refresh: string;
+}
+
+/** Тялото на POST /api/auth/register/ */
+export interface RegisterInput {
+  email: string;
+  password: string;
+  account_kind: AccountKind;
+  /** Трябва да е true. */
+  accept_terms: boolean;
+  /** Подсказка за първия екран: "couple" за личен; "venue" | "vendor" | "agency" за фирма. */
+  role?: Exclude<AccountRole, "admin" | "">;
+  first_name?: string;
+  last_name?: string;
+  phone?: string;
+  /** Две главни латински букви, например "BG"; може и "". */
+  country?: string;
+  language?: string;
+}
+
+/** 201 от POST /api/auth/register/ (едно и също, дори имейлът да е зает). */
+export interface RegisterResponse {
+  detail: string;
+  email: string;
+}
+
+/** Отговорите само с "detail" (на английски — не се показва на хората). */
+export interface DetailResponse {
+  detail: string;
+}
+
+/** Правата в една сватба, например "guests:write". */
+export type WeddingRight =
+  | "profile:read"
+  | "profile:write"
+  | "budget:read"
+  | "budget:write"
+  | "guests:read"
+  | "guests:write"
+  | "seating:read"
+  | "seating:write"
+  | "invitations:read"
+  | "invitations:write"
+  | "tasks:read"
+  | "tasks:write"
+  | "inquiries:read"
+  | "inquiries:write";
+
+export type FeatureMode = "off" | "read" | "full";
+
+/** Една платена възможност: режим, граница (null = без граница) и колко е ползвано. */
+export interface FeatureAccess {
+  mode: FeatureMode;
+  limit: number | null;
+  used: number | null;
+}
+
+export type WeddingFeatureKey =
+  | "budget_detailed"
+  | "guest_details"
+  | "invitations"
+  | "seating"
+  | "ai_hall_decor"
+  | "ai_tryon"
+  | "helpers";
+
+export type BusinessFeatureKey = "ads_site" | "ads_external" | "client_manager" | "shop_products" | "industry_module";
+
+export type PlanState = "none" | "provisional" | "active" | "read_only";
+
+export interface WeddingPlan {
+  /** "wedding_free" | "wedding_package" | null */
+  code: string | null;
+  state: PlanState;
+  valid_until: IsoDateTime | null;
+}
+
+export type WeddingRole = "owner" | "partner" | "helper";
+
+/** Една сватба в GET /api/auth/me/ */
+export interface MeWedding {
+  id: number;
+  title: string;
+  date: IsoDate | null;
+  my_role: WeddingRole;
+  rights: WeddingRight[];
+  plan: WeddingPlan;
+  features: Partial<Record<WeddingFeatureKey, FeatureAccess>> & Record<string, FeatureAccess>;
+}
+
+export interface BusinessEntitlement {
+  code: string;
+  state: string;
+  valid_until: IsoDateTime | null;
+}
+
+/** Една фирма на профила в GET /api/auth/me/ */
+export interface MeBusiness {
+  id: number;
+  name: string;
+  /** Ключ на вида: "venue", "photo" … */
+  category: string;
+  status: "approved" | "pending";
+  my_role: "owner";
+  entitlements: BusinessEntitlement[];
+  features: Partial<Record<BusinessFeatureKey, FeatureAccess>> & Record<string, FeatureAccess>;
+  /** Засега винаги празно. */
+  modules: string[];
+}
+
+/** Човекът в GET /api/auth/me/ */
+export interface MeUser {
+  id: number;
+  email: string;
+  names: { first_name: string; last_name: string };
+  is_staff: boolean;
+  email_verified: boolean;
+  // Сървърът ги праща винаги (backend/apps/accounts/me.py, _user).
+  account_kind: AccountKind;
+  role: AccountRole;
+  phone: string;
+  country: string;
+  language: string;
+  /** Общият пробен профил — само за разглеждане (сървърът отказва всеки запис с код demo_read_only). */
+  is_demo: boolean;
+}
+
+/** GET /api/auth/me/ */
+export interface MeResponse {
+  user: MeUser;
+  weddings: MeWedding[];
+  businesses: MeBusiness[];
+}
+
+/** Полетата за PATCH/PUT /api/auth/me/ — всички по желание. */
+export interface ProfileInput {
+  first_name?: string;
+  last_name?: string;
+  phone?: string;
+  /** Две главни латински букви или "". */
+  country?: string;
+  language?: string;
+}
+
+/** Отговорът на PATCH/PUT /api/auth/me/ */
+export interface ProfileResponse {
+  id: number;
+  email: string;
+  account_kind: AccountKind;
+  role: AccountRole;
+  first_name: string;
+  last_name: string;
+  phone: string;
+  country: string;
+  language: string;
+}
+
+// ——— Търсачката ———
+
+/** GET /api/categories/ — етикетът е на английски; на сайта се ползва src/lib/categories.ts. */
+export interface CategoryOption {
+  value: string;
+  label: string;
+}
+
+/** Градът вътре във фирма. */
+export interface CityRef {
+  slug: string;
+  name: string;
+  name_en: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+}
+
+/** GET /api/cities/ */
+export interface City extends CityRef {
+  /** Одобрените фирми в града. */
+  business_count: number;
+}
+
+export type PackageUnit = "event" | "hour" | "person" | "item";
+
+/** Един ред от търсенето (GET /api/businesses/). */
+export interface BusinessListItem {
+  id: number;
+  name: string;
+  /** Ключ на вида: "venue", "photo" … */
+  category: string;
+  description: string;
+  city: CityRef;
+  address: string;
+  latitude: number | null;
+  longitude: number | null;
+  /** "EUR" по подразбиране. */
+  currency: string;
+  price_from: Money | null;
+  price_to: Money | null;
+  phone: string;
+  /** Адрес или "". */
+  website: string;
+  cover_photo: string | null;
+  /** Само при търсене с lat/lon; иначе null. */
+  distance_km: number | null;
+  /** Примерна фирма (пробни данни): показва се надписът „Примерна фирма“. */
+  is_demo: boolean;
+}
+
+export interface BusinessPhoto {
+  id: number;
+  image_url: string;
+  caption: string;
+}
+
+export interface BusinessPackage {
+  id: number;
+  name: string;
+  description: string;
+  price: Money;
+  unit: PackageUnit;
+}
+
+/** GET /api/businesses/<id>/ */
+export interface BusinessDetail extends BusinessListItem {
+  photos: BusinessPhoto[];
+  packages: BusinessPackage[];
+}
+
+/** Филтрите на GET /api/businesses/ */
+export interface BusinessSearchParams {
+  q?: string | null;
+  city?: string | null;
+  category?: string | null;
+  free_on?: IsoDate | null;
+  lat?: number | null;
+  lon?: number | null;
+  radius_km?: number | null;
+  page?: number | null;
+}
+
+// ——— Сватбата (MG) ———
+
+/** Сватба от GET/POST/PATCH /api/weddings/. Полетата за бюджета липсват за хора без право. */
+export interface Wedding {
+  id: number;
+  title: string;
+  date: IsoDate | null;
+  country: string;
+  /** slug на града или null */
+  city: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  expected_guests: number;
+  currency: string;
+  budget_total?: Money | null;
+  reserve_percent?: Money;
+  venue: number | null;
+  layout: number | null;
+  menu: number | null;
+  venue_paid?: Money;
+  created_at: IsoDateTime;
+  updated_at: IsoDateTime;
+}
+
+/** Полетата за създаване (POST); title е задължително. */
+export interface WeddingInput {
+  title: string;
+  date?: IsoDate | null;
+  country?: string;
+  city?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  expected_guests?: number;
+  currency?: string;
+  budget_total?: Money | number | null;
+  reserve_percent?: Money | number;
+  venue?: number | null;
+  layout?: number | null;
+  menu?: number | null;
+  venue_paid?: Money | number;
+}
+
+/** GET /api/weddings/<id>/budget/ — сметнато от сървъра, само за четене. */
+export interface WeddingBudget {
+  currency: string;
+  guest_count: number;
+  food: Money;
+  hall: Money;
+  services: Money;
+  reserve: Money;
+  total: Money;
+  paid: Money;
+  remaining: Money;
+  budget_total: Money | null;
+  over_budget: boolean;
+}
+
+// ——— Кодовете на отказите (поле "code" в отговора) ———
+
+export type ApiErrorCode =
+  | "unreachable"
+  | "token_not_valid"
+  | "no_active_account"
+  | "email_not_verified"
+  | "personal_account_required"
+  | "active_wedding_exists"
+  | "needs_staff"
+  | "feature_locked"
+  | "limit_reached";

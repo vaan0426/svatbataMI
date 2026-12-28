@@ -1,0 +1,8 @@
+import "server-only";
+
+// Връзката със сървъра — само на сървъра на Next.js (страници, Server Actions,
+// Route Handlers). Браузърът никога не говори с Django и не вижда ключ.
+export * from "./endpoints";
+export { api } from "./client";
+export type { ApiFailure, ApiResult, ApiSuccess, CacheMode } from "./core";
+export type * from "./types";

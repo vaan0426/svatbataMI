@@ -1,0 +1,101 @@
+import type { ReactNode } from "react";
+
+import { tn, t } from "@/i18n";
+import { errorMessage } from "@/i18n/errors";
+import { routes, searchHref, type SearchFilters } from "@/lib/routes";
+import { ButtonLink, Container, DemoNotice, EmptyState, ErrorState, PageHeader, pageCount, Pagination } from "@/ui";
+
+import { cityName, cleanFilters, hasAnyFilter, searchTitle } from "./filters";
+import { FirmCard } from "./FirmCard";
+import { loadSearchLists, loadSearchPage } from "./lists";
+import { IgnoredFiltersNotice, SearchFiltersForm } from "./SearchFiltersForm";
+
+// Търсенето на фирми (/tarsene): филтри, бройка, карти и страници — всичко на сървъра.
+// Сървърът спи или не отговаря → спокоен текст и „Опитайте пак“.
+
+/** Заглавието за раздела на браузъра и за h1 — същото. */
+export async function searchPageTitle(raw: SearchFilters): Promise<string> {
+  const { cities } = await loadSearchLists();
+  const { filters } = cleanFilters(raw, cities ? cities.map((c) => c.slug) : null);
+  return searchTitle(filters.category, cityName(cities, filters.city));
+}
+
+export async function SearchScreen({ raw }: { raw: SearchFilters }) {
+  const {
+    lists: { cities, kinds },
+    filters,
+    ignored,
+    result,
+  } = await loadSearchPage(raw);
+  const title = searchTitle(filters.category, cityName(cities, filters.city));
+
+  let body: ReactNode;
+  if (!result.ok && result.status === 404 && filters.page > 1) {
+    // Страница извън обхвата — сървърът отговаря с 404.
+    body = (
+      <EmptyState
+        title={t("search.pageMissing.title")}
+        action={<ButtonLink href={searchHref({ ...filters, page: 1 })}>{t("search.pageMissing.action")}</ButtonLink>}
+      >
+        {t("search.pageMissing.text")}
+      </EmptyState>
+    );
+  } else if (!result.ok) {
+    body = <ErrorState retryHref={searchHref(filters)}>{errorMessage(result, "search")}</ErrorState>;
+  } else if (result.data.results.length === 0) {
+    const filtered = hasAnyFilter(filters);
+    body = (
+      <EmptyState
+        title={filtered ? t("search.empty.filteredTitle") : t("search.empty.title")}
+        action={
+          filtered ? (
+            <ButtonLink href={routes.search} variant="quiet">
+              {t("search.filters.clear")}
+            </ButtonLink>
+          ) : undefined
+        }
+      >
+        {filtered ? t("search.empty.filteredText") : t("search.empty.text")}
+      </EmptyState>
+    );
+  } else {
+    const { count, results } = result.data;
+    body = (
+      <>
+        {results.some((firm) => firm.is_demo) ? <DemoNotice /> : null}
+        <p className="text-16 font-bold" aria-live="polite">
+          {tn("search.total", count)}
+        </p>
+        <ul className="flex flex-col gap-4">
+          {results.map((firm) => (
+            <li key={firm.id}>
+              <FirmCard firm={firm} freeOn={filters.free_on} />
+            </li>
+          ))}
+        </ul>
+        <Pagination
+          page={filters.page}
+          totalPages={pageCount(count)}
+          hrefFor={(page) => searchHref({ ...filters, page })}
+          className="pt-2"
+        />
+      </>
+    );
+  }
+
+  return (
+    <Container className="pb-12">
+      <PageHeader title={title} lead={t("search.lead")} />
+      <div className="flex flex-col gap-6">
+        {ignored ? <IgnoredFiltersNotice /> : null}
+        <SearchFiltersForm filters={filters} cities={cities} kinds={kinds} />
+        <section aria-labelledby="search-results" className="flex flex-col gap-4">
+          <h2 id="search-results" className="sr-only">
+            {t("search.results")}
+          </h2>
+          {body}
+        </section>
+      </div>
+    </Container>
+  );
+}

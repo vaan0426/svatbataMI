@@ -1,0 +1,222 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { t } from "@/i18n";
+import { toFailure } from "@/lib/api/core";
+import { initialFormState } from "@/lib/forms";
+
+// Пренасочването в Next хвърля — тук хвърляме знак с адреса.
+const redirectMock = vi.hoisted(() =>
+  vi.fn((url: string) => {
+    throw new Error(`REDIRECT:${url}`);
+  }),
+);
+vi.mock("next/navigation", () => ({ redirect: redirectMock }));
+
+const api = vi.hoisted(() => ({
+  register: vi.fn(),
+  resendVerification: vi.fn(),
+  requestPasswordReset: vi.fn(),
+  verifyEmail: vi.fn(),
+  confirmPasswordReset: vi.fn(),
+}));
+vi.mock("@/lib/api", () => api);
+
+const session = vi.hoisted(() => ({
+  signIn: vi.fn(),
+  signInDemo: vi.fn(),
+  getSession: vi.fn(),
+  clearSessionCookies: vi.fn(),
+}));
+vi.mock("@/lib/session", async () => ({
+  ...session,
+  safeNext: (await import("@/lib/session/safeNext")).safeNext,
+  firstPageFor: (await import("@/lib/session/firstPage")).firstPageFor,
+}));
+
+const pending = vi.hoisted(() => ({ rememberPendingEmail: vi.fn(), readPendingEmail: vi.fn() }));
+vi.mock("./pendingEmail", () => pending);
+
+import {
+  demoSignInAction,
+  forgotPasswordAction,
+  registerAction,
+  resendForSessionAction,
+  resendVerificationAction,
+  resetPasswordAction,
+  signInAction,
+  verifyEmailAction,
+} from "./actions";
+
+function form(entries: Record<string, string>): FormData {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(entries)) data.set(key, value);
+  return data;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("registerAction", () => {
+  const good = { email: "Ana@Primer.bg", password: "parola-dulga-1", account_kind: "personal", accept_terms: "on" };
+
+  it("успех → имейлът в бисквитката и „Проверете пощата“ (без имейла в адреса)", async () => {
+    api.register.mockResolvedValue({ ok: true, data: { detail: "x", email: "ana@primer.bg" } });
+    await expect(registerAction(initialFormState, form(good))).rejects.toThrow("REDIRECT:/proveri-poshtata");
+    expect(pending.rememberPendingEmail).toHaveBeenCalledWith("ana@primer.bg");
+    expect(api.register).toHaveBeenCalledWith(expect.objectContaining({ account_kind: "personal", role: "couple", accept_terms: true }));
+  });
+
+  it("локална грешка → сървърът не се пита", async () => {
+    const state = await registerAction(initialFormState, form({ ...good, accept_terms: "" }));
+    expect(state.fieldErrors?.accept_terms).toBeTruthy();
+    expect(api.register).not.toHaveBeenCalled();
+  });
+
+  it("429 → спокоен текст „до един час“; паролата не се връща", async () => {
+    api.register.mockResolvedValue({ ok: false, status: 429, detail: "Request was throttled." });
+    const state = await registerAction(initialFormState, form(good));
+    expect(state.message).toBe(t("auth.throttledHour"));
+    expect(JSON.stringify(state)).not.toContain("parola-dulga-1");
+    expect(pending.rememberPendingEmail).not.toHaveBeenCalled();
+  });
+
+  it("грешка за паролата от сървъра → български текст до полето", async () => {
+    api.register.mockResolvedValue({ ok: false, status: 400, fieldErrors: { password: ["Too common"] } });
+    const state = await registerAction(initialFormState, form(good));
+    expect(state.fieldErrors?.password).toBe(t("errors.fields.password"));
+  });
+});
+
+describe("signInAction", () => {
+  it("грешни данни → едно неутрално изречение, без грешки по полета", async () => {
+    // Истинското тяло на сървъра при грешен вход: само detail, без code.
+    session.signIn.mockResolvedValue(toFailure(401, { detail: "No active account found with the given credentials" }));
+    const state = await signInAction(initialFormState, form({ email: "a@b.bg", password: "p" }));
+    expect(state.message).toBe(t("errors.wrongCredentials"));
+    expect(state.fieldErrors).toEqual({});
+    expect(state.values).toEqual({ email: "a@b.bg" });
+  });
+
+  it("безопасен next → там", async () => {
+    session.signIn.mockResolvedValue({ ok: true, data: { kind: "personal" } });
+    await expect(signInAction(initialFormState, form({ email: "a@b.bg", password: "p", next: "/profil" }))).rejects.toThrow(
+      "REDIRECT:/profil",
+    );
+  });
+
+  it("опасен next → първата страница за вида профил", async () => {
+    session.signIn.mockResolvedValue({ ok: true, data: { kind: "business" } });
+    for (const next of ["//evil.example", "https://evil.example", "/\\evil"]) {
+      await expect(signInAction(initialFormState, form({ email: "a@b.bg", password: "p", next }))).rejects.toThrow(
+        "REDIRECT:/moyata-firma",
+      );
+    }
+  });
+
+  it("профилът не дойде → към „Моята сватба“", async () => {
+    session.signIn.mockResolvedValue({ ok: true, data: null });
+    await expect(signInAction(initialFormState, form({ email: "a@b.bg", password: "p" }))).rejects.toThrow(
+      "REDIRECT:/moyata-svatba",
+    );
+  });
+});
+
+describe("demoSignInAction", () => {
+  it("не се предлага → спокоен текст", async () => {
+    session.signInDemo.mockResolvedValue({ ok: false, status: 404 });
+    const state = await demoSignInAction(initialFormState, form({}));
+    expect(state.message).toBe(t("errors.demoNotOffered"));
+  });
+
+  it("успех → първата страница", async () => {
+    session.signInDemo.mockResolvedValue({ ok: true, data: { kind: "personal" } });
+    await expect(demoSignInAction(initialFormState, form({}))).rejects.toThrow("REDIRECT:/moyata-svatba");
+  });
+});
+
+describe("повторно писмо и забравена парола", () => {
+  it("без поле за имейл → взема имейла от бисквитката; отговорът е винаги същият", async () => {
+    pending.readPendingEmail.mockResolvedValue("ana@primer.bg");
+    api.resendVerification.mockResolvedValue({ ok: true, data: { detail: "x" } });
+    const state = await resendVerificationAction(initialFormState, form({}));
+    expect(api.resendVerification).toHaveBeenCalledWith("ana@primer.bg");
+    expect(state).toEqual({ ok: true, message: t("auth.checkEmail.resendDone") });
+  });
+
+  it("бисквитката с имейла е изтекла и поле няма → молба за имейла (формата показва полето)", async () => {
+    pending.readPendingEmail.mockResolvedValue(null);
+    const state = await resendVerificationAction(initialFormState, form({}));
+    expect(api.resendVerification).not.toHaveBeenCalled();
+    expect(state.message).toBe(t("auth.checkEmail.askEmail"));
+    expect(state.fieldErrors?.email).toBeTruthy();
+  });
+
+  it("от лентата → имейлът на влезлия човек", async () => {
+    session.getSession.mockResolvedValue({ user: { email: "me@primer.bg" } });
+    api.resendVerification.mockResolvedValue({ ok: true, data: { detail: "x" } });
+    const state = await resendForSessionAction();
+    expect(api.resendVerification).toHaveBeenCalledWith("me@primer.bg");
+    expect(state.ok).toBe(true);
+  });
+
+  it("от лентата без вход → не праща нищо", async () => {
+    session.getSession.mockResolvedValue(null);
+    const state = await resendForSessionAction();
+    expect(state.ok).toBe(false);
+    expect(api.resendVerification).not.toHaveBeenCalled();
+  });
+
+  it("забравена парола → винаги същото потвърждение", async () => {
+    api.requestPasswordReset.mockResolvedValue({ ok: true, data: { detail: "x" } });
+    const state = await forgotPasswordAction(initialFormState, form({ email: "nqma@primer.bg" }));
+    expect(state.ok).toBe(true);
+    expect(state.message).toBe(t("auth.forgot.done"));
+  });
+
+  it("сървърът спи → спокоен текст", async () => {
+    api.requestPasswordReset.mockResolvedValue({ ok: false, status: 0, code: "unreachable" });
+    const state = await forgotPasswordAction(initialFormState, form({ email: "a@b.bg" }));
+    expect(state.message).toBe(t("errors.unreachable"));
+  });
+});
+
+describe("verifyEmailAction", () => {
+  it("успех", async () => {
+    api.verifyEmail.mockResolvedValue({ ok: true, data: { detail: "x" } });
+    const state = await verifyEmailAction(initialFormState, form({ token: "a:b-c", password: "p" }));
+    expect(api.verifyEmail).toHaveBeenCalledWith({ token: "a:b-c", password: "p" });
+    expect(state.ok).toBe(true);
+  });
+
+  it("стара връзка → „връзката не важи“", async () => {
+    api.verifyEmail.mockResolvedValue({ ok: false, status: 400, fieldErrors: { token: ["not valid"] } });
+    const state = await verifyEmailAction(initialFormState, form({ token: "a:b", password: "p" }));
+    expect(state.fieldErrors?.token).toBeTruthy();
+    expect(state.message).toBe(t("auth.verify.linkDead"));
+  });
+
+  it("грешна парола → казва го до полето", async () => {
+    api.verifyEmail.mockResolvedValue({ ok: false, status: 400, fieldErrors: { password: ["wrong"] } });
+    const state = await verifyEmailAction(initialFormState, form({ token: "a:b", password: "p" }));
+    expect(state.fieldErrors?.password).toBe(t("errors.byContext.verifyEmail.password"));
+  });
+});
+
+describe("resetPasswordAction", () => {
+  it("успех → маха бисквитките и води към входа с бележка", async () => {
+    api.confirmPasswordReset.mockResolvedValue({ ok: true, data: { detail: "x" } });
+    await expect(
+      resetPasswordAction(initialFormState, form({ token: "k:1", password: "nova-parola-1", password_again: "nova-parola-1" })),
+    ).rejects.toThrow("REDIRECT:/vhod?notice=password");
+    expect(session.clearSessionCookies).toHaveBeenCalled();
+  });
+
+  it("стара връзка → „поискайте нова“", async () => {
+    api.confirmPasswordReset.mockResolvedValue({ ok: false, status: 400, fieldErrors: { token: ["x"] } });
+    const state = await resetPasswordAction(initialFormState, form({ token: "k", password: "a1b2c3d4e5", password_again: "a1b2c3d4e5" }));
+    expect(state.message).toBe(t("auth.reset.linkDead"));
+    expect(session.clearSessionCookies).not.toHaveBeenCalled();
+  });
+});

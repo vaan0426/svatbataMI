@@ -1,0 +1,129 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { t } from "@/i18n";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+// Действията са на сървъра — тук само празни заместители.
+vi.mock("./actions", () => ({
+  registerAction: vi.fn(async () => ({})),
+  signInAction: vi.fn(async () => ({})),
+  demoSignInAction: vi.fn(async () => ({})),
+  resendVerificationAction: vi.fn(async () => ({})),
+  resendForSessionAction: vi.fn(async () => ({})),
+  forgotPasswordAction: vi.fn(async () => ({})),
+  verifyEmailAction: vi.fn(async () => ({})),
+  resetPasswordAction: vi.fn(async () => ({})),
+}));
+
+import { verifyEmailAction } from "./actions";
+import { RegisterForm } from "./RegisterForm";
+import { ResendForm } from "./ResendForm";
+import { ResetPasswordForm } from "./ResetPasswordForm";
+import { richText } from "./richText";
+import { SignInForm } from "./SignInForm";
+import { VerifyEmailBanner } from "./VerifyEmailBanner";
+import { VerifyEmailForm } from "./VerifyEmailForm";
+
+describe("RegisterForm", () => {
+  it("„за сватба“ е избрано; „за фирма“ показва какво предлага фирмата", async () => {
+    render(<RegisterForm />);
+    expect(screen.getByRole("radio", { name: new RegExp(t("auth.register.kindPersonal")) })).toBeChecked();
+    expect(screen.queryByRole("group", { name: t("auth.register.roleLegend") })).toBeNull();
+
+    await userEvent.click(screen.getByRole("radio", { name: new RegExp(t("auth.register.kindBusiness")) }));
+    const roles = screen.getByRole("group", { name: t("auth.register.roleLegend") });
+    expect(roles).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: new RegExp(t("auth.register.roleVenue")) })).toHaveAttribute("value", "venue");
+    expect(screen.getByRole("radio", { name: new RegExp(t("auth.register.roleAgency")) })).toHaveAttribute("value", "agency");
+
+    await userEvent.click(screen.getByRole("radio", { name: new RegExp(t("auth.register.kindPersonal")) }));
+    expect(screen.queryByRole("group", { name: t("auth.register.roleLegend") })).toBeNull();
+  });
+
+  it("паролата е с правилата и „нова парола“; съгласието е с връзки към условията и поверителността", () => {
+    render(<RegisterForm />);
+    const password = screen.getByLabelText(new RegExp(`^${t("auth.password")}`));
+    expect(password).toHaveAttribute("type", "password");
+    expect(password).toHaveAttribute("autocomplete", "new-password");
+    expect(password).toHaveAccessibleDescription(t("auth.passwordRules"));
+    expect(screen.getByRole("checkbox")).toHaveAttribute("name", "accept_terms");
+    expect(screen.getByRole("link", { name: new RegExp(t("auth.register.termsLink")) })).toHaveAttribute("href", "/uslovia");
+    expect(screen.getByRole("link", { name: new RegExp(t("auth.register.privacyLink")) })).toHaveAttribute("href", "/poveritelnost");
+  });
+});
+
+describe("SignInForm", () => {
+  it("носи „next“ в скрито поле и има връзка за забравена парола", () => {
+    const { container } = render(<SignInForm next="/profil" />);
+    expect(container.querySelector('input[name="next"]')).toHaveValue("/profil");
+    expect(screen.getByRole("link", { name: t("auth.signIn.forgot") })).toHaveAttribute("href", "/zabravena-parola");
+    expect(screen.getByRole("button", { name: t("auth.signIn.submit") })).toHaveAttribute("type", "submit");
+  });
+});
+
+describe("ResendForm", () => {
+  it("с известен имейл няма поле; без него — има", () => {
+    const { unmount } = render(<ResendForm knownEmail />);
+    expect(screen.queryByLabelText(new RegExp(t("auth.email")))).toBeNull();
+    unmount();
+    render(<ResendForm defaultEmail="a@b.bg" />);
+    expect(screen.getByLabelText(new RegExp(t("auth.email")))).toHaveValue("a@b.bg");
+  });
+});
+
+describe("VerifyEmailForm и ResetPasswordForm", () => {
+  it("ключът е в скрито поле (не в адрес или бисквитка), паролата — с бутон покажи/скрий", () => {
+    const { container } = render(<VerifyEmailForm token="a:b-c" signedInHref={null} signInHref="/vhod" email={null} />);
+    expect(container.querySelector('input[name="token"]')).toHaveValue("a:b-c");
+    expect(screen.getByRole("button", { name: t("common.showPassword") })).toBeInTheDocument();
+  });
+
+  it("стара връзка → бележка и „Изпрати писмото пак“; успех → към входа", async () => {
+    vi.mocked(verifyEmailAction).mockResolvedValueOnce({ ok: false, fieldErrors: { token: "x" } });
+    const { unmount } = render(<VerifyEmailForm token="a:b" signedInHref={null} signInHref="/vhod" email="a@b.bg" />);
+    await userEvent.type(screen.getByLabelText(new RegExp(`^${t("auth.password")}`)), "p");
+    await userEvent.click(screen.getByRole("button", { name: t("auth.verify.submit") }));
+    expect(await screen.findByText(t("auth.verify.linkDead"))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("auth.checkEmail.resendSubmit") })).toBeInTheDocument();
+    unmount();
+
+    vi.mocked(verifyEmailAction).mockResolvedValueOnce({ ok: true, message: "" });
+    render(<VerifyEmailForm token="a:b" signedInHref="/moyata-svatba" signInHref="/vhod" email={null} />);
+    await userEvent.type(screen.getByLabelText(new RegExp(`^${t("auth.password")}`)), "p");
+    await userEvent.click(screen.getByRole("button", { name: t("auth.verify.submit") }));
+    expect(await screen.findByRole("link", { name: t("auth.verify.toFirstPage") })).toHaveAttribute("href", "/moyata-svatba");
+  });
+
+  it("новата парола се пита два пъти", () => {
+    render(<ResetPasswordForm token="k" />);
+    expect(screen.getByLabelText(new RegExp(`^${t("auth.newPassword")}`))).toHaveAttribute("name", "password");
+    expect(screen.getByLabelText(new RegExp(`^${t("auth.newPasswordAgain")}`))).toHaveAttribute("name", "password_again");
+  });
+});
+
+describe("VerifyEmailBanner", () => {
+  it("казва имейла и какво не може, и предлага писмото пак", () => {
+    render(<VerifyEmailBanner email="ana@primer.bg" />);
+    expect(screen.getByText(t("auth.banner.title"))).toBeInTheDocument();
+    expect(screen.getByText(t("auth.banner.text", { email: "ana@primer.bg" }))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("auth.banner.resend") })).toBeInTheDocument();
+  });
+});
+
+describe("richText", () => {
+  it("слага частите на местата им", () => {
+    render(<p>{richText("A {x} B {y} C {z}", { x: <b>1</b>, y: <i>2</i> })}</p>);
+    expect(screen.getByText("1").tagName).toBe("B");
+    expect(screen.getByText("2").tagName).toBe("I");
+    expect(screen.getByText(/C \{z\}/)).toBeInTheDocument();
+  });
+});

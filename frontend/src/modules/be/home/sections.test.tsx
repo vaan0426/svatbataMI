@@ -1,0 +1,102 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import type { City } from "@/lib/api/types";
+import { allCategories } from "@/lib/categories";
+
+import { LegalPlaceholder } from "../legal/LegalPlaceholder";
+
+import { CityList, HomePlans, KindCards } from "./sections";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+const city = (slug: string, name: string, business_count: number): City => ({
+  slug,
+  name,
+  name_en: slug,
+  country: "BG",
+  latitude: 0,
+  longitude: 0,
+  business_count,
+});
+
+describe("KindCards", () => {
+  it("всеки вид води към търсенето по него", () => {
+    render(<KindCards kinds={allCategories()} />);
+    expect(screen.getAllByRole("link")).toHaveLength(11);
+    expect(screen.getByRole("link", { name: "Ресторанти" })).toHaveAttribute("href", "/tarsene?category=venue");
+  });
+});
+
+describe("CityList", () => {
+  it("бройката фирми; град без фирми го казва и не е връзка", () => {
+    render(<CityList cities={[city("sofia", "София", 8), city("ruse", "Русе", 0), city("varna", "Варна", 1)]} />);
+    expect(screen.getByRole("link", { name: /София/ })).toHaveAttribute("href", "/tarsene?city=sofia");
+    expect(screen.getByText("8 фирми")).toBeInTheDocument();
+    expect(screen.getByText("1 фирма")).toBeInTheDocument();
+    expect(screen.getByText("Още няма фирми")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Русе/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Фирмите тепърва се записват/)).not.toBeInTheDocument();
+  });
+
+  it("всички празни — казва го направо", () => {
+    render(<CityList cities={[city("sofia", "София", 0)]} />);
+    expect(screen.getByText(/Фирмите тепърва се записват/)).toBeInTheDocument();
+  });
+
+  it("без списък — спокойна грешка с „Опитайте пак“", () => {
+    render(<CityList cities={null} />);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Опитайте пак" })).toHaveAttribute("href", "/");
+  });
+});
+
+describe("HomePlans", () => {
+  // Думите на собственика (решено от водещия): нищо изпуснато. Готово е само търсенето —
+  // всичко друго носи „(предстои)“ до името си.
+  it("думите на собственика; всичко, което още не е готово, е „(предстои)“; без нито една цена", () => {
+    const { container } = render(<HomePlans />);
+    const coming = [
+      "Искане на оферти",
+      "Базови разходи",
+      "Детайлни разходи",
+      "Схеми на залата и настаняване",
+      "AI украса на ресторанта",
+      "Детайлен списък с гости",
+      "Картички и покани",
+      "AI проба на рокля и костюм",
+      "Представяне",
+      "Снимки",
+      "Разговор с двойките",
+      "Реклами в сайта и в други платформи",
+      "Детайлен мениджър на клиентите",
+      "Онлайн магазин в платформата",
+    ];
+    for (const text of coming) {
+      const item = screen.getByText(text).closest("li") as HTMLElement;
+      expect(item, text).toHaveTextContent(`${text}(предстои)`);
+    }
+    const search = screen.getByText("Търсене").closest("li") as HTMLElement;
+    expect(search).not.toHaveTextContent("предстои");
+    expect(screen.getAllByText("(предстои)")).toHaveLength(coming.length);
+    expect(screen.getAllByText("Безплатно")).toHaveLength(2);
+    expect(container.textContent).not.toMatch(/завинаги/);
+    expect(screen.getByText("Една такса за сватбата — важи до деня на сватбата.")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\d|€/);
+  });
+});
+
+describe("LegalPlaceholder", () => {
+  it("честна заготовка без измислен текст", () => {
+    render(<LegalPlaceholder title="Условия за ползване" preparing="Условията за ползване се подготвят с адвокат." />);
+    expect(screen.getByRole("heading", { level: 1, name: "Условия за ползване" })).toBeInTheDocument();
+    expect(screen.getByText("Условията за ползване се подготвят с адвокат.")).toBeInTheDocument();
+    expect(screen.getByText(/преди сайтът да отвори за истинско ползване/)).toBeInTheDocument();
+  });
+});

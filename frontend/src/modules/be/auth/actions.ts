@@ -1,0 +1,111 @@
+"use server";
+
+import { redirect } from "next/navigation";
+
+import { t } from "@/i18n";
+import { confirmPasswordReset, register, requestPasswordReset, resendVerification, verifyEmail } from "@/lib/api";
+import type { FormState } from "@/lib/forms";
+import { routes } from "@/lib/routes";
+import { clearSessionCookies, firstPageFor, getSession, safeNext, signIn, signInDemo } from "@/lib/session";
+
+import {
+  authFailure,
+  passwordChangedHref,
+  readEmailForm,
+  readRegisterForm,
+  readResetForm,
+  readSignInForm,
+  readVerifyForm,
+} from "./authForms";
+import { readPendingEmail, rememberPendingEmail } from "./pendingEmail";
+
+// Действията на входа и регистрацията (Server Actions, само POST).
+// Паролата не се връща никога във формата и не се пише никъде; ключовете (token)
+// остават в бисквитките HttpOnly. Отговорите са едни и същи, има ли профил с този имейл, или не.
+
+/** Регистрация → „Проверете пощата“ (имейлът отива в кратка бисквитка, не в адреса). */
+export async function registerAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const read = readRegisterForm(formData);
+  if (!read.ok) return read.state;
+  const result = await register(read.input);
+  if (!result.ok) return authFailure(result, "register", read.values, { hourly: true });
+  await rememberPendingEmail(result.data.email || read.input.email);
+  redirect(routes.checkEmail);
+}
+
+/** Вход → „next“ (ако е безопасен) или първата страница за вида профил. */
+export async function signInAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const read = readSignInForm(formData);
+  if (!read.ok) return read.state;
+  const result = await signIn(read.input);
+  // Грешен имейл или парола — едно и също неутрално изречение, без грешки по полета.
+  if (!result.ok) {
+    const state = authFailure(result, "signIn", { email: read.input.email });
+    return result.status === 401 ? { ...state, fieldErrors: {} } : state;
+  }
+  const next = safeNext(formData.get("next"));
+  redirect(next ?? firstPageFor({ account_kind: result.data?.kind }));
+}
+
+/** Вход с пробния профил (двойката „Елена и Георги“). */
+export async function demoSignInAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const result = await signInDemo();
+  if (!result.ok) return authFailure(result, "demo");
+  const next = safeNext(formData.get("next"));
+  redirect(next ?? firstPageFor({ account_kind: result.data?.kind }));
+}
+
+/** „Изпратете писмото пак“ от „Проверете пощата“ и от „Потвърждаване на имейла“. */
+export async function resendVerificationAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const read = readEmailForm(formData, await readPendingEmail());
+  // Запомненият имейл е изтекъл, а полето не е било на страницата — формата го показва (виж ResendForm).
+  if (!read.ok) return { ...read.state, message: t("auth.checkEmail.askEmail") };
+  const result = await resendVerification(read.input.email);
+  if (!result.ok) return authFailure(result, "resendVerification", read.input, { hourly: true });
+  return { ok: true, message: t("auth.checkEmail.resendDone") };
+}
+
+/** „Изпратете писмото пак“ от лентата след вход — имейлът е на влезлия човек, не от формата. */
+export async function resendForSessionAction(): Promise<FormState> {
+  const session = await getSession();
+  if (!session) return { ok: false, message: t("errors.signInNeeded") };
+  const result = await resendVerification(session.user.email);
+  if (!result.ok) return authFailure(result, "resendVerification", undefined, { hourly: true });
+  return { ok: true, message: t("auth.banner.resent") };
+}
+
+/** Забравена парола: винаги същото потвърждение (не казваме дали профилът съществува). */
+export async function forgotPasswordAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const read = readEmailForm(formData);
+  if (!read.ok) return read.state;
+  const result = await requestPasswordReset(read.input.email);
+  if (!result.ok) return authFailure(result, "passwordReset", read.input, { hourly: true });
+  return { ok: true, message: t("auth.forgot.done"), values: read.input };
+}
+
+/** Потвърждаване на имейла: ключът от писмото + паролата. Не влиза в профила. */
+export async function verifyEmailAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const read = readVerifyForm(formData);
+  if (!read.ok) return read.state;
+  const result = await verifyEmail(read.input);
+  if (!result.ok) {
+    const state = authFailure(result, "verifyEmail");
+    if (state.fieldErrors?.token) return { ...state, message: t("auth.verify.linkDead") };
+    return state;
+  }
+  return { ok: true, message: t("auth.verify.done") };
+}
+
+/** Нова парола → входът с бележка. Сървърът спира всички входове, затова махаме и нашите бисквитки. */
+export async function resetPasswordAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const read = readResetForm(formData);
+  if (!read.ok) return read.state;
+  const result = await confirmPasswordReset(read.input);
+  if (!result.ok) {
+    const state = authFailure(result, "passwordResetConfirm");
+    if (state.fieldErrors?.token) return { ...state, message: t("auth.reset.linkDead") };
+    return state;
+  }
+  await clearSessionCookies();
+  redirect(passwordChangedHref());
+}

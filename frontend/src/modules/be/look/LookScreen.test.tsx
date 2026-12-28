@@ -1,0 +1,51 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { t } from "@/i18n";
+import { MODULE_CODES, MODULES } from "@/lib/modules";
+
+import { LookScreen } from "./LookScreen";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+describe("LookScreen (/vizia)", () => {
+  it("едно h1, съдържание с връзки към всеки раздел", () => {
+    render(<LookScreen page={3} />);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const nav = screen.getByRole("navigation", { name: t("look.contents") });
+    for (const link of nav.querySelectorAll("a")) {
+      const id = link.getAttribute("href")?.slice(1) ?? "";
+      expect(document.getElementById(id), id).not.toBeNull();
+    }
+  });
+
+  it("дванайсетте модула: съкращение, цвят и име — само тук", () => {
+    render(<LookScreen />);
+    for (const code of MODULE_CODES) {
+      expect(screen.getByText(code, { selector: "span" })).toBeInTheDocument();
+      expect(screen.getAllByText(new RegExp(MODULES[code].color)).length).toBeGreaterThan(0);
+    }
+    expect(screen.getAllByText(t("modules.names.RES")).length).toBeGreaterThan(0);
+  });
+
+  it("предложенията са отбелязани; страниците показват текущата", () => {
+    render(<LookScreen page={3} />);
+    expect(screen.getAllByText(t("look.proposal")).length).toBeGreaterThanOrEqual(4);
+    // Това го няма в образеца на екраните — всеки раздел носи „Предложение“.
+    for (const id of ["sastoyaniya", "poleta", "belezhki", "prazno", "stranici", "fokus", "moduli", "shirini"]) {
+      const section = document.getElementById(id) as HTMLElement;
+      expect(within(section).getAllByText(t("look.proposal")).length, id).toBeGreaterThan(0);
+    }
+    // По-тъмната рамка на полетата е показана с кода си и като предложение.
+    const colors = document.getElementById("cvetove") as HTMLElement;
+    expect(within(colors).getByText("#857394")).toBeInTheDocument();
+    expect(within(colors).getByText(t("look.controlsTitle")).parentElement).toHaveTextContent(t("look.proposal"));
+    expect(screen.getByText(t("nav.pagination.current", { page: 3, total: 12 }))).toBeInTheDocument();
+  });
+});
