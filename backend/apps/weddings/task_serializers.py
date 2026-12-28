@@ -1,12 +1,21 @@
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
+from rest_framework.fields import empty
 
 from apps.core.exceptions import Denied
 from apps.directory.models import Business, ServiceCategory
 from apps.guests.models import Guest
 
-from .models import CLOSED_STATUSES, ORIGIN_COUPLE, Task, TaskStatus
+from .models import (
+    CLOSED_STATUSES,
+    ORIGIN_COUPLE,
+    PERSONAL_TRACKS,
+    Task,
+    TaskStatus,
+    TaskTrack,
+)
+from .privacy import partner_rows, track_of
 from .task_rows import create_task_row, recompute_due_dates
 
 NOTES_LENGTH = 2000
@@ -17,7 +26,19 @@ class CoupleOnly(Denied):
     default_detail = _("Only the couple can choose a business or hide a task.")
 
 
+class NotTrackOwner(Denied):
+    default_code = "not_track_owner"
+    default_detail = _("Only the owner of this personal list can do that.")
+
+
+class GivenBoolean(serializers.BooleanField):
+    """„Да“ или „не“, което липсващо поле във форма не превръща в „не“."""
+
+    default_empty_html = empty
+
+
 class TaskSerializer(serializers.ModelSerializer):
+    is_private = GivenBoolean(required=False)
     category = serializers.ChoiceField(
         choices=ServiceCategory.choices, allow_blank=True, required=False
     )
@@ -79,7 +100,7 @@ class TaskSerializer(serializers.ModelSerializer):
         return fields
 
     def validate(self, attrs):
-        """Фирмата и „скрито“ са само на двамата от двойката."""
+        """Фирмата и „скрито“ са само на двамата; „скрито“ — само на своя списък."""
         if not self.context["view"].rights.is_couple:
             current_business = getattr(self.instance, "business_id", None)
             new_business = attrs["business"] if "business" in attrs else None
@@ -88,7 +109,38 @@ class TaskSerializer(serializers.ModelSerializer):
             if attrs.get("is_private", False) != getattr(self.instance, "is_private", False):
                 if "is_private" in attrs:
                     raise CoupleOnly()
+        self.check_privacy(attrs)
         return attrs
+
+    def check_privacy(self, attrs):
+        """Скрива и показва ред само собственикът на личния списък, в който е той.
+
+        Ред от зает личен списък се мести другаде също само от собственика му:
+        иначе другият би го преместил при себе си и там би го скрил.
+        """
+        current_track = getattr(self.instance, "track", None)
+        track = attrs.get("track", current_track or TaskTrack.BOTH)
+        current_private = getattr(self.instance, "is_private", False)
+        private = attrs.get("is_private", current_private)
+        moved = current_track is not None and track != current_track
+        toggled = private != current_private
+        if not (moved or toggled):
+            return
+        wedding = self.context["view"].wedding
+        user = self.context["request"].user
+        mine = track_of(wedding, user)
+        if moved and current_track in PERSONAL_TRACKS and current_track != mine:
+            if partner_rows(wedding).filter(side=current_track, user__isnull=False).exists():
+                raise NotTrackOwner()
+        if private:
+            if track not in PERSONAL_TRACKS:
+                raise serializers.ValidationError(
+                    {"is_private": [_("A shared task cannot be private.")]}
+                )
+            if track != mine:
+                raise NotTrackOwner()
+        elif toggled and current_track in PERSONAL_TRACKS and current_track != mine:
+            raise NotTrackOwner()
 
     def create(self, validated_data):
         wedding = validated_data.pop("wedding")

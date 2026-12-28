@@ -361,3 +361,39 @@ msgstr "Само двамата младоженци могат да избир�
 #: apps/weddings/task_views.py
 msgid "Unknown filter value."
 msgstr "Непозната стойност за отсяване."
+
+#: apps/guests/models.py
+msgid "Choose whose list it is: the bride's or the groom's side."
+msgstr "Изберете чий е списъкът: на булката или на младоженеца."
+
+#: apps/guests/models.py
+msgid "This personal list already has its owner."
+msgstr "Този личен списък вече си има собственик."
+
+#: apps/guests/models.py
+msgid "This person already has a personal list."
+msgstr "Този човек вече има личен списък."
+
+#: apps/weddings/models.py
+msgid "A shared task cannot be private."
+msgstr "Обща задача не може да е скрита."
+
+#: apps/weddings/privacy.py
+msgid "A private task"
+msgstr "Скрита задача"
+
+#: apps/weddings/tracks.py
+msgid "Only the bride and the groom have personal lists."
+msgstr "Лични списъци имат само булката и младоженецът."
+
+#: apps/weddings/tracks.py
+msgid "This is your partner's personal list."
+msgstr "Това е личният списък на половинката ви."
+
+#: apps/weddings/tracks.py
+msgid "You already have the other personal list."
+msgstr "Вие вече водите другия личен списък."
+
+#: apps/weddings/task_serializers.py
+msgid "Only the owner of this personal list can do that."
+msgstr "Това може само собственикът на личния списък."

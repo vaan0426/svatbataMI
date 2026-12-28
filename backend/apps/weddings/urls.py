@@ -2,6 +2,7 @@ from django.urls import path
 from rest_framework.routers import SimpleRouter
 
 from .task_views import WeddingHomeViewSet, WeddingTaskViewSet
+from .track_views import WeddingTrackViewSet
 from .views import WeddingViewSet
 
 router = SimpleRouter()
@@ -24,5 +25,15 @@ urlpatterns = router.urls + [
         "weddings/<int:wedding_pk>/home/",
         WeddingHomeViewSet.as_view({"get": "list"}),
         name="wedding-home",
+    ),
+    path(
+        "weddings/<int:wedding_pk>/tracks/",
+        WeddingTrackViewSet.as_view({"get": "list"}),
+        name="wedding-track-list",
+    ),
+    path(
+        "weddings/<int:wedding_pk>/tracks/<str:track>/start/",
+        WeddingTrackViewSet.as_view({"post": "start"}),
+        name="wedding-track-start",
     ),
 ]

@@ -2,13 +2,15 @@
 
 import uuid
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import TimeStamped
 from apps.venues.models import HallTable, Menu
-from apps.weddings.models import Side, Wedding
+from apps.weddings.models import OWN_SIDES, Side, Wedding
 
 
 class Invitation(TimeStamped):
@@ -36,8 +38,25 @@ class RsvpStatus(models.TextChoices):
     NO = "no", _("Not coming")
 
 
+class GuestPart(models.TextChoices):
+    """Каква роля има човекът в сватбата; празно — обикновен гост."""
+
+    PARTNER = "partner", _("Partner")
+
+
+class GuestQuerySet(models.QuerySet):
+    def without_partners(self):
+        """Без редовете на самите младоженци: те не са поканени гости и не се броят."""
+        return self.exclude(part=GuestPart.PARTNER)
+
+
 class Guest(TimeStamped):
-    """Един човек от списъка с гости."""
+    """Един човек от списъка с хора: гост или един от двамата младоженци.
+
+    Редът на младоженец (`part="partner"`) казва кой вход кой личен списък
+    държи: `side` е списъкът („bride“ или „groom“), `user` — входът. Виж
+    apps/weddings/privacy.py.
+    """
 
     wedding = models.ForeignKey(Wedding, on_delete=models.CASCADE, related_name="guests")
     invitation = models.ForeignKey(
@@ -59,8 +78,49 @@ class Guest(TimeStamped):
         HallTable, null=True, blank=True, on_delete=models.SET_NULL, related_name="guests"
     )
 
+    # Стойностите и в самата база: докато се качва новата версия, старата още
+    # прави гости и не познава тези полета.
+    part = models.CharField(
+        max_length=16, choices=GuestPart.choices, blank=True, default="", db_default=""
+    )
+    # Входът на младоженеца (само за редовете на двамата).
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="partner_rows",
+    )
+    # Кога е отговорил на началните въпроси за своя списък.
+    track_ready_at = models.DateTimeField(null=True, blank=True)
+    # Новите редове в неговия списък са скрити от другия.
+    track_default_private = models.BooleanField(default=False, db_default=False)
+
+    objects = GuestQuerySet.as_manager()
+
     class Meta:
         ordering = ["full_name", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(part=GuestPart.PARTNER) | Q(side__in=OWN_SIDES),
+                name="partner_row_has_a_side",
+                violation_error_message=_(
+                    "Choose whose list it is: the bride's or the groom's side."
+                ),
+            ),
+            models.UniqueConstraint(
+                fields=["wedding", "side"],
+                condition=Q(part=GuestPart.PARTNER),
+                name="one_partner_row_per_side",
+                violation_error_message=_("This personal list already has its owner."),
+            ),
+            models.UniqueConstraint(
+                fields=["wedding", "user"],
+                condition=Q(part=GuestPart.PARTNER),
+                name="one_personal_list_per_login",
+                violation_error_message=_("This person already has a personal list."),
+            ),
+        ]
 
     def clean(self):
         errors = {}

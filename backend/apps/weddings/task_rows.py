@@ -1,8 +1,9 @@
-"""Редовете в единствения списък със задачи: добавяне, махане, срокове и кой кои вижда.
+"""Редовете в единствения списък със задачи: добавяне, махане и срокове.
 
     create_task_row(wedding, origin="CER", template_key="civil.medical", title=…)
 
 Това е единственото място, през което друг модул добавя задача.
+Кой кои редове вижда, решава само privacy.py.
 """
 
 from datetime import date, timedelta
@@ -22,9 +23,11 @@ from .models import (
     RemovedTaskKey,
     Task,
     TaskTemplate,
+    TaskTrack,
     Wedding,
     last_day_of_month,
 )
+from .privacy import private_by_default
 
 
 class ModuleRowStays(Denied):
@@ -64,7 +67,13 @@ def create_task_row(wedding, *, origin: str, title: str, created_by=None, **fiel
 
     С `template_key` редът е един за сватбата: има ли го вече, връща се той,
     без да се пипа; изтрила ли го е двойката — не се прави нов и се връща None.
+
+    Без `is_private` ред в личен списък следва избора на собственика му
+    (privacy.private_by_default). Ред в общия списък не може да е скрит.
     """
+    if "is_private" not in fields:
+        track = fields.get("track", TaskTrack.BOTH)
+        fields["is_private"] = private_by_default(wedding, track, created_by)
     if origin == ORIGIN_COUPLE and fields.get("due_date"):
         # Срок, написан от двойката, не се мести от платформата.
         fields.setdefault("date_is_manual", True)
@@ -134,12 +143,3 @@ def recompute_due_dates(wedding, task: Task | None = None) -> None:
         row.updated_at = now
         changed.append(row)
     Task.objects.bulk_update(changed, ["due_date", "date_is_approximate", "updated_at"])
-
-
-def visible_rows(queryset, rights):
-    """Редовете, които този човек вижда: скритите — само двамата от двойката.
-
-    Временно правило: пълната проверка „скрито или споделено“ идва с личните
-    планове и заменя тази функция.
-    """
-    return queryset if rights.is_couple else queryset.filter(is_private=False)

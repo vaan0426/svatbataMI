@@ -84,6 +84,7 @@ SEEDED_NUMBERS = {
     "verify_email_link_hours": 48,
     "password_reset_link_hours": 2,
     "max_date_shift_days": 365,
+    "common_part_wait_days": 7,
     # Изключвателите на модулите с фирми: всички са включени.
     "module_on_res": 1,
     "module_on_dj": 1,

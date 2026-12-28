@@ -35,7 +35,8 @@ class BudgetSummary:
 def summarize(wedding) -> BudgetSummary:
     # Гости: докато няма списък, смятаме с очаквания брой; после — с всички
     # от списъка, които не са отказали. Така сметката следва потвържденията.
-    guests = list(wedding.guests.select_related("menu_choice"))
+    # Редовете на самите младоженци не са списък с гости и не сменят броя.
+    guests = list(wedding.guests.without_partners().select_related("menu_choice"))
     attending = [guest for guest in guests if guest.rsvp != RsvpStatus.NO]
     guest_count = len(attending) if guests else wedding.expected_guests
 

@@ -2,7 +2,16 @@
 
 from django.db import transaction
 
-from .models import ORIGIN_READY_SET, ReadySet, Task, TaskTemplate, TemplateCondition, Wedding
+from .models import (
+    ORIGIN_READY_SET,
+    PERSONAL_TRACKS,
+    ReadySet,
+    Task,
+    TaskTemplate,
+    TemplateCondition,
+    Wedding,
+)
+from .privacy import private_by_default
 from .task_rows import create_task_row, due_date_from
 
 # Чии задачи се искат -> кой набор: общите са на двамата.
@@ -16,6 +25,9 @@ def apply_ready_set(wedding, track: str, *, conditions=(), created_by=None) -> l
     `conditions` са условията, които важат за сватбата (напр. „church“); редовете
     „винаги“ влизат без тях. Ред, който сватбата вече има (и отбелязан „не ни
     трябва“) или който двойката е изтрила, не се добавя отново.
+
+    Скрит е ред от личен списък, ако образецът е такъв или собственикът е избрал
+    „скрито по подразбиране“; общите редове не са скрити никога.
     """
     set_code = SET_FOR_TRACK.get(track, track)
     if set_code not in ReadySet.values:
@@ -37,6 +49,7 @@ def apply_ready_set(wedding, track: str, *, conditions=(), created_by=None) -> l
         templates = TaskTemplate.objects.filter(
             country=wedding.country, set_code=set_code, is_active=True, condition__in=wanted
         ).order_by("order", "id")
+        hide_all = {name: private_by_default(wedding, name) for name in PERSONAL_TRACKS}
         for template in templates:
             if template.key in here:
                 continue
@@ -53,7 +66,8 @@ def apply_ready_set(wedding, track: str, *, conditions=(), created_by=None) -> l
                     stage=template.stage,
                     kind=template.kind,
                     category=template.category,
-                    is_private=template.default_private,
+                    is_private=template.track in PERSONAL_TRACKS
+                    and (template.default_private or hide_all[template.track]),
                     due_date=due_date,
                     date_is_approximate=approximate,
                     created_by=created_by,

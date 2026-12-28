@@ -1,6 +1,7 @@
 """Адресите на задачите: weddings/<id>/tasks/ и weddings/<id>/home/.
 
-Списъкът е безплатен — няма платена част (`feature`).
+Списъкът е безплатен — няма платена част (`feature`). Кой кои редове вижда,
+решава privacy.py; четенето отваря общата част, щом ѝ е дошло времето.
 """
 
 from django.utils.translation import gettext_lazy as _
@@ -21,9 +22,11 @@ from .models import (
     TaskTrack,
     is_known_origin,
 )
+from .privacy import filter_visible
 from .rights import Section
-from .task_rows import remove_task, today_for, visible_rows
+from .task_rows import remove_task, today_for
 from .task_serializers import TaskSerializer
+from .tracks import open_common_part
 
 # Филтрите с изброени стойности: име в адреса -> позволеното.
 CHOICE_FILTERS = {
@@ -91,7 +94,12 @@ class WeddingTaskViewSet(
     section = Section.TASKS
 
     def get_queryset(self):
-        return visible_rows(super().get_queryset(), self.rights)
+        # Скрит ред, който не е за този човек, е като липсващ: 404.
+        return filter_visible(self.request.user, super().get_queryset())
+
+    def list(self, request, *args, **kwargs):
+        open_common_part(self.wedding)
+        return super().list(request, *args, **kwargs)
 
     def filter_queryset(self, queryset):
         if self.action != "list":
@@ -113,5 +121,6 @@ class WeddingHomeViewSet(WeddingScopedViewSet):
     section = Section.TASKS
 
     def list(self, request, **kwargs):
-        rows = visible_rows(self.get_queryset(), self.rights)
+        open_common_part(self.wedding)
+        rows = filter_visible(request.user, self.get_queryset())
         return Response(summarize_tasks(rows, today_for(self.wedding)))

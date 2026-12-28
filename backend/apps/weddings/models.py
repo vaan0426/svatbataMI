@@ -117,6 +117,8 @@ class Wedding(TimeStamped):
     )
     # Колко вече е платено на ресторанта (капаро и вноски за зала и храна).
     venue_paid = money_field(default=0)
+    # Кога се е отворила общата част (виж tracks.open_common_part).
+    common_opened_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     objects = WeddingQuerySet.as_manager()
 
@@ -280,6 +282,10 @@ class TaskTrack(models.TextChoices):
     BOTH = "both", pgettext_lazy("task", "Shared")
 
 
+# Личните списъци. Само редовете в тях могат да са скрити (виж privacy.py).
+PERSONAL_TRACKS = (TaskTrack.BRIDE, TaskTrack.GROOM)
+
+
 class TaskStage(models.TextChoices):
     PRE_EVENT = "pre_event", pgettext_lazy("task", "Before the wedding day")
     EVENT = "event", pgettext_lazy("task", "On the wedding day")
@@ -356,7 +362,7 @@ class Task(TimeStamped):
     date_is_approximate = models.BooleanField(default=False)
 
     status = models.CharField(max_length=8, choices=TaskStatus.choices, default=TaskStatus.TODO)
-    # Днес скрит ред виждат само двамата от двойката (task_rows.visible_rows).
+    # Скрит ред вижда само човекът, чийто е личният списък (privacy.visible_to).
     is_private = models.BooleanField(default=False)
 
     # Кой върши задачата — човек от списъка на сватбата; не дава никакъв достъп.
@@ -406,6 +412,8 @@ class Task(TimeStamped):
     def clean(self):
         if self.person_id and self.person.wedding_id != self.wedding_id:
             raise ValidationError({"person": _("This person is not part of the wedding.")})
+        if self.is_private and self.track not in PERSONAL_TRACKS:
+            raise ValidationError({"is_private": _("A shared task cannot be private.")})
 
     def save(self, *args, **kwargs):
         """Кога е свършена задачата следва състоянието ѝ, откъдето и да идва промяната."""

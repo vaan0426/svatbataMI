@@ -16,7 +16,7 @@ from apps.accounts.models import User
 from apps.accounts.testing import make_user
 from apps.directory.models import Business, City, ServiceCategory
 from apps.directory.testing import make_business
-from apps.guests.models import Guest
+from apps.guests.models import Guest, GuestPart
 
 from . import ready_set_data, task_kinds
 from .models import (
@@ -580,14 +580,23 @@ class TaskAccessTests(TaskApiTestCase):
     def setUp(self):
         super().setUp()
         self.task = self.add("обща", category="cake")
-        self.secret = self.add("скрита", category="dress", is_private=True)
+        Guest.objects.create(
+            wedding=self.wedding,
+            full_name="Мария",
+            part=GuestPart.PARTNER,
+            side=Side.BRIDE,
+            user=self.owner,
+        )
+        self.secret = self.add("скрита", track="bride", category="dress", is_private=True)
 
-    def test_the_couple_sees_the_private_rows(self):
-        for user in (self.owner, self.people[MemberPreset.PARTNER]):
+    def test_only_the_owner_of_the_list_sees_the_private_row(self):
+        for user, titles in (
+            (self.owner, ["обща", "скрита"]),
+            (self.people[MemberPreset.PARTNER], ["обща"]),
+        ):
             self.login(user)
-            self.assertEqual(self.titles(), ["обща", "скрита"])
-            self.assertEqual(self.client.get(self.url(self.secret.pk)).status_code, 200)
-            self.assertEqual(self.client.get(self.home_url()).data["total"], 2)
+            self.assertEqual(self.titles(), titles)
+            self.assertEqual(self.client.get(self.home_url()).data["total"], len(titles))
 
     def test_a_helper_never_sees_a_private_row(self):
         missing = self.client.get(self.url(MISSING)).data
