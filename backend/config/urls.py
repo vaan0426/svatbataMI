@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 from apps.accounts.views import StatusView
-from apps.core.views import api_root
+from apps.core.views import AllergenListView, api_root
 
 urlpatterns = [
     path("", api_root, name="api-root"),
@@ -12,6 +12,7 @@ urlpatterns = [
     # Какво предлага сървърът днес (пробен профил, писма) — за сайта.
     path("api/status/", StatusView.as_view(), name="status"),
     path("api/auth/", include("apps.accounts.urls")),
+    path("api/allergens/", AllergenListView.as_view(), name="allergen-list"),
     path("api/", include("apps.directory.urls")),
     path("api/", include("apps.venues.urls")),
     path("api/", include("apps.weddings.urls")),

@@ -243,3 +243,115 @@ msgstr "В тази зала вече има подредба с това име
 #, python-format
 msgid "This hall already has the most seating layouts allowed (%(limit)d)."
 msgstr "Тази зала вече има най-многото позволени подредби (%(limit)d)."
+
+#: apps/core/allergens.py
+msgid "Cereals containing gluten"
+msgstr "Зърнени култури, съдържащи глутен"
+
+#: apps/core/allergens.py
+msgid "Crustaceans"
+msgstr "Ракообразни"
+
+#: apps/core/allergens.py
+msgid "Eggs"
+msgstr "Яйца"
+
+#: apps/core/allergens.py
+msgid "Fish"
+msgstr "Риба"
+
+#: apps/core/allergens.py
+msgid "Peanuts"
+msgstr "Фъстъци"
+
+#: apps/core/allergens.py
+msgid "Soybeans"
+msgstr "Соя"
+
+#: apps/core/allergens.py
+msgid "Milk"
+msgstr "Мляко"
+
+#: apps/core/allergens.py
+msgid "Nuts"
+msgstr "Ядки"
+
+#: apps/core/allergens.py
+msgid "Celery"
+msgstr "Целина"
+
+#: apps/core/allergens.py
+msgid "Mustard"
+msgstr "Синап (горчица)"
+
+#: apps/core/allergens.py
+msgid "Sesame seeds"
+msgstr "Сусам"
+
+#: apps/core/allergens.py
+msgid "Sulphur dioxide and sulphites"
+msgstr "Серен диоксид и сулфити"
+
+#: apps/core/allergens.py
+msgid "Lupin"
+msgstr "Лупина"
+
+#: apps/core/allergens.py
+msgid "Molluscs"
+msgstr "Мекотели"
+
+#: apps/core/allergens.py
+msgid "Allergens are a list of codes."
+msgstr "Алергените се изпращат като списък от кодове."
+
+#: apps/core/allergens.py
+#, python-format
+msgid "Unknown allergens: %(codes)s."
+msgstr "Непознати алергени: %(codes)s."
+
+#: apps/core/allergens.py
+msgid "Each allergen is marked only once."
+msgstr "Всеки алерген се отбелязва само веднъж."
+
+#: apps/venues/models.py
+#: apps/venues/admin.py
+msgid "allergens"
+msgstr "алергени"
+
+#: apps/venues/models.py
+msgid "allergens checked on"
+msgstr "алергените са проверени на"
+
+#: apps/venues/models.py
+msgid "menu kind"
+msgstr "вид на менюто"
+
+#: apps/venues/models.py
+msgctxt "menu kind"
+msgid "Standard"
+msgstr "Основно"
+
+#: apps/venues/models.py
+msgctxt "menu kind"
+msgid "Children's"
+msgstr "Детско"
+
+#: apps/venues/models.py
+msgctxt "menu kind"
+msgid "Vegetarian"
+msgstr "Вегетарианско"
+
+#: apps/venues/models.py
+msgctxt "menu kind"
+msgid "Vegan"
+msgstr "Веганско"
+
+#: apps/venues/models.py
+msgctxt "menu kind"
+msgid "Fasting"
+msgstr "Постно"
+
+#: apps/venues/models.py
+msgctxt "menu kind"
+msgid "Other"
+msgstr "Друго"

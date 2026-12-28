@@ -1,4 +1,8 @@
+from django import forms
 from django.contrib import admin
+from django.utils.translation import gettext_lazy as _
+
+from apps.core.allergens import ALLERGENS
 
 from .models import Hall, HallLayout, HallTable, Menu, MenuItem
 
@@ -28,14 +32,31 @@ class HallLayoutAdmin(admin.ModelAdmin):
     inlines = [HallTableInline]
 
 
+class MenuItemForm(forms.ModelForm):
+    # Отметки вместо поле с JSON: не може да се сбърка код.
+    allergens = forms.MultipleChoiceField(
+        label=_("allergens"),
+        choices=ALLERGENS,
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    class Meta:
+        model = MenuItem
+        fields = ["course", "name", "description", "allergens", "order"]
+
+
 class MenuItemInline(admin.TabularInline):
     model = MenuItem
+    form = MenuItemForm
     extra = 0
 
 
 @admin.register(Menu)
 class MenuAdmin(admin.ModelAdmin):
-    list_display = ("name", "business", "price_per_person", "is_active")
-    list_filter = ("is_active",)
+    list_display = ("name", "business", "variant", "price_per_person", "is_active")
+    list_filter = ("is_active", "variant")
     search_fields = ("name", "business__name")
+    # Отметката е дума на собственика на ресторанта — екипът само я вижда.
+    readonly_fields = ("allergens_confirmed_at",)
     inlines = [MenuItemInline]

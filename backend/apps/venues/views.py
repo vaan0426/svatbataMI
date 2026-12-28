@@ -13,6 +13,7 @@ from functools import cached_property
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import mixins, serializers
 from rest_framework.permissions import SAFE_METHODS, AllowAny, IsAuthenticated
@@ -33,6 +34,7 @@ from .serializers import (
     HallTableSerializer,
     MenuItemSerializer,
     MenuSerializer,
+    PublicMenuSerializer,
 )
 from .services import refresh_search_facts
 
@@ -104,8 +106,33 @@ class MenuViewSet(PublicListMixin, FirmViewSet):
     queryset = Menu.objects.prefetch_related("items")
     serializer_class = MenuSerializer
 
+    def get_serializer_class(self):
+        return PublicMenuSerializer if self.is_public_read else super().get_serializer_class()
+
     def public_only(self, queryset):
         return queryset.filter(is_active=True)
+
+    def lock_menu(self):
+        """Заключва реда на менюто, ПРЕДИ да се прочете: ястие, добавено в същата
+        секунда, сваля отметката, а записът на прочетеното по-рано меню не бива
+        да я върне."""
+        own = Menu.objects.filter(business=self.business, pk=self.kwargs["pk"])
+        own.select_for_update(no_key=True).first()
+
+    def update(self, request, *args, **kwargs):
+        with transaction.atomic():
+            self.lock_menu()
+            return super().update(request, *args, **kwargs)
+
+    def confirm_allergens(self, request, **kwargs):
+        """Отметката „алергените са проверени“ — изрично действие на собственика."""
+        with transaction.atomic():
+            self.lock_menu()
+            menu = self.get_object()
+            require_venue(self.business)
+            menu.allergens_confirmed_at = timezone.now()
+            menu.save(update_fields=["allergens_confirmed_at", "updated_at"])
+        return Response(self.get_serializer(menu).data)
 
 
 class ChildViewSet(FirmViewSet):
@@ -190,6 +217,14 @@ class MenuItemViewSet(ChildViewSet):
     scope_field = "menu__business"
     parent_model = Menu
     parent_field = "menu"
+
+    def destroy(self, request, *args, **kwargs):
+        """Първо менюто, после ястието — както при промяна. Триенето пише и в
+        менюто (пада отметката): в обратен ред двете заявки за едно ястие биха
+        се чакали взаимно."""
+        with transaction.atomic():
+            self.lock(self.get_object().menu)
+            return super().destroy(request, *args, **kwargs)
 
 
 class VenueFactsViewSet(BusinessScopedViewSet):

@@ -1078,6 +1078,7 @@ PUBLIC_NAMES = {
     "auth-token-refresh",
     "auth-demo-token",
     "category-list",
+    "allergen-list",
     "city-list",
     "business-list",
     "business-detail",

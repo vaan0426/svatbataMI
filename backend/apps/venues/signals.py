@@ -1,4 +1,9 @@
-"""Фактите за търсачката следват залите и менютата — и от адресите, и от таблото."""
+"""Каквото следва само от промените — и от адресите, и от таблото:
+фактите за търсачката следват залите и менютата, а отметката „алергените са
+проверени“ пада, щом се пипне ястие.
+
+Промяна с `queryset.update()` или `bulk_create` не известява никого.
+"""
 
 from django.db.models import QuerySet
 from django.db.models.signals import post_delete, post_save, pre_save
@@ -6,8 +11,12 @@ from django.dispatch import receiver
 
 from apps.directory.models import Business
 
-from .models import Hall, HallLayout, HallTable, Menu
+from .models import Hall, HallLayout, HallTable, Menu, MenuItem
 from .services import refresh_search_facts
+
+# Смяната на кое от тези на едно ястие сваля отметката. Редът и частта от
+# менюто (order, course) не са за алергените.
+CHECKED_IN_A_DISH = ("menu_id", "name", "description", "allergens")
 
 # Откъде всеки модел стига до фирмата си.
 BUSINESS_PATH = {
@@ -58,6 +67,38 @@ for model in BUSINESS_PATH:
     pre_save.connect(remember_business, sender=model)
     post_save.connect(refresh_after_save, sender=model)
     post_delete.connect(refresh_after_delete, sender=model)
+
+
+def drop_confirmation(*menu_ids):
+    # Нарочно без условие „само ако има отметка“: на PostgreSQL още незаписаното
+    # потвърждаване не се вижда, такъв запис подминава реда и отметката остава.
+    # Без условието той чака потвърждаването и чак тогава я маха.
+    Menu.objects.filter(pk__in=menu_ids).update(allergens_confirmed_at=None)
+
+
+@receiver(pre_save, sender=MenuItem)
+def remember_dish(sender, instance, raw, **kwargs):
+    instance._dish_before = None
+    if instance.pk and not raw:
+        rows = sender.objects.filter(pk=instance.pk)
+        instance._dish_before = rows.values(*CHECKED_IN_A_DISH).first()
+
+
+@receiver(post_save, sender=MenuItem)
+def drop_confirmation_after_save(sender, instance, raw, **kwargs):
+    if raw:
+        return
+    before = instance._dish_before
+    if before is None:
+        drop_confirmation(instance.menu_id)
+    elif any(before[name] != getattr(instance, name) for name in CHECKED_IN_A_DISH):
+        # Ястие, преместено в друго меню (от таблото), пипа и двете.
+        drop_confirmation(before["menu_id"], instance.menu_id)
+
+
+@receiver(post_delete, sender=MenuItem)
+def drop_confirmation_after_delete(sender, instance, **kwargs):
+    drop_confirmation(instance.menu_id)
 
 
 @receiver(post_save, sender=Business)

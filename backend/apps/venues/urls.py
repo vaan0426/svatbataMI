@@ -33,6 +33,12 @@ urlpatterns = [
     firm("tables/<int:pk>/", HallTableViewSet, ONE, "venue-table-detail"),
     firm("menus/", MenuViewSet, LIST, "venue-menu-list"),
     firm("menus/<int:pk>/", MenuViewSet, ONE, "venue-menu-detail"),
+    firm(
+        "menus/<int:pk>/confirm-allergens/",
+        MenuViewSet,
+        {"post": "confirm_allergens"},
+        "venue-menu-confirm-allergens",
+    ),
     firm("menus/<int:parent_pk>/items/", MenuItemViewSet, LIST, "venue-item-list"),
     firm("items/<int:pk>/", MenuItemViewSet, ONE, "venue-item-detail"),
     firm(

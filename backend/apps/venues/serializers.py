@@ -2,11 +2,18 @@
 
 Фирмата, залата, подредбата и менюто идват от адреса, никога от заявката —
 затова тук са само за гледане.
+
+Алергените на ястията се виждат от всеки само при отметка „алергените са
+проверени“: непроверени отбелязвания не бива да изглеждат като обещание.
+Преди отметката ги вижда само собственикът.
 """
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework.fields import empty
+
+from apps.core.allergens import clean_allergens
 
 from .models import Hall, HallLayout, HallTable, Menu, MenuItem
 
@@ -108,22 +115,96 @@ class HallSerializer(serializers.ModelSerializer):
         extra_kwargs = {"width_cm": WHOLE, "length_cm": WHOLE}
 
 
+class AllergensField(serializers.ListField):
+    """Кодове на алергени: без непознати и без повторения, в реда на списъка."""
+
+    child = serializers.CharField()
+
+    def to_internal_value(self, data):
+        codes = super().to_internal_value(data)
+        try:
+            return clean_allergens(codes)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(error.messages) from error
+
+
 class MenuItemSerializer(serializers.ModelSerializer):
+    allergens = AllergensField(required=False)
+
     class Meta:
         model = MenuItem
-        fields = ["id", "menu", "course", "name", "description", "order"]
+        fields = ["id", "menu", "course", "name", "description", "order", "allergens"]
         read_only_fields = ["id", "menu"]
         extra_kwargs = {"order": SMALL_WHOLE}
 
 
-class MenuSerializer(serializers.ModelSerializer):
+class AllergensConfirmedMixin(serializers.Serializer):
+    """Има ли менюто отметката. Само за гледане: слага се с отделно действие."""
+
+    allergens_confirmed = serializers.SerializerMethodField()
+
+    def get_allergens_confirmed(self, menu) -> bool:
+        return menu.allergens_confirmed_at is not None
+
+
+class CheckedMarksOnlyMixin:
+    """За хора извън фирмата: без отметка алергените на ястията са null."""
+
+    def to_representation(self, menu):
+        data = super().to_representation(menu)
+        if not data["allergens_confirmed"]:
+            for item in data["items"]:
+                item["allergens"] = None
+        return data
+
+
+class MenuSerializer(AllergensConfirmedMixin, serializers.ModelSerializer):
+    """Менюто, както го вижда собственикът."""
+
     items = MenuItemSerializer(many=True, read_only=True)
     is_active = KeptBooleanField(required=False)
 
     class Meta:
         model = Menu
-        fields = ["id", "name", "description", "price_per_person", "is_active", "items"]
+        fields = [
+            "id",
+            "name",
+            "description",
+            "price_per_person",
+            "is_active",
+            "variant",
+            "allergens_confirmed",
+            "items",
+        ]
         read_only_fields = ["id"]
+
+
+class PublicMenuSerializer(CheckedMarksOnlyMixin, MenuSerializer):
+    """Менюто, както го вижда всеки на страницата на ресторанта."""
+
+
+class GuestMenuItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = MenuItem
+        fields = ["id", "course", "name", "description", "allergens"]
+        read_only_fields = fields
+
+
+class GuestMenuSerializer(
+    CheckedMarksOnlyMixin, AllergensConfirmedMixin, serializers.ModelSerializer
+):
+    """Менюто за страниците на гостите (отворили покана с личната си връзка).
+
+    В него НИКОГА няма цени и пари: полетата се изброяват тук едно по едно и
+    нарочно не се наследяват от MenuSerializer, за да не дотече ново поле.
+    """
+
+    items = GuestMenuItemSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Menu
+        fields = ["id", "name", "description", "variant", "allergens_confirmed", "items"]
+        read_only_fields = ["id", "name", "description", "variant"]
 
 
 class AmenitiesSerializer(serializers.Serializer):

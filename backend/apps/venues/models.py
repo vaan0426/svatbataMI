@@ -2,10 +2,12 @@
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
-from django.db import models
-from django.db.models import Sum
+from django.db import models, transaction
+from django.db.models import Sum, Value
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
+from apps.core.allergens import clean_allergens
 from apps.core.models import TimeStamped, money_field
 from apps.directory.models import Business, ServiceCategory
 
@@ -92,6 +94,28 @@ class HallTable(models.Model):
         return f"{self.layout} / {self.label}"
 
 
+class MenuVariant(models.TextChoices):
+    """Видът на менюто."""
+
+    STANDARD = "standard", pgettext_lazy("menu kind", "Standard")
+    CHILD = "child", pgettext_lazy("menu kind", "Children's")
+    VEGETARIAN = "vegetarian", pgettext_lazy("menu kind", "Vegetarian")
+    VEGAN = "vegan", pgettext_lazy("menu kind", "Vegan")
+    FASTING = "fasting", pgettext_lazy("menu kind", "Fasting")
+    OTHER = "other", pgettext_lazy("menu kind", "Other")
+
+
+class MenuQuerySet(models.QuerySet):
+    def offered_to_guests(self):
+        """Менютата, между които гостът може да избира: действащите с отметка
+        „алергените са проверени“.
+
+        Правилото „без отметка менюто не се предлага на гости“ е ПРЕДЛОЖЕНИЕ,
+        което чака „да“ от собственика.
+        """
+        return self.filter(is_active=True, allergens_confirmed_at__isnull=False).order_by("id")
+
+
 class Menu(TimeStamped):
     business = models.ForeignKey(
         Business, on_delete=models.CASCADE, related_name="menus", limit_choices_to=ONLY_VENUES
@@ -100,6 +124,22 @@ class Menu(TimeStamped):
     description = models.TextField(blank=True)
     price_per_person = money_field()
     is_active = models.BooleanField(default=True)
+    # db_default, както при HallTable.is_head: старата версия още прави менюта,
+    # докато се качва новата.
+    variant = models.CharField(
+        _("menu kind"),
+        max_length=12,
+        choices=MenuVariant.choices,
+        default=MenuVariant.STANDARD,
+        db_default=MenuVariant.STANDARD,
+    )
+    # Отметката на собственика „алергените на това меню са проверени“. Слага се
+    # само с изрично действие; пада сама, щом се пипне ястие (signals.py).
+    allergens_confirmed_at = models.DateTimeField(
+        _("allergens checked on"), null=True, blank=True
+    )
+
+    objects = MenuQuerySet.as_manager()
 
     class Meta:
         ordering = ["id"]
@@ -126,9 +166,26 @@ class MenuItem(models.Model):
     name = models.CharField(max_length=160)
     description = models.CharField(max_length=255, blank=True)
     order = models.PositiveSmallIntegerField(default=0)
+    # Кодове от списъка с 14-те (apps.core.allergens), в неговия ред. Празен
+    # списък: нищо не е отбелязано.
+    allergens = models.JSONField(
+        _("allergens"),
+        default=list,
+        blank=True,
+        db_default=Value([], models.JSONField()),
+        validators=[clean_allergens],
+    )
 
     class Meta:
         ordering = ["order", "id"]
+
+    def save(self, *args, **kwargs):
+        # И от таблото, и от командите: само познати кодове, в реда на списъка.
+        self.allergens = clean_allergens(self.allergens)
+        # Ястието и падането на отметката на менюто (signals.py) — или и двете,
+        # или нищо.
+        with transaction.atomic():
+            super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
