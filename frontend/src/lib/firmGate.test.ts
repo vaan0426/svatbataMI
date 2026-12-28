@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ApiRequest, ApiResult } from "@/lib/api/core";
 
-import { FIRM_CHECK_TIMEOUT_MS, NOT_FOUND_PATH, missingFirmPath, type FirmLookup } from "./firmGate";
+import { FIRM_CHECK_TIMEOUT_MS, NOT_FOUND_PATH, missingFirmPath, missingOwnVenuePath, type FirmLookup } from "./firmGate";
 
 const noHeaders = new Headers();
 
@@ -59,5 +59,67 @@ describe("missingFirmPath: фирма, която я няма", () => {
 
   it("адресът за 404 не може да е страница (папките с _ в src/app не са адреси)", () => {
     expect(NOT_FOUND_PATH.startsWith("/_")).toBe(true);
+  });
+});
+
+describe("missingOwnVenuePath: екраните на ресторанта", () => {
+  const ME = { businesses: [{ id: 5, category: "venue" }, { id: 6, category: "photo" }] };
+  const HALL = { id: 3, layouts: [{ id: 8 }] };
+
+  function server(hall: ApiResult<unknown> = { ok: true, data: HALL }) {
+    return vi.fn<FirmLookup>(async (request) => (request.path === "/api/auth/me/" ? { ok: true, data: ME } : hall));
+  }
+
+  it("други страници не питат сървъра", async () => {
+    const lookup = server();
+    for (const path of ["/", "/moyata-firma", "/moyata-firma/5", "/moyata-firma/5/menyuta", "/firmi/5", "/moyata-svatba"]) {
+      expect(await missingOwnVenuePath(path, "at", noHeaders, lookup), path).toBeNull();
+    }
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it("боклук вместо номер → веднага 404, без сървъра", async () => {
+    const lookup = server();
+    for (const path of ["/moyata-firma/abc/zali", "/moyata-firma/5/zali/0", "/moyata-firma/5/zali/3/x", "/moyata-firma/%ZZ/zali"]) {
+      expect(await missingOwnVenuePath(path, "at", noHeaders, lookup), path).toBe(NOT_FOUND_PATH);
+    }
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it("свой ресторант, своя зала и подредба → страницата", async () => {
+    for (const path of ["/moyata-firma/5/zali", "/moyata-firma/5/zali/3", "/moyata-firma/5/zali/3/8/"]) {
+      expect(await missingOwnVenuePath(path, "at", noHeaders, server()), path).toBeNull();
+    }
+  });
+
+  it("пита с ключа на човека, без пазене и по посетител", async () => {
+    const lookup = server();
+    await missingOwnVenuePath("/moyata-firma/5/zali/3", "at", new Headers({ "x-forwarded-for": "203.0.113.7" }), lookup);
+    const asked = { token: "at", cache: "none", clientIp: "203.0.113.7", timeoutMs: FIRM_CHECK_TIMEOUT_MS };
+    expect(lookup.mock.calls.map(([request]) => request)).toEqual([
+      { path: "/api/auth/me/", ...asked },
+      { path: "/api/businesses/5/halls/3/", ...asked },
+    ]);
+  });
+
+  it("чужда или липсваща фирма и фирма от друг вид → 404, без да се пита за залите", async () => {
+    for (const path of ["/moyata-firma/99/zali", "/moyata-firma/6/zali", "/moyata-firma/6/zali/3"]) {
+      const lookup = server();
+      expect(await missingOwnVenuePath(path, "at", noHeaders, lookup), path).toBe(NOT_FOUND_PATH);
+      expect(lookup).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("липсваща зала и подредба от друга зала → 404", async () => {
+    expect(await missingOwnVenuePath("/moyata-firma/5/zali/77", "at", noHeaders, server({ ok: false, status: 404 }))).toBe(
+      NOT_FOUND_PATH,
+    );
+    expect(await missingOwnVenuePath("/moyata-firma/5/zali/3/999", "at", noHeaders, server())).toBe(NOT_FOUND_PATH);
+  });
+
+  it("сървърът не отговаря или отказва иначе — страницата решава сама", async () => {
+    const down = vi.fn<FirmLookup>(async () => ({ ok: false, status: 0, code: "unreachable" }));
+    expect(await missingOwnVenuePath("/moyata-firma/99/zali", "at", noHeaders, down)).toBeNull();
+    expect(await missingOwnVenuePath("/moyata-firma/5/zali/3", "at", noHeaders, server({ ok: false, status: 500 }))).toBeNull();
   });
 });

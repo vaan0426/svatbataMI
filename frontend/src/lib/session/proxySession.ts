@@ -59,14 +59,20 @@ export function isPrefetchRequest(headers: Pick<Headers, "get">): boolean {
   return headers.get("next-router-prefetch") !== null || headers.get("purpose") === "prefetch";
 }
 
+/** Проверка на защитена страница с ключа на влезлия: адресът за 404 или null. */
+export type SignedInGate = (pathname: string, access: string, headers: Pick<Headers, "get">) => Promise<string | null>;
+
 /**
  * notFoundPath: страницата я няма (виж src/lib/firmGate.ts) — заявката се пренасочва
  * вътрешно към този адрес, за да дойде „Няма такава страница“ с 404 и с целия HTML.
+ * gate: същото за защитените страници — пита се след подновяването на входа, само при
+ * отваряне на страница (не при prefetch и не при изпращане на форма).
  */
 export async function handleSession(
   request: NextRequest,
   call: RefreshCall = callRefreshEndpoint,
   notFoundPath: string | null = null,
+  gate?: SignedInGate,
 ): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
   const prefetch = isPrefetchRequest(request.headers);
@@ -124,11 +130,16 @@ export async function handleSession(
     }
   }
 
+  const token = fresh?.access ?? (signedIn ? access : undefined);
+  const opening = request.method === "GET" || request.method === "HEAD";
+  const missing =
+    notFoundPath ?? (gate && token && opening && !prefetch ? await gate(pathname, token, request.headers) : null);
+
   let response: NextResponse;
   if (isProtectedPath(pathname) && !signedIn && !prefetch) {
     response = NextResponse.redirect(new URL(signInHref(`${pathname}${search}`), request.url));
-  } else if (notFoundPath) {
-    response = NextResponse.rewrite(new URL(notFoundPath, request.url), { request: { headers: forwarded } });
+  } else if (missing) {
+    response = NextResponse.rewrite(new URL(missing, request.url), { request: { headers: forwarded } });
   } else {
     response = NextResponse.next({ request: { headers: forwarded } });
   }

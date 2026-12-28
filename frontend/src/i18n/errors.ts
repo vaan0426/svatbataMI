@@ -17,6 +17,9 @@ export type ErrorContext =
   | "passwordResetConfirm"
   | "profile"
   | "wedding"
+  | "hall"
+  | "layout"
+  | "table"
   | "search"
   | "demo";
 
@@ -53,6 +56,12 @@ export function fieldErrorText(field: string, context: ErrorContext = "general")
   return hasMessage(key) ? t(key) : t("errors.fields.default");
 }
 
+/** Грешка за цялата форма: където тя значи само едно нещо, има свой текст. */
+function formLevelText(context: ErrorContext): string {
+  const byContext = dictionary.errors.byContext as Record<string, Record<string, string> | undefined>;
+  return byContext[context]?.non_field_errors ?? t("errors.generic");
+}
+
 function messageFor(failure: ApiFailure, context: ErrorContext): string {
   if (failure.status === 0 || failure.status === 502 || failure.status === 503 || failure.status === 504) {
     return t("errors.unreachable");
@@ -84,7 +93,7 @@ export function describeError(failure: ApiFailure, context: ErrorContext = "gene
   }
   let message = messageFor(failure, context);
   // Само обща грешка без полета (например lat/lon заедно) — общ текст, не „проверете полетата“.
-  if (failure.status === 400 && formLevel && Object.keys(fields).length === 0) message = t("errors.generic");
+  if (failure.status === 400 && formLevel && Object.keys(fields).length === 0) message = formLevelText(context);
   return { message, fields };
 }
 

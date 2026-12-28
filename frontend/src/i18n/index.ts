@@ -16,6 +16,7 @@ import { modules } from "./bg/modules";
 import { nav } from "./bg/nav";
 import { plan } from "./bg/plan";
 import { profile } from "./bg/profile";
+import { res } from "./bg/res";
 import { search } from "./bg/search";
 import { states } from "./bg/states";
 import { wedding } from "./bg/wedding";
@@ -40,6 +41,7 @@ export const dictionary = {
   wedding,
   firmHome,
   profile,
+  res,
   look,
 } as const;
 

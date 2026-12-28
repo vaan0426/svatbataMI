@@ -159,3 +159,40 @@ describe("proxy: подновяване на входа", () => {
     expect(response.headers.get("x-middleware-rewrite")).toBeNull();
   });
 });
+
+describe("proxy: проверка на защитена страница с ключа на влезлия", () => {
+  const PAGE = "/moyata-firma/99/zali";
+  const missing = async () => "/_nyama-takava-stranica";
+  const rewritten = (response: Response) => response.headers.get("x-middleware-rewrite");
+
+  it("страницата я няма → вътрешно към „Няма такава страница“", async () => {
+    const gate = vi.fn(missing);
+    const response = await handleSession(req(PAGE, "sm_at=at"), ok, null, gate);
+    expect(gate).toHaveBeenCalledWith(PAGE, "at", expect.anything());
+    expect(rewritten(response)).toBe("https://svatbatami.bg/_nyama-takava-stranica");
+  });
+
+  it("пита се с новия ключ, ако входът току-що е подновен", async () => {
+    const gate = vi.fn(async () => null);
+    const response = await handleSession(req(PAGE, "sm_rt=old-rt"), ok, null, gate);
+    expect(gate).toHaveBeenCalledWith(PAGE, "new-at", expect.anything());
+    expect(rewritten(response)).toBeNull();
+  });
+
+  it("без вход — към входа, без да се пита", async () => {
+    const gate = vi.fn(missing);
+    const response = await handleSession(req(PAGE), ok, null, gate);
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(`https://svatbatami.bg/vhod?next=${encodeURIComponent(PAGE)}`);
+    expect(gate).not.toHaveBeenCalled();
+  });
+
+  it("при изпращане на форма и при prefetch не се пита", async () => {
+    const gate = vi.fn(missing);
+    const post = new NextRequest(new URL(PAGE, "https://svatbatami.bg"), { method: "POST", headers: { cookie: "sm_at=at" } });
+    expect(rewritten(await handleSession(post, ok, null, gate))).toBeNull();
+    const prefetch = req(PAGE, "sm_at=at", { "next-router-prefetch": "1" });
+    expect(rewritten(await handleSession(prefetch, ok, null, gate))).toBeNull();
+    expect(gate).not.toHaveBeenCalled();
+  });
+});
