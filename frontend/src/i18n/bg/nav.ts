@@ -39,6 +39,7 @@ export const nav = {
     terms: "Условия за ползване",
     privacy: "Правила за поверителност",
     look: "Визия на сайта",
+    programme: "Програма на деня",
   },
   pagination: {
     label: "Страници",
