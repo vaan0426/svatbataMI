@@ -82,6 +82,22 @@ msgid "Thank you!"
 msgstr "Благодарим Ви!"
 
 #: apps/directory/models.py
+msgid "DJ"
+msgstr "Диджей"
+
+#: apps/directory/models.py
+msgid "Singer"
+msgstr "Певец / певица"
+
+#: apps/directory/models.py
+msgid "Orchestra"
+msgstr "Оркестър"
+
+#: apps/directory/models.py
+msgid "Singer with orchestra"
+msgstr "Певица с оркестър"
+
+#: apps/directory/models.py
 msgid "Host"
 msgstr "Водещ"
 

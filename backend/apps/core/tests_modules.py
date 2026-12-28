@@ -202,7 +202,7 @@ def read_source(file: Path) -> str:
 
 
 def app_folder(app: str, repo: Path = REPO) -> Path:
-    """Папката на една част: „apps.dj“ -> <проектът>/backend/apps/dj."""
+    """Папката на една част: „apps.music“ -> <проектът>/backend/apps/music."""
     return repo / BACKEND.name / app.replace(".", "/")
 
 
@@ -334,7 +334,7 @@ def apps_without_tests(repo: Path, registry=modules.MODULES) -> list[str]:
 def made_up_registry() -> dict[str, Module]:
     """Измислен регистър с всеки вид модул, за да не зависят пробите от днешния ден.
 
-    FE има код извън backend/apps, BE и RES имат части, DJ още няма код, а KET
+    FE има код извън backend/apps, BE и RES имат части, MUZ още няма код, а KET
     чака папка извън backend/apps.
     """
     return {
@@ -343,8 +343,8 @@ def made_up_registry() -> dict[str, Module]:
         "RES": Module(
             "RES", "Ресторант", apps=("apps.venues",), depends_on={"BE": "Залите са на фирма."}
         ),
-        "DJ": Module(
-            "DJ", "Диджей", planned_apps=("apps.dj",), depends_on={"BE": "Общо правило."}
+        "MUZ": Module(
+            "MUZ", "Музика", planned_apps=("apps.music",), depends_on={"BE": "Общо правило."}
         ),
         "KET": Module(
             "KET", "Кетъринг", planned_folders=("kitchen",), note="kitchen/ — отделен сайт"
@@ -382,7 +382,7 @@ class RegistryTests(ProblemsMixin, SimpleTestCase):
         # Съкращенията са уговорени със собственика на 23.12.2026 и не се сменят.
         self.assertEqual(
             modules.all_codes(),
-            ("FE", "BE", "MG", "RES", "DJ", "AG", "MAG", "FV", "PC", "AP", "KET", "CER"),
+            ("FE", "BE", "MG", "RES", "MUZ", "AG", "MAG", "FV", "PC", "AP", "KET", "CER"),
         )
         for code, module in modules.MODULES.items():
             with self.subTest(code=code):
@@ -395,7 +395,7 @@ class RegistryTests(ProblemsMixin, SimpleTestCase):
         self.assertEqual(modules.codes_with_code(registry), ("FE", "BE", "RES"))
         self.assertEqual(modules.codes_with_apps(registry), ("BE", "RES"))
         self.assertTrue(registry["FE"].has_code)
-        self.assertFalse(registry["DJ"].has_code)
+        self.assertFalse(registry["MUZ"].has_code)
         self.assertFalse(registry["KET"].has_code)
 
         # Истинският регистър: модул с код получава нов ред, без тази проба да
@@ -509,8 +509,8 @@ class RegistryTests(ProblemsMixin, SimpleTestCase):
         # Предстояща част още не е код на модула. Гледа се в измислен
         # регистър: в истинския предстоящите части една по една стават код.
         registry = made_up_registry()
-        self.assertIsNone(modules.module_of("apps.dj", registry))
-        self.assertEqual(modules.apps_of("dj", registry), ())
+        self.assertIsNone(modules.module_of("apps.music", registry))
+        self.assertEqual(modules.apps_of("muz", registry), ())
         self.assertEqual(modules.apps_of("fe", registry), ())
         self.assertEqual(modules.module_of("apps.venues.models", registry), "RES")
 
@@ -571,7 +571,7 @@ class RegistryMarkTests(SimpleTestCase):
             {code: module.mark for code, module in modules.MODULES.items()},
             {
                 "FE": "💜 🎨", "BE": "🖤 ⚙️", "MG": "❤️ 💍", "RES": "🧡 🍽️",
-                "DJ": "💙 🎧", "AG": "💚 💼", "MAG": "🩷 👗", "FV": "🤎 📸",
+                "MUZ": "💙 🎵", "AG": "💚 💼", "MAG": "🩷 👗", "FV": "🤎 📸",
                 "PC": "💛 🎁", "AP": "🩶 🍾", "KET": "🩵 🥘", "CER": "🤍 💒",
             },
         )  # fmt: skip
@@ -617,7 +617,7 @@ class RegistryColourTests(SimpleTestCase):
             {
                 "FE": ("#6D3FC4", "лилаво"), "BE": ("#1F232B", "черно"),
                 "MG": ("#C62839", "червено"), "RES": ("#D9660B", "оранжево"),
-                "DJ": ("#1F5FBF", "синьо"), "AG": ("#1E8A4C", "зелено"),
+                "MUZ": ("#1F5FBF", "синьо"), "AG": ("#1E8A4C", "зелено"),
                 "MAG": ("#D6458B", "розово"), "FV": ("#7A4A2B", "кафяво"),
                 "PC": ("#B88A00", "жълто"), "AP": ("#6B7280", "сиво"),
                 "KET": ("#19A0C9", "светлосиньо"), "CER": ("#FFFFFF", "бяло"),
@@ -693,19 +693,19 @@ class FolderCheckerTests(MadeUpRepoMixin, SimpleTestCase):
         self.assertEqual(apps_without_tests(repo, registry), [])
 
     def test_leftovers_of_another_branch_are_not_code(self):
-        # След връщане от клона на модул DJ git оставя папката с __pycache__.
+        # След връщане от клона на модул MUZ git оставя папката с __pycache__.
         # Това не е код: на другите клонове пробите трябва да продължат да минават.
         repo, registry = self.make_repo(self.COMPLETE), made_up_registry()
-        self.add_files(repo, {"backend/apps/dj/__pycache__/models.cpython-313.pyc": b"\0"})
-        self.assertTrue((repo / "backend/apps/dj").is_dir())
-        self.assertFalse(has_python(repo / "backend/apps/dj"))
+        self.add_files(repo, {"backend/apps/music/__pycache__/models.cpython-313.pyc": b"\0"})
+        self.assertTrue((repo / "backend/apps/music").is_dir())
+        self.assertFalse(has_python(repo / "backend/apps/music"))
         self.assertEqual(early_code(repo, self.INSTALLED, registry), [])
 
         # Истински файл с код вече е знак, че частта я има.
-        self.add_files(repo, {"backend/apps/dj/models.py": ""})
+        self.add_files(repo, {"backend/apps/music/models.py": ""})
         problems = early_code(repo, self.INSTALLED, registry)
         self.assertEqual(len(problems), 1)
-        self.assertIn("Модул DJ: частта apps.dj вече съществува", problems[0])
+        self.assertIn("Модул MUZ: частта apps.music вече съществува", problems[0])
         self.assertIn("от planned_apps в apps", problems[0])
 
     def test_planned_app_that_is_already_installed_is_reported(self):
@@ -888,22 +888,22 @@ class ImportCheckerTests(MadeUpRepoMixin, SimpleTestCase):
         registry = {
             "BE": Module("BE", "Бекенд", apps=("apps.core",)),
             "RES": Module("RES", "Ресторант", apps=("apps.venues",), depends_on={"BE": "…"}),
-            "DJ": Module("DJ", "Диджей", apps=("apps.dj",), depends_on={"BE": "…"}),
+            "MUZ": Module("MUZ", "Музика", apps=("apps.music",), depends_on={"BE": "…"}),
         }
         sources = {
-            "apps/dj/models.py": (
+            "apps/music/models.py": (
                 "from apps.core.models import TimeStamped\nfrom apps.venues.models import Hall\n"
             )
         }
         problems = undeclared(import_uses(sources), registry)
         self.assertEqual(len(problems), 1)
-        self.assertIn("Модул DJ (Диджей) ползва модул RES (Ресторант)", problems[0])
+        self.assertIn("Модул MUZ (Музика) ползва модул RES (Ресторант)", problems[0])
         self.assertIn(
-            "Файл: backend/apps/dj/models.py — ред 2 внася apps.venues.models", problems[0]
+            "Файл: backend/apps/music/models.py — ред 2 внася apps.venues.models", problems[0]
         )
         # Щом зависимостта се запише, проверката минава.
-        with_reason = dataclasses.replace(registry["DJ"], depends_on={"BE": "…", "RES": "…"})
-        self.assertEqual(undeclared(import_uses(sources), {**registry, "DJ": with_reason}), [])
+        with_reason = dataclasses.replace(registry["MUZ"], depends_on={"BE": "…", "RES": "…"})
+        self.assertEqual(undeclared(import_uses(sources), {**registry, "MUZ": with_reason}), [])
 
     def test_part_outside_every_module_is_reported(self):
         sources = {"apps/venues/models.py": "from apps.hidden.models import Thing\n"}
@@ -941,7 +941,7 @@ class ImportCheckerTests(MadeUpRepoMixin, SimpleTestCase):
                 "backend/apps/venues/tests.py": "from apps.guests.models import Guest\n",
                 "backend/apps/venues/migrations/0001_initial.py": "",
                 # Предстояща част: още не е на никой модул и не се чете.
-                "backend/apps/dj/models.py": hall,
+                "backend/apps/music/models.py": hall,
             }
         )
         sources = real_sources(repo, made_up_registry())
@@ -1303,11 +1303,11 @@ class DocumentTests(SimpleTestCase):
         # По едно съкращение на ред: два клона с нови модули добавят всеки
         # своя ред, вместо да пренаписват един и същ.
         text = (
-            "      matrix:\n        # бележка\n        module:\n          - BE\n          - DJ\n"
+            "      matrix:\n        # бележка\n        module:\n          - BE\n          - MUZ\n"
             "    defaults:\n"
         )
-        self.assertEqual(workflow_modules(text), ["BE", "DJ"])
-        self.assertIsNone(workflow_modules("      matrix:\n        module: [BE, DJ]\n"))
+        self.assertEqual(workflow_modules(text), ["BE", "MUZ"])
+        self.assertIsNone(workflow_modules("      matrix:\n        module: [BE, MUZ]\n"))
         self.assertIsNone(workflow_modules("name: модул ${{ matrix.module }}\n"))
 
 
@@ -1465,8 +1465,8 @@ class ModulesCommandTests(SimpleTestCase):
         )
         # Без код: казва се направо, а причините още не се изреждат.
         self.assertEqual(
-            blocks["DJ"],
-            "DJ — Диджей\n    код днес: още няма\n    предстои: backend/apps/dj\n"
+            blocks["MUZ"],
+            "MUZ — Музика\n    код днес: още няма\n    предстои: backend/apps/music\n"
             "    ще ползва: BE — общото правило за модул, който още няма код\n",
         )
         self.assertEqual(
@@ -1539,7 +1539,7 @@ class TestModuleCommandTests(SimpleTestCase):
                     self.assertTrue(error.startswith(banner), error)
 
     def test_the_banner_is_first_and_last_without_code_too(self):
-        for code in ("FE", "DJ"):
+        for code in ("FE", "MUZ"):
             with self.subTest(module=code):
                 banner = modules.MODULES[code].banner
                 lines = self.run_command(code).splitlines()
@@ -1627,7 +1627,7 @@ class TestModuleCommandTests(SimpleTestCase):
             self.run_command("XX")
         self.run.assert_not_called()
         self.assertIn("Няма модул със съкращение „XX“", str(raised.exception))
-        self.assertIn("FE, BE, MG, RES, DJ, AG, MAG, FV, PC, AP, KET, CER", str(raised.exception))
+        self.assertIn("FE, BE, MG, RES, MUZ, AG, MAG, FV, PC, AP, KET, CER", str(raised.exception))
         self.assertNotIn("латински", str(raised.exception))
 
     def test_tests_run_with_the_test_settings(self):

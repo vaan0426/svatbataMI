@@ -37,11 +37,11 @@ export function moduleOfImport(fromFile: string, spec: string): string | null {
 
 describe("границите между модулите", () => {
   it("разпознава внасянията", () => {
-    expect(importsOf('import { a } from "@/modules/res/x";\nimport type { B } from "../dj/y";')).toEqual([
+    expect(importsOf('import { a } from "@/modules/res/x";\nimport type { B } from "../muz/y";')).toEqual([
       "@/modules/res/x",
-      "../dj/y",
+      "../muz/y",
     ]);
-    expect(moduleOfImport("modules/res/a.tsx", "../dj/y")).toBe("dj");
+    expect(moduleOfImport("modules/res/a.tsx", "../muz/y")).toBe("muz");
     expect(moduleOfImport("modules/res/a.tsx", "@/modules/be/frame/SiteHeader")).toBe("be");
     expect(moduleOfImport("modules/res/a.tsx", "@/ui")).toBeNull();
   });

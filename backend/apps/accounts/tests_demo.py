@@ -43,6 +43,7 @@ BIG_CITIES = ("sofia", "plovdiv", "varna", "burgas")
 # Видовете, които идват затворени: пробни фирми от тях няма.
 CLOSED_KINDS = {"winery", "drinks_trade", "pyro"}
 NEW_OPEN_KINDS = ("host", "makeup_hair", "manicure", "flowers", "catering", "cake", "transport")
+MUSIC_KINDS = ("singer", "orchestra", "singer_orchestra")
 REPO = settings.BASE_DIR.parent
 
 
@@ -117,8 +118,8 @@ class SeedTests(TestCase):
         cls.firms = list(Business.objects.filter(is_demo=True).select_related("city", "owner"))
 
     def test_about_fifty_firms_of_every_open_kind_in_every_seeded_city(self):
-        self.assertEqual(len(self.firms), 54)
-        self.assertEqual(self.report.firms.created, 54)
+        self.assertEqual(len(self.firms), 60)
+        self.assertEqual(self.report.firms.created, 60)
         self.assertEqual(
             {firm.category for firm in self.firms},
             set(ServiceCategory.values) - CLOSED_KINDS,
@@ -134,7 +135,7 @@ class SeedTests(TestCase):
             self.assertGreater(per_city[slug], smaller, slug)
 
     def test_every_new_open_kind_has_two_firms_in_different_cities(self):
-        for kind in NEW_OPEN_KINDS:
+        for kind in NEW_OPEN_KINDS + MUSIC_KINDS:
             with self.subTest(kind=kind):
                 cities = [firm.city.slug for firm in self.firms if firm.category == kind]
                 self.assertEqual(len(cities), 2)
@@ -148,7 +149,7 @@ class SeedTests(TestCase):
                 self.assertTrue(firm.is_demo)
                 self.assertEqual(firm.owner, owner)
         # Видими са за младоженците по общото правило.
-        self.assertEqual(Business.objects.approved().filter(is_demo=True).count(), 54)
+        self.assertEqual(Business.objects.approved().filter(is_demo=True).count(), 60)
         self.assertEqual(owner.account_kind, AccountKind.BUSINESS)
         self.assertFalse(owner.has_usable_password())
         self.assertFalse(owner.is_staff or owner.is_superuser)
@@ -231,7 +232,7 @@ class SeedTests(TestCase):
         self.assertEqual(len(rows), 2)
         self.assertTrue(all(row["is_demo"] is True for row in rows))
         near = self.client.get("/api/businesses/", {"lat": 42.6977, "lon": 23.3219, "radius_km": 5})
-        self.assertEqual(near.json()["count"], 11)
+        self.assertEqual(near.json()["count"], 12)
 
 
 class SeedAgainTests(TestCase):
@@ -241,7 +242,7 @@ class SeedAgainTests(TestCase):
         report = demo.seed()
         self.assertEqual(snapshot(), before)
         self.assertEqual(report.firms.created + report.firms.updated + report.firms.removed, 0)
-        self.assertEqual(report.firms.unchanged, 54)
+        self.assertEqual(report.firms.unchanged, 60)
         self.assertEqual(report.accounts.created + report.accounts.updated, 0)
         self.assertFalse(report.wedding_created)
 
@@ -294,7 +295,7 @@ class SeedAgainTests(TestCase):
         City.objects.filter(slug="pleven").delete()
         report = demo.seed()
         self.assertEqual(report.skipped_cities, ("pleven",))
-        self.assertEqual(Business.objects.filter(is_demo=True).count(), 50)
+        self.assertEqual(Business.objects.filter(is_demo=True).count(), 56)
 
     def test_an_account_with_the_demo_e_mail_that_is_not_a_demo_one_is_left_alone(self):
         for extra in ({"password": "Istinska-parola-2026"}, {"is_staff": True}):
@@ -324,7 +325,7 @@ class RemoveTests(TestCase):
 
     def test_removes_exactly_what_seed_made(self):
         report = demo.remove()
-        self.assertEqual(report.firms, 54)
+        self.assertEqual(report.firms, 60)
         self.assertEqual(report.accounts, 2)
         self.assertEqual(report.weddings, 1)
         self.assertFalse(
@@ -359,7 +360,7 @@ class RemoveTests(TestCase):
     def test_seed_after_remove_makes_everything_again(self):
         demo.remove()
         report = demo.seed()
-        self.assertEqual(report.firms.created, 54)
+        self.assertEqual(report.firms.created, 60)
         self.assertEqual(report.accounts.created, 2)
 
 
@@ -388,10 +389,10 @@ class SeedCommandTests(TestCase):
 
     def test_force_runs_when_off(self):
         out, _ = run("--force")
-        self.assertIn("54 created", out)
-        self.assertEqual(Business.objects.filter(is_demo=True).count(), 54)
+        self.assertIn("60 created", out)
+        self.assertEqual(Business.objects.filter(is_demo=True).count(), 60)
         out, _ = run("--force", "--remove")
-        self.assertIn("54 demo businesses", out)
+        self.assertIn("60 demo businesses", out)
         self.assertFalse(Business.objects.exists())
 
     @override_settings(DEMO_DATA=True)
@@ -399,7 +400,7 @@ class SeedCommandTests(TestCase):
         run()
         before = snapshot()
         out, _ = run("--if-enabled")
-        self.assertIn("54 unchanged", out)
+        self.assertIn("60 unchanged", out)
         self.assertEqual(snapshot(), before)
         run("--remove")
         self.assertFalse(User.objects.exists())
@@ -826,7 +827,7 @@ class UnclaimedRegistrationOnDemoEmailTests(TestCase):
                 self.assertNotEqual(account.pk, stranger.pk)
                 self.assertFalse(account.has_usable_password())
                 self.assertTrue(demo.looks_like_demo(account))
-                self.assertEqual(Business.objects.filter(is_demo=True).count(), 54)
+                self.assertEqual(Business.objects.filter(is_demo=True).count(), 60)
                 self.assertGreaterEqual(report.accounts.created, 1)
                 demo.remove()
 
@@ -952,7 +953,7 @@ class SyncCommandTests(TestCase):
     @override_settings(DEMO_DATA=True)
     def test_on_creates_the_demo_data_and_twice_is_the_same(self):
         out, _ = run("--sync")
-        self.assertIn("54 created", out)
+        self.assertIn("60 created", out)
         before = snapshot()
         run("--sync")
         self.assertEqual(snapshot(), before)
@@ -961,10 +962,10 @@ class SyncCommandTests(TestCase):
         someone = make_user("istinski@example.com")
         real = make_business(someone, "Истински ресторант", city=city("sofia"))
         demo.seed()
-        self.assertEqual(Business.objects.filter(is_demo=True).count(), 54)
+        self.assertEqual(Business.objects.filter(is_demo=True).count(), 60)
         out, _ = run("--sync")
         self.assertIn("switched off", out)
-        self.assertIn("54 demo businesses", out)
+        self.assertIn("60 demo businesses", out)
         self.assertFalse(Business.objects.filter(is_demo=True).exists())
         self.assertFalse(User.objects.filter(email__endswith="@svatbatami.example").exists())
         self.assertEqual(list(Business.objects.all()), [real])

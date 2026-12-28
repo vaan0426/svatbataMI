@@ -6,7 +6,7 @@
 Какво има:
 - един служебен профил „Примерни фирми“ (DEMO_FIRMS_EMAIL) — собственикът на
   всички примерни фирми;
-- около 55 примерни фирми от всички отворени видове в заредените градове
+- 60 примерни фирми от всички отворени видове в заредените градове
   (от затворените — винарни, борси за напитки, пиро — няма), повече в
   София, Пловдив, Варна и Бургас. Всяка е одобрена и носи знака is_demo, името
   ѝ започва с „Примерен/Примерна/Примерно“ и описанието казва, че не е
@@ -95,7 +95,10 @@ WEDDING_RESERVE_PERCENT = Decimal("10.00")
 KIND_WORDS = {
     ServiceCategory.VENUE: "ресторант и зала",
     ServiceCategory.DECOR: "украса",
-    ServiceCategory.MUSIC: "DJ и музика",
+    ServiceCategory.DJ: "диджей",
+    ServiceCategory.SINGER: "певец или певица",
+    ServiceCategory.ORCHESTRA: "оркестър",
+    ServiceCategory.SINGER_ORCHESTRA: "певица с оркестър",
     ServiceCategory.DRESS: "рокли",
     ServiceCategory.SUIT: "костюми",
     ServiceCategory.PHOTO: "фотограф",
@@ -132,7 +135,7 @@ PRICES = {
             ("Цветя за масите", "600", PriceUnit.EVENT),
         ],
     ),
-    ServiceCategory.MUSIC: (
+    ServiceCategory.DJ: (
         "1500",
         [
             ("DJ за цялата вечер", "700", PriceUnit.EVENT),
@@ -260,6 +263,30 @@ PRICES = {
             ("Ретро автомобил", "320", PriceUnit.EVENT),
         ],
     ),
+    ServiceCategory.SINGER: (
+        "1400",
+        [
+            ("Песни на живо за цялата вечер", "700", PriceUnit.EVENT),
+            ("Изпълнения по време на ритуала", "250", PriceUnit.EVENT),
+            ("Допълнителен час", "110", PriceUnit.HOUR),
+        ],
+    ),
+    ServiceCategory.ORCHESTRA: (
+        "3500",
+        [
+            ("Оркестър за цялата вечер", "1800", PriceUnit.EVENT),
+            ("Посрещане на гостите с жива музика", "500", PriceUnit.EVENT),
+            ("Допълнителен час", "220", PriceUnit.HOUR),
+        ],
+    ),
+    ServiceCategory.SINGER_ORCHESTRA: (
+        "4200",
+        [
+            ("Певица с оркестър за цялата вечер", "2300", PriceUnit.EVENT),
+            ("Жива музика за ритуала и коктейла", "800", PriceUnit.EVENT),
+            ("Допълнителен час", "280", PriceUnit.HOUR),
+        ],
+    ),
 }
 
 PACKAGE_DESCRIPTION = "Примерна услуга с примерна цена."
@@ -270,10 +297,10 @@ PRICE_FACTORS = (Decimal("0.90"), Decimal("1.00"), Decimal("1.15"))
 # Примерните фирми: (град, вид, начало на името, име в кавички). Всеки отворен
 # вид присъства; в четирите големи града са повече. Нови фирми се добавят само
 # накрая: от мястото в списъка идват цените и адресът на всяка.
-V, DE, MU, DR, SU, PH, VI, GI, IN, AG, OT = (
+V, DE, DJ, DR, SU, PH, VI, GI, IN, AG, OT = (
     ServiceCategory.VENUE,
     ServiceCategory.DECOR,
-    ServiceCategory.MUSIC,
+    ServiceCategory.DJ,
     ServiceCategory.DRESS,
     ServiceCategory.SUIT,
     ServiceCategory.PHOTO,
@@ -292,18 +319,23 @@ HO, MH, MN, FL, CT, CK, TR = (
     ServiceCategory.CAKE,
     ServiceCategory.TRANSPORT,
 )
+SI, OR, SO = (
+    ServiceCategory.SINGER,
+    ServiceCategory.ORCHESTRA,
+    ServiceCategory.SINGER_ORCHESTRA,
+)
 CATALOGUE = (
     ("sofia", V, "Примерен ресторант", "Липите"),
     ("sofia", V, "Примерна зала", "Бялата роза"),
     ("sofia", PH, "Примерно фото студио", "Светлина"),
-    ("sofia", MU, "Примерен DJ", "Ритъм"),
+    ("sofia", DJ, "Примерен DJ", "Ритъм"),
     ("sofia", DR, "Примерен салон за рокли", "Дантела"),
     ("sofia", DE, "Примерна украса", "Лавандула"),
     ("sofia", AG, "Примерна сватбена агенция", "Два пръстена"),
     ("sofia", VI, "Примерно видео студио", "Кадър"),
     ("plovdiv", V, "Примерен ресторант", "Тепетата"),
     ("plovdiv", PH, "Примерен фотограф", "Миг"),
-    ("plovdiv", MU, "Примерен DJ", "Нощна вълна"),
+    ("plovdiv", DJ, "Примерен DJ", "Нощна вълна"),
     ("plovdiv", SU, "Примерно ателие за костюми", "Елегант"),
     ("plovdiv", IN, "Примерно ателие за покани", "Перо"),
     ("plovdiv", DE, "Примерна украса", "Божур"),
@@ -314,7 +346,7 @@ CATALOGUE = (
     ("varna", AG, "Примерна сватбена агенция", "Фар"),
     ("varna", GI, "Примерна работилница за подаръци", "Мида"),
     ("burgas", V, "Примерен ресторант", "Пясъка"),
-    ("burgas", MU, "Примерен DJ", "Вълната"),
+    ("burgas", DJ, "Примерен DJ", "Вълната"),
     ("burgas", DR, "Примерен салон за рокли", "Воал"),
     ("burgas", PH, "Примерен фотограф", "Обектив"),
     ("burgas", OT, "Примерен сватбен транспорт", "Път"),
@@ -322,7 +354,7 @@ CATALOGUE = (
     ("ruse", PH, "Примерен фотограф", "Рамка"),
     ("ruse", SU, "Примерно ателие за костюми", "Папийонка"),
     ("stara-zagora", V, "Примерна зала", "Липова алея"),
-    ("stara-zagora", MU, "Примерен DJ", "Такт"),
+    ("stara-zagora", DJ, "Примерен DJ", "Такт"),
     ("stara-zagora", IN, "Примерно ателие за покани", "Хартийка"),
     ("pleven", V, "Примерен ресторант", "Кайлъка"),
     ("pleven", DE, "Примерна украса", "Минзухар"),
@@ -347,6 +379,12 @@ CATALOGUE = (
     ("veliko-tarnovo", CK, "Примерна сладкарница", "Канела"),
     ("burgas", TR, "Примерен превоз", "Бяла карета"),
     ("pleven", TR, "Примерен превоз", "Шестица"),
+    ("sofia", SI, "Примерна певица", "Славей"),
+    ("varna", SI, "Примерен певец", "Кадифе"),
+    ("plovdiv", OR, "Примерен оркестър", "Хоро"),
+    ("veliko-tarnovo", OR, "Примерен оркестър", "Веселие"),
+    ("burgas", SO, "Примерна певица с оркестър", "Китка"),
+    ("stara-zagora", SO, "Примерна певица с оркестър", "Изгрев"),
 )
 
 

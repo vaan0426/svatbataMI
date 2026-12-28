@@ -29,7 +29,7 @@ const city = (slug: string, name: string, business_count: number): City => ({
 describe("KindCards", () => {
   it("всеки вид води към търсенето по него", () => {
     render(<KindCards kinds={openCategories()} />);
-    expect(screen.getAllByRole("link")).toHaveLength(18);
+    expect(screen.getAllByRole("link")).toHaveLength(21);
     expect(screen.getByRole("link", { name: "Кетъринг" })).toHaveAttribute("href", "/tarsene?category=catering");
     expect(screen.queryByRole("link", { name: "Винарни" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ресторанти" })).toHaveAttribute("href", "/tarsene?category=venue");

@@ -15,8 +15,11 @@ MODULE_OF = MappingProxyType(
     {
         "venue": "RES",
         "decor": "PC",
-        "music": "DJ",
-        "host": "DJ",
+        "dj": "MUZ",
+        "singer": "MUZ",
+        "orchestra": "MUZ",
+        "singer_orchestra": "MUZ",
+        "host": "MUZ",
         "dress": "MAG",
         "suit": "MAG",
         "makeup_hair": "MAG",

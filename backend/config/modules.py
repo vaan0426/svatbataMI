@@ -193,12 +193,12 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                 },
             ),
             Module(
-                code="DJ",
-                mark="💙 🎧",
+                code="MUZ",
+                mark="💙 🎵",
                 color="#1F5FBF",
                 color_name="синьо",
-                name="Диджей",
-                planned_apps=("apps.dj",),
+                name="Музика",
+                planned_apps=("apps.music",),
                 depends_on=DEFAULT_DEPENDS_ON,
             ),
             Module(

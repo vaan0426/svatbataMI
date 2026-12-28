@@ -86,7 +86,7 @@ SEEDED_NUMBERS = {
     "max_date_shift_days": 365,
     # Изключвателите на модулите с фирми: всички са включени.
     "module_on_res": 1,
-    "module_on_dj": 1,
+    "module_on_muz": 1,
     "module_on_ag": 1,
     "module_on_mag": 1,
     "module_on_fv": 1,

@@ -5,11 +5,11 @@ import { t } from "@/i18n";
 // пробата src/lib/modules.test.ts чете онзи файл и спира при всяко разминаване.
 // Хората на сайта виждат името (moduleName), иконата и цвета; съкращението — само на /vizia.
 
-export const MODULE_CODES = ["FE", "BE", "MG", "RES", "DJ", "AG", "MAG", "FV", "PC", "AP", "KET", "CER"] as const;
+export const MODULE_CODES = ["FE", "BE", "MG", "RES", "MUZ", "AG", "MAG", "FV", "PC", "AP", "KET", "CER"] as const;
 export type ModuleCode = (typeof MODULE_CODES)[number];
 
 /** Модулите на фирмите и на церемониите — не се ползват пряко един друг. */
-export const FIRM_MODULES: readonly ModuleCode[] = ["RES", "DJ", "AG", "MAG", "FV", "PC", "AP", "KET", "CER"];
+export const FIRM_MODULES: readonly ModuleCode[] = ["RES", "MUZ", "AG", "MAG", "FV", "PC", "AP", "KET", "CER"];
 /** Общите модули: всеки модул може да ползва техния код. */
 export const SHARED_MODULES: readonly ModuleCode[] = ["BE", "MG"];
 
@@ -36,7 +36,7 @@ const COLORS: Record<ModuleCode, string> = {
   BE: "#1F232B",
   MG: "#C62839",
   RES: "#D9660B",
-  DJ: "#1F5FBF",
+  MUZ: "#1F5FBF",
   AG: "#1E8A4C",
   MAG: "#D6458B",
   FV: "#7A4A2B",

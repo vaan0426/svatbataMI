@@ -50,7 +50,10 @@ class ServiceCategory(models.TextChoices):
 
     VENUE = "venue", _("Restaurant / venue")
     DECOR = "decor", _("Decoration")
-    MUSIC = "music", _("DJ and music")
+    DJ = "dj", _("DJ")
+    SINGER = "singer", _("Singer")
+    ORCHESTRA = "orchestra", _("Orchestra")
+    SINGER_ORCHESTRA = "singer_orchestra", _("Singer with orchestra")
     HOST = "host", _("Host")
     DRESS = "dress", _("Wedding dress")
     SUIT = "suit", _("Suit")
@@ -173,7 +176,7 @@ class CategoryPolicy(models.Model):
     class Meta:
         verbose_name = _("kind rule")
         verbose_name_plural = _("kind rules")
-        # В реда, в който са заредени: както са подредени видовете.
+        # В реда, в който са добавени; видовете, дошли по-късно, са накрая.
         ordering = ["id"]
 
     def __str__(self):

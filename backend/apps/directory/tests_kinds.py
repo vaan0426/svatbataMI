@@ -31,8 +31,11 @@ SOFIA = {"lat": 42.6977, "lon": 23.3219}
 PLANNED = {
     "venue": "RES",
     "decor": "PC",
-    "music": "DJ",
-    "host": "DJ",
+    "dj": "MUZ",
+    "singer": "MUZ",
+    "orchestra": "MUZ",
+    "singer_orchestra": "MUZ",
+    "host": "MUZ",
     "dress": "MAG",
     "suit": "MAG",
     "makeup_hair": "MAG",
@@ -74,7 +77,10 @@ class ModuleOfKindTests(TestCase):
         self.assertEqual(list(MODULE_OF), ServiceCategory.values)
 
     def test_module_of_and_categories_of(self):
-        self.assertEqual(module_of(ServiceCategory.HOST), "DJ")
+        self.assertEqual(module_of(ServiceCategory.HOST), "MUZ")
+        self.assertEqual(
+            categories_of("MUZ"), ("dj", "singer", "orchestra", "singer_orchestra", "host")
+        )
         self.assertEqual(module_of("makeup_hair"), "MAG")
         self.assertEqual(categories_of("MAG"), ("dress", "suit", "makeup_hair", "manicure"))
         self.assertEqual(categories_of("BE"), ("transport", "other"))
@@ -84,7 +90,6 @@ class ModuleOfKindTests(TestCase):
         old = {
             "venue",
             "decor",
-            "music",
             "dress",
             "suit",
             "photo",
@@ -95,12 +100,18 @@ class ModuleOfKindTests(TestCase):
             "other",
         }
         self.assertLessEqual(old, set(ServiceCategory.values))
-        self.assertEqual(len(ServiceCategory.values), 21)
+        self.assertEqual(len(ServiceCategory.values), 24)
+        # „DJ и музика“ стана „dj“; старата стойност я няма.
+        self.assertNotIn("music", ServiceCategory.values)
         longest = max(len(value) for value in ServiceCategory.values)
         self.assertLessEqual(longest, Business._meta.get_field("category").max_length)
 
     def test_the_new_kinds_have_bulgarian_names(self):
         names = {
+            "dj": "Диджей",
+            "singer": "Певец / певица",
+            "orchestra": "Оркестър",
+            "singer_orchestra": "Певица с оркестър",
             "host": "Водещ",
             "makeup_hair": "Грим и прическа",
             "manicure": "Маникюр",
@@ -136,11 +147,12 @@ class SeededKindRulesTests(TestCase):
         self.assertTrue(CategoryPolicy.objects.all().ordered)
 
     def test_running_the_seed_again_changes_nothing_the_team_has_decided(self):
-        seed = import_module("apps.directory.migrations.0006_seed_category_policies")
+        # Последната миграция, която пипа редовете (тя идва след тази, която ги зарежда).
+        seed = import_module("apps.directory.migrations.0008_music_module")
         CategoryPolicy.objects.filter(category="venue").update(is_open=False)
         CategoryPolicy.objects.filter(category="pyro").update(is_open=True)
         before = list(CategoryPolicy.objects.values_list("pk", "category", "is_open"))
-        seed.add_policies(django_apps, None)
+        seed.forward(django_apps, None)
         self.assertEqual(list(CategoryPolicy.objects.values_list("pk", "category", "is_open")), before)
 
 
@@ -264,6 +276,27 @@ class SearchByModuleTests(APITestCase):
         response = self.client.get("/api/businesses/", params)
         self.assertEqual(response.status_code, 200, response.data)
         return [row["name"] for row in response.data["results"]]
+
+    def test_the_module_of_music_lists_all_its_open_kinds(self):
+        for kind in ("dj", "singer", "orchestra", "singer_orchestra", "host"):
+            make_business(self.owner, f"Музика {kind}", kind)
+        listed = [
+            "Музика dj",
+            "Музика host",
+            "Музика orchestra",
+            "Музика singer",
+            "Музика singer_orchestra",
+        ]
+        self.assertEqual(self.names(module="MUZ"), listed)
+        CategoryPolicy.objects.filter(category="orchestra").update(is_open=False)
+        self.assertEqual(self.names(module="MUZ"), [n for n in listed if n != "Музика orchestra"])
+        switch("MUZ", 0)
+        self.assertEqual(self.names(module="MUZ"), [])
+
+    def test_the_old_kind_music_is_unknown_to_the_server(self):
+        response = self.client.get("/api/businesses/", {"category": "music"})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("category", response.data)
 
     def test_all_kinds_of_the_module(self):
         self.assertEqual(self.names(module="MAG"), ["Грим", "Костюми", "Маникюр", "Рокли"])

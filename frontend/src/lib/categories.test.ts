@@ -9,7 +9,7 @@ import { allCategories, CATEGORY_KEYS, CATEGORY_MODULE, categoryLabel, categoryO
 
 describe("видовете фирми", () => {
   it("всеки ключ от сървъра има етикет и модул", () => {
-    expect(CATEGORY_KEYS).toHaveLength(21);
+    expect(CATEGORY_KEYS).toHaveLength(24);
     for (const category of allCategories()) {
       expect(category.label).not.toBe(`kinds.${category.key}`);
       expect(category.module).toBeTruthy();
@@ -18,7 +18,7 @@ describe("видовете фирми", () => {
 
   it("връзките с модулите са по спецификацията", () => {
     expect(categoryOf("venue")).toMatchObject({ module: "RES", label: "Ресторанти" });
-    expect(categoryOf("music").module).toBe("DJ");
+    expect(categoryOf("dj").module).toBe("MUZ");
     expect(categoryOf("suit").module).toBe("MAG");
     expect(categoryOf("video").module).toBe("FV");
     expect(categoryOf("invitations").module).toBe("PC");
@@ -28,7 +28,11 @@ describe("видовете фирми", () => {
 
   it("новите видове: етикет и модул", () => {
     const expected = {
-      host: ["DJ", "Водещи"],
+      dj: ["MUZ", "Диджеи"],
+      singer: ["MUZ", "Певци и певици"],
+      orchestra: ["MUZ", "Оркестри"],
+      singer_orchestra: ["MUZ", "Певица с оркестър"],
+      host: ["MUZ", "Водещи"],
       makeup_hair: ["MAG", "Грим и прическа"],
       manicure: ["MAG", "Маникюр"],
       flowers: ["PC", "Цветя"],
@@ -52,7 +56,7 @@ describe("видовете фирми", () => {
 
   it("без отговор от сървъра затворените по начало видове не се показват", () => {
     const keys = openCategories().map((category) => category.key);
-    expect(keys).toHaveLength(18);
+    expect(keys).toHaveLength(21);
     for (const closed of ["winery", "drinks_trade", "pyro"]) expect(keys).not.toContain(closed);
   });
 

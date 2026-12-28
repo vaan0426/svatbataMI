@@ -14,6 +14,9 @@ export const MAX_QUERY_LENGTH = 80;
 // Буквите са записани с кодовете си, защото в кода не се пише на кирилица.
 const VUV_LETTERS = /^[\u0412\u0432\u0424\u0444]/;
 
+// Стари ключове от запазени връзки: минават тихо към днешния вид. Сървърът не ги приема.
+const OLD_KINDS: ReadonlyMap<string, string> = new Map([["music", "dj"]]);
+
 /** „Ресторанти във Варна“, „Фирми в София“. */
 export function inCity(what: string, city: string): string {
   return t(VUV_LETTERS.test(city.trim()) ? "search.inCityV" : "search.inCity", { what, city });
@@ -39,7 +42,8 @@ export interface CleanFilters {
  * Чисти филтрите от адреса, за да не стигне до сървъра нещо, което той отказва:
  * непознат вид (сървърът дава 400), невалидна дата, твърде дълго име, непознат град
  * (когато списъкът с градовете е зареден). Затворен вид (когато отворените са
- * известни) се маха като непознат — сайтът не го показва и в заглавието.
+ * известни) се маха като непознат — сайтът не го показва и в заглавието. Старият
+ * ключ от запазена връзка (OLD_KINDS) се сменя с новия, без да се брои за махнат.
  */
 export function cleanFilters(
   raw: SearchFilters,
@@ -48,6 +52,7 @@ export function cleanFilters(
 ): CleanFilters {
   let ignored = false;
   let category = raw.category ?? null;
+  if (category !== null) category = OLD_KINDS.get(category) ?? category;
   if (category !== null && (!isCategoryKey(category) || (openKinds !== null && !openKinds.includes(category)))) {
     category = null;
     ignored = true;

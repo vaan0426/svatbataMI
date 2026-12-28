@@ -24,7 +24,7 @@ export const auth = {
     roleLegend: "Какво предлагате",
     roleVenue: "Ресторант или зала",
     roleVendor: "Доставчик на услуга",
-    roleVendorText: "Фотограф, DJ, украса, рокли, кетъринг и други.",
+    roleVendorText: "Фотограф, музиканти, украса, рокли, кетъринг и други.",
     roleAgency: "Сватбена агенция",
     roleRequired: "Изберете какво предлагате.",
     firstName: "Име",

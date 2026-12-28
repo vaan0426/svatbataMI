@@ -56,10 +56,11 @@ export const MODULE_ICONS: Record<ModuleCode, readonly IconNode[]> = {
     path("M4.5 3.5v17"),
     path("M20 20.5v-17c-1.6 1.2-2.6 3.6-2.6 7.5H20"),
   ],
-  DJ: [
-    path("M4.2 15v-3a7.8 7.8 0 0 1 15.6 0v3"),
-    { tag: "rect", attrs: { x: "2.8", y: "14", width: "4.6", height: "6.8", rx: "1.6" } },
-    { tag: "rect", attrs: { x: "16.6", y: "14", width: "4.6", height: "6.8", rx: "1.6" } },
+  MUZ: [
+    { tag: "circle", attrs: { cx: "6.2", cy: "18", r: "2.8" } },
+    { tag: "circle", attrs: { cx: "17.2", cy: "15.5", r: "2.8" } },
+    path("M9 18V5.5l11-2.5v12.5"),
+    path("M9 9.5l11-2.5"),
   ],
   AG: [
     { tag: "rect", attrs: { x: "3", y: "7.5", width: "18", height: "12.5", rx: "2" } },

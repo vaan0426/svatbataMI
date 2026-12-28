@@ -46,6 +46,21 @@ describe("cleanFilters", () => {
     expect(cleanFilters({ category: "winery" }, null).filters.category).toBe("winery");
   });
 
+  it("стара връзка с category=music значи dj — тихо, и без, и със списък с отворените", () => {
+    for (const openKinds of [null, ["venue", "dj"]]) {
+      const out = cleanFilters({ category: "music" }, null, openKinds);
+      expect(out.filters.category).toBe("dj");
+      expect(out.ignored).toBe(false);
+    }
+    expect(searchTitle(cleanFilters({ category: "music" }, null).filters.category, null)).toBe("Диджеи");
+  });
+
+  it("ако диджеите са затворени, и старата връзка се маха", () => {
+    const out = cleanFilters({ category: "music" }, null, ["venue"]);
+    expect(out.filters.category).toBeNull();
+    expect(out.ignored).toBe(true);
+  });
+
   it("без списък с градове градът остава (сървърът сам дава празен резултат)", () => {
     expect(cleanFilters({ city: "atlantis" }, null).filters.city).toBe("atlantis");
   });
@@ -87,7 +102,7 @@ describe("kindsFrom", () => {
     const kinds = kindsFrom([
       option("photo", "FV"),
       option("venue", "RES"),
-      option("boats", "DJ"),
+      option("boats", "MUZ"),
       option("other", "BE"),
     ]);
     expect(kinds.map((k) => k.key)).toEqual(["photo", "venue", "other"]);
@@ -104,9 +119,9 @@ describe("kindsFrom", () => {
     expect(kindsFrom([option("transport", "PC")])[0]?.module).toBe("PC");
     expect(kindsFrom([option("transport", "???")])[0]?.module).toBe("BE");
   });
-  it("без отговор от сървъра — 18-те вида, отворени по начало", () => {
-    expect(kindsFrom(null)).toHaveLength(18);
-    expect(kindsFrom([])).toHaveLength(18);
+  it("без отговор от сървъра — 21-те вида, отворени по начало", () => {
+    expect(kindsFrom(null)).toHaveLength(21);
+    expect(kindsFrom([])).toHaveLength(21);
   });
 });
 

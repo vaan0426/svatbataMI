@@ -39,7 +39,7 @@ class SearchTests(APITestCase):
         cls.photo = make_business(
             cls.owner, "Фото студио", ServiceCategory.PHOTO, latitude=42.69, longitude=23.32
         )
-        cls.dj = make_business(cls.owner, "DJ Иван", ServiceCategory.MUSIC)
+        cls.dj = make_business(cls.owner, "DJ Иван", ServiceCategory.DJ)
 
     def names(self, **params):
         response = self.client.get("/api/businesses/", params)
@@ -49,7 +49,7 @@ class SearchTests(APITestCase):
     def test_search_by_city_and_category(self):
         self.assertEqual(self.names(city="sofia", category="venue"), ["Ресторант Бояна"])
         self.assertEqual(self.names(city="plovdiv"), ["Ресторант Тракия"])
-        self.assertEqual(self.names(city="sofia", category="music"), ["DJ Иван"])
+        self.assertEqual(self.names(city="sofia", category="dj"), ["DJ Иван"])
 
     def test_search_by_part_of_the_name(self):
         self.assertEqual(self.names(q="Тракия"), ["Ресторант Тракия"])
