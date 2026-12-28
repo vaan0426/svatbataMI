@@ -414,7 +414,7 @@ def guests_with_details():
     отговор, меню, особености в храненето, маса. Списък само с имена е
     безплатен и не се брои.
     """
-    return Guest.objects.filter(
+    return Guest.objects.without_partners().filter(
         ~Q(phone="")
         | ~Q(email="")
         | ~Q(rsvp=RsvpStatus.PENDING)

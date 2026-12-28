@@ -3,7 +3,7 @@ from rest_framework import serializers
 
 from apps.directory.models import Business, City, ServiceCategory
 
-from .models import Wedding, check_venue_choices
+from .models import Wedding, check_venue_choices, last_day_of_month
 from .rights import Section, rights_for
 
 # Парите в профила. Вижда ги само който има право да гледа сметката.
@@ -29,6 +29,7 @@ class WeddingSerializer(serializers.ModelSerializer):
             "id",
             "title",
             "date",
+            "date_month_only",
             "country",
             "city",
             "latitude",
@@ -51,6 +52,19 @@ class WeddingSerializer(serializers.ModelSerializer):
             if name in attrs:
                 return attrs[name]
             return getattr(self.instance, name, None)
+
+        # Пратена е друга дата, без да е казано „само месецът“: значи е точна.
+        if (
+            "date" in attrs
+            and "date_month_only" not in attrs
+            and attrs["date"] != getattr(self.instance, "date", None)
+        ):
+            attrs["date_month_only"] = False
+        # При „само месецът“ датата е последният му ден — още преди проверките,
+        # които я гледат (действаща сватба, срокът на платеното).
+        day = current("date")
+        if current("date_month_only") and day and day != last_day_of_month(day):
+            attrs["date"] = last_day_of_month(day)
 
         try:
             check_venue_choices(current("venue"), current("layout"), current("menu"))

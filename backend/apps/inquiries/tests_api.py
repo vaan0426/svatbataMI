@@ -14,6 +14,7 @@ from apps.accounts.testing import make_user
 from apps.core.models import Setting
 from apps.directory.models import BusinessStatus, CategoryPolicy, ServiceCategory
 from apps.directory.testing import city, make_business
+from apps.guests.models import Guest, GuestPart
 from apps.weddings.models import MemberPreset, Task, Wedding, WeddingMember
 
 from .models import Inquiry, InquiryRecipient, Message, Offer, OfferStatus, RecipientStatus
@@ -207,6 +208,41 @@ class CoupleSendsTests(InquiryCase):
             self.assertEqual(response.status_code, 400)
             answers.append(response.data)
         self.assertEqual(answers[0], answers[1])
+
+    def test_a_task_hidden_from_the_partner_stays_hidden_here_too(self):
+        partner = make_user("ivan@example.com")
+        WeddingMember.objects.create(
+            wedding=self.wedding, user=partner, preset=MemberPreset.PARTNER
+        )
+        for user, side in ((self.couple, "bride"), (partner, "groom")):
+            Guest.objects.create(
+                wedding=self.wedding,
+                full_name=user.email,
+                part=GuestPart.PARTNER,
+                side=side,
+                user=user,
+            )
+        hidden = Task.objects.create(
+            wedding=self.wedding, title="Тайна", track="bride", is_private=True
+        )
+        self.login(partner)
+        missing = self.new_inquiry(task=10**9)
+        refused = self.new_inquiry(task=hidden.pk)
+        self.assertEqual((refused.status_code, refused.data), (400, missing.data))
+        self.assertFalse(Inquiry.objects.exists())
+
+        self.login(self.couple)
+        made = self.new_inquiry(task=hidden.pk)
+        self.assertEqual((made.status_code, made.data["task"]), (201, hidden.pk))
+        number = made.data["id"]
+        for user, seen in ((self.couple, hidden.pk), (partner, None)):
+            with self.subTest(user=user.email):
+                self.login(user)
+                rows = self.client.get(couple_url(self.wedding)).data
+                rows = rows["results"] if isinstance(rows, dict) else rows
+                self.assertEqual([row["task"] for row in rows], [seen])
+                one = self.client.get(couple_url(self.wedding, number))
+                self.assertEqual((one.status_code, one.data["task"]), (200, seen))
 
     def test_deleting_the_task_keeps_the_inquiry(self):
         self.new_inquiry(task=self.task.pk)

@@ -28,6 +28,9 @@ COUNTED = {
 def number_of(related_name):
     """Брой свързани редове за сватбата — като израз в заявката, без да се четат самите редове."""
     rows = Wedding._meta.get_field(related_name).related_model.objects
+    if related_name == "guests":
+        # Редовете на самите младоженци не са гости.
+        rows = rows.without_partners()
     numbers = (
         rows.filter(wedding=OuterRef("pk"))
         .order_by()

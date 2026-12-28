@@ -12,6 +12,7 @@ from rest_framework import serializers
 
 from apps.core.serializers import LARGEST_ID
 from apps.directory.models import Business, City, ServiceCategory
+from apps.weddings.privacy import filter_visible
 
 from .models import Inquiry, InquiryRecipient, Message, Offer, OfferStatus
 from .services import today_of
@@ -69,10 +70,14 @@ class NewInquirySerializer(serializers.Serializer):
         return value
 
     def validate_task(self, value):
-        """Задачата е от тази сватба; чужда и несъществуваща звучат еднакво."""
+        """Задачата е от тази сватба и човекът я вижда.
+
+        Чужда, несъществуваща и скрита от него звучат еднакво.
+        """
         if value is None:
             return None
-        task = self.context["wedding"].tasks.filter(pk=value).first()
+        tasks = filter_visible(self.context["user"], self.context["wedding"].tasks.all())
+        task = tasks.filter(pk=value).first()
         if task is None:
             raise serializers.ValidationError(_("There is no such task in your wedding."))
         return task
@@ -179,6 +184,8 @@ class RecipientSerializer(RecipientSummarySerializer):
 
 class InquiryListSerializer(serializers.ModelSerializer):
     recipients = RecipientSummarySerializer(many=True)
+    # Номерът на задачата само за този, който я вижда (views.py); иначе null.
+    task = serializers.IntegerField(source="visible_task_id", read_only=True)
 
     class Meta:
         model = Inquiry

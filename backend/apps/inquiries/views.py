@@ -6,7 +6,7 @@ apps/weddings/rights.py. Без потвърден имейл само се гл
 го спира входът.
 """
 
-from django.db.models import Prefetch
+from django.db.models import OuterRef, Prefetch, Subquery
 from rest_framework import mixins, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -14,6 +14,8 @@ from rest_framework.response import Response
 from apps.accounts.demo import is_demo_account
 from apps.core.permissions import IsVerifiedEmail
 from apps.core.viewsets import BusinessScopedViewSet, WeddingScopedViewSet, find_or_404
+from apps.weddings.models import Task
+from apps.weddings.privacy import filter_visible
 from apps.weddings.rights import Section
 
 from . import services
@@ -51,9 +53,12 @@ class CoupleInquiryViewSet(
         recipients = InquiryRecipient.objects.select_related("business").order_by("id")
         if self.action != "list":
             recipients = recipients.prefetch_related("messages", "offers")
+        # Скритата задача на другия не се показва и през запитването.
+        task = filter_visible(self.request.user, Task.objects.filter(pk=OuterRef("task_id")))
         return (
             super()
             .get_queryset()
+            .annotate(visible_task_id=Subquery(task.order_by().values("pk")[:1]))
             .select_related("wedding")
             .prefetch_related(Prefetch("recipients", queryset=recipients))
             .order_by("-created_at", "-id")
@@ -63,7 +68,11 @@ class CoupleInquiryViewSet(
         return InquiryListSerializer if self.action == "list" else InquiryDetailSerializer
 
     def create(self, request, *args, **kwargs):
-        data = checked(NewInquirySerializer, request.data, context={"wedding": self.wedding})
+        data = checked(
+            NewInquirySerializer,
+            request.data,
+            context={"wedding": self.wedding, "user": request.user},
+        )
         data.setdefault("event_date", self.wedding.date)
         data.setdefault("guests_count", self.wedding.expected_guests or None)
         inquiry = services.send_inquiry(

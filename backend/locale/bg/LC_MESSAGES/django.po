@@ -1146,3 +1146,281 @@ msgstr[1] "Едно запитване може да отиде най-мног�
 msgctxt "offer status"
 msgid "Draft"
 msgstr "Чернова"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Bride"
+msgstr "Булката"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Groom"
+msgstr "Младоженецът"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Shared"
+msgstr "Обща"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Before the wedding day"
+msgstr "Преди сватбения ден"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "On the wedding day"
+msgstr "В сватбения ден"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "After the wedding"
+msgstr "След сватбата"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "To do"
+msgstr "За вършене"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Decision"
+msgstr "Решение"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Choosing a business"
+msgstr "Избор на фирма"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Document"
+msgstr "Документ"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Payment"
+msgstr "Плащане"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Not started"
+msgstr "Не е започната"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "In progress"
+msgstr "Работи се"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Waiting"
+msgstr "Чака"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Done"
+msgstr "Готова"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Not needed"
+msgstr "Не ни трябва"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Common"
+msgstr "Общи"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Always"
+msgstr "Винаги"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Church wedding"
+msgstr "Църковен брак"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Ceremony away from the registry office"
+msgstr "Изнесен ритуал"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "With bridesmaids"
+msgstr "С шаферки"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Rented dress"
+msgstr "Рокля под наем"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Rented suit"
+msgstr "Костюм под наем"
+
+#: apps/weddings/models.py
+msgid "Unknown source of a task."
+msgstr "Непознат източник на задача."
+
+#: apps/weddings/models.py
+msgid "Unknown kind of business."
+msgstr "Непознат вид фирма."
+
+#: apps/weddings/models.py
+msgid "This person is not part of the wedding."
+msgstr "Този човек не е от тази сватба."
+
+#: apps/weddings/task_rows.py
+msgid "This task cannot be deleted. Mark it as not needed instead."
+msgstr "Тази задача не се трие. Отбележете, че не ви трябва."
+
+#: apps/weddings/task_serializers.py
+msgid "Only the couple can choose a business or hide a task."
+msgstr "Само двамата младоженци могат да избират фирма и да скриват задача."
+
+#: apps/weddings/task_views.py
+msgid "Unknown filter value."
+msgstr "Непозната стойност за отсяване."
+
+#: apps/guests/models.py
+msgid "Choose whose list it is: the bride's or the groom's side."
+msgstr "Изберете чий е списъкът: на булката или на младоженеца."
+
+#: apps/guests/models.py
+msgid "This personal list already has its owner."
+msgstr "Този личен списък вече си има собственик."
+
+#: apps/guests/models.py
+msgid "This person already has a personal list."
+msgstr "Този човек вече има личен списък."
+
+#: apps/weddings/models.py
+msgid "A shared task cannot be private."
+msgstr "Обща задача не може да е скрита."
+
+#: apps/weddings/privacy.py
+msgid "A private task"
+msgstr "Скрита задача"
+
+#: apps/weddings/tracks.py
+msgid "Only the bride and the groom have personal lists."
+msgstr "Лични списъци имат само булката и младоженецът."
+
+#: apps/weddings/tracks.py
+msgid "This is your partner's personal list."
+msgstr "Това е личният списък на половинката ви."
+
+#: apps/weddings/tracks.py
+msgid "You already have the other personal list."
+msgstr "Вие вече водите другия личен списък."
+
+#: apps/weddings/task_serializers.py
+msgid "Only the owner of this personal list can do that."
+msgstr "Това може само собственикът на личния списък."
+
+#: apps/weddings/models.py
+msgid "This business is not part of the wedding."
+msgstr "Тази фирма не е от сватбата."
+
+#: apps/weddings/task_serializers.py
+msgid "A typed-in business can only be removed here."
+msgstr "Оттук вписаната фирма може само да се махне."
+
+#: apps/weddings/agreement_serializers.py
+msgid "Give either a saved business or the details of a new one."
+msgstr "Изберете вече вписана фирма или попълнете данните на нова."
+
+#: apps/weddings/agreement_serializers.py
+msgid "Type the name of the business."
+msgstr "Напишете името на фирмата."
+
+#: apps/weddings/agreement_serializers.py
+msgid "Type the city of the business."
+msgstr "Напишете града на фирмата."
+
+#: apps/weddings/models.py
+msgctxt "programme"
+msgid "Picking up the bride"
+msgstr "Вземане на булката"
+
+#: apps/weddings/models.py
+msgctxt "programme"
+msgid "Civil ceremony"
+msgstr "Граждански ритуал"
+
+#: apps/weddings/models.py
+msgctxt "programme"
+msgid "Church ceremony"
+msgstr "Църковен ритуал"
+
+#: apps/weddings/models.py
+msgctxt "programme"
+msgid "Ceremony away from the registry office"
+msgstr "Изнесен ритуал"
+
+#: apps/weddings/models.py
+msgctxt "programme"
+msgid "Photos"
+msgstr "Снимки"
+
+#: apps/weddings/models.py
+msgctxt "programme"
+msgid "Restaurant"
+msgstr "Ресторант"
+
+#: apps/weddings/models.py
+msgctxt "programme"
+msgid "Other"
+msgstr "Друго"
+
+#: apps/weddings/models.py
+msgid "Choose only one who leads this."
+msgstr "Посочете само един водещ."
+
+#: apps/weddings/models.py
+msgid "This part of the day is not from the wedding."
+msgstr "Тази част от деня не е от сватбата."
+
+#: apps/weddings/programme.py
+msgid "Surprise"
+msgstr "Изненада"
+
+#: apps/weddings/programme_serializers.py
+msgid "Start your personal list first: only then you can hide a surprise."
+msgstr "Първо подредете своя личен списък: едва тогава можете да скриете изненада."
+
+#: apps/weddings/programme_serializers.py
+msgid "You cannot hide something from yourself."
+msgstr "Не можете да скриете нещо от себе си."
+
+#: apps/weddings/programme_serializers.py
+msgid "Give only one of: a new start, after or before."
+msgstr "Посочете само едно: нов час, „след“ или „преди“."
+
+#: apps/weddings/programme_serializers.py
+msgid "Say where to move it."
+msgstr "Посочете къде да се премести."
+
+#: apps/weddings/programme_serializers.py
+msgid "The other block is in another part of the day."
+msgstr "Другият ред е в друга част от деня."
+
+#: apps/weddings/programme_views.py
+msgid "Only the couple can change the programme."
+msgstr "Програмата променят само булката и младоженецът."
+
+#: apps/weddings/programme_views.py
+msgid "This is a surprise: you cannot open or change it."
+msgstr "Това е изненада: не можете да я отворите или промените."
+
+#: apps/weddings/programme_views.py
+msgid "This block has a fixed time and is not moved."
+msgstr "Този ред е със закован час и не се мести."
+
+#: apps/weddings/programme_views.py
+msgid "There is no room for it there: the day runs from 05:00 to 05:00."
+msgstr "Там няма място за него: денят е от 05:00 до 05:00 ч."

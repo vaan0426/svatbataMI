@@ -140,7 +140,8 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                 depends_on={
                     # inquiries/models.py и plans/models.py сочат към Wedding, а
                     # Inquiry.task — към weddings.Task; inquiries/letters.py търси
-                    # другия от двойката сред WeddingMember;
+                    # другия от двойката сред WeddingMember; inquiries/views.py и
+                    # serializers.py питат weddings/privacy.py коя задача се вижда;
                     # core/permissions.py, core/viewsets.py и accounts/me.py
                     # питат weddings/rights.py; plans/services.py брои Guest,
                     # Invitation и WeddingMember; accounts/demo.py (пробните

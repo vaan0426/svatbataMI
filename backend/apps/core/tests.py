@@ -86,6 +86,7 @@ SEEDED_NUMBERS = {
     "max_date_shift_days": 365,
     "report_answer_days": 3,
     "offer_letter_gap_hours": 24,
+    "common_part_wait_days": 7,
     # Изключвателите на модулите с фирми: всички са включени.
     "module_on_res": 1,
     "module_on_muz": 1,

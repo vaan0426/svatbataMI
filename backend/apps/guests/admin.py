@@ -28,3 +28,4 @@ class GuestAdmin(SuperuserOnly, admin.ModelAdmin):
     list_display = ("full_name", "wedding", "rsvp", "table")
     list_filter = ("rsvp", "side")
     search_fields = ("full_name", "email", "wedding__title")
+    autocomplete_fields = ("user",)
