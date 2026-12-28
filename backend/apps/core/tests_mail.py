@@ -86,6 +86,8 @@ class SendTests(TestCase):
                 "deal_new_firm",
                 "deal_cancelled",
                 "deal_cancelled_firm",
+                "deal_mark",
+                "deal_mark_firm",
             ),
         )
         for key in mail.TEMPLATES:
@@ -425,6 +427,15 @@ ENGLISH = {
         "A deal of your firm on svatbataMI is cancelled",
         "The couple cancelled the deal with your firm “Зала Липа”.",
     ),
+    "deal_mark": (
+        "A sum on your deal waits for your confirmation on svatbataMI",
+        "The firm “Зала Липа” marked a sum as received on your deal.",
+        "Open the site to confirm it:",
+    ),
+    "deal_mark_firm": (
+        "A sum waits for the confirmation of your firm on svatbataMI",
+        "The couple marked a sum on the deal with your firm “Зала Липа”.",
+    ),
 }
 BULGARIAN = {
     "verify_email": (
@@ -534,6 +545,17 @@ BULGARIAN = {
         "Здравейте,",
         "Младоженците отмениха сделката с вашата фирма „Зала Липа“.",
     ),
+    "deal_mark": (
+        "Отбелязана сума по сделката ви чака потвърждение в svatbataMI",
+        "Здравейте,",
+        "Фирма „Зала Липа“ отбеляза получена сума по сделката ви.",
+        "Отворете сайта, за да потвърдите:",
+    ),
+    "deal_mark_firm": (
+        "Отбелязана сума чака потвърждение от вашата фирма в svatbataMI",
+        "Здравейте,",
+        "Младоженците отбелязаха сума по сделката с вашата фирма „Зала Липа“.",
+    ),
 }
 # С какво се пълни всяко писмо и кои писма носят връзка.
 LETTER_CONTEXT = {
@@ -557,6 +579,8 @@ WITH_LINK = (
     "deal_new_firm",
     "deal_cancelled",
     "deal_cancelled_firm",
+    "deal_mark",
+    "deal_mark_firm",
 )
 # Писмата за запитванията и сделките носят и връзка, и името на фирмата.
 INQUIRY_LETTERS = (
@@ -568,6 +592,8 @@ INQUIRY_LETTERS = (
     "deal_new_firm",
     "deal_cancelled",
     "deal_cancelled_firm",
+    "deal_mark",
+    "deal_mark_firm",
 )
 
 

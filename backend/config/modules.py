@@ -180,12 +180,15 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                 depends_on={
                     # weddings/models.py сочи към User, City и Business;
                     # budget/models.py — към Offer; weddings/views.py пита
-                    # plans/services.py; навсякъде парите и общите полета са
-                    # от core.
+                    # plans/services.py; budget/services.py чете сборовете по
+                    # сделките от deals/totals.py; навсякъде парите и общите
+                    # полета са от core.
                     "BE": (
                         "Сватбата има собственик с профил, град и избрана фирма от "
                         "търсачката; ред от сметката сочи към приета оферта; платеното, "
-                        "парите и общите правила идват от BE."
+                        "парите и общите правила идват от BE; сметката показва "
+                        "уговореното и отбелязаното по сделките, прочетено само през "
+                        "deals.totals.totals_for."
                     ),
                     # weddings/models.py сочи към HallLayout и Menu;
                     # guests/models.py — към HallTable и Menu.

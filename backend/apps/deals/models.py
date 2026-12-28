@@ -2,7 +2,8 @@
 
 Една сделка има за сватба, фирма и вид дейност. Всяка приета оферта е нейна
 версия (DealVersion): заключен текст, който не се променя и не се трие. Вноските
-(Instalment) са графикът на плащане по версия. Прави се и се отменя само през
+(Instalment) са графикът на плащане по версия, а по всяка вноска двете страни
+отбелязват движенията на пари (DealPayment). Всичко се записва само през
 services.py; кой от двойката я вижда — visibility.py.
 """
 
@@ -176,3 +177,72 @@ class Instalment(TimeStamped):
 
     def __str__(self):
         return f"{self.get_kind_display()}: {self.amount} {self.currency}"
+
+
+class PaymentChannel(models.TextChoices):
+    """Как е научила платформата за парите. Днес: само от думата на двете страни."""
+
+    MARKED_BY_BOTH = "marked_by_both", _("Marks of the two sides")
+
+
+class DealPayment(TimeStamped):
+    """Едно движение на пари по вноска, отбелязано от страните.
+
+    Едната страна прави реда, другата го потвърждава на същия ред. Платформата
+    не вижда парите: такъв ред се нарича само „отбелязано“. Прави се, потвърждава
+    се и се връща само през services.py.
+
+    Тези отметки никога не бива да хранят рейтинг или комисиона: нищо не
+    доказва, че парите са минали.
+    """
+
+    instalment = models.ForeignKey(Instalment, on_delete=models.PROTECT, related_name="marks")
+    amount = money_field(verbose_name=_("amount"))
+    currency = models.CharField(
+        _("currency"), max_length=3, validators=[validate_currency], default=default_currency
+    )
+    # Кога са минали парите според този, който пръв го е отбелязал.
+    moved_on = models.DateField(_("day the money moved"))
+    channel = models.CharField(
+        _("how it is known"),
+        max_length=16,
+        choices=PaymentChannel.choices,
+        default=PaymentChannel.MARKED_BY_BOTH,
+    )
+    note = models.CharField(_("note"), max_length=200, blank=True)
+    firm_marked_at = models.DateTimeField(_("marked by the firm on"), null=True, blank=True)
+    firm_marked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("marked for the firm by"),
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    couple_marked_at = models.DateTimeField(_("marked by the couple on"), null=True, blank=True)
+    couple_marked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("marked for the couple by"),
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="mark_above_zero"),
+            models.CheckConstraint(
+                condition=models.Q(firm_marked_at__isnull=False)
+                | models.Q(couple_marked_at__isnull=False),
+                name="mark_has_a_side",
+            ),
+        ]
+
+    @property
+    def by_both_sides(self) -> bool:
+        return self.firm_marked_at is not None and self.couple_marked_at is not None
+
+    def __str__(self):
+        return f"{self.amount} {self.currency} ({self.moved_on})"

@@ -5,11 +5,18 @@
 сватбата, задача, имена, имейл или телефон.
 """
 
+from decimal import Decimal
+
+from django.conf import settings
+from django.utils import timezone
+from django.utils.translation import gettext as _
 from rest_framework import serializers
 
+from apps.core.services import country_time_zone
 from apps.inquiries.serializers import BusinessNameSerializer, CityNameSerializer
 
-from .models import Deal, DealStage, DealVersion, Instalment
+from .models import Deal, DealPayment, DealStage, DealVersion, Instalment
+from .totals import CENT, current_instalments, left_of, marked_on, versions_of
 
 REASON_MAX_LENGTH = 2000
 
@@ -18,10 +25,88 @@ class CancelSerializer(serializers.Serializer):
     reason = serializers.CharField(max_length=REASON_MAX_LENGTH)
 
 
+class MarkInputSerializer(serializers.Serializer):
+    """Какво казва страната, която отбелязва сума; валутата е тази на вноската.
+
+    Иска сделката в `context["deal"]`: по нея се знае кой ден е днес.
+    """
+
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=CENT)
+    moved_on = serializers.DateField()
+    note = serializers.CharField(
+        max_length=DealPayment._meta.get_field("note").max_length,
+        required=False,
+        allow_blank=True,
+    )
+
+    def validate_moved_on(self, value):
+        # „Днес“ е по часовника на държавата на сватбата, не по UTC на сървъра.
+        wedding = self.context["deal"].wedding
+        country = wedding.country if wedding else settings.DEFAULT_COUNTRY
+        if value > timezone.now().astimezone(country_time_zone(country)).date():
+            raise serializers.ValidationError(_("This day has not come yet."))
+        return value
+
+
+class MarkSerializer(serializers.ModelSerializer):
+    """Една отметка. Кой човек я е направил не се казва — само коя страна и кога."""
+
+    state = serializers.SerializerMethodField()
+    state_label = serializers.SerializerMethodField()
+
+    class Meta:
+        model = DealPayment
+        fields = [
+            "id",
+            "amount",
+            "currency",
+            "moved_on",
+            "note",
+            "state",
+            "state_label",
+            "couple_marked_at",
+            "firm_marked_at",
+        ]
+
+    def get_state(self, mark) -> str:
+        return "both_sides" if mark.by_both_sides else "one_side"
+
+    def get_state_label(self, mark) -> str:
+        return _("Marked by both sides") if mark.by_both_sides else _("Marked by one side")
+
+
+def _sum_text(amount: Decimal) -> str:
+    return str(amount.quantize(CENT))
+
+
 class InstalmentSerializer(serializers.ModelSerializer):
+    marked_by_one = serializers.SerializerMethodField()
+    marked_by_both = serializers.SerializerMethodField()
+    left = serializers.SerializerMethodField()
+    marks = MarkSerializer(many=True, read_only=True)
+
     class Meta:
         model = Instalment
-        fields = ["id", "kind", "amount", "currency", "due_date"]
+        fields = [
+            "id",
+            "kind",
+            "amount",
+            "currency",
+            "due_date",
+            "marked_by_one",
+            "marked_by_both",
+            "left",
+            "marks",
+        ]
+
+    def get_marked_by_one(self, instalment) -> str:
+        return _sum_text(marked_on(instalment)[0])
+
+    def get_marked_by_both(self, instalment) -> str:
+        return _sum_text(marked_on(instalment)[1])
+
+    def get_left(self, instalment) -> str:
+        return _sum_text(left_of(instalment))
 
 
 class VersionSerializer(serializers.ModelSerializer):
@@ -31,20 +116,6 @@ class VersionSerializer(serializers.ModelSerializer):
     class Meta:
         model = DealVersion
         fields = ["number", "terms", "hash", "terms_version", "accepted_at"]
-
-
-def versions_of(deal) -> list:
-    """Версиите по ред на номера (заредени предварително от изгледа)."""
-    return sorted(deal.versions.all(), key=lambda version: version.number)
-
-
-def current_instalments(deal) -> list:
-    """Действащият график: вноските на последната версия, за която има такива."""
-    for version in reversed(versions_of(deal)):
-        rows = list(version.instalments.all())
-        if rows:
-            return rows
-    return []
 
 
 class DealRowSerializer(serializers.ModelSerializer):

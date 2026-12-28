@@ -1504,3 +1504,95 @@ msgstr "Сделка на вашата фирма в svatbataMI е отмене�
 #: apps/core/templates/mail/deal_cancelled_firm.body.txt
 msgid "The couple cancelled the deal with your firm “%(firm)s”."
 msgstr "Младоженците отмениха сделката с вашата фирма „%(firm)s“."
+
+#: apps/deals/models.py
+msgid "Marks of the two sides"
+msgstr "Отбелязване от двете страни"
+
+#: apps/deals/models.py
+msgid "currency"
+msgstr "валута"
+
+#: apps/deals/models.py
+msgid "day the money moved"
+msgstr "ден на движението на парите"
+
+#: apps/deals/models.py
+msgid "how it is known"
+msgstr "откъде се знае"
+
+#: apps/deals/models.py
+msgid "note"
+msgstr "бележка"
+
+#: apps/deals/models.py
+msgid "marked by the firm on"
+msgstr "отбелязано от фирмата на"
+
+#: apps/deals/models.py
+msgid "marked for the firm by"
+msgstr "за фирмата е отбелязал"
+
+#: apps/deals/models.py
+msgid "marked by the couple on"
+msgstr "отбелязано от младоженците на"
+
+#: apps/deals/models.py
+msgid "marked for the couple by"
+msgstr "за младоженците е отбелязал"
+
+#: apps/deals/services.py
+msgid "This deal is cancelled, so no new sum can be marked."
+msgstr "Сделката е отменена и по нея не се отбелязват нови суми."
+
+#: apps/deals/services.py
+msgid "The marks cannot add up to more than the instalment. Still unmarked: %(left)s %(currency)s."
+msgstr "Отбелязаното не може да надхвърли вноската. Още неотбелязани: %(left)s %(currency)s."
+
+#: apps/deals/services.py
+msgid "Both sides have marked this sum, so it cannot be changed."
+msgstr "Сумата е отбелязана от двете страни и не може да се променя."
+
+#: apps/deals/services.py
+msgid "The other side has to confirm this sum."
+msgstr "Тази сума се потвърждава от другата страна."
+
+#: apps/deals/services.py
+msgid "Only the side that marked this sum can take it back."
+msgstr "Отметката може да върне само страната, която я е направила."
+
+#: apps/deals/serializers.py
+msgid "This day has not come yet."
+msgstr "Този ден още не е дошъл."
+
+#: apps/deals/serializers.py
+msgid "Marked by both sides"
+msgstr "Отбелязано от двете страни"
+
+#: apps/deals/serializers.py
+msgid "Marked by one side"
+msgstr "Отбелязано от едната страна"
+
+#: apps/deals/views.py
+msgid "Only the couple can mark sums for the wedding."
+msgstr "Суми за сватбата отбелязват само булката и младоженецът."
+
+#: apps/core/templates/mail/deal_mark.subject.txt
+msgid "A sum on your deal waits for your confirmation on svatbataMI"
+msgstr "Отбелязана сума по сделката ви чака потвърждение в svatbataMI"
+
+#: apps/core/templates/mail/deal_mark.body.txt
+msgid "The firm “%(firm)s” marked a sum as received on your deal."
+msgstr "Фирма „%(firm)s“ отбеляза получена сума по сделката ви."
+
+#: apps/core/templates/mail/deal_mark.body.txt
+msgid "Open the site to confirm it:"
+msgstr "Отворете сайта, за да потвърдите:"
+
+#: apps/core/templates/mail/deal_mark_firm.subject.txt
+msgid "A sum waits for the confirmation of your firm on svatbataMI"
+msgstr "Отбелязана сума чака потвърждение от вашата фирма в svatbataMI"
+
+#: apps/core/templates/mail/deal_mark_firm.body.txt
+msgid "The couple marked a sum on the deal with your firm “%(firm)s”."
+msgstr "Младоженците отбелязаха сума по сделката с вашата фирма „%(firm)s“."

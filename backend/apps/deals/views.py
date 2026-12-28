@@ -2,11 +2,12 @@
 
 Сватбата и фирмата от адреса се проверяват от основите в apps/core/viewsets.py
 (чужда = 404), правото в сватбата — разделът „запитвания“ (weddings/rights.py),
-а скритото — visibility.py. Без потвърден имейл само се гледа.
+а скритото — visibility.py. Без потвърден имейл само се гледа. Отметките по
+вноските са на същите две страни: двойката и този, който управлява фирмата.
 """
 
 from django.utils.translation import gettext_lazy as _
-from rest_framework import mixins
+from rest_framework import mixins, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -24,6 +25,7 @@ from .serializers import (
     CoupleDealSerializer,
     FirmDealDetailSerializer,
     FirmDealSerializer,
+    MarkInputSerializer,
 )
 from .visibility import visible_deals
 
@@ -31,6 +33,11 @@ from .visibility import visible_deals
 class OnlyTheCoupleCancels(Denied):
     default_code = "couple_only"
     default_detail = _("Only the couple can cancel a deal.")
+
+
+class OnlyTheCoupleMarks(Denied):
+    default_code = "couple_only"
+    default_detail = _("Only the couple can mark sums for the wedding.")
 
 
 class DealActions(mixins.ListModelMixin, mixins.RetrieveModelMixin):
@@ -43,16 +50,48 @@ class DealActions(mixins.ListModelMixin, mixins.RetrieveModelMixin):
     def with_parts(self, rows):
         return (
             rows.select_related("business", "recipient__inquiry", "wedding__city")
-            .prefetch_related("versions__instalments")
+            .prefetch_related("versions__instalments__marks")
             .order_by("-created_at", "-id")
         )
+
+    def card_of(self, deal, **response) -> Response:
+        """Картонът, прочетен наново след записа."""
+        return Response(self.get_serializer(self.get_queryset().get(pk=deal.pk)).data, **response)
 
     def cancel_as(self, side: str) -> Response:
         deal = self.get_object()
         data = CancelSerializer(data=self.request.data)
         data.is_valid(raise_exception=True)
         services.cancel(deal, by=self.request.user, side=side, **data.validated_data)
-        return Response(self.get_serializer(self.get_queryset().get(pk=deal.pk)).data)
+        return self.card_of(deal)
+
+    def mark_as(self, side: str) -> Response:
+        deal = self.get_object()
+        # Липсващата вноска е 404, преди да се каже нещо за изпратеното.
+        instalment = services.instalment_of(deal, self.kwargs["instalment_pk"])
+        data = MarkInputSerializer(data=self.request.data, context={"deal": deal})
+        data.is_valid(raise_exception=True)
+        services.mark(
+            deal, instalment.pk, by=self.request.user, side=side, **data.validated_data
+        )
+        return self.card_of(deal, status=status.HTTP_201_CREATED)
+
+    def confirm_as(self, side: str) -> Response:
+        deal = self.get_object()
+        services.confirm_mark(
+            deal,
+            self.kwargs["instalment_pk"],
+            self.kwargs["mark_pk"],
+            by=self.request.user,
+            side=side,
+        )
+        return self.card_of(deal)
+
+    def take_back_as(self, side: str) -> Response:
+        services.take_back_mark(
+            self.get_object(), self.kwargs["instalment_pk"], self.kwargs["mark_pk"], side=side
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class CoupleDealViewSet(WeddingScopedViewSet, DealActions):
@@ -75,6 +114,20 @@ class CoupleDealViewSet(WeddingScopedViewSet, DealActions):
             raise OnlyTheCoupleCancels()
         return self.cancel_as(Side.COUPLE)
 
+    def _couple_side(self) -> str:
+        if not self.rights.is_couple:
+            raise OnlyTheCoupleMarks()
+        return Side.COUPLE
+
+    def mark(self, request, *args, **kwargs):
+        return self.mark_as(self._couple_side())
+
+    def confirm(self, request, *args, **kwargs):
+        return self.confirm_as(self._couple_side())
+
+    def take_back(self, request, *args, **kwargs):
+        return self.take_back_as(self._couple_side())
+
 
 class FirmDealViewSet(BusinessScopedViewSet, DealActions):
     """businesses/<business_pk>/deals/ — сделките на една фирма."""
@@ -90,3 +143,12 @@ class FirmDealViewSet(BusinessScopedViewSet, DealActions):
 
     def cancel(self, request, *args, **kwargs):
         return self.cancel_as(Side.FIRM)
+
+    def mark(self, request, *args, **kwargs):
+        return self.mark_as(Side.FIRM)
+
+    def confirm(self, request, *args, **kwargs):
+        return self.confirm_as(Side.FIRM)
+
+    def take_back(self, request, *args, **kwargs):
+        return self.take_back_as(Side.FIRM)

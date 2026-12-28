@@ -1,8 +1,9 @@
 """Какво може да се прави със сделка — единственото място, което я записва.
 
 Сделка и версия се правят само от приета оферта: apps/inquiries/services.py
-(accept_offer) вика `open_from_offer` в своята операция. След това може само да
-бъде отменена. Кой има право да стигне до нея, се проверява преди това.
+(accept_offer) вика `open_from_offer` в своята операция. След това може да бъде
+отменена, а по вноските ѝ двете страни отбелязват движенията на пари. Кой има
+право да стигне до нея, се проверява преди това.
 
 Заключват се в този ред: получателят (inquiries), сватбата, сделката, задачата.
 """
@@ -15,24 +16,39 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.budget.services import private_of_task, save_task_line
 from apps.core.services import get_setting
+from apps.inquiries.models import Side
 from apps.weddings.agreements import agree
 from apps.weddings.models import Task, Wedding
 
 from . import letters
-from .models import Deal, DealStage, DealVersion, Instalment, InstalmentKind
+from .models import Deal, DealPayment, DealStage, DealVersion, Instalment, InstalmentKind
+from .totals import current_instalments, left_of
 
 # Коя версия на общите условия важи за нова версия на сделка (core.Setting).
 TERMS_VERSION_KEY, TERMS_VERSION = "deal_terms_version", 1
 CENT = Decimal("0.01")
 
 
+def _refused(code: str, detail: str) -> ValidationError:
+    """Отказ 400: {"detail", "code"}."""
+    return ValidationError({"detail": detail, "code": code})
+
+
 def _cancelled(detail: str) -> ValidationError:
-    """Отказ 400: {"detail", "code": "deal_cancelled"}."""
-    return ValidationError({"detail": detail, "code": "deal_cancelled"})
+    return _refused("deal_cancelled", detail)
+
+
+def _locked(deal: Deal) -> Deal:
+    """Заключената сделка: записите по нея и новите ѝ версии вървят едно по едно."""
+    return (
+        Deal.objects.select_for_update(of=("self",))
+        .select_related("business__owner", "wedding")
+        .get(pk=deal.pk)
+    )
 
 
 # --- Заключеният текст -------------------------------------------------------------
@@ -73,31 +89,40 @@ def hash_of(snapshot: dict) -> str:
 # --- Вноските ----------------------------------------------------------------------
 
 
-def anything_marked(deal: Deal) -> bool:
-    """Отбелязано ли е нещо по вноските на сделката.
-
-    Отметките („платих“, „получих“) идват със следващата точка: дотогава — не.
-    """
-    return False
-
-
 def _plan_instalments(version: DealVersion, offer) -> None:
-    """Капаро без срок и остатък към деня на изпълнението; без капаро — един ред."""
+    """Капаро без срок и остатък към деня на изпълнението; без капаро — един ред.
+
+    Вноска с отметка остава, каквато е (сума и ден), и минава в новата версия.
+    Новите редове са само за разликата до новата крайна цена; ако тя не е
+    по-голяма от оставащите вноски, нови няма.
+    """
+    kept = list(
+        Instalment.objects.filter(version__deal=version.deal, marks__isnull=False)
+        .distinct()
+        .order_by("order", "id")
+    )
+    # Няма превръщане между валути: тогава графикът остава целият.
+    if any(row.currency != offer.currency for row in kept):
+        return
+    left = offer.final_price - sum((row.amount for row in kept), Decimal("0"))
+    deposit = Decimal("0")
+    if not any(row.kind == InstalmentKind.DEPOSIT for row in kept):
+        deposit = max(min(offer.deposit_amount, left), deposit)
+    rest = left - deposit
     parts = []
-    if offer.deposit_amount > 0:
-        parts.append((InstalmentKind.DEPOSIT, offer.deposit_amount, None))
-    rest = offer.final_price - offer.deposit_amount
-    if rest > 0 or not parts:
+    if deposit > 0:
+        parts.append((InstalmentKind.DEPOSIT, deposit, None))
+    if rest > 0 or not (parts or kept):
         parts.append((InstalmentKind.REST, rest, offer.performance_date))
-    for order, (kind, amount, due_date) in enumerate(parts, start=1):
-        Instalment.objects.create(
-            version=version,
-            kind=kind,
-            amount=amount,
-            currency=offer.currency,
-            due_date=due_date,
-            order=order,
-        )
+    new = [
+        Instalment(kind=kind, amount=amount, currency=offer.currency, due_date=due_date)
+        for kind, amount, due_date in parts
+    ]
+    # Капарото е първо; при еднакъв вид останалите отпреди са пред новите.
+    rows = sorted([*kept, *new], key=lambda row: row.kind != InstalmentKind.DEPOSIT)
+    for order, row in enumerate(rows, start=1):
+        row.version, row.order = version, order
+        row.save()
 
 
 # --- Приетата оферта ---------------------------------------------------------------
@@ -246,9 +271,7 @@ def open_from_offer(offer, *, by) -> DealVersion:
             accepted_at=timezone.now(),
             offer=offer,
         )
-        # Отбелязаното по старите вноски не се подменя: графикът остава.
-        if not anything_marked(deal):
-            _plan_instalments(version, offer)
+        _plan_instalments(version, offer)
         _agree_on_the_task(deal, offer, inquiry, by=by)
         letters.deal_agreed(deal)
     return version
@@ -263,11 +286,7 @@ def cancel(deal: Deal, *, by, side: str, reason: str) -> Deal:
     Без пари, връщане и неустойки. Задачата и сметката не се пипат.
     """
     with transaction.atomic():
-        row = (
-            Deal.objects.select_for_update(of=("self",))
-            .select_related("business__owner")
-            .get(pk=deal.pk)
-        )
+        row = _locked(deal)
         if row.stage == DealStage.CANCELLED:
             raise _cancelled(_("This deal has already been cancelled."))
         row.stage = DealStage.CANCELLED
@@ -287,3 +306,92 @@ def cancel(deal: Deal, *, by, side: str, reason: str) -> Deal:
         )
         letters.deal_cancelled(row)
     return row
+
+
+# --- Отметките по вноските ---------------------------------------------------------
+
+# Кои полета пази всяка страна: кога и кой.
+_MARK_FIELDS = {
+    Side.FIRM: ("firm_marked_at", "firm_marked_by"),
+    Side.COUPLE: ("couple_marked_at", "couple_marked_by"),
+}
+
+
+def instalment_of(deal: Deal, pk) -> Instalment:
+    """Вноска от действащия график на тази сделка; всяка друга е като липсваща."""
+    for row in current_instalments(deal):
+        if row.pk == pk:
+            return row
+    raise NotFound()
+
+
+def mark(
+    deal: Deal, instalment_pk, *, by, side: str, amount: Decimal, moved_on, note: str = ""
+) -> DealPayment:
+    """Едната страна отбелязва сума по вноска; другата получава писмо да потвърди."""
+    at, who = _MARK_FIELDS[side]
+    with transaction.atomic():
+        row = _locked(deal)
+        instalment = instalment_of(row, instalment_pk)
+        if row.stage == DealStage.CANCELLED:
+            raise _cancelled(_("This deal is cancelled, so no new sum can be marked."))
+        left = left_of(instalment)
+        if amount > left:
+            raise _refused(
+                "over_instalment",
+                _(
+                    "The marks cannot add up to more than the instalment. "
+                    "Still unmarked: %(left)s %(currency)s."
+                )
+                % {"left": _money(left), "currency": instalment.currency},
+            )
+        payment = DealPayment.objects.create(
+            instalment=instalment,
+            amount=amount,
+            currency=instalment.currency,
+            moved_on=moved_on,
+            note=note,
+            **{at: timezone.now(), who: by},
+        )
+        letters.mark_waiting(row, marked_by=side)
+    return payment
+
+
+def _waiting_mark(deal: Deal, instalment_pk, mark_pk) -> DealPayment:
+    """Отметката на тази вноска, още само от едната страна. Вика се със заключена сделка."""
+    payment = instalment_of(deal, instalment_pk).marks.filter(pk=mark_pk).first()
+    if payment is None:
+        raise NotFound()
+    if payment.by_both_sides:
+        raise _refused(
+            "mark_confirmed",
+            _("Both sides have marked this sum, so it cannot be changed."),
+        )
+    return payment
+
+
+def confirm_mark(deal: Deal, instalment_pk, mark_pk, *, by, side: str) -> DealPayment:
+    """Другата страна потвърждава на същия ред."""
+    at, who = _MARK_FIELDS[side]
+    with transaction.atomic():
+        row = _locked(deal)
+        payment = _waiting_mark(row, instalment_pk, mark_pk)
+        if getattr(payment, at) is not None:
+            raise _refused("own_mark", _("The other side has to confirm this sum."))
+        setattr(payment, at, timezone.now())
+        setattr(payment, who, by)
+        payment.save(update_fields=[at, who, "updated_at"])
+        letters.mark_answered(row, marked_by=Side.COUPLE if side == Side.FIRM else Side.FIRM)
+    return payment
+
+
+def take_back_mark(deal: Deal, instalment_pk, mark_pk, *, side: str) -> None:
+    """Страната връща своята още непотвърдена отметка."""
+    at, _who = _MARK_FIELDS[side]
+    with transaction.atomic():
+        payment = _waiting_mark(_locked(deal), instalment_pk, mark_pk)
+        if getattr(payment, at) is None:
+            raise _refused(
+                "not_your_mark", _("Only the side that marked this sum can take it back.")
+            )
+        payment.delete()

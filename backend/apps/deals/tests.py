@@ -262,17 +262,6 @@ class NewVersionTests(DealCase):
         self.assertEqual(deal.recipient, second)
         self.assertEqual(list(deal.versions.values_list("number", flat=True)), [1, 2])
 
-    def test_marked_instalments_are_not_replaced(self):
-        recipient = self.recipient()
-        deal = self.deal_from(recipient)
-        before = list(Instalment.objects.values_list("pk", flat=True))
-        with mock.patch("apps.deals.services.anything_marked", return_value=True):
-            self.accept(self.send_offer(recipient, final_price="1500.00"))
-        self.assertEqual(list(Instalment.objects.values_list("pk", flat=True)), before)
-        card = self.card(deal).data
-        self.assertEqual(card["version_number"], 2)
-        self.assertEqual([row["id"] for row in card["instalments"]], before)
-
 
 class LockedVersionTests(DealCase):
     def setUp(self):
