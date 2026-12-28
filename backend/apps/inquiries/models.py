@@ -2,11 +2,20 @@
 
 from django.conf import settings
 from django.db import models
+from django.db.models import Exists, F, OuterRef
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import TimeStamped, default_currency, money_field, validate_currency
 from apps.directory.models import Business, ServiceCategory
 from apps.weddings.models import Wedding
+
+
+class InquiryQuerySet(models.QuerySet):
+    def unanswered(self):
+        """Отворени запитвания без нито една оферта и без реплика от фирма."""
+        offers = Offer.objects.filter(inquiry=OuterRef("pk"))
+        replies = Message.objects.filter(inquiry=OuterRef("pk"), sender=F("business__owner"))
+        return self.filter(~Exists(offers), ~Exists(replies), is_open=True)
 
 
 class Inquiry(TimeStamped):
@@ -20,6 +29,8 @@ class Inquiry(TimeStamped):
     guests_count = models.PositiveIntegerField(null=True, blank=True)
     businesses = models.ManyToManyField(Business, related_name="inquiries")
     is_open = models.BooleanField(default=True)
+
+    objects = InquiryQuerySet.as_manager()
 
     class Meta:
         verbose_name_plural = "inquiries"

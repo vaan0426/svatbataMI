@@ -1,0 +1,15 @@
+{% load i18n %}
+<div class="module" id="team-counters">
+<table>
+<caption>{% translate "Waiting for you" %}</caption>
+<tbody>
+{% for counter in counters %}
+<tr>
+<th scope="row">{{ counter.label }}</th>
+<td>{% if counter.number is None %}{% translate "Comes later" %}{% elif counter.url %}<a href="{{ counter.url }}">{{ counter.number }}</a>{% else %}{{ counter.number }}{% endif %}</td>
+<td>{% if counter.more %}{{ counter.more.label }}: {% if counter.more.url %}<a href="{{ counter.more.url }}">{{ counter.more.number }}</a>{% else %}{{ counter.more.number }}{% endif %}{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>

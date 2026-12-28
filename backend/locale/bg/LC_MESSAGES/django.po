@@ -222,3 +222,414 @@ msgstr "Одобрени, но не се показват на младожен�
 #: apps/core/admin.py
 msgid "There is no such module switch. Write module_on_ and the code of a module in lower case, for example module_on_mag."
 msgstr "Няма такъв изключвател на модул. Напишете module_on_ и съкращението на модул с малки букви, например module_on_mag."
+
+#: apps/core/templates/mail/firm_approved.subject.txt
+msgid "Your firm page on svatbataMI is approved"
+msgstr "Страницата на фирмата Ви в svatbataMI е одобрена"
+
+#: apps/core/templates/mail/firm_approved.body.txt
+#, python-format
+msgid "The team approved the page of your firm “%(firm)s”."
+msgstr "Екипът одобри страницата на фирмата Ви „%(firm)s“."
+
+#: apps/core/templates/mail/firm_approved.body.txt
+msgid "Couples can see it now."
+msgstr "Младоженците вече могат да я виждат."
+
+#: apps/core/templates/mail/firm_approved.body.txt
+msgid "Couples do not see it yet: its kind of service or its city is not open on the site."
+msgstr "Младоженците още не я виждат: видът услуга или градът ѝ не е отворен на сайта."
+
+#: apps/core/templates/mail/firm_approved.body.txt
+msgid "What the team wrote:"
+msgstr "Какво написа екипът:"
+
+#: apps/core/templates/mail/firm_returned.subject.txt
+msgid "Your firm page on svatbataMI needs corrections"
+msgstr "Страницата на фирмата Ви в svatbataMI има нужда от поправка"
+
+#: apps/core/templates/mail/firm_returned.body.txt
+#, python-format
+msgid "The team returned the page of your firm “%(firm)s” for corrections."
+msgstr "Екипът върна за поправка страницата на фирмата Ви „%(firm)s“."
+
+#: apps/core/templates/mail/firm_returned.body.txt
+msgid "Couples do not see it until it is approved."
+msgstr "Младоженците не я виждат, докато не бъде одобрена."
+
+#: apps/core/templates/mail/firm_returned.body.txt
+msgid "What needs to be corrected:"
+msgstr "Какво трябва да се поправи:"
+
+#: apps/core/templates/mail/firm_hidden.subject.txt
+msgid "Your firm page on svatbataMI is hidden"
+msgstr "Страницата на фирмата Ви в svatbataMI е скрита"
+
+#: apps/core/templates/mail/firm_hidden.body.txt
+#, python-format
+msgid "The team hid the page of your firm “%(firm)s”."
+msgstr "Екипът скри страницата на фирмата Ви „%(firm)s“."
+
+#: apps/core/templates/mail/firm_hidden.body.txt
+msgid "Couples do not see it."
+msgstr "Младоженците не я виждат."
+
+#: apps/core/templates/mail/firm_hidden.body.txt
+msgid "Why:"
+msgstr "Защо:"
+
+#: apps/core/templates/mail/report_received.subject.txt
+msgid "We received your report to svatbataMI"
+msgstr "Получихме сигнала Ви до svatbataMI"
+
+#: apps/core/templates/mail/report_received.body.txt
+#, python-format
+msgid "We received your report number %(number)s."
+msgstr "Получихме сигнала Ви с номер %(number)s."
+
+#: apps/core/templates/mail/report_received.body.txt
+#, python-format
+msgid "We will answer by %(day)s."
+msgstr "Ще отговорим до %(day)s."
+
+#: apps/core/templates/mail/report_decision.subject.txt
+msgid "A decision on your report to svatbataMI"
+msgstr "Решение по сигнала Ви до svatbataMI"
+
+#: apps/core/templates/mail/report_decision.body.txt
+#, python-format
+msgid "The team decided on your report number %(number)s."
+msgstr "Екипът взе решение по сигнала Ви с номер %(number)s."
+
+#: apps/core/templates/mail/report_decision.body.txt
+msgid "The team agrees with the report."
+msgstr "Екипът приема сигнала."
+
+#: apps/core/templates/mail/report_decision.body.txt
+msgid "The team does not agree with the report."
+msgstr "Екипът не приема сигнала."
+
+#: apps/core/templates/mail/report_decision.body.txt
+msgid "The reasons:"
+msgstr "Мотиви:"
+
+#: apps/core/templates/mail/report_decision_firm.subject.txt
+msgid "A decision on a report about your firm on svatbataMI"
+msgstr "Решение по сигнал за фирмата Ви в svatbataMI"
+
+#: apps/core/templates/mail/report_decision_firm.body.txt
+#, python-format
+msgid "The team looked at a report about the page of your firm “%(firm)s”."
+msgstr "Екипът разгледа сигнал за страницата на фирмата Ви „%(firm)s“."
+
+#: apps/core/views.py
+msgid "We received your report. The team will look at it."
+msgstr "Получихме сигнала Ви. Екипът ще го разгледа."
+
+#: apps/core/exceptions.py
+msgid "This invitation link is not valid."
+msgstr "Тази връзка към покана не е валидна."
+
+#: apps/core/serializers.py
+msgid "This field is required."
+msgstr "Това поле е задължително."
+
+#: apps/directory/models.py
+msgid "Draft"
+msgstr "Чернова"
+
+#: apps/directory/models.py
+msgid "Waiting for approval"
+msgstr "Чака одобрение"
+
+#: apps/directory/models.py
+msgid "Approved"
+msgstr "Одобрена"
+
+#: apps/directory/models.py
+msgid "Returned for corrections"
+msgstr "Върната за поправка"
+
+#: apps/directory/models.py
+msgid "Hidden"
+msgstr "Скрита"
+
+#: apps/directory/models.py
+msgid "status"
+msgstr "състояние"
+
+#: apps/directory/admin.py
+msgid "what to check before approving"
+msgstr "какво да се провери преди одобряване"
+
+#: apps/directory/admin.py
+msgid "No list has been written for this kind of service yet."
+msgstr "Още няма написан списък за този вид фирма."
+
+#: apps/directory/admin.py
+msgid "Approve — show to couples"
+msgstr "Одобряване — да се показва на младоженците"
+
+#: apps/directory/admin.py
+msgid "Return for corrections"
+msgstr "Връщане за поправка"
+
+#: apps/directory/admin.py
+msgid "Hide from couples"
+msgstr "Скриване от младоженците"
+
+#: apps/directory/admin.py
+#, python-format
+msgid "Approved. Reason: %(reason)s"
+msgstr "Одобрена. Причина: %(reason)s"
+
+#: apps/directory/admin.py
+#, python-format
+msgid "Returned for corrections. Reason: %(reason)s"
+msgstr "Върната за поправка. Причина: %(reason)s"
+
+#: apps/directory/admin.py
+#, python-format
+msgid "Hidden. Reason: %(reason)s"
+msgstr "Скрита. Причина: %(reason)s"
+
+#: apps/directory/admin.py
+msgid "The reason is also sent to the owner of the firm by e-mail."
+msgstr "Причината отива и при собственика на фирмата с писмо."
+
+#: apps/directory/admin.py
+#, python-format
+msgid "%(count)d business was approved."
+msgid_plural "%(count)d businesses were approved."
+msgstr[0] "%(count)d фирма е одобрена."
+msgstr[1] "%(count)d фирми са одобрени."
+
+#: apps/directory/admin.py
+#, python-format
+msgid "%(count)d business was returned for corrections."
+msgid_plural "%(count)d businesses were returned for corrections."
+msgstr[0] "%(count)d фирма е върната за поправка."
+msgstr[1] "%(count)d фирми са върнати за поправка."
+
+#: apps/directory/admin.py
+#, python-format
+msgid "%(count)d business was hidden."
+msgid_plural "%(count)d businesses were hidden."
+msgstr[0] "%(count)d фирма е скрита."
+msgstr[1] "%(count)d фирми са скрити."
+
+#: apps/directory/admin.py
+#, python-format
+msgid "%(count)d business was already in this state and was left as it is."
+msgid_plural "%(count)d businesses were already in this state and were left as they are."
+msgstr[0] "%(count)d фирма вече беше в това състояние и не е пипана."
+msgstr[1] "%(count)d фирми вече бяха в това състояние и не са пипани."
+
+#: apps/directory/admin.py
+#, python-format
+msgid "This cannot be done in their current state, left as they were: %(names)s"
+msgstr "Това не се прави от сегашното им състояние, останаха както бяха: %(names)s"
+
+#: apps/core/models.py
+msgid "Firm"
+msgstr "Фирма"
+
+#: apps/core/models.py
+msgid "Couple"
+msgstr "Двойка"
+
+#: apps/core/models.py
+msgid "Wrong or misleading information"
+msgstr "Грешна или подвеждаща информация"
+
+#: apps/core/models.py
+msgid "Illegal content"
+msgstr "Незаконно съдържание"
+
+#: apps/core/models.py
+msgid "Uses my photos, text or name without permission"
+msgstr "Ползва мои снимки, текст или име без разрешение"
+
+#: apps/core/models.py
+msgid "Insulting or offensive"
+msgstr "Обидно или оскърбително"
+
+#: apps/core/models.py
+msgid "This invitation is not for me"
+msgstr "Тази покана не е за мен"
+
+#: apps/core/models.py
+msgid "Something else"
+msgstr "Друго"
+
+#: apps/core/models.py
+msgid "New"
+msgstr "Нов"
+
+#: apps/core/models.py
+msgid "In work"
+msgstr "В работа"
+
+#: apps/core/models.py
+msgid "Upheld"
+msgstr "Приет"
+
+#: apps/core/models.py
+msgid "Rejected"
+msgstr "Отхвърлен"
+
+#: apps/core/models.py
+msgid "about"
+msgstr "за какво е"
+
+#: apps/core/models.py
+msgid "kind of report"
+msgstr "вид сигнал"
+
+#: apps/core/models.py
+msgid "what was reported"
+msgstr "какво е подадено"
+
+#: apps/core/models.py
+msgid "reported by"
+msgstr "подаден от"
+
+#: apps/core/models.py
+msgid "e-mail for the answer"
+msgstr "имейл за отговор"
+
+#: apps/core/models.py
+msgid "against a couple"
+msgstr "срещу двойка"
+
+#: apps/core/models.py
+msgid "answer due by"
+msgstr "отговор до"
+
+#: apps/core/models.py
+msgid "receipt confirmed on"
+msgstr "получаването е потвърдено на"
+
+#: apps/core/models.py
+msgid "decision"
+msgstr "решение"
+
+#: apps/core/models.py
+msgid "reasons for the decision"
+msgstr "мотиви за решението"
+
+#: apps/core/models.py
+msgid "decided on"
+msgstr "решен на"
+
+#: apps/core/models.py
+msgid "report"
+msgstr "сигнал"
+
+#: apps/core/models.py
+msgid "reports"
+msgstr "сигнали"
+
+#: apps/core/admin.py
+msgid "state"
+msgstr "положение"
+
+#: apps/core/admin.py
+msgid "Waiting"
+msgstr "Чакат решение"
+
+#: apps/core/admin.py
+msgid "Overdue"
+msgstr "Просрочен"
+
+#: apps/core/admin.py
+msgid "Decided"
+msgstr "Решени"
+
+#: apps/core/admin.py
+msgid "number"
+msgstr "номер"
+
+#: apps/core/admin.py
+msgid "overdue"
+msgstr "срок"
+
+#: apps/core/admin.py
+msgid "reported"
+msgstr "докладвано"
+
+#: apps/core/admin.py
+msgid "deleted"
+msgstr "изтрито"
+
+#: apps/core/admin.py
+msgid "Uphold the report"
+msgstr "Приемане на сигнала"
+
+#: apps/core/admin.py
+msgid "Reject the report"
+msgstr "Отхвърляне на сигнала"
+
+#: apps/core/admin.py
+#, python-format
+msgid "Upheld. Reason: %(reason)s"
+msgstr "Приет. Причина: %(reason)s"
+
+#: apps/core/admin.py
+#, python-format
+msgid "Rejected. Reason: %(reason)s"
+msgstr "Отхвърлен. Причина: %(reason)s"
+
+#: apps/core/admin.py
+msgid "The reason is sent by e-mail to the person who reported and, for a report about a firm, to the owner of the firm. Do not write who reported. A couple is never sent anything."
+msgstr "Причината отива с писмо при подалия сигнала, а при сигнал за фирма — и при собственика ѝ. Не пишете кой е подал. На двойка не се праща нищо."
+
+#: apps/core/admin.py
+#, python-format
+msgid "%(count)d report was decided."
+msgid_plural "%(count)d reports were decided."
+msgstr[0] "%(count)d сигнал е решен."
+msgstr[1] "%(count)d сигнала са решени."
+
+#: apps/core/admin.py
+#, python-format
+msgid "%(count)d report was already decided and was left as it is."
+msgid_plural "%(count)d reports were already decided and were left as they are."
+msgstr[0] "%(count)d сигнал вече беше решен и не е пипан."
+msgstr[1] "%(count)d сигнала вече бяха решени и не са пипани."
+
+#: apps/core/templatetags/team_home.py
+msgid "Firms waiting for approval"
+msgstr "Фирми, чакащи одобрение"
+
+#: apps/core/templatetags/team_home.py
+msgid "Open reports"
+msgstr "Сигнали без решение"
+
+#: apps/core/templatetags/team_home.py
+msgid "Overdue reports"
+msgstr "Просрочени сигнали"
+
+#: apps/core/templatetags/team_home.py
+msgid "Suggested firms"
+msgstr "Предложени фирми"
+
+#: apps/core/templatetags/team_home.py
+msgid "Inquiries without an answer"
+msgstr "Запитвания без отговор"
+
+#: apps/core/templates/admin/team_counters.html
+msgid "Waiting for you"
+msgstr "Чакат вас"
+
+#: apps/core/templates/admin/team_counters.html
+msgid "Comes later"
+msgstr "Предстои"
+
+#: apps/inquiries/admin.py
+msgid "answer"
+msgstr "отговор"
+
+#: apps/inquiries/admin.py
+msgid "Without an answer"
+msgstr "Без отговор"

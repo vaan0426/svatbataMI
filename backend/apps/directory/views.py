@@ -4,7 +4,7 @@ from rest_framework import generics, permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Business, CategoryPolicy, City, ServiceCategory
+from .models import Business, BusinessStatus, CategoryPolicy, City, ServiceCategory
 from .modules import categories_of, module_of
 from .serializers import (
     BusinessDetailSerializer,
@@ -59,7 +59,10 @@ class CityListView(PublicMixin, generics.ListAPIView):
         # Същото правило като approved(): фирма от затворен вид не се брои.
         approved = Count(
             "businesses",
-            filter=Q(businesses__is_approved=True, businesses__category__in=shown_kinds()),
+            filter=Q(
+                businesses__status=BusinessStatus.APPROVED,
+                businesses__category__in=shown_kinds(),
+            ),
         )
         # Редът е казан изрично: при броене Django не слага реда от модела, а
         # без ред PostgreSQL връща градовете разбъркани. Наредени са, както са

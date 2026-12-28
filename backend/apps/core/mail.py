@@ -5,8 +5,8 @@
     mail.send("verify_email", "maria@example.com", {"url": "https://…", "hours": 48})
 
 Всяко писмо има два образеца в apps/core/templates/mail/: `<ключ>.subject.txt`
-(заглавието) и `<ключ>.body.txt` (текстът). Писмата засега са три — виж
-TEMPLATES; ново писмо се добавя там и с двата си образеца.
+(заглавието) и `<ключ>.body.txt` (текстът). Кои писма има — виж TEMPLATES;
+ново писмо се добавя там и с двата си образеца.
 
 Какво обещава `send`:
 - никога не хвърля грешка към този, който го вика: връща True, ако писмото е
@@ -42,7 +42,19 @@ from .models import EmailLog, EmailStatus
 
 logger = logging.getLogger(__name__)
 
-TEMPLATES = ("verify_email", "reset_password", "paid_part_on")
+TEMPLATES = (
+    "verify_email",
+    "reset_password",
+    "paid_part_on",
+    # Решенията на екипа за страницата на фирма (apps/directory/approval.py).
+    "firm_approved",
+    "firm_returned",
+    "firm_hidden",
+    # Сигналите (apps/core/reports.py): получен, решен — до подалия и до фирмата.
+    "report_received",
+    "report_decision",
+    "report_decision_firm",
+)
 
 # Пощенски услуги, които не пращат писма до никого: показват ги в прозореца,
 # пазят ги във файл или ги изхвърлят.

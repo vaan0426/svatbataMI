@@ -12,6 +12,7 @@ urlpatterns = [
     # Какво предлага сървърът днес (пробен профил, писма) — за сайта.
     path("api/status/", StatusView.as_view(), name="status"),
     path("api/auth/", include("apps.accounts.urls")),
+    path("api/", include("apps.core.urls")),
     path("api/", include("apps.directory.urls")),
     path("api/", include("apps.weddings.urls")),
 ]

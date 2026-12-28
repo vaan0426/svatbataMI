@@ -232,7 +232,8 @@ class ApprovalAdminTests(TestCase):
         return self.client.post(self.LIST, data)
 
     def state(self, business):
-        return Business.objects.values_list("is_approved", "updated_at").get(pk=business.pk)
+        row = Business.objects.values_list("status", "updated_at").get(pk=business.pk)
+        return row[0] == "approved", row[1]
 
     def test_choosing_the_action_first_asks_for_a_reason(self):
         response = self.choose("approve", self.new)
@@ -325,7 +326,7 @@ class ApprovalAdminTests(TestCase):
         page = f"{self.LIST}{self.new.pk}/change/"
         opened = self.client.get(page)
         self.assertContains(opened, 'name="name"')
-        self.assertNotContains(opened, 'name="is_approved"')
+        self.assertNotContains(opened, 'name="status"')
         response = self.client.post(
             page,
             {
@@ -342,7 +343,7 @@ class ApprovalAdminTests(TestCase):
                 "price_to": "",
                 "phone": "",
                 "website": "",
-                "is_approved": "on",
+                "status": "approved",
                 "photos-TOTAL_FORMS": 0,
                 "photos-INITIAL_FORMS": 0,
                 "photos-MIN_NUM_FORMS": 0,
@@ -410,15 +411,15 @@ class HiddenAfterApprovalAdminTests(TestCase):
 
     def test_approving_a_firm_of_a_closed_kind_warns_and_names_it(self):
         # И когато списъкът е отсят по „неодобрени“: след записа фирмата вече не е в него.
-        for query in ("", "?is_approved__exact=0"):
+        for query in ("", "?status__exact=pending"):
             with self.subTest(query=query):
-                Business.objects.update(is_approved=False)
+                Business.objects.update(status="pending")
                 (warning,) = self.warnings("approve", self.venue, self.pyro, query=query)
                 self.assertIn("Ново пиро", warning)
                 self.assertNotIn("Нова зала", warning)
 
     def test_choosing_an_already_approved_hidden_firm_warns_too(self):
-        Business.objects.update(is_approved=True)
+        Business.objects.update(status="approved")
         found = self.warnings("approve", self.pyro)
         self.assertTrue(any("Ново пиро" in warning for warning in found), found)
 
@@ -429,7 +430,7 @@ class HiddenAfterApprovalAdminTests(TestCase):
 
     def test_no_warning_for_a_firm_that_is_shown_or_hidden_on_purpose(self):
         self.assertEqual(self.warnings("approve", self.venue), [])
-        Business.objects.update(is_approved=True)
+        Business.objects.update(status="approved")
         self.assertEqual(self.warnings("hide", self.venue, self.pyro), [])
 
 

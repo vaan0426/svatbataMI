@@ -1,0 +1,10 @@
+{% extends "admin/index.html" %}
+{% load team_home %}
+{% comment %}
+Началната страница на таблото: над обичайния списък стоят четирите числа.
+{% endcomment %}
+
+{% block content %}
+{% team_counters %}
+{{ block.super }}
+{% endblock %}

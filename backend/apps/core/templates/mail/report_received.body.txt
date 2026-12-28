@@ -1,0 +1,6 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% blocktranslate %}We received your report number {{ number }}.{% endblocktranslate %}
+
+{% blocktranslate with day=due_on|date:"DATE_FORMAT" %}We will answer by {{ day }}.{% endblocktranslate %}
+{% endautoescape %}

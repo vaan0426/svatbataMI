@@ -71,6 +71,20 @@ class ServiceCategory(models.TextChoices):
     OTHER = "other", _("Other")
 
 
+class BusinessStatus(models.TextChoices):
+    """Докъде е страницата на фирмата. Младоженците виждат само одобрените.
+
+    Състоянието се сменя от екипа (apps/directory/approval.py) — с писмена
+    причина, запис в дневника и писмо до собственика.
+    """
+
+    DRAFT = "draft", _("Draft")
+    PENDING = "pending", _("Waiting for approval")
+    APPROVED = "approved", _("Approved")
+    RETURNED = "returned", _("Returned for corrections")
+    HIDDEN = "hidden", _("Hidden")
+
+
 class BusinessQuerySet(models.QuerySet):
     def approved(self):
         """Само това, което младоженците могат да виждат.
@@ -80,7 +94,9 @@ class BusinessQuerySet(models.QuerySet):
         не предварително: някои адреси пазят готова заявка още от пускането.
         """
         shown = CategoryPolicy.objects.shown().values("category")
-        return self.filter(is_approved=True, city__is_active=True, category__in=shown)
+        return self.filter(
+            status=BusinessStatus.APPROVED, city__is_active=True, category__in=shown
+        )
 
     def managed_by(self, user):
         """Фирмите, които този човек управлява — и още неодобрените.
@@ -203,8 +219,11 @@ class Business(TimeStamped):
     phone = models.CharField(max_length=32, blank=True)
     website = models.URLField(blank=True)
 
-    # Фирмата се вижда от младоженците едва след одобрение от администратор.
-    is_approved = models.BooleanField(default=False)
+    # Фирмата се вижда от младоженците едва след одобрение от екипа. Нова фирма
+    # чака преглед; „чернова“ е за бъдещите екрани на собственика.
+    status = models.CharField(
+        _("status"), max_length=10, choices=BusinessStatus.choices, default=BusinessStatus.PENDING
+    )
     # Примерна фирма от пробните данни (командата seed_demo), не истинска. Сайтът
     # я показва със знак „Примерна фирма“. Слага се само от seed_demo. Има
     # стойност и в самата база (db_default): докато се качва нова версия,
@@ -221,7 +240,7 @@ class Business(TimeStamped):
     class Meta:
         verbose_name_plural = "businesses"
         indexes = [
-            models.Index(fields=["city", "category", "is_approved"]),
+            models.Index(fields=["city", "category", "status"]),
             models.Index(fields=["latitude", "longitude"]),
         ]
         constraints = [
@@ -235,6 +254,11 @@ class Business(TimeStamped):
 
     def __str__(self):
         return self.name
+
+    @property
+    def is_approved(self) -> bool:
+        """Само за четене: одобрена ли е. Дали младоженците я виждат — approved()."""
+        return self.status == BusinessStatus.APPROVED
 
 
 class BusinessPhoto(models.Model):

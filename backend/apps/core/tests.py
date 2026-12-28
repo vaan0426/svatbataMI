@@ -84,6 +84,7 @@ SEEDED_NUMBERS = {
     "verify_email_link_hours": 48,
     "password_reset_link_hours": 2,
     "max_date_shift_days": 365,
+    "report_answer_days": 3,
     # Изключвателите на модулите с фирми: всички са включени.
     "module_on_res": 1,
     "module_on_dj": 1,
@@ -109,6 +110,7 @@ class SettingSeedTests(TestCase):
             "verify_email_link_hours",
             "password_reset_link_hours",
             "max_date_shift_days",
+            "report_answer_days",
         ):
             with self.subTest(key=key):
                 self.assertIn("Provisional", Setting.objects.get(key=key).description)

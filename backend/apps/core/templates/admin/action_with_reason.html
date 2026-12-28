@@ -33,6 +33,7 @@
 <input type="hidden" name="action" value="{{ action }}">
 {{ form.as_p }}
 <p class="help">{% translate "The reason is written in the log of the team's actions. It cannot be changed or deleted later." %}</p>
+{% if note %}<p class="help">{{ note }}</p>{% endif %}
 <input type="submit" name="apply" value="{% translate 'Confirm' %}">
 <a href="#" class="button cancel-link">{% translate "No, take me back" %}</a>
 </div>

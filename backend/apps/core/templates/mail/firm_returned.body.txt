@@ -1,0 +1,10 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% blocktranslate %}The team returned the page of your firm “{{ firm }}” for corrections.{% endblocktranslate %}
+
+{% translate "Couples do not see it until it is approved." %}
+
+{% translate "What needs to be corrected:" %}
+
+{{ reason }}
+{% endautoescape %}

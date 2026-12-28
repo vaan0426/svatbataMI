@@ -1,0 +1,75 @@
+"""Началната страница на таблото: „Чакат вас“ — четири числа.
+
+Числата ги вижда целият екип; връзка към списъка получава само този, който
+има право да го отвори.
+"""
+
+from django import template
+from django.urls import reverse
+from django.utils.translation import gettext as _
+
+from apps.core.models import Report
+from apps.directory.models import Business, BusinessStatus
+from apps.inquiries.models import Inquiry
+
+register = template.Library()
+
+
+def _count(label, queryset, *, allowed: bool, page: str, query: str) -> dict:
+    url = f"{reverse(f'admin:{page}_changelist')}?{query}" if allowed else ""
+    return {"label": label, "number": queryset.count(), "url": url}
+
+
+def waiting_for(user) -> list[dict]:
+    """Четирите числа; под някои има и още едно — по-спешното или върнатото."""
+    firms = user.has_perm("directory.view_business")
+    reports = user.has_perm("core.view_report")
+    return [
+        {
+            **_count(
+                _("Firms waiting for approval"),
+                Business.objects.filter(status=BusinessStatus.PENDING),
+                allowed=firms,
+                page="directory_business",
+                query=f"status__exact={BusinessStatus.PENDING}",
+            ),
+            "more": _count(
+                _("Returned for corrections"),
+                Business.objects.filter(status=BusinessStatus.RETURNED),
+                allowed=firms,
+                page="directory_business",
+                query=f"status__exact={BusinessStatus.RETURNED}",
+            ),
+        },
+        {
+            **_count(
+                _("Open reports"),
+                Report.objects.open(),
+                allowed=reports,
+                page="core_report",
+                query="state=open",
+            ),
+            "more": _count(
+                _("Overdue reports"),
+                Report.objects.overdue(),
+                allowed=reports,
+                page="core_report",
+                query="state=overdue",
+            ),
+        },
+        # Списъкът с вписаните на ръка фирми чака записите на MG.
+        {"label": _("Suggested firms"), "number": None, "url": ""},
+        # Запитванията са лични данни: списъка отваря само главният администратор.
+        _count(
+            _("Inquiries without an answer"),
+            Inquiry.objects.unanswered(),
+            allowed=user.is_superuser,
+            page="inquiries_inquiry",
+            query="unanswered=1",
+        ),
+    ]
+
+
+@register.inclusion_tag("admin/team_counters.html", takes_context=True)
+def team_counters(context):
+    return {"counters": waiting_for(context["request"].user)}

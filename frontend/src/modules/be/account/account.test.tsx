@@ -53,6 +53,20 @@ describe("FirmCard", () => {
   });
 });
 
+describe("FirmCard — състоянията след решение на екипа", () => {
+  it.each([
+    ["draft", "Чернова"],
+    ["returned", "Върната за поправка"],
+    ["hidden", "Скрита"],
+  ] as const)("%s: казва го честно и няма връзка", (status, label) => {
+    render(<FirmCard firm={firm(status)} />);
+    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.getByText(t(`firmHome.list.${status}Text`))).toBeInTheDocument();
+    expect(screen.queryByText(t("firmHome.list.pendingText"))).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+});
+
 describe("FirmOffer", () => {
   it("безплатно и платено за фирмите, без цени и без бутони", () => {
     render(<FirmOffer />);

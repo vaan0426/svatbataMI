@@ -1,12 +1,22 @@
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.db.models import Case, When
+from django.urls import reverse
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 
+from apps.directory.models import Business
+from apps.weddings.models import Wedding
 from config.modules import all_codes
 
-from .admin_tools import ReasonedForm
-from .models import AdminAction, EmailLog, Setting
+from . import reports
+from .admin_tools import ReasonedForm, ask_reason
+from .models import OPEN_REPORTS, AdminAction, EmailLog, Report, ReportTarget, Setting
 from .services import MODULE_SWITCH_PREFIX, module_switch_key
+
+# Началната страница на таблото: над списъка стоят числата „Чакат вас“.
+admin.site.index_template = "admin/team_home.html"
 
 
 def is_module_switch(key) -> bool:
@@ -156,3 +166,148 @@ class AdminActionAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+class ReportStateFilter(admin.SimpleListFilter):
+    title = _("state")
+    parameter_name = "state"
+
+    def lookups(self, request, model_admin):
+        return [("open", _("Waiting")), ("overdue", _("Overdue")), ("closed", _("Decided"))]
+
+    def queryset(self, request, queryset):
+        if self.value() == "open":
+            return queryset.open()
+        if self.value() == "overdue":
+            return queryset.overdue()
+        if self.value() == "closed":
+            return queryset.exclude(pk__in=Report.objects.open().values("pk"))
+        return queryset
+
+
+@admin.register(Report)
+class ReportAdmin(admin.ModelAdmin):
+    """Сигналите: опашка по срок, чакащите са най-отгоре. Всичко е само за гледане.
+
+    Сигнал се прави само през /api/reports/, а се решава само с двете действия
+    долу — с писмени мотиви и със запис кой и защо. Не се добавя и не се трие.
+    Вижда се само докладваното нещо, не цялата сватба.
+    """
+
+    list_display = (
+        "number",
+        "due_at",
+        "overdue",
+        "reported",
+        "kind",
+        "status",
+        "against_couple",
+        "created_at",
+    )
+    list_filter = (ReportStateFilter, "target_type", "against_couple")
+    fields = (
+        "reported",
+        "kind",
+        "text",
+        "reporter",
+        "reporter_email",
+        "against_couple",
+        "status",
+        "created_at",
+        "due_at",
+        "overdue",
+        "acknowledged_at",
+        "decision",
+        "statement_of_reasons",
+        "decided_at",
+    )
+    readonly_fields = fields
+    actions = ["uphold", "reject"]
+
+    def get_ordering(self, request):
+        # Решените имат най-старите срокове: без това запълват първата страница.
+        waiting_first = Case(When(status__in=OPEN_REPORTS, then=0), default=1)
+        return (waiting_first.asc(), "due_at", "id")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description=_("number"), ordering="id")
+    def number(self, report):
+        return f"#{report.pk}"
+
+    @admin.display(description=_("overdue"))
+    def overdue(self, report):
+        if not report.is_overdue:
+            return "—"
+        return format_html("<strong>{}</strong>", _("Overdue"))
+
+    @admin.display(description=_("reported"))
+    def reported(self, report):
+        if report.target_type == ReportTarget.BUSINESS:
+            business = Business.objects.filter(pk=report.target_id).first()
+            if business is not None:
+                page = reverse("admin:directory_business_change", args=[business.pk])
+                return format_html('<a href="{}">{}</a>', page, business.name)
+        else:
+            # От сватбата екипът вижда само името ѝ.
+            wedding = Wedding.objects.filter(pk=report.target_id).only("title").first()
+            if wedding is not None:
+                return f"{wedding.title} (#{wedding.pk})"
+        return f"#{report.target_id} — {_('deleted')}"
+
+    @admin.action(description=_("Uphold the report"), permissions=["change"])
+    def uphold(self, request, queryset):
+        return self._decide(request, queryset, upheld=True)
+
+    @admin.action(description=_("Reject the report"), permissions=["change"])
+    def reject(self, request, queryset):
+        return self._decide(request, queryset, upheld=False)
+
+    def _decide(self, request, queryset, *, upheld: bool):
+        """Решава избраните сигнали — с писмени мотиви. Решен сигнал не се пипа."""
+        if upheld:
+            name, title = "uphold", _("Uphold the report")
+            note = _("Upheld. Reason: %(reason)s")
+        else:
+            name, title = "reject", _("Reject the report")
+            note = _("Rejected. Reason: %(reason)s")
+
+        reason, page = ask_reason(
+            self,
+            request,
+            queryset,
+            action=name,
+            title=title,
+            note=_(
+                "The reason is sent by e-mail to the person who reported and, for a report "
+                "about a firm, to the owner of the firm. Do not write who reported. A couple "
+                "is never sent anything."
+            ),
+        )
+        if page is not None:
+            return page
+
+        changed = untouched = 0
+        for report in queryset:
+            if reports.decide(report.pk, upheld=upheld, actor=request.user, reason=reason):
+                self.log_change(request, report, note % {"reason": reason})
+                changed += 1
+            else:
+                untouched += 1
+
+        if changed:
+            done = ngettext(
+                "%(count)d report was decided.", "%(count)d reports were decided.", changed
+            )
+            self.message_user(request, done % {"count": changed}, messages.SUCCESS)
+        if untouched:
+            same = ngettext(
+                "%(count)d report was already decided and was left as it is.",
+                "%(count)d reports were already decided and were left as they are.",
+                untouched,
+            )
+            self.message_user(request, same % {"count": untouched}, messages.WARNING)

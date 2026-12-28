@@ -1,0 +1,10 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% blocktranslate %}The team hid the page of your firm “{{ firm }}”.{% endblocktranslate %}
+
+{% translate "Couples do not see it." %}
+
+{% translate "Why:" %}
+
+{{ reason }}
+{% endautoescape %}

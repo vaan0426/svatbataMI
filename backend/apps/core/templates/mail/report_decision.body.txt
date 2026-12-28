@@ -1,0 +1,10 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% blocktranslate %}The team decided on your report number {{ number }}.{% endblocktranslate %}
+
+{% if upheld %}{% translate "The team agrees with the report." %}{% else %}{% translate "The team does not agree with the report." %}{% endif %}
+
+{% translate "The reasons:" %}
+
+{{ reason }}
+{% endautoescape %}
