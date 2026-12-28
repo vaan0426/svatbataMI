@@ -1,6 +1,8 @@
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
+from config.modules import all_codes
+
 from .models import Business, BusinessPhoto, City, ServiceCategory, ServicePackage
 
 
@@ -23,6 +25,8 @@ class BusinessSearchSerializer(serializers.Serializer):
     q = serializers.CharField(max_length=80, required=False)
     city = serializers.SlugField(required=False)
     category = serializers.ChoiceField(choices=ServiceCategory.choices, required=False)
+    # Всички фирми на един модул: „MAG“ — рокли, костюми, грим и прическа, маникюр.
+    module = serializers.ChoiceField(choices=all_codes(), required=False)
     free_on = serializers.DateField(required=False)
     lat = serializers.FloatField(min_value=-90, max_value=90, required=False)
     lon = serializers.FloatField(min_value=-180, max_value=180, required=False)

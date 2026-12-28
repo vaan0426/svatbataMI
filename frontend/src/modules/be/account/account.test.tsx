@@ -15,8 +15,18 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-function firm(status: MeBusiness["status"], category = "venue"): MeBusiness {
-  return { id: 12, name: "Липите", category, status, my_role: "owner", entitlements: [], features: {}, modules: [] };
+function firm(status: MeBusiness["status"], category = "venue", isListed = status === "approved"): MeBusiness {
+  return {
+    id: 12,
+    name: "Липите",
+    category,
+    status,
+    my_role: "owner",
+    is_listed: isListed,
+    entitlements: [],
+    features: {},
+    modules: [],
+  };
 }
 
 describe("FirmCard", () => {
@@ -25,6 +35,14 @@ describe("FirmCard", () => {
     expect(screen.getByText(t("firmHome.list.approved"))).toBeInTheDocument();
     expect(screen.getByRole("link", { name: t("firmHome.list.view") })).toHaveAttribute("href", "/firmi/12");
     expect(screen.getByText(t("kinds.venue"))).toBeInTheDocument();
+  });
+
+  it("одобрена, но непоказвана: казва го честно и няма връзка към страница, която дава 404", () => {
+    render(<FirmCard firm={firm("approved", "pyro", false)} />);
+    expect(screen.getByText(t("firmHome.list.approved"))).toBeInTheDocument();
+    expect(screen.getByText("Фирмата е одобрена, но в момента не се показва на двойките.")).toBeInTheDocument();
+    expect(screen.queryByText(t("firmHome.list.approvedText"))).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("чака одобрение: без връзка (страницата още дава 404)", () => {

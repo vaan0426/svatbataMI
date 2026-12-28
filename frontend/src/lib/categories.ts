@@ -3,20 +3,33 @@ import { t } from "@/i18n";
 import type { ModuleCode } from "./modules";
 
 // Видовете фирми (ключовете от GET /api/categories/): етикет на сайта и модулът,
-// чийто цвят и икона ги показват. Връзката с модула е временна — щом сървърът
-// започне да я дава, се ползва неговата. Непознат ключ → „Други“, без грешка.
+// чийто цвят и икона ги показват. Сървърът вече дава и модула (module), и дали
+// видът е отворен (is_open) — в списъците с видове се ползват неговите. Таблицата
+// тук остава за местата, които имат само ключа (картата на фирма), и за случая,
+// когато сървърът не отговори; тя повтаря тази в backend/apps/directory/modules.py.
+// Непознат ключ → „Други“, без грешка.
 
 export const CATEGORY_KEYS = [
   "venue",
   "decor",
   "music",
+  "host",
   "dress",
   "suit",
+  "makeup_hair",
+  "manicure",
   "photo",
   "video",
   "gifts",
+  "flowers",
   "invitations",
   "agency",
+  "catering",
+  "cake",
+  "transport",
+  "winery",
+  "drinks_trade",
+  "pyro",
   "other",
 ] as const;
 export type CategoryKey = (typeof CATEGORY_KEYS)[number];
@@ -25,15 +38,28 @@ export const CATEGORY_MODULE: Record<CategoryKey, ModuleCode> = {
   venue: "RES",
   decor: "PC",
   music: "DJ",
+  host: "DJ",
   dress: "MAG",
   suit: "MAG",
+  makeup_hair: "MAG",
+  manicure: "MAG",
   photo: "FV",
   video: "FV",
   gifts: "PC",
+  flowers: "PC",
   invitations: "PC",
   agency: "AG",
+  catering: "KET",
+  cake: "KET",
+  transport: "BE",
+  winery: "AP",
+  drinks_trade: "AP",
+  pyro: "AP",
   other: "BE",
 };
+
+/** Видовете, които идват затворени: без отговор от сървъра не се показват никъде. */
+const CLOSED_BY_DEFAULT: readonly CategoryKey[] = ["winery", "drinks_trade", "pyro"];
 
 export interface Category {
   key: CategoryKey;
@@ -55,7 +81,12 @@ export function categoryLabel(key: string | null | undefined): string {
   return categoryOf(key).label;
 }
 
-/** Всички видове по реда на сървъра — за филтри и чипове. */
+/** Всички видове по реда на сървъра, и затворените — не е списък за посетители. */
 export function allCategories(): Category[] {
   return CATEGORY_KEYS.map((key) => categoryOf(key));
+}
+
+/** Видовете за посетители, когато няма отговор от сървъра: без затворените по начало. */
+export function openCategories(): Category[] {
+  return allCategories().filter((category) => !CLOSED_BY_DEFAULT.includes(category.key));
 }

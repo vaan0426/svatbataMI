@@ -1,9 +1,11 @@
 from django.db.models import Count, Q
+from django.utils import translation
 from rest_framework import generics, permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Business, City, ServiceCategory
+from .models import Business, CategoryPolicy, City, ServiceCategory
+from .modules import categories_of, module_of
 from .serializers import (
     BusinessDetailSerializer,
     BusinessSearchSerializer,
@@ -19,13 +21,32 @@ class PublicMixin:
     permission_classes = [permissions.AllowAny]
 
 
+def shown_kinds() -> list[str]:
+    """Видовете, които младоженците виждат в момента."""
+    return list(CategoryPolicy.objects.shown().values_list("category", flat=True))
+
+
 class CategoryListView(PublicMixin, APIView):
-    """Видовете услуги, които платформата познава."""
+    """Видовете услуги, които платформата познава — и затворените, с is_open: false.
+
+    „value“ и „key“ са едно и също; „module“ е съкращението на модула на вида.
+    Етикетът е на английски, какъвто и да е езикът на заявката.
+    """
 
     def get(self, request):
-        return Response(
-            [{"value": value, "label": label} for value, label in ServiceCategory.choices]
-        )
+        opened = set(shown_kinds())
+        with translation.override("en"):
+            rows = [
+                {
+                    "value": value,
+                    "key": value,
+                    "label": str(label),
+                    "module": module_of(value),
+                    "is_open": value in opened,
+                }
+                for value, label in ServiceCategory.choices
+            ]
+        return Response(rows)
 
 
 class CityListView(PublicMixin, generics.ListAPIView):
@@ -35,7 +56,11 @@ class CityListView(PublicMixin, generics.ListAPIView):
     pagination_class = None
 
     def get_queryset(self):
-        approved = Count("businesses", filter=Q(businesses__is_approved=True))
+        # Същото правило като approved(): фирма от затворен вид не се брои.
+        approved = Count(
+            "businesses",
+            filter=Q(businesses__is_approved=True, businesses__category__in=shown_kinds()),
+        )
         # Редът е казан изрично: при броене Django не слага реда от модела, а
         # без ред PostgreSQL връща градовете разбъркани. Наредени са, както са
         # пуснати — големите градове са първи.
@@ -46,7 +71,8 @@ class CityListView(PublicMixin, generics.ListAPIView):
 class BusinessListView(PublicMixin, generics.ListAPIView):
     """Сватбената търсачка.
 
-    Търси одобрените фирми по град, вид услуга, част от името и свободна дата.
+    Търси одобрените фирми по град, вид услуга или модул, част от името и свободна
+    дата. Фирмите от затворен вид ги няма: търсене по такъв вид връща празен списък.
     С lat и lon резултатът е нареден от най-близката фирма и всяка носи
     разстоянието си в километри.
     """
@@ -65,6 +91,8 @@ class BusinessListView(PublicMixin, generics.ListAPIView):
             businesses = businesses.filter(city__slug=params["city"])
         if "category" in params:
             businesses = businesses.filter(category=params["category"])
+        if "module" in params:
+            businesses = businesses.filter(category__in=categories_of(params["module"]))
         if "free_on" in params:
             businesses = businesses.free_on(params["free_on"])
         if "lat" in params:

@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.contrib import messages
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import AnonymousUser
 from django.db import IntegrityError, transaction
@@ -379,6 +380,57 @@ class ApprovalAdminTests(TestCase):
         self.assertEqual(self.state(self.new), (False, self.long_ago))
         self.assertEqual(self.choose("approve", self.new, reason="Позната фирма.").status_code, 302)
         self.assertEqual(AdminAction.objects.get().actor, boss)
+
+
+class HiddenAfterApprovalAdminTests(TestCase):
+    """Одобрена фирма, която пак не се вижда от младоженците: таблото го казва."""
+
+    LIST = "/admin/directory/business/"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user(email="zala@example.com", role=Role.VENUE)
+        cls.moderator = make_staff("moderator@example.com", "moderator")
+        cls.venue = make_business(cls.owner, "Нова зала", is_approved=False)
+        cls.pyro = make_business(cls.owner, "Ново пиро", "pyro", is_approved=False)
+
+    def setUp(self):
+        self.client.force_login(self.moderator)
+
+    def warnings(self, action, *businesses, query=""):
+        data = {
+            "action": action,
+            "_selected_action": [business.pk for business in businesses],
+            "apply": "Confirm",
+            "reason": "Проверени.",
+        }
+        response = self.client.post(self.LIST + query, data, follow=True)
+        self.assertEqual(response.status_code, 200)
+        return [str(m) for m in response.context["messages"] if m.level == messages.WARNING]
+
+    def test_approving_a_firm_of_a_closed_kind_warns_and_names_it(self):
+        # И когато списъкът е отсят по „неодобрени“: след записа фирмата вече не е в него.
+        for query in ("", "?is_approved__exact=0"):
+            with self.subTest(query=query):
+                Business.objects.update(is_approved=False)
+                (warning,) = self.warnings("approve", self.venue, self.pyro, query=query)
+                self.assertIn("Ново пиро", warning)
+                self.assertNotIn("Нова зала", warning)
+
+    def test_choosing_an_already_approved_hidden_firm_warns_too(self):
+        Business.objects.update(is_approved=True)
+        found = self.warnings("approve", self.pyro)
+        self.assertTrue(any("Ново пиро" in warning for warning in found), found)
+
+    def test_a_firm_in_a_switched_off_city_is_hidden_as_well(self):
+        City.objects.filter(pk=self.venue.city_id).update(is_active=False)
+        (warning,) = self.warnings("approve", self.venue)
+        self.assertIn("Нова зала", warning)
+
+    def test_no_warning_for_a_firm_that_is_shown_or_hidden_on_purpose(self):
+        self.assertEqual(self.warnings("approve", self.venue), [])
+        Business.objects.update(is_approved=True)
+        self.assertEqual(self.warnings("hide", self.venue, self.pyro), [])
 
 
 class OwnerAdminTests(TestCase):

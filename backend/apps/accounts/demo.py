@@ -6,7 +6,8 @@
 Какво има:
 - един служебен профил „Примерни фирми“ (DEMO_FIRMS_EMAIL) — собственикът на
   всички примерни фирми;
-- около 40 примерни фирми от всички видове в заредените градове, повече в
+- около 55 примерни фирми от всички отворени видове в заредените градове
+  (от затворените — винарни, борси за напитки, пиро — няма), повече в
   София, Пловдив, Варна и Бургас. Всяка е одобрена и носи знака is_demo, името
   ѝ започва с „Примерен/Примерна/Примерно“ и описанието казва, че не е
   истинска. Нямат снимки, телефони и имейли;
@@ -103,6 +104,13 @@ KIND_WORDS = {
     ServiceCategory.INVITATIONS: "покани",
     ServiceCategory.AGENCY: "сватбена агенция",
     ServiceCategory.OTHER: "транспорт и други услуги",
+    ServiceCategory.HOST: "водещ",
+    ServiceCategory.MAKEUP_HAIR: "грим и прическа",
+    ServiceCategory.MANICURE: "маникюр",
+    ServiceCategory.FLOWERS: "цветя",
+    ServiceCategory.CATERING: "кетъринг",
+    ServiceCategory.CAKE: "торти и сладкиши",
+    ServiceCategory.TRANSPORT: "превоз",
 }
 
 # Цените по вид в евро: горната граница и до три готови услуги
@@ -196,6 +204,62 @@ PRICES = {
             ("Фотобудка", "450", PriceUnit.EVENT),
         ],
     ),
+    ServiceCategory.HOST: (
+        "900",
+        [
+            ("Водещ за цялата вечер", "450", PriceUnit.EVENT),
+            ("Водещ на ритуала и вечерта", "600", PriceUnit.EVENT),
+            ("Допълнителен час", "70", PriceUnit.HOUR),
+        ],
+    ),
+    ServiceCategory.MAKEUP_HAIR: (
+        "400",
+        [
+            ("Грим за булката", "80", PriceUnit.PERSON),
+            ("Прическа за булката", "90", PriceUnit.PERSON),
+            ("Грим и прическа с проба", "220", PriceUnit.PERSON),
+        ],
+    ),
+    ServiceCategory.MANICURE: (
+        "90",
+        [
+            ("Маникюр за булката", "35", PriceUnit.PERSON),
+            ("Маникюр с декорация", "50", PriceUnit.PERSON),
+            ("Маникюр за кумата", "28", PriceUnit.PERSON),
+        ],
+    ),
+    ServiceCategory.FLOWERS: (
+        "900",
+        [
+            ("Букет за булката", "85", PriceUnit.ITEM),
+            ("Бутониера за младоженеца", "12", PriceUnit.ITEM),
+            ("Букети за кумата и шаферките", "140", PriceUnit.EVENT),
+        ],
+    ),
+    ServiceCategory.CATERING: (
+        "70",
+        [
+            ("Коктейлно меню", "22", PriceUnit.PERSON),
+            ("Обедно меню", "34", PriceUnit.PERSON),
+            ("Празнична вечеря", "46", PriceUnit.PERSON),
+        ],
+    ),
+    ServiceCategory.CAKE: (
+        "600",
+        [
+            ("Сватбена торта, на парче", "4.50", PriceUnit.PERSON),
+            ("Сладък бюфет", "320", PriceUnit.EVENT),
+            ("Дегустация на торти", "25", PriceUnit.EVENT),
+        ],
+    ),
+    ServiceCategory.TRANSPORT: (
+        "700",
+        [
+            ("Лека кола с шофьор", "160", PriceUnit.EVENT),
+            ("Микробус за гостите", "260", PriceUnit.EVENT),
+            ("Ретро автомобил", "320", PriceUnit.EVENT),
+        ],
+    ),
 }
 
 PACKAGE_DESCRIPTION = "Примерна услуга с примерна цена."
@@ -203,8 +267,9 @@ PACKAGE_DESCRIPTION = "Примерна услуга с примерна цен�
 # Малко по-ниски и по-високи цени, за да не са всички еднакви.
 PRICE_FACTORS = (Decimal("0.90"), Decimal("1.00"), Decimal("1.15"))
 
-# Примерните фирми: (град, вид, начало на името, име в кавички). Всеки вид
-# присъства; в четирите големи града са повече.
+# Примерните фирми: (град, вид, начало на името, име в кавички). Всеки отворен
+# вид присъства; в четирите големи града са повече. Нови фирми се добавят само
+# накрая: от мястото в списъка идват цените и адресът на всяка.
 V, DE, MU, DR, SU, PH, VI, GI, IN, AG, OT = (
     ServiceCategory.VENUE,
     ServiceCategory.DECOR,
@@ -217,6 +282,15 @@ V, DE, MU, DR, SU, PH, VI, GI, IN, AG, OT = (
     ServiceCategory.INVITATIONS,
     ServiceCategory.AGENCY,
     ServiceCategory.OTHER,
+)
+HO, MH, MN, FL, CT, CK, TR = (
+    ServiceCategory.HOST,
+    ServiceCategory.MAKEUP_HAIR,
+    ServiceCategory.MANICURE,
+    ServiceCategory.FLOWERS,
+    ServiceCategory.CATERING,
+    ServiceCategory.CAKE,
+    ServiceCategory.TRANSPORT,
 )
 CATALOGUE = (
     ("sofia", V, "Примерен ресторант", "Липите"),
@@ -259,6 +333,20 @@ CATALOGUE = (
     ("blagoevgrad", V, "Примерна зала", "Боровете"),
     ("blagoevgrad", DR, "Примерен салон за рокли", "Коприна"),
     ("blagoevgrad", OT, "Примерен сватбен транспорт", "Кабриолет"),
+    ("sofia", HO, "Примерен водещ", "Микрофон"),
+    ("plovdiv", HO, "Примерен водещ", "Наздравица"),
+    ("sofia", MH, "Примерно студио за грим и прическа", "Блясък"),
+    ("varna", MH, "Примерно студио за грим и прическа", "Перла"),
+    ("plovdiv", MN, "Примерно студио за маникюр", "Седеф"),
+    ("burgas", MN, "Примерно студио за маникюр", "Корал"),
+    ("sofia", FL, "Примерно цветарско ателие", "Иглика"),
+    ("ruse", FL, "Примерно цветарско ателие", "Люляк"),
+    ("varna", CT, "Примерен кетъринг", "Апетит"),
+    ("stara-zagora", CT, "Примерен кетъринг", "Трапеза"),
+    ("plovdiv", CK, "Примерна сладкарница", "Ванилия"),
+    ("veliko-tarnovo", CK, "Примерна сладкарница", "Канела"),
+    ("burgas", TR, "Примерен превоз", "Бяла карета"),
+    ("pleven", TR, "Примерен превоз", "Шестица"),
 )
 
 

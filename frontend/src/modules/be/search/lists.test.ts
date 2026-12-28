@@ -11,7 +11,13 @@ const PAGE = { ok: true, data: { count: 0, next: null, previous: null, results: 
 
 beforeEach(() => {
   vi.clearAllMocks();
-  api.getCategories.mockResolvedValue({ ok: true, data: [{ value: "venue", label: "Venue" }] });
+  api.getCategories.mockResolvedValue({
+    ok: true,
+    data: [
+      { value: "venue", key: "venue", label: "Venue", module: "RES", is_open: true },
+      { value: "winery", key: "winery", label: "Winery", module: "AP", is_open: false },
+    ],
+  });
   api.searchBusinesses.mockResolvedValue(PAGE);
 });
 
@@ -37,6 +43,16 @@ describe("loadSearchPage", () => {
     expect(api.searchBusinesses).toHaveBeenCalledTimes(2);
     expect(api.searchBusinesses).toHaveBeenLastCalledWith(expect.objectContaining({ city: null }));
     expect(data.filters.city).toBeNull();
+    expect(data.ignored).toBe(true);
+  });
+
+  it("затворен вид от адреса → не се показва: търси се без него и се казва „пропуснахме“", async () => {
+    api.getCities.mockResolvedValue({ ok: true, data: [SOFIA] });
+    const data = await loadSearchPage({ category: "winery", page: 1 });
+    expect(data.lists.kinds.map((kind) => kind.key)).toEqual(["venue"]);
+    expect(api.searchBusinesses).toHaveBeenCalledTimes(2);
+    expect(api.searchBusinesses).toHaveBeenLastCalledWith(expect.objectContaining({ category: null }));
+    expect(data.filters.category).toBeNull();
     expect(data.ignored).toBe(true);
   });
 

@@ -1,5 +1,6 @@
 # Преводите на svatbataMI на български.
-# Засега тук са само трите писма (apps/core/templates/mail/).
+# Писмата (apps/core/templates/mail/), имената на новите видове фирми и
+# правилата по видове в таблото.
 # След промяна тук: python manage.py compile_translations (прави django.mo до този файл).
 msgid ""
 msgstr ""
@@ -79,3 +80,145 @@ msgstr ""
 #: apps/core/templates/mail/paid_part_on.body.txt
 msgid "Thank you!"
 msgstr "Благодарим Ви!"
+
+#: apps/directory/models.py
+msgid "Host"
+msgstr "Водещ"
+
+#: apps/directory/models.py
+msgid "Makeup and hair"
+msgstr "Грим и прическа"
+
+#: apps/directory/models.py
+msgid "Manicure"
+msgstr "Маникюр"
+
+#: apps/directory/models.py
+msgid "Flowers"
+msgstr "Цветя"
+
+#: apps/directory/models.py
+msgid "Catering"
+msgstr "Кетъринг"
+
+#: apps/directory/models.py
+msgid "Cake and sweets"
+msgstr "Торта и сладкиши"
+
+#: apps/directory/models.py
+msgid "Transport"
+msgstr "Превоз"
+
+#: apps/directory/models.py
+msgid "Winery"
+msgstr "Винарна"
+
+#: apps/directory/models.py
+msgid "Drinks trade"
+msgstr "Борса за напитки"
+
+#: apps/directory/models.py
+msgid "Pyrotechnic effects"
+msgstr "Пиро ефекти"
+
+#: apps/directory/models.py
+msgid "No right of withdrawal"
+msgstr "Няма право на отказ"
+
+#: apps/directory/models.py
+msgid "Right of withdrawal applies"
+msgstr "Има право на отказ"
+
+#: apps/directory/models.py
+msgid "Ask a lawyer"
+msgstr "Да се пита юрист"
+
+#: apps/directory/models.py
+msgid "kind of service"
+msgstr "вид фирма"
+
+#: apps/directory/models.py
+msgid "open to couples"
+msgstr "отворен за младоженците"
+
+#: apps/directory/models.py
+msgid "Firms of a closed kind are never shown to couples. It is changed with the actions in the list, with a written reason."
+msgstr "Фирмите от затворен вид не се показват на младоженците. Сменя се с действията в списъка, с писмена причина."
+
+#: apps/directory/models.py
+msgid "right of withdrawal"
+msgstr "право на отказ"
+
+#: apps/directory/models.py
+msgid "approval checklist"
+msgstr "какво се проверява при одобряване"
+
+#: apps/directory/models.py
+msgid "lawyer's answer received on"
+msgstr "отговор от юрист, получен на"
+
+#: apps/directory/models.py
+msgid "kind rule"
+msgstr "правило за вид фирма"
+
+#: apps/directory/models.py
+msgid "kind rules"
+msgstr "правила по видове фирми"
+
+#: apps/directory/admin.py
+msgid "module"
+msgstr "модул"
+
+#: apps/directory/admin.py
+msgid "shown to couples"
+msgstr "вижда се от младоженците"
+
+#: apps/directory/admin.py
+msgid "Open the kind to couples"
+msgstr "Отваряне на вида за младоженците"
+
+#: apps/directory/admin.py
+msgid "Close the kind to couples"
+msgstr "Затваряне на вида за младоженците"
+
+#: apps/directory/admin.py
+msgid "Opened. Reason: %(reason)s"
+msgstr "Отворен. Причина: %(reason)s"
+
+#: apps/directory/admin.py
+msgid "Closed. Reason: %(reason)s"
+msgstr "Затворен. Причина: %(reason)s"
+
+#: apps/directory/admin.py
+#, python-format
+msgid "%(count)d kind was opened."
+msgid_plural "%(count)d kinds were opened."
+msgstr[0] "%(count)d вид е отворен."
+msgstr[1] "%(count)d вида са отворени."
+
+#: apps/directory/admin.py
+#, python-format
+msgid "%(count)d kind was closed."
+msgid_plural "%(count)d kinds were closed."
+msgstr[0] "%(count)d вид е затворен."
+msgstr[1] "%(count)d вида са затворени."
+
+#: apps/directory/admin.py
+#, python-format
+msgid "%(count)d kind was already in this state and was left as it is."
+msgid_plural "%(count)d kinds were already in this state and were left as they are."
+msgstr[0] "%(count)d вид вече беше в това състояние и не е пипан."
+msgstr[1] "%(count)d вида вече бяха в това състояние и не са пипани."
+
+#: apps/core/admin.py
+msgid "A module switch is changed on its own page, with a written reason."
+msgstr "Изключвател на модул се сменя от неговата страница, с писмена причина."
+
+#: apps/directory/admin.py
+#, python-format
+msgid "Approved, but not shown to couples — the kind is closed or the city is switched off: %(names)s"
+msgstr "Одобрени, но не се показват на младоженците — видът е затворен или градът е изключен: %(names)s"
+
+#: apps/core/admin.py
+msgid "There is no such module switch. Write module_on_ and the code of a module in lower case, for example module_on_mag."
+msgstr "Няма такъв изключвател на модул. Напишете module_on_ и съкращението на модул с малки букви, например module_on_mag."

@@ -13,6 +13,9 @@ from django.db import connection
 from .models import Setting
 
 SETTINGS_CACHE_KEY = "core.settings"
+# Ключовете, с които екипът изключва цял модул: „module_on_ap“ = 0. Липсващ
+# ключ (и всяко друго число) значи включен модул.
+MODULE_SWITCH_PREFIX = "module_on_"
 # Колко дълго един процес на сървъра помни числата. Процесът, в който е
 # направена промяната, я вижда веднага; останалите — най-късно след толкова.
 SETTINGS_CACHE_SECONDS = 60
@@ -47,6 +50,11 @@ def all_settings() -> dict[str, int]:
 def get_setting(key: str, default: int | None = None) -> int | None:
     """Числото с този ключ; `default` — само ако редът липсва в базата."""
     return all_settings().get(key, default)
+
+
+def module_switch_key(code: str) -> str:
+    """Ключът в core.Setting, с който се изключва модулът с това съкращение."""
+    return f"{MODULE_SWITCH_PREFIX}{code.lower()}"
 
 
 def clear_settings_cache() -> None:

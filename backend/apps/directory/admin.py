@@ -6,7 +6,8 @@ from django.utils.translation import ngettext
 from apps.core.admin_tools import ReasonedForm, ask_reason, is_superuser
 from apps.core.models import AdminAction
 
-from .models import Business, BusinessPhoto, BusyDate, City, ServicePackage
+from .models import Business, BusinessPhoto, BusyDate, CategoryPolicy, City, ServicePackage
+from .modules import module_of
 
 
 @admin.register(City)
@@ -119,8 +120,12 @@ class BusinessAdmin(admin.ModelAdmin):
             return page
 
         changed = untouched = 0
+        chosen = []
         with transaction.atomic():
             for business in queryset:
+                # Номерата се събират тук: след записа филтърът на списъка
+                # може вече да не намира фирмата.
+                chosen.append(business.pk)
                 if business.is_approved == approved:
                     untouched += 1
                     continue
@@ -149,6 +154,120 @@ class BusinessAdmin(admin.ModelAdmin):
             same = ngettext(
                 "%(count)d business was already in this state and was left as it is.",
                 "%(count)d businesses were already in this state and were left as they are.",
+                untouched,
+            )
+            self.message_user(request, same % {"count": untouched}, messages.WARNING)
+        if approved:
+            self._warn_hidden(request, chosen)
+
+    def _warn_hidden(self, request, chosen):
+        """Казва кои от одобрените фирми младоженците пак не виждат."""
+        hidden = (
+            Business.objects.filter(pk__in=chosen)
+            .exclude(pk__in=Business.objects.approved().values("pk"))
+            .order_by("name", "id")
+        )
+        names = ", ".join(hidden.values_list("name", flat=True))
+        if names:
+            warning = _(
+                "Approved, but not shown to couples — the kind is closed or the city is "
+                "switched off: %(names)s"
+            )
+            self.message_user(request, warning % {"names": names}, messages.WARNING)
+
+
+@admin.register(CategoryPolicy)
+class CategoryPolicyAdmin(admin.ModelAdmin):
+    """Какво е позволено по вид фирма.
+
+    Отварянето и затварянето на вид не е отметка във формата: минава само през
+    двете действия долу — с писмена причина и със запис кой и защо. Редовете не
+    се трият (без ред видът е затворен), а видът на ред не се сменя. В таблото
+    ги пипа главният администратор: никоя група на екипа няма права за тях.
+    """
+
+    list_display = (
+        "__str__",
+        "module",
+        "is_open",
+        "shown_to_couples",
+        "withdrawal_right",
+        "lawyer_reply_on",
+    )
+    list_filter = ("is_open", "withdrawal_right")
+    ordering = ("id",)
+    readonly_fields = ("is_open",)
+    actions = ["open_kinds", "close_kinds"]
+
+    def get_readonly_fields(self, request, obj=None):
+        readonly = super().get_readonly_fields(request, obj)
+        return (*readonly, "category") if obj else readonly
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description=_("module"))
+    def module(self, obj):
+        return module_of(obj.category)
+
+    @admin.display(description=_("shown to couples"), boolean=True)
+    def shown_to_couples(self, obj):
+        # „Отворен“ не стига: модулът на вида може да е изключен.
+        return CategoryPolicy.objects.shown().filter(pk=obj.pk).exists()
+
+    @admin.action(description=_("Open the kind to couples"), permissions=["change"])
+    def open_kinds(self, request, queryset):
+        return self._decide(request, queryset, is_open=True)
+
+    @admin.action(description=_("Close the kind to couples"), permissions=["change"])
+    def close_kinds(self, request, queryset):
+        return self._decide(request, queryset, is_open=False)
+
+    def _decide(self, request, queryset, *, is_open: bool):
+        """Отваря или затваря избраните видове — след писмена причина.
+
+        Вид, който вече е в исканото състояние, не се пипа и не се записва.
+        """
+        if is_open:
+            name, title = "open_kinds", _("Open the kind to couples")
+            logged, note = AdminAction.KIND_OPENED, _("Opened. Reason: %(reason)s")
+        else:
+            name, title = "close_kinds", _("Close the kind to couples")
+            logged, note = AdminAction.KIND_CLOSED, _("Closed. Reason: %(reason)s")
+
+        reason, page = ask_reason(self, request, queryset, action=name, title=title)
+        if page is not None:
+            return page
+
+        changed = untouched = 0
+        with transaction.atomic():
+            for rule in queryset:
+                if rule.is_open == is_open:
+                    untouched += 1
+                    continue
+                rule.is_open = is_open
+                rule.save(update_fields=["is_open"])
+                AdminAction.record(
+                    actor=request.user,
+                    action=logged,
+                    target=rule,
+                    reason=reason,
+                    details=f"category: {rule.category}; module: {module_of(rule.category)}",
+                )
+                self.log_change(request, rule, note % {"reason": reason})
+                changed += 1
+
+        if changed:
+            done = (
+                ngettext("%(count)d kind was opened.", "%(count)d kinds were opened.", changed)
+                if is_open
+                else ngettext("%(count)d kind was closed.", "%(count)d kinds were closed.", changed)
+            )
+            self.message_user(request, done % {"count": changed}, messages.SUCCESS)
+        if untouched:
+            same = ngettext(
+                "%(count)d kind was already in this state and was left as it is.",
+                "%(count)d kinds were already in this state and were left as they are.",
                 untouched,
             )
             self.message_user(request, same % {"count": untouched}, messages.WARNING)

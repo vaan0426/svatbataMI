@@ -115,6 +115,11 @@ class AdminAction(models.Model):
     BUSINESS_APPROVED = "business_approved"
     BUSINESS_HIDDEN = "business_hidden"
     BUSINESS_OWNER_CHANGED = "business_owner_changed"
+    # Вид фирма, отворен или затворен за младоженците, и цял модул, изключен или включен.
+    KIND_OPENED = "kind_opened"
+    KIND_CLOSED = "kind_closed"
+    MODULE_SWITCHED_ON = "module_switched_on"
+    MODULE_SWITCHED_OFF = "module_switched_off"
     ENTITLEMENT_GRANTED = "entitlement_granted"
     ENTITLEMENT_ENDED = "entitlement_ended"
     ENTITLEMENT_REFUNDED = "entitlement_refunded"

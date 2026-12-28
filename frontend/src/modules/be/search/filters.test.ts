@@ -38,6 +38,14 @@ describe("cleanFilters", () => {
     expect(out.filters).toMatchObject({ city: null, category: null, free_on: null, page: 1 });
   });
 
+  it("затворен вид се маха като непознат; без списък с отворените остава", () => {
+    const out = cleanFilters({ category: "winery" }, null, ["venue", "photo"]);
+    expect(out.ignored).toBe(true);
+    expect(out.filters.category).toBeNull();
+    expect(cleanFilters({ category: "photo" }, null, ["venue", "photo"]).filters.category).toBe("photo");
+    expect(cleanFilters({ category: "winery" }, null).filters.category).toBe("winery");
+  });
+
   it("без списък с градове градът остава (сървърът сам дава празен резултат)", () => {
     expect(cleanFilters({ city: "atlantis" }, null).filters.city).toBe("atlantis");
   });
@@ -72,20 +80,33 @@ describe("searchTitle и cityName", () => {
   });
 });
 
+const option = (value: string, module: string, is_open = true) => ({ value, key: value, label: value, module, is_open });
+
 describe("kindsFrom", () => {
   it("нашите етикети по реда на сървъра, непознатите стават „Други“ веднъж", () => {
     const kinds = kindsFrom([
-      { value: "photo", label: "Photographer" },
-      { value: "venue", label: "Restaurant / venue" },
-      { value: "boats", label: "Boats" },
-      { value: "other", label: "Other" },
+      option("photo", "FV"),
+      option("venue", "RES"),
+      option("boats", "DJ"),
+      option("other", "BE"),
     ]);
     expect(kinds.map((k) => k.key)).toEqual(["photo", "venue", "other"]);
     expect(kinds[0]).toMatchObject({ label: "Фотографи", module: "FV" });
+    // Непознатият вид не носи своя модул на „Други“.
+    expect(kinds[2]).toMatchObject({ label: "Други", module: "BE" });
   });
-  it("без отговор от сървъра — всичките 11 вида", () => {
-    expect(kindsFrom(null)).toHaveLength(11);
-    expect(kindsFrom([])).toHaveLength(11);
+  it("затворените видове ги няма", () => {
+    const kinds = kindsFrom([option("venue", "RES"), option("winery", "AP", false), option("photo", "FV", false)]);
+    expect(kinds.map((k) => k.key)).toEqual(["venue"]);
+    expect(kindsFrom([option("pyro", "AP", false)])).toEqual([]);
+  });
+  it("модулът е този от сървъра", () => {
+    expect(kindsFrom([option("transport", "PC")])[0]?.module).toBe("PC");
+    expect(kindsFrom([option("transport", "???")])[0]?.module).toBe("BE");
+  });
+  it("без отговор от сървъра — 18-те вида, отворени по начало", () => {
+    expect(kindsFrom(null)).toHaveLength(18);
+    expect(kindsFrom([])).toHaveLength(18);
   });
 });
 

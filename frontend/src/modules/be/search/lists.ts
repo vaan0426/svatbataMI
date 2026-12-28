@@ -13,7 +13,7 @@ import { cleanFilters, kindsFrom, type CleanFilters, type SearchQuery } from "./
 export interface SearchLists {
   /** null — списъкът с градовете не се зареди (формата пак работи, без град). */
   cities: City[] | null;
-  /** Видовете от сървъра; без отговор — нашият списък (ключовете са едни и същи). */
+  /** Отворените видове от сървъра; без отговор — нашите отворени по начало. */
   kinds: Category[];
   /** Дали видовете дойдоха от сървъра. */
   kindsFromServer: boolean;
@@ -45,13 +45,19 @@ export interface SearchPageData extends CleanFilters {
 
 /**
  * Данните на търсенето. Търсенето тръгва заедно със списъците (не след тях), за да не
- * чака заспалият сървър два пъти поред. Градът от адреса се проверява срещу списъка
- * после; само ако се окаже непознат, търсенето се прави още веднъж без него.
+ * чака заспалият сървър два пъти поред. Градът и видът от адреса се проверяват срещу
+ * списъците после; само ако градът е непознат или видът е затворен, търсенето се
+ * прави още веднъж без тях.
  */
 export async function loadSearchPage(raw: SearchFilters): Promise<SearchPageData> {
   const early = cleanFilters(raw, null).filters;
   const [lists, earlyResult] = await Promise.all([loadSearchLists(), searchFor(early)]);
-  const { filters, ignored } = cleanFilters(raw, lists.cities ? lists.cities.map((city) => city.slug) : null);
-  const result = filters.city === early.city ? earlyResult : await searchFor(filters);
+  const { filters, ignored } = cleanFilters(
+    raw,
+    lists.cities ? lists.cities.map((city) => city.slug) : null,
+    lists.kinds.map((kind) => kind.key),
+  );
+  const unchanged = filters.city === early.city && filters.category === early.category;
+  const result = unchanged ? earlyResult : await searchFor(filters);
   return { lists, filters, ignored, result };
 }

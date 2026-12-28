@@ -12,6 +12,8 @@
 всички сватби идват с една заявка, а платеното струва по две на сватба или фирма.
 """
 
+from django.db.models import Exists, OuterRef
+
 from apps.directory.models import Business
 from apps.plans.services import access_for, usage_for_many
 from apps.weddings.models import Wedding
@@ -95,7 +97,11 @@ def _weddings(user) -> list[dict]:
 
 
 def _businesses(user) -> list[dict]:
-    businesses = list(Business.objects.managed_by(user).order_by("name", "id"))
+    # „Одобрена“ не значи „видима“: видът, модулът му или градът може да са
+    # спрени. Правилото е това на approved() и идва със самата заявка за фирмите.
+    listed = Business.objects.approved().filter(pk=OuterRef("pk"))
+    mine = Business.objects.managed_by(user).annotate(is_listed=Exists(listed))
+    businesses = list(mine.order_by("name", "id"))
     usage = usage_for_many(businesses=businesses)
     shown = []
     for business in businesses:
@@ -107,6 +113,8 @@ def _businesses(user) -> list[dict]:
                 "category": business.category,
                 "status": APPROVED if business.is_approved else PENDING,
                 "my_role": BUSINESS_OWNER,
+                # Виждат ли я младоженците сега — и дали страницата ѝ се отваря.
+                "is_listed": business.is_listed,
                 # Включеното платено: една фирма може да има няколко наведнъж.
                 "entitlements": [
                     {

@@ -1,7 +1,8 @@
 import { t } from "@/i18n";
 import type { CategoryOption, City } from "@/lib/api/types";
-import { allCategories, categoryOf, isCategoryKey, type Category } from "@/lib/categories";
+import { categoryOf, isCategoryKey, openCategories, type Category } from "@/lib/categories";
 import { parseIsoDate } from "@/lib/format";
+import { isModuleCode } from "@/lib/modules";
 import type { SearchFilters } from "@/lib/routes";
 
 // Помощници на търсенето — без връзка със сървъра, за да се проверяват с проби.
@@ -37,12 +38,17 @@ export interface CleanFilters {
 /**
  * Чисти филтрите от адреса, за да не стигне до сървъра нещо, което той отказва:
  * непознат вид (сървърът дава 400), невалидна дата, твърде дълго име, непознат град
- * (когато списъкът с градовете е зареден).
+ * (когато списъкът с градовете е зареден). Затворен вид (когато отворените са
+ * известни) се маха като непознат — сайтът не го показва и в заглавието.
  */
-export function cleanFilters(raw: SearchFilters, knownCitySlugs: readonly string[] | null): CleanFilters {
+export function cleanFilters(
+  raw: SearchFilters,
+  knownCitySlugs: readonly string[] | null,
+  openKinds: readonly string[] | null = null,
+): CleanFilters {
   let ignored = false;
   let category = raw.category ?? null;
-  if (category !== null && !isCategoryKey(category)) {
+  if (category !== null && (!isCategoryKey(category) || (openKinds !== null && !openKinds.includes(category)))) {
     category = null;
     ignored = true;
   }
@@ -82,18 +88,21 @@ export function searchTitle(category: string | null | undefined, city: string | 
 }
 
 /**
- * Видовете фирми от сървъра (GET /api/categories/) по неговия ред, с нашите етикети.
- * Непознатите ключове стават „Други“ и не се повтарят. Без списък от сървъра — нашият.
+ * Отворените видове фирми от сървъра (GET /api/categories/) по неговия ред, с нашите
+ * етикети и неговия модул. Затворените (is_open: false) ги няма. Непознатите ключове
+ * стават „Други“ и не се повтарят. Без списък от сървъра — нашите отворени по начало.
  */
 export function kindsFrom(options: readonly CategoryOption[] | null): Category[] {
-  if (!options || options.length === 0) return allCategories();
+  if (!options || options.length === 0) return openCategories();
   const seen = new Set<string>();
   const out: Category[] = [];
   for (const option of options) {
+    if (option.is_open === false) continue;
     const category = categoryOf(option.value);
     if (seen.has(category.key)) continue;
     seen.add(category.key);
-    out.push(category);
+    const known = category.key === option.value && isModuleCode(option.module);
+    out.push(known ? { ...category, module: option.module as Category["module"] } : category);
   }
   return out;
 }

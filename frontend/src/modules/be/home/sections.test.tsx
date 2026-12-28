@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { City } from "@/lib/api/types";
-import { allCategories } from "@/lib/categories";
+import { openCategories } from "@/lib/categories";
 
 import { LegalPlaceholder } from "../legal/LegalPlaceholder";
 
@@ -28,8 +28,10 @@ const city = (slug: string, name: string, business_count: number): City => ({
 
 describe("KindCards", () => {
   it("всеки вид води към търсенето по него", () => {
-    render(<KindCards kinds={allCategories()} />);
-    expect(screen.getAllByRole("link")).toHaveLength(11);
+    render(<KindCards kinds={openCategories()} />);
+    expect(screen.getAllByRole("link")).toHaveLength(18);
+    expect(screen.getByRole("link", { name: "Кетъринг" })).toHaveAttribute("href", "/tarsene?category=catering");
+    expect(screen.queryByRole("link", { name: "Винарни" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ресторанти" })).toHaveAttribute("href", "/tarsene?category=venue");
   });
 });

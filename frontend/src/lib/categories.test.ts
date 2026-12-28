@@ -1,10 +1,15 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { allCategories, CATEGORY_KEYS, categoryLabel, categoryOf } from "./categories";
+import { SRC } from "@/test/files";
+
+import { allCategories, CATEGORY_KEYS, CATEGORY_MODULE, categoryLabel, categoryOf, openCategories } from "./categories";
 
 describe("видовете фирми", () => {
   it("всеки ключ от сървъра има етикет и модул", () => {
-    expect(CATEGORY_KEYS).toHaveLength(11);
+    expect(CATEGORY_KEYS).toHaveLength(21);
     for (const category of allCategories()) {
       expect(category.label).not.toBe(`kinds.${category.key}`);
       expect(category.module).toBeTruthy();
@@ -19,6 +24,36 @@ describe("видовете фирми", () => {
     expect(categoryOf("invitations").module).toBe("PC");
     expect(categoryOf("agency").module).toBe("AG");
     expect(categoryOf("other").module).toBe("BE");
+  });
+
+  it("новите видове: етикет и модул", () => {
+    const expected = {
+      host: ["DJ", "Водещи"],
+      makeup_hair: ["MAG", "Грим и прическа"],
+      manicure: ["MAG", "Маникюр"],
+      flowers: ["PC", "Цветя"],
+      catering: ["KET", "Кетъринг"],
+      cake: ["KET", "Торти и сладкиши"],
+      transport: ["BE", "Превоз"],
+      winery: ["AP", "Винарни"],
+      drinks_trade: ["AP", "Борси за напитки"],
+      pyro: ["AP", "Пиро ефекти"],
+    };
+    for (const [key, [module, label]] of Object.entries(expected)) {
+      expect(categoryOf(key), key).toEqual({ key, module, label });
+    }
+  });
+
+  it("ключовете, редът им и модулите са същите като на сървъра", () => {
+    const source = readFileSync(join(SRC, "..", "..", "backend", "apps", "directory", "modules.py"), "utf-8");
+    const onServer = [...source.matchAll(/^ {8}"([a-z_]+)": "([A-Z]+)",$/gm)].map((found) => [found[1], found[2]]);
+    expect(onServer).toEqual(CATEGORY_KEYS.map((key) => [key, CATEGORY_MODULE[key]]));
+  });
+
+  it("без отговор от сървъра затворените по начало видове не се показват", () => {
+    const keys = openCategories().map((category) => category.key);
+    expect(keys).toHaveLength(18);
+    for (const closed of ["winery", "drinks_trade", "pyro"]) expect(keys).not.toContain(closed);
   });
 
   it("непознат ключ → „Други“, без грешка", () => {

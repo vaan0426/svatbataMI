@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { t, type MessageKey } from "@/i18n";
-import { allCategories } from "@/lib/categories";
+import { openCategories } from "@/lib/categories";
 import { MODULE_CODES, MODULES, moduleColorName, moduleInternalName, moduleName } from "@/lib/modules";
 import { routes } from "@/lib/routes";
 import {
@@ -351,7 +351,7 @@ export function LookScreen({ page = 1 }: { page?: number }) {
         </div>
         <h3 className="text-16 font-bold">{t("look.chips.kinds")}</h3>
         <ul className="flex flex-wrap gap-2">
-          {allCategories().map((category) => (
+          {openCategories().map((category) => (
             <li key={category.key}>
               <KindChip kind={category.key} />
             </li>

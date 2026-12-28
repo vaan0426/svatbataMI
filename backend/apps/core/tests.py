@@ -8,7 +8,7 @@ from apps.accounts.models import User
 
 from . import services
 from .geo import bounding_box, distance_km
-from .models import Setting
+from .models import AdminAction, Setting
 from .services import (
     SETTINGS_CACHE_KEY,
     all_settings,
@@ -84,6 +84,15 @@ SEEDED_NUMBERS = {
     "verify_email_link_hours": 48,
     "password_reset_link_hours": 2,
     "max_date_shift_days": 365,
+    # Изключвателите на модулите с фирми: всички са включени.
+    "module_on_res": 1,
+    "module_on_dj": 1,
+    "module_on_ag": 1,
+    "module_on_mag": 1,
+    "module_on_fv": 1,
+    "module_on_pc": 1,
+    "module_on_ap": 1,
+    "module_on_ket": 1,
 }
 
 
@@ -234,6 +243,110 @@ class SettingAdminTests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
         self.assertTrue(Setting.objects.filter(pk=self.setting.pk).exists())
+
+
+class ModuleSwitchAdminTests(TestCase):
+    """Изключвателите на модулите в таблото: само с писмена причина и със запис."""
+
+    LIST = "/admin/core/setting/"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.boss = User.objects.create_superuser(email="boss@example.com", password="x")
+        cls.switch = Setting.objects.get(key="module_on_mag")
+        cls.number = Setting.objects.get(key="print_file_days")
+        cls.page = f"{cls.LIST}{cls.switch.pk}/change/"
+
+    def setUp(self):
+        self.client.force_login(self.boss)
+
+    def value(self, key="module_on_mag"):
+        return Setting.objects.values_list("value_int", flat=True).get(key=key)
+
+    def change(self, value, **extra):
+        data = {"value_int": value, "description": self.switch.description, **extra}
+        return self.client.post(self.page, data)
+
+    def test_switching_a_module_off_without_a_reason_is_refused(self):
+        self.assertContains(self.client.get(self.page), 'name="reason"')
+        for reason in ("", "   "):
+            with self.subTest(reason=reason):
+                response = self.change(0, reason=reason)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(list(response.context["adminform"].form.errors), ["reason"])
+        self.assertEqual(self.value(), 1)
+        self.assertFalse(AdminAction.objects.exists())
+
+    def test_off_and_on_with_a_reason_are_written_down(self):
+        self.assertEqual(self.change(0, reason="  Спираме модула.  ").status_code, 302)
+        self.assertEqual(self.value(), 0)
+        row = AdminAction.objects.get()
+        self.assertEqual(
+            (row.actor, row.action, row.reason, row.details),
+            (self.boss, "module_switched_off", "Спираме модула.", "module_on_mag: 1 → 0"),
+        )
+        self.assertEqual(self.change(1, reason="Пак включен.").status_code, 302)
+        self.assertEqual(
+            AdminAction.objects.get(action="module_switched_on").reason, "Пак включен."
+        )
+
+    def test_saving_without_changing_the_value_needs_no_reason(self):
+        self.assertEqual(self.change(1).status_code, 302)
+        self.assertFalse(AdminAction.objects.exists())
+
+    def test_a_module_is_not_switched_from_the_list(self):
+        rows = list(Setting.objects.all())
+        data = {
+            "form-TOTAL_FORMS": len(rows),
+            "form-INITIAL_FORMS": len(rows),
+            "_save": "Save",
+        }
+        for index, row in enumerate(rows):
+            data[f"form-{index}-id"] = row.pk
+            data[f"form-{index}-value_int"] = row.value_int
+        index = rows.index(self.switch)
+        response = self.client.post(self.LIST, data | {f"form-{index}-value_int": 0})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["cl"].formset.errors[index])
+        self.assertEqual(self.value(), 1)
+        # Другите числа се сменят от списъка както досега.
+        index = rows.index(self.number)
+        response = self.client.post(self.LIST, data | {f"form-{index}-value_int": 21})
+        self.assertEqual(response.status_code, 302, getattr(response, "context", None))
+        self.assertEqual(self.value("print_file_days"), 21)
+        self.assertFalse(AdminAction.objects.exists())
+
+    def test_other_numbers_have_no_reason_field(self):
+        page = self.client.get(f"{self.LIST}{self.number.pk}/change/")
+        self.assertNotContains(page, 'name="reason"')
+
+    def test_a_new_switch_that_is_off_needs_a_reason_too(self):
+        add = f"{self.LIST}add/"
+        data = {"key": "module_on_cer", "value_int": 0, "description": "x"}
+        self.assertEqual(self.client.post(add, data).status_code, 200)
+        self.assertFalse(Setting.objects.filter(key="module_on_cer").exists())
+        self.assertEqual(self.client.post(add, data | {"reason": "Още не."}).status_code, 302)
+        row = AdminAction.objects.get()
+        self.assertEqual(
+            (row.action, row.details), ("module_switched_off", "module_on_cer: not set → 0")
+        )
+
+
+    def test_a_new_switch_must_name_a_real_module(self):
+        # Иначе дневникът казва „модулът е изключен“, а нищо не се скрива.
+        add = f"{self.LIST}add/"
+        for key in ("module_on_MAG", "module_on_mags", "module_on_", "Module_On_mag"):
+            for value in (0, 1):
+                with self.subTest(key=key, value=value):
+                    data = {"key": key, "value_int": value, "description": "x", "reason": "Спри."}
+                    response = self.client.post(add, data)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(list(response.context["adminform"].form.errors), ["key"])
+                    self.assertFalse(Setting.objects.filter(key=key).exists())
+        self.assertFalse(AdminAction.objects.exists())
+        # Друго ново число се добавя както досега.
+        data = {"key": "some_new_number", "value_int": 3, "description": "x"}
+        self.assertEqual(self.client.post(add, data).status_code, 302)
 
 
 class CountryTimeZoneTests(SimpleTestCase):

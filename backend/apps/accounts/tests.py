@@ -26,6 +26,7 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 from apps.core import mail as core_mail
 from apps.core.models import EmailLog, EmailStatus, Setting
 from apps.core.services import country_time_zone
+from apps.directory.models import City
 from apps.directory.testing import make_business
 from apps.guests.models import Guest, Invitation
 from apps.plans.models import EntitlementStatus, Feature, Plan, PlanFeature
@@ -1688,6 +1689,7 @@ class MeTests(MeTestCase):
                 "category",
                 "status",
                 "my_role",
+                "is_listed",
                 "entitlements",
                 "features",
                 "modules",
@@ -1717,6 +1719,30 @@ class MeTests(MeTestCase):
         self.assertEqual((second["id"], second["status"]), (hidden.pk, "pending"))
         self.assertEqual(second["entitlements"], [])
         self.assertEqual(second["features"], self.FREE_BUSINESS_FEATURES)
+
+    def test_a_business_says_whether_couples_see_it(self):
+        # „Одобрена“ още не значи „видима“: видът, модулът или градът може да са спрени.
+        venue = make_business(self.venue_owner, "А ресторант")
+        make_business(self.venue_owner, "Б пиро", "pyro")
+        make_business(self.venue_owner, "В фото", "photo")
+        make_business(self.venue_owner, "Г чакаща", is_approved=False)
+
+        def shown():
+            rows = self.me(self.venue_owner)["businesses"]
+            return [(row["status"], row["is_listed"]) for row in rows]
+
+        waiting = ("pending", False)
+        self.assertEqual(
+            shown(), [("approved", True), ("approved", False), ("approved", True), waiting]
+        )
+        Setting.objects.update_or_create(key="module_on_fv", defaults={"value_int": 0})
+        self.assertEqual(
+            shown(), [("approved", True), ("approved", False), ("approved", False), waiting]
+        )
+        City.objects.filter(pk=venue.city_id).update(is_active=False)
+        self.assertEqual(
+            shown(), [("approved", False), ("approved", False), ("approved", False), waiting]
+        )
 
     def test_stopped_paid_plan_of_a_business_is_shown_as_read_only(self):
         venue = make_business(self.venue_owner, "Ресторант")

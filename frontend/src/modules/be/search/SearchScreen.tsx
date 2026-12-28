@@ -15,8 +15,12 @@ import { IgnoredFiltersNotice, SearchFiltersForm } from "./SearchFiltersForm";
 
 /** Заглавието за раздела на браузъра и за h1 — същото. */
 export async function searchPageTitle(raw: SearchFilters): Promise<string> {
-  const { cities } = await loadSearchLists();
-  const { filters } = cleanFilters(raw, cities ? cities.map((c) => c.slug) : null);
+  const { cities, kinds } = await loadSearchLists();
+  const { filters } = cleanFilters(
+    raw,
+    cities ? cities.map((c) => c.slug) : null,
+    kinds.map((kind) => kind.key),
+  );
   return searchTitle(filters.category, cityName(cities, filters.city));
 }
 

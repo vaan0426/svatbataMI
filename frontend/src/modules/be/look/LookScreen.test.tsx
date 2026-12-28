@@ -34,6 +34,14 @@ describe("LookScreen (/vizia)", () => {
     expect(screen.getAllByText(t("modules.names.RES")).length).toBeGreaterThan(0);
   });
 
+  it("сред видовете фирми ги няма затворените", () => {
+    render(<LookScreen />);
+    expect(screen.getAllByText(t("kinds.catering")).length).toBeGreaterThan(0);
+    for (const closed of ["kinds.winery", "kinds.drinks_trade", "kinds.pyro"] as const) {
+      expect(screen.queryByText(t(closed))).not.toBeInTheDocument();
+    }
+  });
+
   it("предложенията са отбелязани; страниците показват текущата", () => {
     render(<LookScreen page={3} />);
     expect(screen.getAllByText(t("look.proposal")).length).toBeGreaterThanOrEqual(4);

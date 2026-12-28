@@ -1,14 +1,15 @@
 """Сватбената търсачка: градове, фирми (ресторанти, доставчици, агенции),
-техните снимки, услуги и заети дати."""
+техните снимки, услуги и заети дати — и кои видове фирми виждат младоженците."""
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models import F, Q
+from django.db.models import Case, Exists, F, OuterRef, Q, Value, When
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.geo import bounding_box, distance_km
 from apps.core.models import (
+    Setting,
     TimeStamped,
     default_country,
     default_currency,
@@ -16,6 +17,9 @@ from apps.core.models import (
     validate_country,
     validate_currency,
 )
+from apps.core.services import module_switch_key
+
+from .modules import MODULE_OF, categories_of
 
 LATITUDE_RANGE = [MinValueValidator(-90), MaxValueValidator(90)]
 LONGITUDE_RANGE = [MinValueValidator(-180), MaxValueValidator(180)]
@@ -42,23 +46,41 @@ class City(models.Model):
 
 
 class ServiceCategory(models.TextChoices):
+    """Видовете фирми. Нов вид получава и модул (modules.py), и ред в CategoryPolicy."""
+
     VENUE = "venue", _("Restaurant / venue")
     DECOR = "decor", _("Decoration")
     MUSIC = "music", _("DJ and music")
+    HOST = "host", _("Host")
     DRESS = "dress", _("Wedding dress")
     SUIT = "suit", _("Suit")
+    MAKEUP_HAIR = "makeup_hair", _("Makeup and hair")
+    MANICURE = "manicure", _("Manicure")
     PHOTO = "photo", _("Photographer")
     VIDEO = "video", _("Video")
     GIFTS = "gifts", _("Gifts")
+    FLOWERS = "flowers", _("Flowers")
     INVITATIONS = "invitations", _("Invitations")
     AGENCY = "agency", _("Wedding agency")
+    CATERING = "catering", _("Catering")
+    CAKE = "cake", _("Cake and sweets")
+    TRANSPORT = "transport", _("Transport")
+    WINERY = "winery", _("Winery")
+    DRINKS_TRADE = "drinks_trade", _("Drinks trade")
+    PYRO = "pyro", _("Pyrotechnic effects")
     OTHER = "other", _("Other")
 
 
 class BusinessQuerySet(models.QuerySet):
     def approved(self):
-        """Само това, което младоженците могат да виждат."""
-        return self.filter(is_approved=True, city__is_active=True)
+        """Само това, което младоженците могат да виждат.
+
+        Одобрена фирма, във включен град, от вид, който се показва (виж
+        CategoryPolicy). Видовете се проверяват в самата заявка към базата, а
+        не предварително: някои адреси пазят готова заявка още от пускането.
+        """
+        shown = CategoryPolicy.objects.shown().values("category")
+        return self.filter(is_approved=True, city__is_active=True, category__in=shown)
 
     def managed_by(self, user):
         """Фирмите, които този човек управлява — и още неодобрените.
@@ -90,6 +112,72 @@ class BusinessQuerySet(models.QuerySet):
                 found.append(business)
         found.sort(key=lambda business: (business.distance_km, business.pk))
         return found
+
+
+class CategoryPolicyQuerySet(models.QuerySet):
+    def shown(self):
+        """Правилата на видовете, които младоженците виждат.
+
+        Видът е отворен и модулът му не е изключен с „module_on_<съкращение>“ = 0
+        в core.Setting; липсващо число значи включен модул. Вид без ред тук не
+        излиза — затворен е.
+        """
+        switch = Case(
+            *[
+                When(category__in=categories_of(code), then=Value(module_switch_key(code)))
+                for code in sorted(set(MODULE_OF.values()))
+            ]
+        )
+        switched_off = Setting.objects.filter(key=OuterRef("switch"), value_int=0)
+        return self.filter(is_open=True).alias(switch=switch).filter(~Exists(switched_off))
+
+
+class WithdrawalRight(models.TextChoices):
+    """Има ли клиентът право на отказ от поръчаното при този вид фирма."""
+
+    NONE = "none", _("No right of withdrawal")
+    APPLIES = "applies", _("Right of withdrawal applies")
+    ASK_LAWYER = "ask_lawyer", _("Ask a lawyer")
+
+
+class CategoryPolicy(models.Model):
+    """Какво е позволено за един вид фирма. Без ред видът е затворен.
+
+    Фирмите от затворен вид не се виждат от младоженците. Останалите полета се
+    пазят отсега, но още нищо в кода не ги чете.
+    """
+
+    category = models.CharField(
+        _("kind of service"), max_length=16, choices=ServiceCategory.choices, unique=True
+    )
+    # Сменя се само с действията в таблото — с писмена причина и със запис.
+    is_open = models.BooleanField(
+        _("open to couples"),
+        default=False,
+        help_text=_(
+            "Firms of a closed kind are never shown to couples. It is changed with the "
+            "actions in the list, with a written reason."
+        ),
+    )
+    withdrawal_right = models.CharField(
+        _("right of withdrawal"),
+        max_length=16,
+        choices=WithdrawalRight.choices,
+        default=WithdrawalRight.ASK_LAWYER,
+    )
+    approval_checklist = models.TextField(_("approval checklist"), blank=True)
+    lawyer_reply_on = models.DateField(_("lawyer's answer received on"), null=True, blank=True)
+
+    objects = CategoryPolicyQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = _("kind rule")
+        verbose_name_plural = _("kind rules")
+        # В реда, в който са заредени: както са подредени видовете.
+        ordering = ["id"]
+
+    def __str__(self):
+        return str(self.get_category_display())
 
 
 class Business(TimeStamped):

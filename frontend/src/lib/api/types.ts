@@ -146,6 +146,8 @@ export interface MeBusiness {
   category: string;
   status: "approved" | "pending";
   my_role: "owner";
+  /** Виждат ли я двойките сега: одобрена, във включен град и от показван вид. */
+  is_listed: boolean;
   entitlements: BusinessEntitlement[];
   features: Partial<Record<BusinessFeatureKey, FeatureAccess>> & Record<string, FeatureAccess>;
   /** Засега винаги празно. */
@@ -204,7 +206,13 @@ export interface ProfileResponse {
 /** GET /api/categories/ — етикетът е на английски; на сайта се ползва src/lib/categories.ts. */
 export interface CategoryOption {
   value: string;
+  /** Същото като value. */
+  key: string;
   label: string;
+  /** Съкращението на модула на вида: "MAG", "KET" …; посетителите не го виждат. */
+  module: string;
+  /** false — видът е затворен и не се показва никъде на сайта. */
+  is_open: boolean;
 }
 
 /** Градът вътре във фирма. */
