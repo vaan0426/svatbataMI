@@ -98,10 +98,10 @@ function firm(id: number, category = "venue"): MeBusiness {
   };
 }
 
-function signIn({ isDemo = false, verified = true } = {}) {
+function signIn({ isDemo = false, verified = true, own = {} as Partial<MeBusiness> } = {}) {
   session.requireUser.mockResolvedValue({
     user: { email: "r@primer.bg", email_verified: verified },
-    businesses: [firm(5), firm(6, "photo")],
+    businesses: [{ ...firm(5), ...own }, firm(6, "photo")],
     weddings: [],
     kind: "business",
     plan: null,
@@ -291,15 +291,34 @@ describe("едно меню: алергените", () => {
   });
 });
 
-describe("менютата още не са на страницата на ресторанта", () => {
+describe("менютата и страницата на ресторанта", () => {
   it.each([false, true])("казва се и на двата екрана (пробен профил: %s)", async (isDemo) => {
     signIn({ isDemo });
     const list = render(await menus());
-    expect(screen.getByText(t("res.menus.notPublic"))).toBeInTheDocument();
+    expect(screen.getByText(t("res.menus.onPage"))).toBeInTheDocument();
     list.unmount();
     answers(menu(CONFIRMED));
     render(await one());
-    expect(screen.getByText(t("res.menus.notPublic"))).toBeInTheDocument();
+    expect(screen.getByText(t("res.menus.onPage"))).toBeInTheDocument();
+  });
+
+  // Фирма, която двойките не виждат, няма публична страница — не се казва, че менютата са на нея.
+  it.each([
+    ["чернова", { status: "draft", is_listed: false }, "res.menus.notApproved"],
+    ["чакаща одобрение", { status: "pending", is_listed: false }, "res.menus.notApproved"],
+    ["върната", { status: "returned", is_listed: false }, "res.menus.notApproved"],
+    ["скрита", { status: "hidden", is_listed: false }, "res.menus.notApproved"],
+    ["одобрена, но непоказвана", { status: "approved", is_listed: false }, "res.search.notListed"],
+  ] as const)("%s фирма: и двата екрана казват защо двойките не ги виждат", async (_name, own, note) => {
+    signIn({ own });
+    const list = render(await menus());
+    expect(screen.getByText(t(note))).toBeInTheDocument();
+    expect(screen.queryByText(t("res.menus.onPage"))).toBeNull();
+    list.unmount();
+    answers(menu(CONFIRMED));
+    render(await one());
+    expect(screen.getByText(t(note))).toBeInTheDocument();
+    expect(screen.queryByText(t("res.menus.onPage"))).toBeNull();
   });
 });
 

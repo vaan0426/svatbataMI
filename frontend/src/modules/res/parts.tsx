@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { t } from "@/i18n";
+import type { MeBusiness } from "@/lib/api/types";
 import { DemoMark, Notice } from "@/ui";
 
 // Малките общи части на екраните на ресторанта.
@@ -55,6 +56,20 @@ export function ScreenHead({
       {actions ? <div className="flex flex-wrap gap-3 pt-1">{actions}</div> : null}
     </header>
   );
+}
+
+/**
+ * Виждат ли двойките менютата на страницата на ресторанта — и ако още не, защо: фирма,
+ * която не се показва на двойките, няма публична страница.
+ */
+export function MenusOnPage({ firm }: { firm: MeBusiness }) {
+  const note =
+    firm.status !== "approved"
+      ? "res.menus.notApproved"
+      : firm.is_listed === false
+        ? "res.search.notListed"
+        : "res.menus.onPage";
+  return <p className="mt-2 font-semibold text-ink">{t(note)}</p>;
 }
 
 /** Бележките над съдържанието: „готово“ след действие и защо без потвърден имейл не се записва. */

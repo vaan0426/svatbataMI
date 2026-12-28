@@ -16,7 +16,7 @@ import { DishForm } from "./DishForm";
 import { dishesFingerprint } from "./fingerprint";
 import { MenuForm } from "./MenuForm";
 import { COURSES, dishFormValues, menuFormValues } from "./menuFields";
-import { ScreenHead, ScreenNotes } from "./parts";
+import { MenusOnPage, ScreenHead, ScreenNotes } from "./parts";
 import { DONE, MENU_STEP, readSteps, type Query } from "./steps";
 
 // Едно меню (модул RES): данните му, отметката „алергените са проверени“, ястията по
@@ -255,7 +255,7 @@ export async function MenuScreen({ rawFirm, rawMenu, query }: { rawFirm: string;
               </Badge>
             </p>
             {menu.description ? <p className="mt-2 whitespace-pre-line">{menu.description}</p> : null}
-            <p className="mt-2 font-semibold text-ink">{t("res.menus.notPublic")}</p>
+            <MenusOnPage firm={firm} />
           </>
         }
         actions={

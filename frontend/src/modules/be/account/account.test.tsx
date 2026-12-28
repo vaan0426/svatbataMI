@@ -70,13 +70,12 @@ describe("FirmCard — състоянията след решение на ек�
 
 describe("FirmCard — екраните на ресторанта", () => {
   it.each(["approved", "pending", "draft", "returned", "hidden"] as const)(
-    "ресторант (%s): връзки към залите и менютата; условията са „Предстои“, не са връзка",
+    "ресторант (%s): връзки към залите, менютата и условията",
     (status) => {
       render(<FirmCard firm={firm(status)} />);
       expect(screen.getByRole("link", { name: t("res.links.halls") })).toHaveAttribute("href", "/moyata-firma/12/zali");
       expect(screen.getByRole("link", { name: t("res.links.menus") })).toHaveAttribute("href", "/moyata-firma/12/menyuta");
-      expect(screen.getByText(t("res.links.terms"), { exact: false })).toHaveTextContent("(предстои)");
-      expect(screen.queryByRole("link", { name: new RegExp(t("res.links.terms")) })).toBeNull();
+      expect(screen.getByRole("link", { name: t("res.links.terms") })).toHaveAttribute("href", "/moyata-firma/12/uslovia");
     },
   );
 
@@ -84,6 +83,7 @@ describe("FirmCard — екраните на ресторанта", () => {
     render(<FirmCard firm={firm("approved", category)} />);
     expect(screen.queryByText(t("res.links.halls"))).toBeNull();
     expect(screen.queryByText(t("res.links.menus"), { exact: false })).toBeNull();
+    expect(screen.queryByText(t("res.links.terms"), { exact: false })).toBeNull();
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 });

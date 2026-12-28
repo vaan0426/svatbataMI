@@ -22,6 +22,7 @@ export type ErrorContext =
   | "table"
   | "menu"
   | "dish"
+  | "terms"
   | "search"
   | "demo";
 

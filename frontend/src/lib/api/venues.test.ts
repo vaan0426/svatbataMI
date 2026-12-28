@@ -19,9 +19,14 @@ import {
   getAllergens,
   getVenueFacts,
   getVenueHall,
+  getPublicVenueHalls,
+  getPublicVenueMenus,
+  getPublicVenueTerms,
   getVenueMenu,
+  getVenueTerms,
   listVenueHalls,
   listVenueMenus,
+  replaceVenueTerms,
   updateVenueDish,
   updateVenueFacts,
   updateVenueHall,
@@ -125,5 +130,36 @@ describe("адресите на менютата и ястията", () => {
   it("списъкът с алергените е общ: без ключ и се пази като другите постоянни списъци", async () => {
     await getAllergens();
     expect(client.api).toHaveBeenCalledExactlyOnceWith({ path: "/api/allergens/", cache: "static" });
+  });
+});
+
+describe("адресите на условията и публичното четене", () => {
+  const TERMS = {
+    own_drinks: "",
+    corkage_unit: "",
+    corkage_fee: null,
+    outside_cake: "",
+    outside_catering: "",
+    outside_food_fee: null,
+    final_count_days: null,
+    has_kitchen: null,
+  } as const;
+
+  it("условията на собственика: с ключа му; записът е PUT с цялото тяло", async () => {
+    await getVenueTerms("at", 5);
+    await replaceVenueTerms("at", 5, TERMS);
+    expect(client.api.mock.calls).toEqual([
+      [{ path: "/api/businesses/5/terms/", token: "at" }],
+      [{ method: "PUT", path: "/api/businesses/5/terms/", token: "at", body: TERMS }],
+    ]);
+  });
+
+  it.each([
+    ["залите", getPublicVenueHalls, "halls"],
+    ["менютата", getPublicVenueMenus, "menus"],
+    ["условията", getPublicVenueTerms, "terms"],
+  ] as const)("%s за всички: без ключ и пазени колкото страницата на фирмата", async (_name, call, tail) => {
+    await call(5);
+    expect(client.api).toHaveBeenCalledExactlyOnceWith({ path: `/api/businesses/5/${tail}/`, cache: "listing" });
   });
 });

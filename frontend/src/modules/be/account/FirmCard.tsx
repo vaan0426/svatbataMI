@@ -2,8 +2,8 @@ import Link from "next/link";
 
 import { t } from "@/i18n";
 import type { MeBusiness } from "@/lib/api/types";
-import { firmHallsHref, firmHref, firmMenusHref } from "@/lib/routes";
-import { Badge, Card, ComingHint, KindChip } from "@/ui";
+import { firmHallsHref, firmHref, firmMenusHref, firmTermsHref } from "@/lib/routes";
+import { Badge, Card, KindChip } from "@/ui";
 
 // Една фирма на профила: име, вид, състояние (чернова, чака одобрение,
 // одобрена, върната за поправка, скрита) и — само за фирма, която двойките виждат — връзка към публичната ѝ страница
@@ -25,8 +25,10 @@ function VenueLinks({ firm }: { firm: MeBusiness }) {
           {t("res.links.menus")}
         </Link>
       </li>
-      <li className="flex min-h-9 items-center gap-1.5 text-14 text-muted">
-        {t("res.links.terms")} <ComingHint />
+      <li>
+        <Link href={firmTermsHref(firm.id)} prefetch={false} className={LINK}>
+          {t("res.links.terms")}
+        </Link>
       </li>
     </ul>
   );

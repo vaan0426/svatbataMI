@@ -10,11 +10,10 @@ import { Badge, ButtonLink, Card, EmptyState, ErrorState } from "@/ui";
 
 import { requireOwnVenue, venueCurrency } from "./access";
 import { MenuForm } from "./MenuForm";
-import { ScreenHead, ScreenNotes } from "./parts";
+import { MenusOnPage, ScreenHead, ScreenNotes } from "./parts";
 import { readSteps, type Query } from "./steps";
 
 // „Менюта“ (модул RES): менютата на ресторанта и формата за ново меню.
-// Редът, че менютата още не са на публичната страница, се маха с точката, която ги покаже там.
 
 function MenuCard({ firm, menu, currency }: { firm: number; menu: VenueMenu; currency: string }) {
   return (
@@ -60,7 +59,7 @@ export async function MenusScreen({ rawFirm, query }: { rawFirm: string; query: 
       lead={
         <>
           <p>{t("res.menus.lead", { name: firm.name })}</p>
-          <p className="mt-2 font-semibold text-ink">{t("res.menus.notPublic")}</p>
+          <MenusOnPage firm={firm} />
         </>
       }
       demo={session.isDemo}

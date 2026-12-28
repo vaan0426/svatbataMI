@@ -132,6 +132,42 @@ export interface Allergen {
   label: string;
 }
 
+// ——— Условията ———
+
+/** Отговорът за нещо, което двойката иска да донесе отвън; "" — не е посочено. */
+export type TermAnswer = "" | "not_allowed" | "free" | "fee" | "ask";
+
+/** За какво се плаща таксата „тапа“; "" — не е посочено. */
+export type CorkageUnit = "" | "per_bottle" | "per_guest";
+
+/**
+ * Всичко, в което ресторантът отговаря. PUT заменя всичко — неизпратено поле се изтрива,
+ * затова тук всяко поле е задължително.
+ */
+export interface VenueTermsInput {
+  own_drinks: TermAnswer;
+  corkage_unit: CorkageUnit;
+  corkage_fee: Money | null;
+  outside_cake: TermAnswer;
+  outside_catering: TermAnswer;
+  /** Една сума и за тортата, и за кетъринга отвън. */
+  outside_food_fee: Money | null;
+  final_count_days: number | null;
+  has_kitchen: boolean | null;
+}
+
+export interface VenueTerms extends VenueTermsInput {
+  /** Има ли поне един отговор. */
+  answered: boolean;
+}
+
+// ——— Какво вижда всеки на страницата на ресторанта ———
+
+/** Ястие за хората извън фирмата: без потвърждение на менюто алергените са null. */
+export type PublicDish = Omit<VenueDish, "allergens"> & { allergens: string[] | null };
+
+export type PublicMenu = Omit<VenueMenu, "items" | "allergens_confirmed_at"> & { items: PublicDish[] };
+
 function firmPath(business: number, tail: string): string {
   return `/api/businesses/${encodeURIComponent(String(business))}/${tail}`;
 }
@@ -306,4 +342,39 @@ export function updateVenueDish(
 /** DELETE …/items/<id>/ */
 export function deleteVenueDish(token: string, business: number, dish: number): Promise<ApiResult<null>> {
   return api<null>({ method: "DELETE", path: firmPath(business, one("items", dish)), token });
+}
+
+// ——— Условията ———
+
+/** GET …/terms/ — условията, както ги вижда собственикът. */
+export function getVenueTerms(token: string, business: number): Promise<ApiResult<VenueTerms>> {
+  return api<VenueTerms>({ path: firmPath(business, "terms/"), token });
+}
+
+/** PUT …/terms/ — заменя всичко. */
+export function replaceVenueTerms(
+  token: string,
+  business: number,
+  input: VenueTermsInput,
+): Promise<ApiResult<VenueTerms>> {
+  return api<VenueTerms>({ method: "PUT", path: firmPath(business, "terms/"), token, body: input });
+}
+
+// ——— Публичното четене ———
+// Без ключ: сървърът тогава дава само каквото вижда всеки (действащите менюта, алергени само
+// след потвърждение). Пази се колкото страницата на фирмата.
+
+/** GET …/halls/ без вход. */
+export function getPublicVenueHalls(business: number): Promise<ApiResult<VenueHall[]>> {
+  return api<VenueHall[]>({ path: firmPath(business, "halls/"), cache: "listing" });
+}
+
+/** GET …/menus/ без вход. */
+export function getPublicVenueMenus(business: number): Promise<ApiResult<PublicMenu[]>> {
+  return api<PublicMenu[]>({ path: firmPath(business, "menus/"), cache: "listing" });
+}
+
+/** GET …/terms/ без вход. */
+export function getPublicVenueTerms(business: number): Promise<ApiResult<VenueTerms>> {
+  return api<VenueTerms>({ path: firmPath(business, "terms/"), cache: "listing" });
 }

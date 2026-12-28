@@ -55,13 +55,14 @@ export async function missingFirmPath(
   return !result.ok && result.status === 404 ? NOT_FOUND_PATH : null;
 }
 
-// ——— Екраните на ресторанта (/moyata-firma/<фирма>/zali… и …/menyuta…) ———
+// ——— Екраните на ресторанта (/moyata-firma/<фирма>/zali…, …/menyuta… и …/uslovia) ———
 // Същото правило: чужда, липсваща и друг вид фирма, както и чужда или липсваща зала,
 // подредба и меню, дават „Няма такава страница“ с 404 и целия HTML. Страниците са защитени,
 // затова тук се пита с ключа на влезлия (proxy вика това след подновяването на входа).
 
 const OWN_VENUE_PATH = new RegExp(`^${routes.myFirm}/([^/]+)/zali(?:/([^/]+)(?:/([^/]+))?)?/?$`);
 const OWN_MENU_PATH = new RegExp(`^${routes.myFirm}/([^/]+)/menyuta(?:/([^/]+))?/?$`);
+const OWN_TERMS_PATH = new RegExp(`^${routes.myFirm}/([^/]+)/uslovia/?$`);
 
 function idOf(raw: string): number | null {
   try {
@@ -83,7 +84,7 @@ export async function missingOwnVenuePath(
 ): Promise<string | null> {
   const halls = OWN_VENUE_PATH.exec(pathname);
   const menus = halls ? null : OWN_MENU_PATH.exec(pathname);
-  const firmRaw = (halls ?? menus)?.[1];
+  const firmRaw = (halls ?? menus ?? OWN_TERMS_PATH.exec(pathname))?.[1];
   if (!firmRaw) return null;
   const hallRaw = halls?.[2];
   const layoutRaw = halls?.[3];

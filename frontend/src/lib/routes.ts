@@ -62,6 +62,11 @@ export function firmMenuHref(firm: number, menu: number): string {
   return `${firmMenusHref(firm)}/${menu}`;
 }
 
+/** „Условия“ на един ресторант: /moyata-firma/12/uslovia */
+export function firmTermsHref(firm: number): string {
+  return `${routes.myFirm}/${firm}/uslovia`;
+}
+
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";
 export const DELETE_STEP_PARAM = "iztrivane";

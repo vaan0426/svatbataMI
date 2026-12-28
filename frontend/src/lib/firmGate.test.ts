@@ -168,3 +168,26 @@ describe("missingOwnVenuePath: менютата на ресторанта", () =
     ).toBeNull();
   });
 });
+
+describe("missingOwnVenuePath: условията на ресторанта", () => {
+  const ME = { businesses: [{ id: 5, category: "venue" }, { id: 6, category: "photo" }] };
+  const server = () => vi.fn<FirmLookup>(async () => ({ ok: true, data: ME }));
+
+  it("своя фирма → страницата; пита се само кой е влезлият", async () => {
+    const lookup = server();
+    expect(await missingOwnVenuePath("/moyata-firma/5/uslovia", "at", noHeaders, lookup)).toBeNull();
+    expect(lookup.mock.calls.map(([request]) => [request.path, request.token])).toEqual([["/api/auth/me/", "at"]]);
+  });
+
+  it("чужда и липсваща фирма, фирма от друг вид и боклук → 404", async () => {
+    for (const path of ["/moyata-firma/99/uslovia", "/moyata-firma/6/uslovia/", "/moyata-firma/abc/uslovia"]) {
+      expect(await missingOwnVenuePath(path, "at", noHeaders, server()), path).toBe(NOT_FOUND_PATH);
+    }
+  });
+
+  it("страницата „Условия за ползване“ (/uslovia) не е екран на ресторант", async () => {
+    const lookup = server();
+    expect(await missingOwnVenuePath("/uslovia", "at", noHeaders, lookup)).toBeNull();
+    expect(lookup).not.toHaveBeenCalled();
+  });
+});
