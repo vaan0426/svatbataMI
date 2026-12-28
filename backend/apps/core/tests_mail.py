@@ -82,6 +82,11 @@ class SendTests(TestCase):
                 "offer_new",
                 "offer_decided",
                 "business_decision",
+                "deal_new",
+                "deal_cancelled",
+                "deal_cancelled_firm",
+                "deal_mark",
+                "deal_mark_firm",
             ),
         )
         for key in mail.TEMPLATES:
@@ -396,6 +401,7 @@ ENGLISH = {
         "Your offer on svatbataMI has an answer",
         "Hello,",
         "The couple accepted the offer of your firm",
+        "The accepted offer is now a deal with a locked text",
         "Open the site to see it:",
     ),
     "business_decision": (
@@ -403,6 +409,28 @@ ENGLISH = {
         "Hello,",
         "declined your inquiry.",
         "You can ask another firm.",
+    ),
+    "deal_new": (
+        "You have a deal on svatbataMI",
+        "You have a deal with the firm “Зала Липа”.",
+        "Open the site to see it:",
+    ),
+    "deal_cancelled": (
+        "A deal of yours on svatbataMI is cancelled",
+        "The firm “Зала Липа” cancelled your deal.",
+    ),
+    "deal_cancelled_firm": (
+        "A deal of your firm on svatbataMI is cancelled",
+        "The couple cancelled the deal with your firm “Зала Липа”.",
+    ),
+    "deal_mark": (
+        "A sum on your deal waits for your confirmation on svatbataMI",
+        "The firm “Зала Липа” marked a sum as received on your deal.",
+        "Open the site to confirm it:",
+    ),
+    "deal_mark_firm": (
+        "A sum waits for the confirmation of your firm on svatbataMI",
+        "The couple marked a sum on the deal with your firm “Зала Липа”.",
     ),
 }
 BULGARIAN = {
@@ -484,6 +512,7 @@ BULGARIAN = {
         "Има отговор по офертата Ви в svatbataMI",
         "Здравейте,",
         "Младоженците приеха офертата на фирмата Ви „Зала Липа“.",
+        "Приетата оферта вече е сделка със заключен текст",
         "Отворете сайта, за да видите:",
     ),
     "business_decision": (
@@ -491,6 +520,33 @@ BULGARIAN = {
         "Здравейте,",
         "Фирма „Зала Липа“ отказа запитването Ви.",
         "Можете да попитате друга фирма.",
+    ),
+    "deal_new": (
+        "Имате сделка в svatbataMI",
+        "Здравейте,",
+        "Имате сделка с фирма „Зала Липа“.",
+        "Отворете сайта, за да видите:",
+    ),
+    "deal_cancelled": (
+        "Ваша сделка в svatbataMI е отменена",
+        "Здравейте,",
+        "Фирма „Зала Липа“ отмени сделката ви.",
+    ),
+    "deal_cancelled_firm": (
+        "Сделка на вашата фирма в svatbataMI е отменена",
+        "Здравейте,",
+        "Младоженците отмениха сделката с вашата фирма „Зала Липа“.",
+    ),
+    "deal_mark": (
+        "Отбелязана сума по сделката ви чака потвърждение в svatbataMI",
+        "Здравейте,",
+        "Фирма „Зала Липа“ отбеляза получена сума по сделката ви.",
+        "Отворете сайта, за да потвърдите:",
+    ),
+    "deal_mark_firm": (
+        "Отбелязана сума чака потвърждение от вашата фирма в svatbataMI",
+        "Здравейте,",
+        "Младоженците отбелязаха сума по сделката с вашата фирма „Зала Липа“.",
     ),
 }
 # С какво се пълни всяко писмо и кои писма носят връзка.
@@ -511,9 +567,24 @@ WITH_LINK = (
     "offer_new",
     "offer_decided",
     "business_decision",
+    "deal_new",
+    "deal_cancelled",
+    "deal_cancelled_firm",
+    "deal_mark",
+    "deal_mark_firm",
 )
-# Писмата за запитванията носят и връзка, и името на фирмата.
-INQUIRY_LETTERS = ("inquiry_new", "offer_new", "offer_decided", "business_decision")
+# Писмата за запитванията и сделките носят и връзка, и името на фирмата.
+INQUIRY_LETTERS = (
+    "inquiry_new",
+    "offer_new",
+    "offer_decided",
+    "business_decision",
+    "deal_new",
+    "deal_cancelled",
+    "deal_cancelled_firm",
+    "deal_mark",
+    "deal_mark_firm",
+)
 
 
 def context_of(key):

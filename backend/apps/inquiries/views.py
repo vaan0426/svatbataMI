@@ -6,16 +6,14 @@ apps/weddings/rights.py. Без потвърден имейл само се гл
 го спира входът.
 """
 
-from django.db.models import OuterRef, Prefetch, Subquery
+from django.db.models import Prefetch
 from rest_framework import mixins, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.accounts.demo import DEMO_DOMAIN, DEMO_VENUE_EMAIL, is_demo_account
+from apps.accounts.demo import is_demo_account, without_real_couples
 from apps.core.permissions import IsVerifiedEmail
 from apps.core.viewsets import BusinessScopedViewSet, WeddingScopedViewSet, find_or_404
-from apps.weddings.models import Task
-from apps.weddings.privacy import filter_visible
 from apps.weddings.rights import Section
 
 from . import services
@@ -29,6 +27,7 @@ from .serializers import (
     NewMessageSerializer,
     OfferDraftSerializer,
 )
+from .visibility import visible_inquiries
 
 
 def checked(serializer_class, data, **kwargs) -> dict:
@@ -53,13 +52,11 @@ class CoupleInquiryViewSet(
         recipients = InquiryRecipient.objects.select_related("business").order_by("id")
         if self.action != "list":
             recipients = recipients.prefetch_related("messages", "offers")
-        # Скритата задача на другия не се показва и през запитването.
-        task = filter_visible(self.request.user, Task.objects.filter(pk=OuterRef("task_id")))
+        # Запитването по скрита задача на другия го няма: нито в списъка и
+        # бройката, нито по номер — и никое действие по него.
+        rows = visible_inquiries(self.request.user, self.wedding, super().get_queryset())
         return (
-            super()
-            .get_queryset()
-            .annotate(visible_task_id=Subquery(task.order_by().values("pk")[:1]))
-            .select_related("wedding")
+            rows.select_related("wedding")
             .prefetch_related(Prefetch("recipients", queryset=recipients))
             .order_by("-created_at", "-id")
         )
@@ -124,10 +121,8 @@ class FirmInquiryViewSet(
 
     def get_queryset(self):
         rows = super().get_queryset().select_related("business", "inquiry__wedding__city")
-        if self.request.user.email == DEMO_VENUE_EMAIL:
-            # В пробния профил на ресторант влиза всеки: запитване от истинска
-            # двойка не се показва в него.
-            rows = rows.filter(inquiry__wedding__owner__email__endswith=f"@{DEMO_DOMAIN}")
+        # Пробният профил на ресторант не вижда запитване от истинска двойка.
+        rows = without_real_couples(self.request.user, rows, "inquiry__wedding")
         if self.action != "list":
             rows = rows.prefetch_related("messages", "offers")
         return rows.order_by("-created_at", "-id")

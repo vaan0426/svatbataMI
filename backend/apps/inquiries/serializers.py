@@ -184,8 +184,8 @@ class RecipientSerializer(RecipientSummarySerializer):
 
 class InquiryListSerializer(serializers.ModelSerializer):
     recipients = RecipientSummarySerializer(many=True)
-    # Номерът на задачата само за този, който я вижда (views.py); иначе null.
-    task = serializers.IntegerField(source="visible_task_id", read_only=True)
+    # Който не вижда задачата, не стига и до запитването (visibility.py).
+    task = serializers.IntegerField(source="task_id", read_only=True)
 
     class Meta:
         model = Inquiry

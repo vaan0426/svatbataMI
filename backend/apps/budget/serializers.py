@@ -28,6 +28,19 @@ class BudgetLineSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class NextDueSerializer(serializers.Serializer):
+    date = serializers.DateField()
+    amount = money()
+
+
+class BudgetDealsSerializer(serializers.Serializer):
+    """Уговореното по сделките (apps.deals.totals.DealTotals)."""
+
+    agreed = money()
+    marked_by_both = money()
+    next_due = NextDueSerializer(allow_null=True)
+
+
 class BudgetSummarySerializer(serializers.Serializer):
     currency = serializers.CharField()
     guest_count = serializers.IntegerField()
@@ -41,3 +54,4 @@ class BudgetSummarySerializer(serializers.Serializer):
     budget_total = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)
     over_budget = serializers.BooleanField()
     lines = BudgetLineSerializer(many=True)
+    deals = BudgetDealsSerializer()

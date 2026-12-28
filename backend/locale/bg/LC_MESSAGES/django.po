@@ -847,7 +847,7 @@ msgstr "Сигнали без решение"
 msgid "Overdue reports"
 msgstr "Просрочени сигнали"
 
-#: apps/core/templatetags/team_home.py
+#: apps/core/templatetags/team_home.py apps/core/admin_pages.py
 msgid "Suggested firms"
 msgstr "Предложени фирми"
 
@@ -1424,3 +1424,241 @@ msgstr "Този ред е със закован час и не се мести.
 #: apps/weddings/programme_views.py
 msgid "There is no room for it there: the day runs from 05:00 to 05:00."
 msgstr "Там няма място за него: денят е от 05:00 до 05:00 ч."
+
+#: apps/deals/models.py
+msgctxt "deal stage"
+msgid "Agreed"
+msgstr "Уговорена"
+
+#: apps/deals/models.py
+msgctxt "deal stage"
+msgid "Cancelled"
+msgstr "Отменена"
+
+#: apps/deals/models.py
+msgctxt "instalment"
+msgid "Deposit"
+msgstr "Капаро"
+
+#: apps/deals/models.py
+msgctxt "instalment"
+msgid "Remainder"
+msgstr "Остатък"
+
+#: apps/deals/models.py
+msgid "amount"
+msgstr "сума"
+
+#: apps/deals/services.py
+msgid "The deal from this conversation was cancelled, so this offer cannot be accepted."
+msgstr "Сделката от този разговор е отменена и тази оферта не може да бъде приета."
+
+#: apps/deals/services.py
+msgid ""
+"This offer was sent before the deal was cancelled, so it cannot be accepted. "
+"Ask the firm to send a new one."
+msgstr ""
+"Офертата е пратена преди отмяната на сделката и не може да бъде приета. "
+"Помолете фирмата да прати нова."
+
+#: apps/deals/services.py
+msgid "This deal has already been cancelled."
+msgstr "Тази сделка вече е отменена."
+
+#: apps/deals/views.py
+msgid "Only the couple can cancel a deal."
+msgstr "Сделка отменят само булката и младоженецът."
+
+#: apps/inquiries/services.py
+msgid "The deal from this conversation was cancelled, so no new offer can be made here."
+msgstr "Сделката от този разговор е отменена и тук не може да се прави нова оферта."
+
+#: apps/core/templates/mail/deal_new.subject.txt
+msgid "You have a deal on svatbataMI"
+msgstr "Имате сделка в svatbataMI"
+
+#: apps/core/templates/mail/deal_new.body.txt
+msgid "You have a deal with the firm “%(firm)s”."
+msgstr "Имате сделка с фирма „%(firm)s“."
+
+#: apps/core/templates/mail/deal_cancelled.subject.txt
+msgid "A deal of yours on svatbataMI is cancelled"
+msgstr "Ваша сделка в svatbataMI е отменена"
+
+#: apps/core/templates/mail/deal_cancelled.body.txt
+msgid "The firm “%(firm)s” cancelled your deal."
+msgstr "Фирма „%(firm)s“ отмени сделката ви."
+
+#: apps/core/templates/mail/deal_cancelled_firm.subject.txt
+msgid "A deal of your firm on svatbataMI is cancelled"
+msgstr "Сделка на вашата фирма в svatbataMI е отменена"
+
+#: apps/core/templates/mail/deal_cancelled_firm.body.txt
+msgid "The couple cancelled the deal with your firm “%(firm)s”."
+msgstr "Младоженците отмениха сделката с вашата фирма „%(firm)s“."
+
+#: apps/deals/models.py
+msgid "Marks of the two sides"
+msgstr "Отбелязване от двете страни"
+
+#: apps/deals/models.py
+msgid "currency"
+msgstr "валута"
+
+#: apps/deals/models.py
+msgid "day the money moved"
+msgstr "ден на движението на парите"
+
+#: apps/deals/models.py
+msgid "how it is known"
+msgstr "откъде се знае"
+
+#: apps/deals/models.py
+msgid "note"
+msgstr "бележка"
+
+#: apps/deals/models.py
+msgid "marked by the firm on"
+msgstr "отбелязано от фирмата на"
+
+#: apps/deals/models.py
+msgid "marked for the firm by"
+msgstr "за фирмата е отбелязал"
+
+#: apps/deals/models.py
+msgid "marked by the couple on"
+msgstr "отбелязано от младоженците на"
+
+#: apps/deals/models.py
+msgid "marked for the couple by"
+msgstr "за младоженците е отбелязал"
+
+#: apps/deals/services.py
+msgid "This deal is cancelled, so no new sum can be marked."
+msgstr "Сделката е отменена и по нея не се отбелязват нови суми."
+
+#: apps/deals/services.py
+msgid "The marks cannot add up to more than the instalment. Still unmarked: %(left)s %(currency)s."
+msgstr "Отбелязаното не може да надхвърли вноската. Още неотбелязани: %(left)s %(currency)s."
+
+#: apps/deals/services.py
+msgid "Both sides have marked this sum, so it cannot be changed."
+msgstr "Сумата е отбелязана от двете страни и не може да се променя."
+
+#: apps/deals/services.py
+msgid "The other side has to confirm this sum."
+msgstr "Тази сума се потвърждава от другата страна."
+
+#: apps/deals/services.py
+msgid "Only the side that marked this sum can take it back."
+msgstr "Отметката може да върне само страната, която я е направила."
+
+#: apps/deals/serializers.py
+msgid "This day has not come yet."
+msgstr "Този ден още не е дошъл."
+
+#: apps/deals/serializers.py
+msgid "Marked by both sides"
+msgstr "Отбелязано от двете страни"
+
+#: apps/deals/serializers.py
+msgid "Marked by one side"
+msgstr "Отбелязано от едната страна"
+
+#: apps/deals/views.py
+msgid "Only the couple can mark sums for the wedding."
+msgstr "Суми за сватбата отбелязват само булката и младоженецът."
+
+#: apps/core/templates/mail/deal_mark.subject.txt
+msgid "A sum on your deal waits for your confirmation on svatbataMI"
+msgstr "Отбелязана сума по сделката ви чака потвърждение в svatbataMI"
+
+#: apps/core/templates/mail/deal_mark.body.txt
+msgid "The firm “%(firm)s” marked a sum as received on your deal."
+msgstr "Фирма „%(firm)s“ отбеляза получена сума по сделката ви."
+
+#: apps/core/templates/mail/deal_mark.body.txt
+msgid "Open the site to confirm it:"
+msgstr "Отворете сайта, за да потвърдите:"
+
+#: apps/core/templates/mail/deal_mark_firm.subject.txt
+msgid "A sum waits for the confirmation of your firm on svatbataMI"
+msgstr "Отбелязана сума чака потвърждение от вашата фирма в svatbataMI"
+
+#: apps/core/templates/mail/deal_mark_firm.body.txt
+msgid "The couple marked a sum on the deal with your firm “%(firm)s”."
+msgstr "Младоженците отбелязаха сума по сделката с вашата фирма „%(firm)s“."
+
+#: apps/core/templates/admin/suggested_firms.html
+msgid "These firms are not on the site — couples typed them in by hand — and nothing is sent to them."
+msgstr "Тези фирми не са в сайта — младоженците са ги вписали на ръка — и нищо не им се изпраща."
+
+#: apps/core/templates/admin/suggested_firms.html
+msgid "Name of the firm"
+msgstr "Име на фирмата"
+
+#: apps/core/templates/admin/suggested_firms.html
+msgid "Kind of firm"
+msgstr "Вид фирма"
+
+#: apps/core/templates/admin/suggested_firms.html
+msgid "Town or village"
+msgstr "Град или село"
+
+#: apps/core/templates/admin/suggested_firms.html
+msgid "Weddings that typed it in"
+msgstr "Сватби, които са я вписали"
+
+#: apps/core/templates/admin/suggested_firms.html
+msgid "No firms have been typed in yet."
+msgstr "Още няма вписани фирми."
+
+#: apps/directory/models.py
+msgid "Restaurant / venue"
+msgstr "Ресторант / зала"
+
+#: apps/directory/models.py
+msgid "Decoration"
+msgstr "Украса"
+
+#: apps/directory/models.py
+msgid "Wedding dress"
+msgstr "Сватбена рокля"
+
+#: apps/directory/models.py
+msgid "Suit"
+msgstr "Костюм"
+
+#: apps/directory/models.py
+msgid "Photographer"
+msgstr "Фотограф"
+
+#: apps/directory/models.py
+msgid "Video"
+msgstr "Видео"
+
+#: apps/directory/models.py
+msgid "Gifts"
+msgstr "Подаръци"
+
+#: apps/directory/models.py
+msgid "Invitations"
+msgstr "Покани"
+
+#: apps/directory/models.py
+msgid "Wedding agency"
+msgstr "Сватбена агенция"
+
+#: apps/directory/models.py
+msgid "Other"
+msgstr "Друго"
+
+#: apps/core/templates/mail/offer_decided.body.txt
+msgid "The accepted offer is now a deal with a locked text, kept with your firm on the site."
+msgstr "Приетата оферта вече е сделка със заключен текст, записана към вашата фирма на сайта."
+
+#: apps/accounts/management/commands/seed_demo.py
+msgid "%(count)d demo business has a deal, so it was not deleted: it is kept, hidden from the site."
+msgid_plural "%(count)d demo businesses have deals, so they were not deleted: they are kept, hidden from the site."
+msgstr[0] "%(count)d примерна фирма има сделка и не е изтрита: остава, скрита от сайта."
+msgstr[1] "%(count)d примерни фирми имат сделки и не са изтрити: остават, скрити от сайта."

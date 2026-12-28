@@ -2,6 +2,8 @@
 
 Обща цена = храна и напитки + зала + услуги + резерв.
 Всички суми са във валутата на сватбата; превръщане между валути още няма.
+Уговореното по сделките (`deals`) стои отделно и не влиза в сборовете: идва
+готово от apps/deals и не прави редове.
 """
 
 from dataclasses import dataclass
@@ -9,6 +11,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import BooleanField, ExpressionWrapper, F, Q
 
+from apps.deals.totals import DealTotals, totals_for
 from apps.directory.models import ServiceCategory
 from apps.guests.models import RsvpStatus
 from apps.weddings.models import PERSONAL_TRACKS
@@ -39,6 +42,8 @@ class BudgetSummary:
     over_budget: bool
     # Редовете, от които е сметнато `services`: само тези, които човекът вижда.
     lines: tuple = ()
+    # Уговорено, отбелязано от двете страни и следващ срок по сделките.
+    deals: DealTotals = DealTotals()
 
 
 def private_of_task(task) -> str:
@@ -165,4 +170,5 @@ def summarize(wedding, user=None) -> BudgetSummary:
         budget_total=wedding.budget_total,
         over_budget=wedding.budget_total is not None and total > wedding.budget_total,
         lines=tuple(lines),
+        deals=totals_for(wedding, user),
     )

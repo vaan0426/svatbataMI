@@ -59,6 +59,13 @@ TEMPLATES = (
     "offer_new",
     "offer_decided",
     "business_decision",
+    # Сделките (apps/deals/letters.py): двойката и фирмата.
+    "deal_new",
+    "deal_cancelled",
+    "deal_cancelled_firm",
+    # Отбелязана сума чака потвърждението на другата страна.
+    "deal_mark",
+    "deal_mark_firm",
 )
 
 # Пощенски услуги, които не пращат писма до никого: показват ги в прозореца,

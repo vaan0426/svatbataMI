@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% translate "A sum on your deal waits for your confirmation on svatbataMI" %}{% endautoescape %}

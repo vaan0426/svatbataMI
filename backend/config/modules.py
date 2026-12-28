@@ -134,29 +134,45 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                     "apps.plans",
                     "apps.directory",
                     "apps.inquiries",
+                    "apps.deals",
                 ),
-                # Сделки, рейтинг и резервации — само когато потрябват.
-                planned_apps=("apps.deals", "apps.reviews", "apps.bookings"),
+                # Рейтинг и резервации — само когато потрябват.
+                planned_apps=("apps.reviews", "apps.bookings"),
                 depends_on={
                     # inquiries/models.py и plans/models.py сочат към Wedding, а
                     # Inquiry.task — към weddings.Task; inquiries/letters.py търси
-                    # другия от двойката сред WeddingMember; inquiries/views.py и
-                    # serializers.py питат weddings/privacy.py коя задача се вижда;
+                    # другия от двойката сред WeddingMember; inquiries/visibility.py
+                    # и serializers.py питат weddings/privacy.py какво се вижда, а
+                    # inquiries/signals.py гледа изтритата задача и пита
+                    # budget/services.py чий е скритият ред;
                     # core/permissions.py, core/viewsets.py и accounts/me.py
                     # питат weddings/rights.py; plans/services.py брои Guest,
                     # Invitation и WeddingMember; accounts/demo.py (пробните
                     # данни, seed_demo) прави сватбата на пробната двойка;
                     # core/views.py (сигналите) търси поканата по личната връзка
                     # на госта и пита Wedding.objects.visible_to.
+                    # deals/models.py сочи към Wedding; deals/visibility.py пита
+                    # weddings/privacy.py; deals/services.py отбелязва задачата
+                    # през weddings/agreements.py (то пише реда в сметката), а
+                    # сумата в реда на по-ранна задача сменя със save_task_line
+                    # от budget/services.py; deals/signals.py гледа изтритата
+                    # задача и пита budget/services.py чий е скритият ред.
+                    # core/admin_pages.py и templatetags/team_home.py четат
+                    # weddings/outside_firms.suggested() за „Предложени фирми“.
                     "MG": (
                         "Запитването и платеният пакет са за конкретна сватба; запитването "
                         "може да сочи задачата на двойката, от която е тръгнало "
-                        "(Inquiry.task), а писмата по него стигат и до другия от двойката; "
-                        "проверките "
+                        "(Inquiry.task), скрива се заедно с нея, а писмата по него стигат и "
+                        "до другия от двойката, ако го вижда; проверките "
                         "на достъпа и „кой съм аз“ питат сватбата кой какво може; "
                         "платеното брои гостите и поканите ѝ; сигналът на гост се приема "
                         "по личната връзка на поканата, а сигнал срещу двойка — само от "
-                        "човек с достъп или поканен; пробните данни правят примерна сватба."
+                        "човек с достъп или поканен; пробните данни правят примерна сватба; "
+                        "сделката е на конкретна сватба, крие се заедно със задачата на "
+                        "двойката, а приетата оферта я отбелязва за уговорена и слага "
+                        "цената в сметката само през услугите на MG; списъкът "
+                        "„Предложени фирми“ в таблото показва вписаните от двойките "
+                        "фирми, прочетени само през weddings.outside_firms.suggested."
                     ),
                 },
             ),
@@ -170,12 +186,15 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                 depends_on={
                     # weddings/models.py сочи към User, City и Business;
                     # budget/models.py — към Offer; weddings/views.py пита
-                    # plans/services.py; навсякъде парите и общите полета са
-                    # от core.
+                    # plans/services.py; budget/services.py чете сборовете по
+                    # сделките от deals/totals.py; навсякъде парите и общите
+                    # полета са от core.
                     "BE": (
                         "Сватбата има собственик с профил, град и избрана фирма от "
                         "търсачката; ред от сметката сочи към приета оферта; платеното, "
-                        "парите и общите правила идват от BE."
+                        "парите и общите правила идват от BE; сметката показва "
+                        "уговореното и отбелязаното по сделките, прочетено само през "
+                        "deals.totals.totals_for."
                     ),
                     # weddings/models.py сочи към HallLayout и Menu;
                     # guests/models.py — към HallTable и Menu.

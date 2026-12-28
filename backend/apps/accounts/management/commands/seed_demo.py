@@ -18,6 +18,7 @@ DEMO_DATA в Render маха примерните фирми от търсачк
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from apps.accounts import demo
 
@@ -108,6 +109,17 @@ class Command(BaseCommand):
             )
             % {"firms": report.firms, "accounts": report.accounts, "weddings": report.weddings}
         )
+        if report.kept_hidden:
+            self.stderr.write(
+                ngettext(
+                    "%(count)d demo business has a deal, so it was not deleted: "
+                    "it is kept, hidden from the site.",
+                    "%(count)d demo businesses have deals, so they were not deleted: "
+                    "they are kept, hidden from the site.",
+                    report.kept_hidden,
+                )
+                % {"count": report.kept_hidden}
+            )
         for kept, email in (
             (report.kept_firms_account, demo.DEMO_FIRMS_EMAIL),
             (report.kept_venue_account, demo.DEMO_VENUE_EMAIL),

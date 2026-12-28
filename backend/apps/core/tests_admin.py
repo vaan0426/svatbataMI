@@ -561,11 +561,13 @@ class AdminPathTests(TestCase):
         self.client.force_login(self.boss)
         self.assertEqual(self.client.get("/ekip-9f3a/").status_code, 200)
         self.assertEqual(self.client.get("/ekip-9f3a/core/adminaction/").status_code, 200)
+        self.assertEqual(self.client.get("/ekip-9f3a/suggested-firms/").status_code, 200)
 
     def test_old_address_stops_answering(self):
         self.move_admin_to("ekip-9f3a/")
         self.client.force_login(self.boss)
-        for url in ("/admin/", "/admin/login/", "/admin/core/adminaction/"):
+        old = ("/admin/", "/admin/login/", "/admin/core/adminaction/", "/admin/suggested-firms/")
+        for url in old:
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 404)
 

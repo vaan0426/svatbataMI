@@ -33,6 +33,9 @@ POST /api/auth/demo-token/ (виж views.DemoTokenView).
   профила „Примерни фирми“ и на пробния ресторант (със залите и менютата им),
   двата профила (ако нямат други фирми) и пробната двойка заедно с всичко в
   нейните сватби. Нищо друго;
+- примерна фирма, към която сочи сделка, не се трие (договореното остава):
+  скрива се от сайта, а профилът ѝ остава с нея. Така качването не пада и
+  другите пробни данни пак се махат. Включат ли се пак, фирмата се показва;
 - профил с тези имейли, който не е пробен (има парола или е от екипа), не се
   пипа и не се трие — командата спира с обяснение. Изключение: регистрация,
   която никой не е потвърдил (services.is_unclaimed_registration), не е ничий
@@ -472,6 +475,8 @@ class RemoveReport:
     weddings: int
     kept_firms_account: bool
     kept_venue_account: bool = False
+    # Примерни фирми със сделка: не са изтрити, а скрити.
+    kept_hidden: int = 0
 
 
 @dataclass(frozen=True)
@@ -559,6 +564,18 @@ def is_demo_account(user) -> bool:
     (с него не може да се направи профил през регистрацията).
     """
     return bool(getattr(user, "is_authenticated", False)) and is_demo_email(user.email)
+
+
+def without_real_couples(user, queryset, wedding: str):
+    """Редовете от `queryset`, които фирмата може да покаже на този човек.
+
+    В пробния профил на ресторант влиза всеки, затова в него нищо на истинска
+    двойка не се показва — нито запитване, нито сделка. Всеки друг получава
+    списъка, какъвто е. `wedding` е пътят от реда до сватбата.
+    """
+    if user.email != DEMO_VENUE_EMAIL:
+        return queryset
+    return queryset.filter(**{f"{wedding}__owner__email__endswith": f"@{DEMO_DOMAIN}"})
 
 
 def looks_like_demo(user) -> bool:
@@ -732,11 +749,24 @@ def _sync_firms(
             counts.unchanged += 1
     # Примерни фирми от по-стара редакция на списъка, които вече ги няма в него.
     for firm in existing.values():
-        _delete_firm(firm)
-        counts.removed += 1
+        was_hidden = firm.status == BusinessStatus.HIDDEN
+        if _delete_firm(firm):
+            counts.removed += 1
+        elif was_hidden:
+            counts.unchanged += 1
+        else:
+            counts.updated += 1
 
 
-def _delete_firm(firm: Business) -> None:
+def _delete_firm(firm: Business) -> bool:
+    """Трие примерна фирма. Фирма, към която сочи сделка, само се скрива: False."""
+    if firm.deals.exists():
+        if firm.status != BusinessStatus.HIDDEN:
+            # Без apps/directory/approval.py: това не е решение на екипа за чужда
+            # страница, а пробните данни — както състоянието им се и слага тук.
+            firm.status = BusinessStatus.HIDDEN
+            firm.save(update_fields=["status", "updated_at"])
+        return False
     try:
         firm.delete()
     except ProtectedError as error:
@@ -747,6 +777,7 @@ def _delete_firm(firm: Business) -> None:
             )
             % {"name": firm.name}
         ) from error
+    return True
 
 
 # --- Сватбата --------------------------------------------------------------------------
@@ -812,6 +843,7 @@ def seed(today=None) -> SeedReport:
 def remove() -> RemoveReport:
     """Трие точно това, което прави seed(), и нищо друго."""
     firms = accounts = weddings = 0
+    hidden = []
     kept = {DEMO_FIRMS_EMAIL: False, DEMO_VENUE_EMAIL: False}
     with transaction.atomic():
         found = []
@@ -831,11 +863,14 @@ def remove() -> RemoveReport:
             if firm_owner is None:
                 continue
             for firm in Business.objects.filter(owner=firm_owner, is_demo=True):
-                _delete_firm(firm)
-                firms += 1
+                if _delete_firm(firm):
+                    firms += 1
+                else:
+                    hidden.append(firm.pk)
             if firm_owner.businesses.exists():
-                # Някой е дал на профила и истинска фирма: профилът остава.
-                kept[firm_owner.email] = True
+                # Профилът остава с фирмите си: скрита примерна със сделка или
+                # истинска, която някой му е дал (само за нея се казва).
+                kept[firm_owner.email] = firm_owner.businesses.exclude(pk__in=hidden).exists()
             else:
                 _delete_account(firm_owner)
                 accounts += 1
@@ -849,6 +884,7 @@ def remove() -> RemoveReport:
         weddings=weddings,
         kept_firms_account=kept[DEMO_FIRMS_EMAIL],
         kept_venue_account=kept[DEMO_VENUE_EMAIL],
+        kept_hidden=len(hidden),
     )
 
 

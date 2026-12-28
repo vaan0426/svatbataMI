@@ -1,6 +1,8 @@
 {% load i18n %}{% autoescape off %}{% translate "Hello," %}
 
-{% if accepted %}{% blocktranslate %}The couple accepted the offer of your firm “{{ firm }}”.{% endblocktranslate %}{% else %}{% blocktranslate %}The couple declined the offer of your firm “{{ firm }}”.{% endblocktranslate %}{% endif %}
+{% if accepted %}{% blocktranslate %}The couple accepted the offer of your firm “{{ firm }}”.{% endblocktranslate %}
+
+{% translate "The accepted offer is now a deal with a locked text, kept with your firm on the site." %}{% else %}{% blocktranslate %}The couple declined the offer of your firm “{{ firm }}”.{% endblocktranslate %}{% endif %}
 
 {% translate "Open the site to see it:" %}
 

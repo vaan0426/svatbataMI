@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% translate "A deal of yours on svatbataMI is cancelled" %}{% endautoescape %}

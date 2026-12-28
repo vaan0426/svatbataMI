@@ -1,0 +1,8 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% blocktranslate %}The firm “{{ firm }}” marked a sum as received on your deal.{% endblocktranslate %}
+
+{% translate "Open the site to confirm it:" %}
+
+{{ url }}
+{% endautoescape %}

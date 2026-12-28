@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.core import mail as django_mail
+from django.db import transaction
 from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -17,7 +18,15 @@ from apps.directory.testing import city, make_business
 from apps.guests.models import Guest, GuestPart
 from apps.weddings.models import MemberPreset, Task, Wedding, WeddingMember
 
-from .models import Inquiry, InquiryRecipient, Message, Offer, OfferStatus, RecipientStatus
+from .models import (
+    Inquiry,
+    InquiryRecipient,
+    Message,
+    Offer,
+    OfferStatus,
+    RecipientStatus,
+    Side,
+)
 from .testing import make_inquiry, offer_fields
 
 PHOTO = ServiceCategory.PHOTO
@@ -83,7 +92,8 @@ class InquiryCase(APITestCase):
         self.assertEqual(made.status_code, 201, made.data)
         sent = self.client.post(firm_url(business, recipient.pk, "offer", "send"))
         self.assertEqual(sent.status_code, 200, sent.data)
-        return recipient.offers.exclude(status=OfferStatus.WITHDRAWN).get()
+        # Най-новата: до нея може да стоят приети по-рано оферти.
+        return recipient.offers.exclude(status=OfferStatus.WITHDRAWN).first()
 
 
 class CoupleSendsTests(InquiryCase):
@@ -235,14 +245,12 @@ class CoupleSendsTests(InquiryCase):
         made = self.new_inquiry(task=hidden.pk)
         self.assertEqual((made.status_code, made.data["task"]), (201, hidden.pk))
         number = made.data["id"]
-        for user, seen in ((self.couple, hidden.pk), (partner, None)):
-            with self.subTest(user=user.email):
-                self.login(user)
-                rows = self.client.get(couple_url(self.wedding)).data
-                rows = rows["results"] if isinstance(rows, dict) else rows
-                self.assertEqual([row["task"] for row in rows], [seen])
-                one = self.client.get(couple_url(self.wedding, number))
-                self.assertEqual((one.status_code, one.data["task"]), (200, seen))
+        one = self.client.get(couple_url(self.wedding, number))
+        self.assertEqual((one.status_code, one.data["task"]), (200, hidden.pk))
+        # Другият не вижда и самото запитване (подробно — в HiddenInquiryTests).
+        self.login(partner)
+        self.assertEqual(self.client.get(couple_url(self.wedding)).data["count"], 0)
+        self.assertEqual(self.client.get(couple_url(self.wedding, number)).status_code, 404)
 
     def test_deleting_the_task_keeps_the_inquiry(self):
         self.new_inquiry(task=self.task.pk)
@@ -911,17 +919,21 @@ class OfferTests(InquiryCase):
         self.assertEqual((row["status"], row["offers"][0]["status"]), ("accepted", "accepted"))
         offer.refresh_from_db()
         self.assertIsNotNone(offer.decided_at)
-        (letter,) = django_mail.outbox
-        self.assertEqual(letter.to, ["foto-a@example.com"])
+        # До фирмата е едно писмо — за приетата оферта; другото е за двойката
+        # („имате сделка“, apps/deals).
+        self.assertEqual(
+            sorted(one.to[0] for one in django_mail.outbox),
+            ["foto-a@example.com", "maria@example.com"],
+        )
+        (letter,) = [one for one in django_mail.outbox if one.to == ["foto-a@example.com"]]
         self.assertIn("приеха", letter.body)
         self.assertIn(f"\n{SITE}/moyata-firma\n", letter.body)
         self.assertNotIn("1200", letter.body)
-        # Приетата оферта не се приема пак, не се оттегля и не се заменя.
+        # Приетата оферта не се приема пак и не се оттегля.
         self.assertEqual(self.answer(offer, "accept").data["code"], "offer_not_open")
         self.assertEqual(self.answer(offer, "decline").data["code"], "offer_not_open")
         self.assertEqual(self.withdraw().data["code"], "offer_accepted")
-        self.assertEqual(self.draft(offer_fields()).data["code"], "offer_exists")
-        self.assertEqual(len(django_mail.outbox), 1)
+        self.assertEqual(len(django_mail.outbox), 2)
 
     def test_decline(self):
         offer = self.send_offer(self.first)
@@ -973,3 +985,144 @@ class OfferTests(InquiryCase):
             self.assertEqual(self.answer(offer, "accept").status_code, 200)
         offer.refresh_from_db()
         self.assertEqual(offer.status, OfferStatus.ACCEPTED)
+
+
+class HiddenInquiryTests(InquiryCase):
+    """Запитване по скрита задача: другият от двойката не научава за него (privacy.py).
+
+    Тук крие булката (собственикът) от младоженеца; обратната посока е в
+    HiddenByThePartnerTests — същите проби.
+    """
+
+    # Личният списък на този, който крие.
+    track = "bride"
+
+    def setUp(self):
+        partner = make_user("ivan@example.com", first_name="Иван")
+        WeddingMember.objects.create(
+            wedding=self.wedding, user=partner, preset=MemberPreset.PARTNER
+        )
+        sides = {"bride": self.couple, "groom": partner}
+        for side, user in sides.items():
+            Guest.objects.create(
+                wedding=self.wedding,
+                full_name=user.email,
+                part=GuestPart.PARTNER,
+                side=side,
+                user=user,
+            )
+        self.hides = sides.pop(self.track)
+        (self.other,) = sides.values()
+
+    def secret(self) -> Task:
+        return Task.objects.create(
+            wedding=self.wedding, title="Изненада", track=self.track, is_private=True
+        )
+
+    def inquiry_about(self, task) -> Inquiry:
+        self.login(self.hides)
+        response = self.new_inquiry(task=task.pk)
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["task"], task.pk)
+        return Inquiry.objects.get(pk=response.data["id"])
+
+    def offered(self, inquiry, firm):
+        recipient = inquiry.recipients.get(business=firm)
+        return recipient, self.send_offer(recipient)
+
+    def listed(self, user):
+        self.login(user)
+        return self.client.get(couple_url(self.wedding)).data
+
+    def written_to(self) -> set:
+        return {to for letter in django_mail.outbox for to in letter.to}
+
+    def assert_not_there(self, inquiry):
+        """Нито в списъка и бройката, нито по номер, нито по някой от адресите му."""
+        rows = self.listed(self.other)
+        self.assertEqual((rows["count"], rows["results"]), (0, []))
+        missing = self.client.get(couple_url(self.wedding, 10**9))
+        response = self.client.get(couple_url(self.wedding, inquiry.pk))
+        self.assertEqual((response.status_code, response.data), (404, missing.data))
+        recipient = inquiry.recipients.order_by("id").first()
+        offers = Offer.objects.filter(recipient__inquiry=inquiry)
+        addresses = [("recipients", recipient.pk, "messages")]
+        addresses += [
+            ("offers", offer.pk, action) for offer in offers for action in ("accept", "decline")
+        ]
+        for parts in addresses:
+            with self.subTest(parts=parts):
+                response = self.client.post(
+                    couple_url(self.wedding, inquiry.pk, *parts), {"text": "?"}, format="json"
+                )
+                self.assertEqual((response.status_code, response.data), (404, missing.data))
+        self.assertFalse(recipient.messages.filter(side=Side.COUPLE).exists())
+        self.assertFalse(offers.exclude(status=OfferStatus.SENT).exists())
+
+    def test_the_other_partner_does_not_find_it_anywhere(self):
+        inquiry = self.inquiry_about(self.secret())
+        self.offered(inquiry, self.firm_a)
+        self.assert_not_there(inquiry)
+        self.assertEqual(self.listed(self.hides)["count"], 1)
+        self.assertEqual(self.client.get(couple_url(self.wedding, inquiry.pk)).status_code, 200)
+
+    def test_no_letter_of_the_inquiry_reaches_the_other_partner(self):
+        django_mail.outbox.clear()
+        inquiry = self.inquiry_about(self.secret())
+        _, offer = self.offered(inquiry, self.firm_a)
+        second = inquiry.recipients.get(business=self.firm_b)
+        self.login(self.owner_b)
+        self.client.post(firm_url(self.firm_b, second.pk, "messages"), {"text": "Да"})
+        self.assertEqual(
+            self.client.post(firm_url(self.firm_b, second.pk, "decline")).status_code, 200
+        )
+        self.login(self.hides)
+        accepted = self.client.post(
+            couple_url(self.wedding, inquiry.pk, "offers", offer.pk, "accept")
+        )
+        self.assertEqual(accepted.status_code, 200, accepted.data)
+        self.assertIn(self.hides.email, self.written_to())
+        self.assertNotIn(self.other.email, self.written_to())
+
+    def test_hidden_later_and_shown_again(self):
+        task = Task.objects.create(wedding=self.wedding, title="Идея", track=self.track)
+        inquiry = self.inquiry_about(task)
+        self.assertEqual(self.listed(self.other)["count"], 1)
+        task.is_private = True
+        task.save()
+        django_mail.outbox.clear()
+        self.offered(inquiry, self.firm_a)
+        self.assertEqual(self.written_to(), {self.hides.email})
+        self.assert_not_there(inquiry)
+        task.is_private = False
+        task.save()
+        self.assertEqual(self.listed(self.other)["count"], 1)
+
+    def test_deleting_the_hidden_task_does_not_show_the_inquiry(self):
+        task = self.secret()
+        inquiry = self.inquiry_about(task)
+        recipient = inquiry.recipients.get(business=self.firm_a)
+        task.delete()
+        django_mail.outbox.clear()
+        self.send_offer(recipient)
+        self.assertEqual(self.written_to(), {self.hides.email})
+        self.assert_not_there(inquiry)
+        self.assertEqual(self.listed(self.hides)["count"], 1)
+
+    def test_a_shared_inquiry_stays_for_both_and_the_firm_keeps_the_hidden_one(self):
+        self.inquiry_about(self.secret())
+        self.login(self.hides)
+        shared = self.new_inquiry(businesses=[self.firm_c.pk])
+        self.assertEqual(shared.status_code, 201, shared.data)
+        rows = self.listed(self.other)
+        self.assertEqual(rows["count"], 1)
+        self.assertEqual([row["id"] for row in rows["results"]], [shared.data["id"]])
+        self.assertEqual(self.listed(self.hides)["count"], 2)
+        self.login(self.owner_a)
+        self.assertEqual(self.client.get(firm_url(self.firm_a)).data["count"], 1)
+
+
+class HiddenByThePartnerTests(HiddenInquiryTests):
+    """Същото, но младоженецът крие от собственика на сватбата."""
+
+    track = "groom"

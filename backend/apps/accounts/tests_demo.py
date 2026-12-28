@@ -26,9 +26,19 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.geo import distance_km
 from apps.core.services import country_time_zone
-from apps.directory.models import Business, BusinessPhoto, City, ServiceCategory, ServicePackage
+from apps.deals.models import Deal
+from apps.directory.models import (
+    Business,
+    BusinessPhoto,
+    BusinessStatus,
+    City,
+    ServiceCategory,
+    ServicePackage,
+)
 from apps.directory.testing import city, make_business
-from apps.inquiries.models import Inquiry, InquiryRecipient
+from apps.inquiries import services as inquiries
+from apps.inquiries.models import Inquiry, InquiryRecipient, Offer, OfferStatus
+from apps.inquiries.testing import make_inquiry, offer_fields
 from apps.venues.models import Hall, Menu
 from apps.venues.tests_demo import venue_rows
 from apps.weddings.models import Wedding
@@ -1460,3 +1470,109 @@ class DemoVenueTokenTests(APITestCase):
         make_business(self.restaurant, "Истински ресторант")
         _, err = run("--remove")
         self.assertIn(demo.DEMO_VENUE_EMAIL, err)
+
+
+# --- Пробните данни и сделките ----------------------------------------------------------
+
+
+def make_deal(wedding, firm, by) -> Deal:
+    """Приета оферта на `firm` за тази сватба — така, както я прави двойката."""
+    recipient = make_inquiry(wedding, firm).recipients.get()
+    offer = Offer.objects.create(
+        recipient=recipient, status=OfferStatus.SENT, sent_at=timezone.now(), **offer_fields()
+    )
+    inquiries.accept_offer(offer, by=by)
+    return Deal.objects.get(versions__offer=offer)
+
+
+class SampleDealTests(APITestCase):
+    """seed_demo не прави запитвания, оферти и сделки; фирма със сделка не се трие."""
+
+    def setUp(self):
+        demo.seed()
+        self.firms_account = User.objects.get(email=demo.DEMO_FIRMS_EMAIL)
+        self.restaurant = Business.objects.get(name=demo.DEMO_VENUE_FIRM)
+        self.studio = Business.objects.filter(
+            owner=self.firms_account, category=ServiceCategory.PHOTO
+        ).first()
+        self.real = make_user("istinska@example.com")
+        self.wedding = Wedding.objects.create(owner=self.real, title="Истинска")
+
+    def test_the_sample_data_has_no_inquiry_offer_or_deal(self):
+        demo.seed()
+        for model in (Inquiry, Offer, Deal):
+            self.assertFalse(model.objects.exists(), model.__name__)
+
+    def test_the_budget_of_the_trial_couple_and_at_a_sample_restaurant(self):
+        hall = Hall.objects.filter(business=self.restaurant).order_by("pk").first()
+        menu = Menu.objects.filter(business=self.restaurant).order_by("pk").first()
+        self.wedding.venue, self.wedding.menu = self.restaurant, menu
+        self.wedding.layout = hall.layouts.order_by("pk").first()
+        self.wedding.expected_guests = 10
+        self.wedding.save()
+        couple = User.objects.get(email=demo.DEMO_COUPLE_EMAIL)
+        nothing = {"agreed": "0.00", "marked_by_both": "0.00", "next_due": None}
+        # Храната е по менюто, но не под минималната консумация на залата.
+        at_the_restaurant = max(menu.price_per_person * 10, hall.min_spend or Decimal("0"))
+        for user, wedding, food in (
+            (couple, couple.weddings.get(), Decimal("0")),
+            (self.real, self.wedding, at_the_restaurant),
+        ):
+            with self.subTest(user=user.email):
+                self.client.force_authenticate(user)
+                data = self.client.get(f"/api/weddings/{wedding.pk}/budget/").json()
+                self.assertEqual(Decimal(data["food"]), food)
+                self.assertEqual(data["deals"], nothing)
+
+    @override_settings(DEMO_DATA=False)
+    def test_switching_off_keeps_a_firm_with_a_deal_hidden_instead_of_failing(self):
+        deal = make_deal(self.wedding, self.studio, self.real)
+        out, err = run("--sync")
+        self.assertIn("59 demo businesses", out)
+        self.assertIn("скрита от сайта", err)
+        # Нито една друга сметка не е „запазена заради истински фирми“.
+        self.assertNotIn(demo.DEMO_FIRMS_EMAIL, err)
+        (kept,) = Business.objects.filter(is_demo=True)
+        self.assertEqual((kept.pk, kept.status), (self.studio.pk, BusinessStatus.HIDDEN))
+        self.assertEqual(self.client.get("/api/businesses/").json()["count"], 0)
+        # Сделката на истинската двойка остава.
+        self.client.force_authenticate(self.real)
+        rows = self.client.get(f"/api/weddings/{self.wedding.pk}/deals/").json()
+        self.assertEqual([row["id"] for row in rows["results"]], [deal.pk])
+        # Второ пускане пак не пада и не сменя нищо.
+        before = snapshot()
+        run("--sync")
+        self.assertEqual(snapshot(), before)
+
+    @override_settings(DEMO_DATA=False)
+    def test_a_deal_of_the_trial_couple_does_not_stop_the_removal(self):
+        couple = User.objects.get(email=demo.DEMO_COUPLE_EMAIL)
+        deal = make_deal(couple.weddings.get(), self.restaurant, couple)
+        run("--sync")
+        self.assertFalse(User.objects.filter(pk=couple.pk).exists())
+        deal.refresh_from_db()
+        self.assertIsNone(deal.wedding)
+        (kept,) = Business.objects.filter(is_demo=True)
+        self.assertEqual((kept.pk, kept.status), (self.restaurant.pk, BusinessStatus.HIDDEN))
+        # Профилът на ресторанта остава с фирмата си, но пробен вход с него няма.
+        self.assertEqual(self.client.post(DEMO_TOKEN, {"profile": "venue"}).status_code, 404)
+
+    def test_switching_on_again_shows_the_kept_firm(self):
+        make_deal(self.wedding, self.studio, self.real)
+        demo.remove()
+        report = demo.seed()
+        self.assertEqual((report.firms.created, report.firms.updated), (59, 1))
+        self.studio.refresh_from_db()
+        self.assertEqual(self.studio.status, BusinessStatus.APPROVED)
+
+    def test_a_firm_dropped_from_the_list_is_kept_hidden_when_it_has_a_deal(self):
+        Business.objects.filter(pk=self.studio.pk).update(name="Примерно старо студио")
+        self.studio.refresh_from_db()
+        make_deal(self.wedding, self.studio, self.real)
+        report = demo.seed()
+        self.assertEqual((report.firms.created, report.firms.removed), (1, 0))
+        self.studio.refresh_from_db()
+        self.assertEqual(self.studio.status, BusinessStatus.HIDDEN)
+        before = snapshot()
+        demo.seed()
+        self.assertEqual(snapshot(), before)

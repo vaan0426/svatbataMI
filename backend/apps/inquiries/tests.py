@@ -51,6 +51,15 @@ class InquiryTests(TestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             Offer.objects.create(recipient=recipient)
 
+    def test_accepted_offers_stay_beside_the_next_one(self):
+        # Всяка приета оферта е версия на сделката; до нея стои само една нова.
+        recipient = make_inquiry(self.wedding, self.studios[0]).recipients.get()
+        Offer.objects.create(recipient=recipient, status=OfferStatus.ACCEPTED)
+        Offer.objects.create(recipient=recipient, status=OfferStatus.ACCEPTED)
+        Offer.objects.create(recipient=recipient)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Offer.objects.create(recipient=recipient)
+
     def test_one_firm_is_a_recipient_only_once(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
             make_inquiry(self.wedding, self.studios[0], self.studios[0])
@@ -127,14 +136,16 @@ class RecipientMigrationTests(TransactionTestCase):
     BEFORE = "0003_music_module_kinds"
     AFTER = "0006_recipients_replace_businesses"
 
-    def targets(self, name):
-        graph = MigrationExecutor(connection).loader.graph
-        others = [node for node in graph.leaf_nodes() if node[0] != "inquiries"]
-        return [*others, ("inquiries", name)]
-
     def migrate(self, name):
+        """Моделите според миграциите, които остават приложени след връщането.
+
+        Части, чиито миграции стъпват на по-нова от `name` (apps.deals), се
+        връщат заедно с нея и не влизат.
+        """
         MigrationExecutor(connection).migrate([("inquiries", name)])
-        return MigrationExecutor(connection).loader.project_state(self.targets(name)).apps
+        loader = MigrationExecutor(connection).loader
+        applied = [node for node in loader.applied_migrations if node in loader.graph.nodes]
+        return loader.project_state(applied).apps
 
     def to_latest(self):
         executor = MigrationExecutor(connection)

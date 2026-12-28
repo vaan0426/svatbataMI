@@ -1,0 +1,45 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% comment %}
+„Предложени фирми“ (виж apps/core/admin_pages.py): само таблица, без бутони и връзки.
+{% endcomment %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+&rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="suggested-firms">
+<p>{% translate "These firms are not on the site — couples typed them in by hand — and nothing is sent to them." %}</p>
+{% if firms %}
+<div class="module">
+<table>
+<thead>
+<tr>
+<th scope="col">{% translate "Name of the firm" %}</th>
+<th scope="col">{% translate "Kind of firm" %}</th>
+<th scope="col">{% translate "Town or village" %}</th>
+<th scope="col">{% translate "Weddings that typed it in" %}</th>
+</tr>
+</thead>
+<tbody>
+{% for firm in firms %}
+<tr>
+<th scope="row">{{ firm.name }}</th>
+<td>{{ firm.kind }}</td>
+<td>{{ firm.city }}</td>
+<td>{{ firm.weddings }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<p>{% translate "No firms have been typed in yet." %}</p>
+{% endif %}
+</div>
+<!-- suggested-firms-end -->
+{% endblock %}

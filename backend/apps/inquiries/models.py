@@ -16,7 +16,7 @@ from django.utils.translation import pgettext_lazy
 
 from apps.core.models import TimeStamped, default_currency, money_field, validate_currency
 from apps.directory.models import Business, ServiceCategory
-from apps.weddings.models import Wedding
+from apps.weddings.models import PERSONAL_TRACKS, Wedding
 
 
 class InquiryQuerySet(models.QuerySet):
@@ -51,6 +51,16 @@ class Inquiry(TimeStamped):
         blank=True,
         on_delete=models.SET_NULL,
         related_name="inquiries",
+    )
+    # Пълни се само когато скрита задача на запитването бъде изтрита: скритото
+    # остава скрито, както при реда в сметката (signals.py, visibility.py).
+    private_of = models.CharField(
+        max_length=8,
+        blank=True,
+        default="",
+        db_default="",
+        editable=False,
+        choices=[(track, track.label) for track in PERSONAL_TRACKS],
     )
     # Отговорите, които са различни за всеки вид фирма. Днес се гледа само, че е
     # обект с разумен размер (serializers.py).
@@ -133,8 +143,9 @@ class Offer(TimeStamped):
     """Офертата на една фирма по запитване.
 
     Започва като чернова, в която всичко може да липсва. Изпращането иска всички
-    задължителни полета (`sending_errors`). Неоттеглената оферта при един
-    получател е най-много една — пази го и базата.
+    задължителни полета (`sending_errors`). Оферта, която още не е приета и не е
+    оттеглена, при един получател е най-много една — пази го и базата. Приетите
+    остават: всяка е версия на сделката (apps.deals).
     """
 
     recipient = models.ForeignKey(
@@ -163,7 +174,7 @@ class Offer(TimeStamped):
         constraints = [
             models.UniqueConstraint(
                 fields=["recipient"],
-                condition=~Q(status=OfferStatus.WITHDRAWN),
+                condition=~Q(status__in=(OfferStatus.WITHDRAWN, OfferStatus.ACCEPTED)),
                 name="one_live_offer_per_recipient",
                 violation_error_message=_(
                     "There is already an offer for this inquiry. Withdraw it before "
