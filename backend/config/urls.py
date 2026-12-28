@@ -15,4 +15,5 @@ urlpatterns = [
     path("api/", include("apps.core.urls")),
     path("api/", include("apps.directory.urls")),
     path("api/", include("apps.weddings.urls")),
+    path("api/", include("apps.inquiries.urls")),
 ]

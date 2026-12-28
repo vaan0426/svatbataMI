@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% translate "A firm declined your inquiry on svatbataMI" %}{% endautoescape %}

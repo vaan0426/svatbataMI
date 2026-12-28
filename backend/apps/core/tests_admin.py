@@ -22,7 +22,8 @@ from apps.budget.models import BudgetLine
 from apps.directory.models import ServiceCategory
 from apps.directory.testing import make_business
 from apps.guests.models import Guest, Invitation
-from apps.inquiries.models import Inquiry, Message, Offer
+from apps.inquiries.models import Message, Offer
+from apps.inquiries.testing import make_inquiry
 from apps.weddings.models import Wedding
 from config.settings import env_path
 
@@ -46,18 +47,17 @@ class PrivateDataAdminTests(TestCase):
         line = BudgetLine.objects.create(
             wedding=wedding, category=ServiceCategory.PHOTO, title="Снимки", planned=Decimal("900")
         )
-        inquiry = Inquiry.objects.create(
-            wedding=wedding, category=ServiceCategory.PHOTO, message="Търсим фотограф."
-        )
-        inquiry.businesses.add(studio)
-        offer = Offer.objects.create(inquiry=inquiry, business=studio, price=Decimal("850"))
-        Message.objects.create(inquiry=inquiry, business=studio, sender=couple, text="Здравейте!")
+        inquiry = make_inquiry(wedding, studio, message="Търсим фотограф.")
+        recipient = inquiry.recipients.get()
+        offer = Offer.objects.create(recipient=recipient, final_price=Decimal("850"))
+        Message.objects.create(recipient=recipient, sender=couple, text="Здравейте!")
 
         cls.private = {
             "guests/guest": guest,
             "guests/invitation": invitation,
             "budget/budgetline": line,
             "inquiries/inquiry": inquiry,
+            "inquiries/inquiryrecipient": recipient,
             "inquiries/offer": offer,
         }
         cls.boss = User.objects.create_superuser(email="boss@example.com", password="x")

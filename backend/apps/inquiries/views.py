@@ -1,0 +1,173 @@
+"""Адресите на запитванията — за двойката (вътре в сватбата) и за фирмата.
+
+Правата са на едно място: сватбата и фирмата от адреса се проверяват от
+основите в apps/core/viewsets.py (чужда = 404), разделът „запитвания“ — от
+apps/weddings/rights.py. Без потвърден имейл само се гледа; пробният профил
+го спира входът.
+"""
+
+from django.db.models import Prefetch
+from rest_framework import mixins, status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
+from apps.accounts.demo import is_demo_account
+from apps.core.permissions import IsVerifiedEmail
+from apps.core.viewsets import BusinessScopedViewSet, WeddingScopedViewSet, find_or_404
+from apps.weddings.rights import Section
+
+from . import services
+from .models import Inquiry, InquiryRecipient, Offer, RecipientStatus, Side
+from .serializers import (
+    FirmRecipientDetailSerializer,
+    FirmRecipientSerializer,
+    InquiryDetailSerializer,
+    InquiryListSerializer,
+    NewInquirySerializer,
+    NewMessageSerializer,
+    OfferDraftSerializer,
+)
+
+
+def checked(serializer_class, data, **kwargs) -> dict:
+    serializer = serializer_class(data=data, **kwargs)
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data
+
+
+class CoupleInquiryViewSet(
+    WeddingScopedViewSet, mixins.ListModelMixin, mixins.RetrieveModelMixin
+):
+    """weddings/<wedding_pk>/inquiries/ — запитванията на една сватба.
+
+    Всяко действие по оферта и разговор връща цялото запитване.
+    """
+
+    queryset = Inquiry.objects.all()
+    section = Section.INQUIRIES
+    permission_classes = [IsAuthenticated, IsVerifiedEmail]
+
+    def get_queryset(self):
+        recipients = InquiryRecipient.objects.select_related("business").order_by("id")
+        if self.action != "list":
+            recipients = recipients.prefetch_related("messages", "offers")
+        return (
+            super()
+            .get_queryset()
+            .select_related("wedding")
+            .prefetch_related(Prefetch("recipients", queryset=recipients))
+            .order_by("-created_at", "-id")
+        )
+
+    def get_serializer_class(self):
+        return InquiryListSerializer if self.action == "list" else InquiryDetailSerializer
+
+    def create(self, request, *args, **kwargs):
+        data = checked(NewInquirySerializer, request.data, context={"wedding": self.wedding})
+        data.setdefault("event_date", self.wedding.date)
+        data.setdefault("guests_count", self.wedding.expected_guests or None)
+        inquiry = services.send_inquiry(
+            self.wedding, business_ids=data.pop("businesses"), **data
+        )
+        return self.answer(inquiry.pk, status.HTTP_201_CREATED)
+
+    def answer(self, inquiry_pk, code=status.HTTP_200_OK) -> Response:
+        inquiry = self.get_queryset().get(pk=inquiry_pk)
+        return Response(self.get_serializer(inquiry).data, status=code)
+
+    def message(self, request, *args, **kwargs):
+        inquiry = self.get_object()
+        recipient = find_or_404(
+            InquiryRecipient.objects.filter(inquiry=inquiry), kwargs["recipient_pk"]
+        )
+        text = checked(NewMessageSerializer, request.data)["text"]
+        services.post_message(recipient, sender=request.user, side=Side.COUPLE, text=text)
+        return self.answer(inquiry.pk, status.HTTP_201_CREATED)
+
+    def sent_offer(self):
+        """Офертата от адреса — само пратена към тази сватба; черновата я няма."""
+        inquiry = self.get_object()
+        offers = Offer.objects.filter(recipient__inquiry=inquiry, sent_at__isnull=False)
+        return inquiry, find_or_404(offers, self.kwargs["offer_pk"])
+
+    def accept(self, request, *args, **kwargs):
+        inquiry, offer = self.sent_offer()
+        services.accept_offer(offer, by=request.user)
+        return self.answer(inquiry.pk)
+
+    def decline(self, request, *args, **kwargs):
+        inquiry, offer = self.sent_offer()
+        services.decline_offer(offer)
+        return self.answer(inquiry.pk)
+
+
+class FirmInquiryViewSet(
+    BusinessScopedViewSet, mixins.ListModelMixin, mixins.RetrieveModelMixin
+):
+    """businesses/<business_pk>/inquiries/ — получените от една фирма запитвания.
+
+    `pk` е номерът на реда на тази фирма (InquiryRecipient). Офертата е една:
+    адресите под …/offer/ пипат неоттеглената.
+    """
+
+    queryset = InquiryRecipient.objects.all()
+    permission_classes = [IsAuthenticated, IsVerifiedEmail]
+
+    def get_queryset(self):
+        rows = super().get_queryset().select_related("business", "inquiry__wedding__city")
+        if self.action != "list":
+            rows = rows.prefetch_related("messages", "offers")
+        return rows.order_by("-created_at", "-id")
+
+    def get_serializer_class(self):
+        if self.action == "list":
+            return FirmRecipientSerializer
+        return FirmRecipientDetailSerializer
+
+    def retrieve(self, request, *args, **kwargs):
+        recipient = self.get_object()
+        # Пробният профил и непотвърденият имейл само гледат: нищо не се отбелязва.
+        user = request.user
+        if (
+            recipient.status == RecipientStatus.NEW
+            and user.email_verified
+            and not is_demo_account(user)
+        ):
+            services.mark_seen(recipient)
+        return Response(self.get_serializer(recipient).data)
+
+    def answer(self, recipient_pk, code=status.HTTP_200_OK) -> Response:
+        recipient = self.get_queryset().get(pk=recipient_pk)
+        return Response(self.get_serializer(recipient).data, status=code)
+
+    def message(self, request, *args, **kwargs):
+        recipient = self.get_object()
+        text = checked(NewMessageSerializer, request.data)["text"]
+        services.post_message(recipient, sender=request.user, side=Side.FIRM, text=text)
+        return self.answer(recipient.pk, status.HTTP_201_CREATED)
+
+    def create_offer(self, request, *args, **kwargs):
+        recipient = self.get_object()
+        services.create_offer(recipient, checked(OfferDraftSerializer, request.data))
+        return self.answer(recipient.pk, status.HTTP_201_CREATED)
+
+    def change_offer(self, request, *args, **kwargs):
+        recipient = self.get_object()
+        fields = checked(OfferDraftSerializer, request.data, partial=True)
+        services.change_offer(recipient, fields)
+        return self.answer(recipient.pk)
+
+    def send(self, request, *args, **kwargs):
+        recipient = self.get_object()
+        services.send_offer(recipient)
+        return self.answer(recipient.pk)
+
+    def withdraw(self, request, *args, **kwargs):
+        recipient = self.get_object()
+        services.withdraw_offer(recipient)
+        return self.answer(recipient.pk)
+
+    def decline(self, request, *args, **kwargs):
+        recipient = self.get_object()
+        services.decline_inquiry(recipient)
+        return self.answer(recipient.pk)

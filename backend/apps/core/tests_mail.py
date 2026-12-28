@@ -78,6 +78,10 @@ class SendTests(TestCase):
                 "report_received",
                 "report_decision",
                 "report_decision_firm",
+                "inquiry_new",
+                "offer_new",
+                "offer_decided",
+                "business_decision",
             ),
         )
         for key in mail.TEMPLATES:
@@ -376,6 +380,30 @@ ENGLISH = {
         "The team agrees with the report.",
         "The reasons:",
     ),
+    "inquiry_new": (
+        "A new inquiry for your firm on svatbataMI",
+        "Hello,",
+        "A couple sent an inquiry to your firm",
+        "Open the site to see it and to answer:",
+    ),
+    "offer_new": (
+        "You have an offer on svatbataMI",
+        "Hello,",
+        "sent you an offer.",
+        "Open the site to see it and to answer:",
+    ),
+    "offer_decided": (
+        "Your offer on svatbataMI has an answer",
+        "Hello,",
+        "The couple accepted the offer of your firm",
+        "Open the site to see it:",
+    ),
+    "business_decision": (
+        "A firm declined your inquiry on svatbataMI",
+        "Hello,",
+        "declined your inquiry.",
+        "You can ask another firm.",
+    ),
 }
 BULGARIAN = {
     "verify_email": (
@@ -440,6 +468,30 @@ BULGARIAN = {
         "Екипът приема сигнала.",
         "Мотиви:",
     ),
+    "inquiry_new": (
+        "Ново запитване към фирмата Ви в svatbataMI",
+        "Здравейте,",
+        "Младоженци изпратиха запитване до фирмата Ви „Зала Липа“.",
+        "Отворете сайта, за да го видите и да отговорите:",
+    ),
+    "offer_new": (
+        "Имате оферта в svatbataMI",
+        "Здравейте,",
+        "Фирма „Зала Липа“ Ви изпрати оферта.",
+        "Отворете сайта, за да го видите и да отговорите:",
+    ),
+    "offer_decided": (
+        "Има отговор по офертата Ви в svatbataMI",
+        "Здравейте,",
+        "Младоженците приеха офертата на фирмата Ви „Зала Липа“.",
+        "Отворете сайта, за да видите:",
+    ),
+    "business_decision": (
+        "Фирма отказа запитването Ви в svatbataMI",
+        "Здравейте,",
+        "Фирма „Зала Липа“ отказа запитването Ви.",
+        "Можете да попитате друга фирма.",
+    ),
 }
 # С какво се пълни всяко писмо и кои писма носят връзка.
 LETTER_CONTEXT = {
@@ -449,11 +501,24 @@ LETTER_CONTEXT = {
     "number": 7,
     "due_on": date(2027, 1, 4),
     "upheld": True,
+    "accepted": True,
 }
-WITH_LINK = ("verify_email", "reset_password", "paid_part_on")
+WITH_LINK = (
+    "verify_email",
+    "reset_password",
+    "paid_part_on",
+    "inquiry_new",
+    "offer_new",
+    "offer_decided",
+    "business_decision",
+)
+# Писмата за запитванията носят и връзка, и името на фирмата.
+INQUIRY_LETTERS = ("inquiry_new", "offer_new", "offer_decided", "business_decision")
 
 
 def context_of(key):
+    if key in INQUIRY_LETTERS:
+        return {**LETTER_CONTEXT, **CONTEXT}
     return CONTEXT if key in WITH_LINK else LETTER_CONTEXT
 
 
@@ -492,11 +557,9 @@ class LetterLanguageTests(TestCase):
                     self.assertIn(sentence, whole)
                 if key in WITH_LINK:
                     self.assertIn(f"\n{URL}\n", letter.body)
-                    self.assertNotRegex(whole, r"[а-яА-Я]")
-                else:
-                    # Името на фирмата и мотивите са както са написани.
-                    ours = whole.replace("Зала Липа", "").replace("Прегледано е.", "")
-                    self.assertNotRegex(ours, r"[а-яА-Я]")
+                # Името на фирмата и мотивите са както са написани.
+                ours = whole.replace("Зала Липа", "").replace("Прегледано е.", "")
+                self.assertNotRegex(ours, r"[а-яА-Я]")
 
     def test_the_language_of_the_request_does_not_decide(self):
         with translation.override("en"):

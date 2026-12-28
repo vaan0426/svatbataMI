@@ -1,14 +1,26 @@
-"""Запитванията, офертите и разговорите в таблото: само за главния администратор."""
+"""Запитванията, офертите и разговорите в таблото: само за главния администратор.
+
+Запитването изброява фирмите си; разговорът и офертата на всяка са на
+страницата на нейния ред („получател“).
+"""
 
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.admin_tools import SuperuserOnly
 
-from .models import Inquiry, Message, Offer
+from .models import Inquiry, InquiryRecipient, Message, Offer
 
 
-class OfferInline(SuperuserOnly, admin.TabularInline):
+class RecipientInline(SuperuserOnly, admin.TabularInline):
+    model = InquiryRecipient
+    extra = 0
+    fields = ("business", "status", "first_reply_at")
+    readonly_fields = ("first_reply_at",)
+    show_change_link = True
+
+
+class OfferInline(SuperuserOnly, admin.StackedInline):
     model = Offer
     extra = 0
 
@@ -16,6 +28,7 @@ class OfferInline(SuperuserOnly, admin.TabularInline):
 class MessageInline(SuperuserOnly, admin.TabularInline):
     model = Message
     extra = 0
+    raw_id_fields = ("sender",)
 
 
 class UnansweredFilter(admin.SimpleListFilter):
@@ -36,12 +49,25 @@ class InquiryAdmin(SuperuserOnly, admin.ModelAdmin):
     list_display = ("wedding", "category", "event_date", "guests_count", "is_open", "created_at")
     list_filter = (UnansweredFilter, "category", "is_open")
     search_fields = ("wedding__title", "message")
-    filter_horizontal = ("businesses",)
+    raw_id_fields = ("task",)
+    inlines = [RecipientInline]
+
+
+@admin.register(InquiryRecipient)
+class InquiryRecipientAdmin(SuperuserOnly, admin.ModelAdmin):
+    list_display = ("business", "inquiry", "status", "first_reply_at", "created_at")
+    list_filter = ("status",)
+    ordering = ("-created_at", "-id")
+    list_select_related = ("business", "inquiry__wedding")
+    search_fields = ("business__name", "inquiry__wedding__title")
+    raw_id_fields = ("inquiry",)
     inlines = [OfferInline, MessageInline]
 
 
 @admin.register(Offer)
 class OfferAdmin(SuperuserOnly, admin.ModelAdmin):
-    list_display = ("business", "inquiry", "price", "currency", "status", "valid_until")
+    list_display = ("recipient", "final_price", "currency", "status", "valid_until")
     list_filter = ("status",)
-    search_fields = ("business__name", "inquiry__wedding__title")
+    list_select_related = ("recipient__business", "recipient__inquiry__wedding")
+    search_fields = ("recipient__business__name", "recipient__inquiry__wedding__title")
+    raw_id_fields = ("recipient",)

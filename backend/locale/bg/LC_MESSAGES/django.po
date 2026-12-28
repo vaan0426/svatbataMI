@@ -633,3 +633,279 @@ msgstr "отговор"
 #: apps/inquiries/admin.py
 msgid "Without an answer"
 msgstr "Без отговор"
+
+#: apps/core/templates/mail/inquiry_new.subject.txt
+msgid "A new inquiry for your firm on svatbataMI"
+msgstr "Ново запитване към фирмата Ви в svatbataMI"
+
+#: apps/core/templates/mail/inquiry_new.body.txt
+msgid "A couple sent an inquiry to your firm “%(firm)s”."
+msgstr "Младоженци изпратиха запитване до фирмата Ви „%(firm)s“."
+
+#: apps/core/templates/mail/inquiry_new.body.txt
+msgid "Open the site to see it and to answer:"
+msgstr "Отворете сайта, за да го видите и да отговорите:"
+
+#: apps/core/templates/mail/offer_new.subject.txt
+msgid "You have an offer on svatbataMI"
+msgstr "Имате оферта в svatbataMI"
+
+#: apps/core/templates/mail/offer_new.body.txt
+msgid "The firm “%(firm)s” sent you an offer."
+msgstr "Фирма „%(firm)s“ Ви изпрати оферта."
+
+#: apps/core/templates/mail/offer_decided.subject.txt
+msgid "Your offer on svatbataMI has an answer"
+msgstr "Има отговор по офертата Ви в svatbataMI"
+
+#: apps/core/templates/mail/offer_decided.body.txt
+msgid "The couple accepted the offer of your firm “%(firm)s”."
+msgstr "Младоженците приеха офертата на фирмата Ви „%(firm)s“."
+
+#: apps/core/templates/mail/offer_decided.body.txt
+msgid "The couple declined the offer of your firm “%(firm)s”."
+msgstr "Младоженците отказаха офертата на фирмата Ви „%(firm)s“."
+
+#: apps/core/templates/mail/offer_decided.body.txt
+msgid "Open the site to see it:"
+msgstr "Отворете сайта, за да видите:"
+
+#: apps/core/templates/mail/business_decision.subject.txt
+msgid "A firm declined your inquiry on svatbataMI"
+msgstr "Фирма отказа запитването Ви в svatbataMI"
+
+#: apps/core/templates/mail/business_decision.body.txt
+msgid "The firm “%(firm)s” declined your inquiry."
+msgstr "Фирма „%(firm)s“ отказа запитването Ви."
+
+#: apps/core/templates/mail/business_decision.body.txt
+msgid "You can ask another firm. Open the site to see your inquiries:"
+msgstr "Можете да попитате друга фирма. Отворете сайта, за да видите запитванията си:"
+
+#: apps/inquiries/models.py
+msgctxt "inquiry status"
+msgid "New"
+msgstr "Ново"
+
+#: apps/inquiries/models.py
+msgctxt "inquiry status"
+msgid "Seen"
+msgstr "Видяно"
+
+#: apps/inquiries/models.py
+msgctxt "inquiry status"
+msgid "Answered"
+msgstr "Отговорено"
+
+#: apps/inquiries/models.py
+msgctxt "inquiry status"
+msgid "Offer sent"
+msgstr "Изпратена оферта"
+
+#: apps/inquiries/models.py
+msgctxt "inquiry status"
+msgid "Offer accepted"
+msgstr "Приета оферта"
+
+#: apps/inquiries/models.py
+msgctxt "inquiry status"
+msgid "Declined by the firm"
+msgstr "Отказано от фирмата"
+
+#: apps/inquiries/models.py
+msgctxt "inquiry status"
+msgid "Closed"
+msgstr "Приключено"
+
+#: apps/inquiries/models.py
+msgctxt "offer status"
+msgid "Sent"
+msgstr "Изпратена"
+
+#: apps/inquiries/models.py
+msgctxt "offer status"
+msgid "Accepted"
+msgstr "Приета"
+
+#: apps/inquiries/models.py
+msgctxt "offer status"
+msgid "Declined"
+msgstr "Отказана"
+
+#: apps/inquiries/models.py
+msgctxt "offer status"
+msgid "Withdrawn"
+msgstr "Оттеглена"
+
+#: apps/inquiries/models.py
+msgctxt "side of a conversation"
+msgid "Couple"
+msgstr "Младоженци"
+
+#: apps/inquiries/models.py
+msgctxt "side of a conversation"
+msgid "Firm"
+msgstr "Фирма"
+
+#: apps/inquiries/models.py
+msgid "seen on"
+msgstr "видяно на"
+
+#: apps/inquiries/models.py
+msgid "first answer on"
+msgstr "първи отговор на"
+
+#: apps/inquiries/models.py
+msgid "inquiry recipient"
+msgstr "получател на запитване"
+
+#: apps/inquiries/models.py
+msgid "inquiry recipients"
+msgstr "получатели на запитвания"
+
+#: apps/inquiries/models.py
+msgid "what is included"
+msgstr "какво е включено"
+
+#: apps/inquiries/models.py
+msgid "final price"
+msgstr "крайна цена"
+
+#: apps/inquiries/models.py
+msgid "deposit"
+msgstr "капаро"
+
+#: apps/inquiries/models.py
+msgid "date of the performance"
+msgstr "дата на изпълнението"
+
+#: apps/inquiries/models.py
+msgid "valid until"
+msgstr "валидна до"
+
+#: apps/inquiries/models.py
+msgid "cancellation terms"
+msgstr "условия за отказ"
+
+#: apps/inquiries/models.py
+msgid "sent on"
+msgstr "изпратена на"
+
+#: apps/inquiries/models.py
+msgid "answered on"
+msgstr "отговорено на"
+
+#: apps/inquiries/services.py
+msgid "There is already an offer for this inquiry. Withdraw it before making a new one."
+msgstr "По това запитване вече има оферта. Оттеглете я, преди да направите нова."
+
+#: apps/inquiries/models.py
+msgid "Write what is included in the offer."
+msgstr "Напишете какво е включено в офертата."
+
+#: apps/inquiries/models.py
+msgid "Write the final price."
+msgstr "Напишете крайната цена."
+
+#: apps/inquiries/models.py
+msgid "Write the deposit (0 if there is none)."
+msgstr "Напишете капарото (0, ако няма)."
+
+#: apps/inquiries/models.py
+msgid "The deposit cannot be higher than the final price."
+msgstr "Капарото не може да е по-голямо от крайната цена."
+
+#: apps/inquiries/models.py
+msgid "Choose the date of the performance."
+msgstr "Изберете датата на изпълнението."
+
+#: apps/inquiries/models.py
+msgid "Write until which day the offer is valid."
+msgstr "Напишете до кой ден важи офертата."
+
+#: apps/inquiries/services.py
+msgid "Couples do not see your page now, so you cannot write to them or send an offer."
+msgstr "В момента младоженците не виждат страницата ви, затова не можете да им пишете или да изпращате оферта."
+
+#: apps/inquiries/services.py
+msgid "This firm is no longer on the site, so its offer cannot be accepted."
+msgstr "Тази фирма вече не е в сайта, затова офертата ѝ не може да бъде приета."
+
+#: apps/inquiries/services.py
+msgid "The day of the performance has already passed."
+msgstr "Денят на изпълнението вече е минал."
+
+#: apps/inquiries/models.py
+msgid "This day has already passed."
+msgstr "Този ден вече е минал."
+
+#: apps/inquiries/models.py
+msgid "Write whether the couple can cancel and on what terms."
+msgstr "Напишете дали младоженците могат да се откажат и при какви условия."
+
+#: apps/inquiries/services.py
+msgid "Only approved firms of the chosen kind can receive the inquiry."
+msgstr "Запитване могат да получат само одобрени фирми от избрания вид."
+
+#: apps/inquiries/services.py
+msgid "Your wedding has reached the limit of firms of this kind: %(number)d."
+msgstr "Сватбата Ви стигна границата за фирми от този вид: %(number)d."
+
+#: apps/inquiries/services.py
+msgid "Your wedding has reached the limit of firms for one day: %(number)d."
+msgstr "Сватбата Ви стигна границата за фирми за едно денонощие: %(number)d."
+
+#: apps/inquiries/services.py
+msgid "This inquiry has been declined."
+msgstr "Това запитване е отказано."
+
+#: apps/inquiries/services.py
+msgid "The offer has already been sent. Withdraw it and make a new one."
+msgstr "Офертата вече е изпратена. Оттеглете я и направете нова."
+
+#: apps/inquiries/services.py
+msgid "An accepted offer cannot be withdrawn."
+msgstr "Приета оферта не може да се оттегли."
+
+#: apps/inquiries/services.py
+msgid "The couple has accepted your offer: the inquiry cannot be declined."
+msgstr "Младоженците приеха офертата Ви: запитването не може да се откаже."
+
+#: apps/inquiries/services.py
+msgid "This offer is no longer waiting for an answer."
+msgstr "Тази оферта вече не чака отговор."
+
+#: apps/inquiries/services.py
+msgid "The offer has expired."
+msgstr "Офертата е изтекла."
+
+#: apps/inquiries/services.py
+msgid "The offer is incomplete. Ask the firm to send it again."
+msgstr "Офертата не е попълнена докрай. Помолете фирмата да я изпрати отново."
+
+#: apps/inquiries/serializers.py
+msgid "Send an object with names and answers."
+msgstr "Изпратете обект с имена и отговори."
+
+#: apps/inquiries/serializers.py
+msgid "These answers cannot be saved."
+msgstr "Тези отговори не могат да се запишат."
+
+#: apps/inquiries/serializers.py
+msgid "These answers are too long."
+msgstr "Тези отговори са твърде дълги."
+
+#: apps/inquiries/serializers.py
+msgid "There is no such task in your wedding."
+msgstr "Във Вашата сватба няма такава задача."
+
+#: apps/inquiries/services.py
+msgid "An inquiry can go to at most %(number)d firm."
+msgid_plural "An inquiry can go to at most %(number)d firms."
+msgstr[0] "Едно запитване може да отиде най-много до %(number)d фирма."
+msgstr[1] "Едно запитване може да отиде най-много до %(number)d фирми."
+
+#: apps/inquiries/models.py
+msgctxt "offer status"
+msgid "Draft"
+msgstr "Чернова"

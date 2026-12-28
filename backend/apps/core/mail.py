@@ -54,6 +54,11 @@ TEMPLATES = (
     "report_received",
     "report_decision",
     "report_decision_firm",
+    # Запитванията и офертите (apps/inquiries/letters.py).
+    "inquiry_new",
+    "offer_new",
+    "offer_decided",
+    "business_decision",
 )
 
 # Пощенски услуги, които не пращат писма до никого: показват ги в прозореца,

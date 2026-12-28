@@ -9,7 +9,8 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.accounts.testing import make_staff, make_user
 from apps.directory.testing import make_business
-from apps.inquiries.models import Inquiry, Message, Offer
+from apps.inquiries.models import Message, Offer
+from apps.inquiries.testing import make_inquiry
 from apps.weddings.models import Wedding
 
 from .models import Report
@@ -39,19 +40,12 @@ class TeamHomeTests(TestCase):
         wedding = Wedding.objects.create(owner=cls.couple, title="Мария и Иван")
 
         def inquiry(**extra):
-            row = Inquiry.objects.create(
-                wedding=wedding, category="venue", message="Здравейте", **extra
-            )
-            row.businesses.add(cls.firm)
-            return row
+            return make_inquiry(wedding, cls.firm, **extra).recipients.get()
 
-        cls.waiting = inquiry()
         # Реплика на двойката не е отговор.
-        Message.objects.create(
-            inquiry=cls.waiting, business=cls.firm, sender=cls.couple, text="Има ли някой?"
-        )
-        Offer.objects.create(inquiry=inquiry(), business=cls.firm, price=Decimal("100"))
-        Message.objects.create(inquiry=inquiry(), business=cls.firm, sender=owner, text="Да")
+        Message.objects.create(recipient=inquiry(), sender=cls.couple, text="Има ли някой?")
+        Offer.objects.create(recipient=inquiry(), status="sent", final_price=Decimal("100"))
+        Message.objects.create(recipient=inquiry(), sender=owner, text="Да")
         inquiry(is_open=False)
 
     def numbers(self, user):
