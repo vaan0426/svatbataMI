@@ -13,6 +13,7 @@ from apps.core.throttling import ScopedRateThrottle, from_trusted_website
 from . import demo, services
 from .me import who_am_i
 from .serializers import (
+    DemoTokenSerializer,
     EmailSerializer,
     PasswordResetConfirmSerializer,
     ProfileSerializer,
@@ -108,33 +109,41 @@ class LoginView(TokenObtainPairView):
     throttle_scope = "auth_token"
 
 
-def offered_demo_couple(request):
-    """Пробната двойка, ако входът с нея се предлага на тази заявка; иначе None.
+def demo_is_on(request) -> bool:
+    """Предлагат ли се пробните профили на тази заявка: пробните данни са включени
+    (DEMO_DATA) и заявката идва от сървъра на сайта с верния ключ (X-Frontend-Key)."""
+    return bool(settings.DEMO_DATA) and from_trusted_website(request)
 
-    Предлага се само ако пробните данни са включени (DEMO_DATA), заявката
-    идва от сървъра на сайта с верния ключ (X-Frontend-Key) и пробната двойка
-    я има (seed_demo). Същото пита и GET /api/status/ („demo“).
-    """
-    if not settings.DEMO_DATA or not from_trusted_website(request):
-        return None
-    return demo.demo_couple()
+
+# Кой пробен профил как се намира: None, ако го няма или входът с него не е наред.
+DEMO_PROFILES = {"couple": demo.demo_couple, "venue": demo.demo_venue}
+
+
+def offered_demo_account(request, profile: str):
+    """Пробният профил, ако входът с него се предлага на тази заявка; иначе None.
+    Същото пита и GET /api/status/ („demo“ и „demo_venue“)."""
+    return DEMO_PROFILES[profile]() if demo_is_on(request) else None
 
 
 class DemoTokenView(PublicView):
-    """Вход с пробния профил („Разгледайте с пробен профил“ на сайта).
+    """Вход с пробен профил (бутоните на „Вход“ на сайта).
 
-    POST: ключовете за вход на пробната двойка, както при обикновен вход:
-    {"access", "refresh"}. Опитите се броят заедно с тези за вход. Ако входът
-    не се предлага (виж offered_demo_couple) — 404, същият като за адрес,
-    който го няма: отвън не личи защо. Дали се предлага, сайтът пита в
-    GET /api/status/.
+    POST: ключовете за вход, както при обикновен вход: {"access", "refresh"}.
+    Без тяло или с {"profile": "couple"} — пробната двойка; {"profile": "venue"}
+    — пробният профил на ресторант; друга стойност — 400. Опитите се броят
+    заедно с тези за вход. Ако входът не се предлага (виж offered_demo_account)
+    — 404, същият като за адрес, който го няма: отвън не личи защо. Дали се
+    предлага, сайтът пита в GET /api/status/.
     """
 
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth_token"
 
     def post(self, request):
-        user = offered_demo_couple(request)
+        if not demo_is_on(request):
+            raise NotFound()
+        profile = self.checked(DemoTokenSerializer).validated_data["profile"]
+        user = offered_demo_account(request, profile)
         if user is None:
             raise NotFound()
         refresh = RefreshToken.for_user(user)
@@ -144,14 +153,19 @@ class DemoTokenView(PublicView):
 class StatusView(PublicView):
     """GET /api/status/ — какво предлага сървърът днес. Винаги 200.
 
-    {"demo": дали входът с пробния профил би дал ключове на тази заявка,
+    {"demo": дали входът с пробния профил на двойка би дал ключове на тази заявка,
+     "demo_venue": същото за пробния профил на ресторант,
      "mail": дали сървърът наистина може да праща писма (mail.can_send)}.
     Сайтът го пита веднъж и пази отговора за всички посетители.
     """
 
     def get(self, request):
         return Response(
-            {"demo": offered_demo_couple(request) is not None, "mail": mail.can_send()}
+            {
+                "demo": offered_demo_account(request, "couple") is not None,
+                "demo_venue": offered_demo_account(request, "venue") is not None,
+                "mail": mail.can_send(),
+            }
         )
 
 

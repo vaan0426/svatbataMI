@@ -56,6 +56,21 @@ describe("loadSearchPage", () => {
     expect(data.ignored).toBe(true);
   });
 
+  it("филтрите за ресторанти стигат до сървъра само при вид „Ресторанти“", async () => {
+    api.getCities.mockResolvedValue({ ok: true, data: [SOFIA] });
+    await loadSearchPage({ category: "venue", seats: "150", price_to: "60", garden: "1", parking: "1", page: 1 });
+    expect(api.searchBusinesses).toHaveBeenLastCalledWith(
+      expect.objectContaining({ seats: "150", price_to: "60", garden: "1", parking: "1" }),
+    );
+    const data = await loadSearchPage({ category: "venue", seats: "много", page: 1 });
+    expect(api.searchBusinesses).toHaveBeenLastCalledWith(expect.objectContaining({ seats: undefined }));
+    expect(data.invalid.seats).toBe("много");
+    await loadSearchPage({ seats: "150", garden: "1", page: 1 });
+    expect(api.searchBusinesses).toHaveBeenLastCalledWith(
+      expect.objectContaining({ seats: undefined, garden: undefined }),
+    );
+  });
+
   it("градовете не се заредиха → градът от адреса остава, без второ търсене", async () => {
     api.getCities.mockResolvedValue({ ok: false, status: 0, code: "unreachable" });
     const data = await loadSearchPage({ city: "sofia", page: 1 });

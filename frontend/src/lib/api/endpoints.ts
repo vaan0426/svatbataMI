@@ -101,21 +101,28 @@ export function obtainDemoTokens(): Promise<ApiResult<TokenPair>> {
   return api<TokenPair>({ method: "POST", path: "/api/auth/demo-token/" });
 }
 
+/** POST /api/auth/demo-token/ с { profile: "venue" } — ключовете на пробния профил на ресторант. */
+export function obtainDemoVenueTokens(): Promise<ApiResult<TokenPair>> {
+  return api<TokenPair>({ method: "POST", path: "/api/auth/demo-token/", body: { profile: "venue" } });
+}
+
 /** Какво приемаме, когато сървърът не отговори: без пробен профил, писмата — включени. */
-export const SITE_STATUS_FALLBACK: Readonly<SiteStatus> = { demo: false, mail: true };
+export const SITE_STATUS_FALLBACK: Readonly<SiteStatus> = { demo: false, demo_venue: false, mail: true };
 
 /**
- * GET /api/status/ — какво предлага сървърът: пробния профил (demo) и писмата (mail).
+ * GET /api/status/ — какво предлага сървърът: пробните профили (demo — на двойка,
+ * demo_venue — на ресторант) и писмата (mail).
  * Отговорът се пази 60 s и е общ за всички посетители (затова без адреса на посетителя).
- * При грешка или непознат отговор — SITE_STATUS_FALLBACK: бутонът за пробния профил
- * не се показва, а бележката „писмата не са включени“ — също не.
+ * При грешка или непознат отговор — SITE_STATUS_FALLBACK: бутоните за пробните профили
+ * не се показват, а бележката „писмата не са включени“ — също не.
  */
 export async function getSiteStatus(): Promise<SiteStatus> {
   const result = await api<unknown>({ path: "/api/status/", cache: "listing" });
   if (!result.ok || typeof result.data !== "object" || result.data === null) return { ...SITE_STATUS_FALLBACK };
   const data = result.data as Record<string, unknown>;
   if (typeof data.demo !== "boolean" || typeof data.mail !== "boolean") return { ...SITE_STATUS_FALLBACK };
-  return { demo: data.demo, mail: data.mail };
+  // demo_venue липсва при по-стар сървър: това значи само „няма такъв бутон“.
+  return { demo: data.demo, demo_venue: data.demo_venue === true, mail: data.mail };
 }
 
 // ——— Търсачката (BE) ———
@@ -143,6 +150,10 @@ export function searchBusinesses(params: BusinessSearchParams = {}): Promise<Api
       lon: params.lon,
       radius_km: params.radius_km,
       page: params.page && params.page > 1 ? params.page : undefined,
+      seats: params.seats,
+      price_to: params.price_to,
+      garden: params.garden,
+      parking: params.parking,
     },
     cache: "listing",
   });

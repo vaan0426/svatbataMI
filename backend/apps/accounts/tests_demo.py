@@ -12,6 +12,7 @@ from io import StringIO
 from unittest import mock
 
 from django.conf import settings
+from django.contrib.auth.hashers import make_password
 from django.core import mail as django_mail
 from django.core.cache import cache
 from django.core.management import call_command
@@ -27,6 +28,9 @@ from apps.core.geo import distance_km
 from apps.core.services import country_time_zone
 from apps.directory.models import Business, BusinessPhoto, City, ServiceCategory, ServicePackage
 from apps.directory.testing import city, make_business
+from apps.inquiries.models import Inquiry, InquiryRecipient
+from apps.venues.models import Hall, Menu
+from apps.venues.tests_demo import venue_rows
 from apps.weddings.models import Wedding
 
 from . import demo, services
@@ -143,11 +147,14 @@ class SeedTests(TestCase):
 
     def test_firms_are_approved_demo_and_belong_to_the_demo_business_account(self):
         owner = User.objects.get(email=demo.DEMO_FIRMS_EMAIL)
+        restaurant = User.objects.get(email=demo.DEMO_VENUE_EMAIL)
         for firm in self.firms:
             with self.subTest(firm=firm.name):
                 self.assertTrue(firm.is_approved)
                 self.assertTrue(firm.is_demo)
-                self.assertEqual(firm.owner, owner)
+                # Една фирма е на пробния профил на ресторант, другите — общи.
+                expected = restaurant if firm.name == demo.DEMO_VENUE_FIRM else owner
+                self.assertEqual(firm.owner, expected)
         # Видими са за младоженците по общото правило.
         self.assertEqual(Business.objects.approved().filter(is_demo=True).count(), 60)
         self.assertEqual(owner.account_kind, AccountKind.BUSINESS)
@@ -326,13 +333,10 @@ class RemoveTests(TestCase):
     def test_removes_exactly_what_seed_made(self):
         report = demo.remove()
         self.assertEqual(report.firms, 60)
-        self.assertEqual(report.accounts, 2)
+        self.assertEqual(report.accounts, 3)
         self.assertEqual(report.weddings, 1)
-        self.assertFalse(
-            User.objects.filter(
-                email__in=[demo.DEMO_COUPLE_EMAIL, demo.DEMO_FIRMS_EMAIL]
-            ).exists()
-        )
+        emails = [demo.DEMO_COUPLE_EMAIL, demo.DEMO_FIRMS_EMAIL, demo.DEMO_VENUE_EMAIL]
+        self.assertFalse(User.objects.filter(email__in=emails).exists())
         self.assertEqual(
             set(Business.objects.values_list("pk", flat=True)),
             {self.real_firm.pk, self.marked_elsewhere.pk},
@@ -361,7 +365,7 @@ class RemoveTests(TestCase):
         demo.remove()
         report = demo.seed()
         self.assertEqual(report.firms.created, 60)
-        self.assertEqual(report.accounts.created, 2)
+        self.assertEqual(report.accounts.created, 3)
 
 
 # --- Командата seed_demo ---------------------------------------------------------------
@@ -1007,11 +1011,11 @@ class StatusTests(APITestCase):
             headers["HTTP_X_FRONTEND_KEY"] = key
         response = self.client.get(STATUS, **headers)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(set(response.json()), {"demo": None, "mail": None}.keys())
+        self.assertEqual(set(response.json()), {"demo", "demo_venue", "mail"})
         return response.json()
 
     def test_demo_is_true_exactly_when_the_demo_login_would_give_keys(self):
-        self.assertEqual(self.status(), {"demo": True, "mail": True})
+        self.assertEqual(self.status(), {"demo": True, "demo_venue": True, "mail": True})
         self.assertEqual(self.client.post(DEMO_TOKEN, HTTP_X_FRONTEND_KEY=KEY).status_code, 200)
 
     def test_demo_is_false_whenever_the_demo_login_says_404(self):
@@ -1033,7 +1037,7 @@ class StatusTests(APITestCase):
 
     def test_needs_no_login_and_ignores_a_bad_one(self):
         self.client.credentials(HTTP_AUTHORIZATION="Bearer nevaliden")
-        self.assertEqual(self.status(), {"demo": True, "mail": True})
+        self.assertEqual(self.status(), {"demo": True, "demo_venue": True, "mail": True})
 
     def test_mail_is_false_without_a_real_mail_service(self):
         for change in (
@@ -1116,6 +1120,10 @@ class DemoReadOnlyTests(APITestCase):
         self.assertEqual(response.json()["code"], "demo_read_only", where)
         self.assertTrue(response.json()["detail"], where)
 
+    def number_for(self, name):
+        """Номерът, който отива в адреса на мястото на `name`."""
+        return self.wedding.pk
+
     def write_endpoints(self):
         """Всеки адрес на /api/ с вход: (име, път)."""
         from django.urls import reverse
@@ -1131,7 +1139,7 @@ class DemoReadOnlyTests(APITestCase):
                 public.add(pattern.name)
                 continue
             self.assertIn(DemoAwareJWTAuthentication, view.authentication_classes, route)
-            kwargs = {name: self.wedding.pk for name in pattern.pattern.regex.groupindex}
+            kwargs = {name: self.number_for(name) for name in pattern.pattern.regex.groupindex}
             found.append((pattern.name, reverse(pattern.name, kwargs=kwargs)))
         self.assertEqual(public, PUBLIC_NAMES)
         return found
@@ -1214,3 +1222,241 @@ class OrdinaryAccountIsNotReadOnlyTests(APITestCase):
         )
         self.assertEqual(self.client.delete(path).status_code, 204)
         self.assertEqual(self.client.post("/api/auth/logout-all/").status_code, 204)
+
+
+# --- Пробният профил на ресторант: само гледа ---------------------------------------------
+
+
+class DemoVenueReadOnlyTests(DemoReadOnlyTests):
+    """Същите проби за пробния профил на ресторант — и още за неговите адреси."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.restaurant = User.objects.get(email=demo.DEMO_VENUE_EMAIL)
+        cls.firm = Business.objects.get(owner=cls.restaurant)
+        cls.other = Business.objects.filter(is_demo=True, halls__isnull=False)
+        cls.other = cls.other.exclude(pk=cls.firm.pk).order_by("pk").first()
+
+    def setUp(self):
+        token = RefreshToken.for_user(self.restaurant)
+        self.refresh = str(token)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token.access_token}")
+
+    def number_for(self, name):
+        return self.firm.pk if name == "business_pk" else super().number_for(name)
+
+    def rows_of(self, firm):
+        hall = Hall.objects.filter(business=firm).order_by("pk").first()
+        layout = hall.layouts.order_by("pk").first()
+        menu = Menu.objects.filter(business=firm).order_by("pk").first()
+        return {
+            "halls": hall.pk,
+            "layouts": layout.pk,
+            "tables": layout.tables.order_by("pk").first().pk,
+            "menus": menu.pk,
+            "items": menu.items.order_by("id").first().pk,
+        }
+
+    def test_every_write_to_the_api_is_refused(self):
+        before = venue_rows()
+        super().test_every_write_to_the_api_is_refused()
+        self.assertEqual(venue_rows(), before)
+
+    def test_looking_still_works(self):
+        me = self.client.get(ME).json()
+        self.assertIs(me["user"]["is_demo"], True)
+        self.assertEqual(me["user"]["account_kind"], "business")
+        self.assertEqual(me["user"]["role"], "venue")
+        self.assertEqual(me["weddings"], [])
+        self.assertEqual(
+            [(firm["id"], firm["name"], firm["my_role"]) for firm in me["businesses"]],
+            [(self.firm.pk, demo.DEMO_VENUE_FIRM, "owner")],
+        )
+        base = f"/api/businesses/{self.firm.pk}/"
+        rows = self.rows_of(self.firm)
+        for tail in ("halls/", "menus/", "terms/", "venue-facts/", "inquiries/"):
+            with self.subTest(tail=tail):
+                self.assertEqual(self.client.get(base + tail).status_code, 200)
+        for kind, number in rows.items():
+            with self.subTest(kind=kind):
+                self.assertEqual(self.client.get(f"{base}{kind}/{number}/").status_code, 200)
+        # Собственикът вижда алергените и преди отметката.
+        for menu in self.client.get(base + "menus/").json():
+            self.assertNotIn(None, [dish["allergens"] for dish in menu["items"]])
+
+    def test_its_own_restaurant_cannot_be_changed(self):
+        base = f"/api/businesses/{self.firm.pk}/"
+        rows = self.rows_of(self.firm)
+        menu, item = rows["menus"], rows["items"]
+        requests = [
+            ("post", "halls/", {"name": "Нова зала"}),
+            ("patch", "venue-facts/", {"has_garden": False}),
+            ("put", "terms/", {"final_count_days": 3}),
+            ("post", f"menus/{menu}/confirm-allergens/", {}),
+            ("post", "menus/", {"name": "Ново меню", "price_per_person": "10.00"}),
+            ("delete", f"menus/{menu}/", None),
+            ("post", f"menus/{menu}/items/", {"name": "Ново ястие"}),
+            ("delete", f"items/{item}/", None),
+        ]
+        before = venue_rows()
+        for method, tail, body in requests:
+            with self.subTest(method=method, tail=tail):
+                response = getattr(self.client, method)(base + tail, body, format="json")
+                self.assertReadOnly(response, f"{method} {tail}")
+        self.assertEqual(venue_rows(), before)
+
+    def test_another_restaurant_has_no_owner_addresses_for_it(self):
+        base = f"/api/businesses/{self.other.pk}/"
+        addresses = ["venue-facts/", "inquiries/"]
+        addresses += [f"{kind}/{number}/" for kind, number in self.rows_of(self.other).items()]
+        for tail in addresses:
+            with self.subTest(tail=tail):
+                self.assertEqual(self.client.get(base + tail).status_code, 404)
+
+    def test_an_inquiry_from_a_real_couple_is_not_shown_to_everyone(self):
+        def inquiry_from(owner):
+            wedding = Wedding.objects.create(owner=owner, title="Запитваща")
+            inquiry = Inquiry.objects.create(
+                wedding=wedding, category=ServiceCategory.VENUE, message="Лично съобщение"
+            )
+            return InquiryRecipient.objects.create(inquiry=inquiry, business=self.firm)
+
+        real = inquiry_from(make_user("istinska@example.com"))
+        sample = inquiry_from(self.couple)
+        address = f"/api/businesses/{self.firm.pk}/inquiries/"
+        listed = self.client.get(address).json()
+        self.assertEqual([row["id"] for row in listed["results"]], [sample.pk])
+        self.assertEqual(self.client.get(f"{address}{real.pk}/").status_code, 404)
+        self.assertEqual(self.client.get(f"{address}{sample.pk}/").status_code, 200)
+
+
+# --- Входът с пробния профил на ресторант ------------------------------------------------
+
+
+@override_settings(DEMO_DATA=True, FRONTEND_PROXY_KEY=KEY)
+class DemoVenueTokenTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        demo.seed()
+        cls.restaurant = User.objects.get(email=demo.DEMO_VENUE_EMAIL)
+
+    def ask(self, body=None, key=KEY):
+        headers = {"HTTP_X_FRONTEND_KEY": key} if key is not None else {}
+        return self.client.post(DEMO_TOKEN, body, format="json", **headers)
+
+    def status(self):
+        return self.client.get("/api/status/", HTTP_X_FRONTEND_KEY=KEY).json()
+
+    def who(self, response) -> str:
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(set(response.json()), {"access", "refresh"})
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.json()['access']}")
+        email = self.client.get(ME).json()["user"]["email"]
+        self.client.credentials()
+        return email
+
+    def test_the_account_is_like_a_real_owner_but_without_a_password(self):
+        user = self.restaurant
+        self.assertEqual(user.email, "rest@svatbatami.example")
+        self.assertEqual(user.account_kind, AccountKind.BUSINESS)
+        self.assertEqual(user.role, Role.VENUE)
+        self.assertTrue(user.email_verified)
+        self.assertFalse(user.has_usable_password())
+        self.assertFalse(user.is_staff or user.is_superuser)
+        managed = list(Business.objects.managed_by(user))
+        self.assertEqual([firm.name for firm in managed], [demo.DEMO_VENUE_FIRM])
+        self.assertEqual(managed[0].city.slug, "sofia")
+        self.assertEqual(demo.demo_venue(), user)
+
+    def test_the_profile_in_the_body_chooses_the_account(self):
+        self.assertEqual(self.who(self.ask({"profile": "venue"})), demo.DEMO_VENUE_EMAIL)
+        for body in (None, {}, {"profile": "couple"}, {"other": "venue"}):
+            with self.subTest(body=body):
+                self.assertEqual(self.who(self.ask(body)), demo.DEMO_COUPLE_EMAIL)
+
+    def test_any_other_value_is_a_bad_request(self):
+        bodies = (
+            {"profile": "admin"},
+            {"profile": "Venue"},
+            {"profile": ""},
+            {"profile": None},
+            {"profile": ["venue"]},
+            ["venue"],
+            "venue",
+        )
+        for body in bodies:
+            with self.subTest(body=body):
+                self.assertEqual(self.ask(body).status_code, 400)
+        self.assertFalse(OutstandingToken.objects.exists())
+
+    def test_not_offered_without_the_site_or_the_demo_data(self):
+        cache.clear()
+        for body in ({"profile": "venue"}, {"profile": "admin"}):
+            for key in (None, "greshen"):
+                with self.subTest(body=body, key=key):
+                    self.assertEqual(self.ask(body, key=key).status_code, 404)
+            with self.subTest(body=body, demo_data=False), override_settings(DEMO_DATA=False):
+                self.assertEqual(self.ask(body).status_code, 404)
+                self.assertIs(self.status()["demo_venue"], False)
+
+    def assertNotOffered(self, why):
+        self.assertEqual(self.ask({"profile": "venue"}).status_code, 404, why)
+        status = self.status()
+        self.assertIs(status["demo_venue"], False, why)
+        # Двойката си остава.
+        self.assertIs(status["demo"], True, why)
+
+    def test_not_offered_when_the_account_is_not_as_it_should_be(self):
+        self.assertIs(self.status()["demo_venue"], True)
+        fields = ("is_active", "is_staff", "account_kind", "email_verified_at", "password")
+        right = User.objects.values(*fields).get(pk=self.restaurant.pk)
+        cases = (
+            {"is_active": False},
+            {"is_staff": True},
+            {"account_kind": AccountKind.PERSONAL},
+            {"email_verified_at": None},
+            {"password": make_password("Nyakoya-parola-2026")},
+        )
+        row = User.objects.filter(pk=self.restaurant.pk)
+        for change in cases:
+            with self.subTest(change=sorted(change)):
+                row.update(**change)
+                self.assertNotOffered(change)
+                row.update(**right)
+
+    def test_not_offered_unless_it_manages_exactly_one_sample_restaurant(self):
+        firms = User.objects.get(email=demo.DEMO_FIRMS_EMAIL)
+        mine = Business.objects.filter(owner=self.restaurant)
+        own_pk = mine.get().pk
+        with self.subTest("истинска фирма до примерната"):
+            real = make_business(self.restaurant, "Истински ресторант")
+            self.assertNotOffered("real firm too")
+            real.delete()
+        with self.subTest("само истинска фирма"):
+            mine.update(is_demo=False)
+            self.assertNotOffered("not a sample")
+            mine.update(is_demo=True)
+        with self.subTest("никаква фирма"):
+            mine.update(owner=firms)
+            self.assertNotOffered("no firm")
+            Business.objects.filter(pk=own_pk).update(owner=self.restaurant)
+        self.assertIs(self.status()["demo_venue"], True)
+
+    def test_not_offered_after_remove(self):
+        demo.remove()
+        self.assertEqual(self.ask({"profile": "venue"}).status_code, 404)
+        self.assertIs(self.status()["demo_venue"], False)
+
+    def test_remove_keeps_the_account_that_also_has_a_real_firm(self):
+        real = make_business(self.restaurant, "Истински ресторант")
+        report = demo.remove()
+        self.assertTrue(report.kept_venue_account)
+        self.assertFalse(report.kept_firms_account)
+        self.assertTrue(User.objects.filter(pk=self.restaurant.pk).exists())
+        self.assertEqual(list(Business.objects.values_list("pk", flat=True)), [real.pk])
+
+    def test_the_command_says_which_account_it_kept(self):
+        make_business(self.restaurant, "Истински ресторант")
+        _, err = run("--remove")
+        self.assertIn(demo.DEMO_VENUE_EMAIL, err)

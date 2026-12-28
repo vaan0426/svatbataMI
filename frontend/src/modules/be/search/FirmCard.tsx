@@ -1,23 +1,24 @@
 import Link from "next/link";
 
-import { t } from "@/i18n";
+import { t, tn } from "@/i18n";
 import type { BusinessListItem } from "@/lib/api/types";
-import { formatDate, formatPriceRange } from "@/lib/format";
+import { formatDate, formatNumber, formatPriceRange } from "@/lib/format";
 import { firmHref } from "@/lib/routes";
 import { Badge, DemoMark, KindChip } from "@/ui";
 
 import { FirmPhoto } from "../firm/FirmPhoto";
-import { fullAddress } from "../firm/helpers";
+import { fullAddress, shownVenueFacts, type ShownVenueFacts } from "../firm/helpers";
 
 import { formatKm } from "./filters";
 
 // Карта на фирма в резултатите: снимка, име (връзка към страницата), вид, адресът с
-// града (градът — веднъж, както на страницата на фирмата), цена, „Свободна на …“ (когато се търси по дата) и „Примерна фирма“.
+// града (градът — веднъж, както на страницата на фирмата), за ресторант — места, куверт, градина и паркинг, цена, „Свободна на …“ (когато се търси по дата) и „Примерна фирма“.
 
 export function FirmCard({ firm, freeOn }: { firm: BusinessListItem; freeOn?: string | null }) {
   const price = formatPriceRange(firm.price_from, firm.price_to, firm.currency);
   const km = formatKm(firm.distance_km);
   const freeDate = formatDate(freeOn);
+  const venue = shownVenueFacts(firm);
   const where = [fullAddress(firm.address, firm.city.name), km ? t("search.card.distance", { km }) : null].filter(Boolean);
   return (
     <article className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4 sm:flex-row">
@@ -32,6 +33,7 @@ export function FirmCard({ firm, freeOn }: { firm: BusinessListItem; freeOn?: st
           {firm.is_demo ? <DemoMark /> : null}
         </div>
         <p className="text-14 text-muted">{where.join(" \u00b7 ")}</p>
+        {venue ? <VenueLine facts={venue} /> : null}
         <div className="flex flex-wrap items-center gap-2">
           <KindChip kind={firm.category} />
           <Badge tone="tint" shape="box">
@@ -45,5 +47,38 @@ export function FirmCard({ firm, freeOn }: { firm: BusinessListItem; freeOn?: st
         </div>
       </div>
     </article>
+  );
+}
+
+/** Фактите на ресторанта в един ред: „от 80 до 220 места · куверт от 45 €“ и двата знака. */
+function VenueLine({ facts }: { facts: ShownVenueFacts }) {
+  const { seatsMin, seatsMax, price, garden, parking } = facts;
+  let seats: string | null = null;
+  if (seatsMax !== null) {
+    seats =
+      seatsMin !== null
+        ? t("search.card.seatsRange", { min: formatNumber(seatsMin), max: formatNumber(seatsMax) })
+        : tn("search.card.seatsUpTo", seatsMax);
+  }
+  const words = [seats, price ? t("search.card.menuPrice", { price }) : null].filter(Boolean).join(" \u00b7 ");
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {words ? <span className="text-14 font-semibold">{words}</span> : null}
+      {garden || parking ? (
+        // Двата знака се пренасят заедно на тесен екран.
+        <span className="flex gap-2">
+          {garden ? (
+            <Badge tone="outline" shape="box">
+              {t("search.card.garden")}
+            </Badge>
+          ) : null}
+          {parking ? (
+            <Badge tone="outline" shape="box">
+              {t("search.card.parking")}
+            </Badge>
+          ) : null}
+        </span>
+      ) : null}
+    </div>
   );
 }

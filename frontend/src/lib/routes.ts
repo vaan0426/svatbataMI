@@ -63,14 +63,24 @@ export interface SearchFilters {
   free_on?: string | null;
   /** Страница (от 1). Страница 1 не се пише в адреса. */
   page?: number | null;
+  /** Само за ресторантите: има място за толкова гости. */
+  seats?: string | null;
+  /** Само за ресторантите: куверт до толкова евро. */
+  price_to?: string | null;
+  /** Само за ресторантите: "1" — с градина. */
+  garden?: string | null;
+  /** Само за ресторантите: "1" — с паркинг. */
+  parking?: string | null;
 }
 
 const SEARCH_KEYS = ["city", "category", "q", "free_on"] as const;
+/** Филтрите само за ресторантите — идват в адреса след общите. */
+const VENUE_SEARCH_KEYS = ["seats", "price_to", "garden", "parking"] as const;
 
 /** Адрес на търсенето с филтри: searchHref({ city: "sofia", category: "venue" }) → "/tarsene?city=sofia&category=venue" */
 export function searchHref(filters: SearchFilters = {}): string {
   const params = new URLSearchParams();
-  for (const key of SEARCH_KEYS) {
+  for (const key of [...SEARCH_KEYS, ...VENUE_SEARCH_KEYS]) {
     const value = filters[key];
     if (typeof value === "string" && value.trim() !== "") params.set(key, value.trim());
   }
@@ -98,6 +108,10 @@ export function parseSearchFilters(
     q: first("q"),
     free_on: first("free_on"),
     page,
+    seats: first("seats") ?? undefined,
+    price_to: first("price_to") ?? undefined,
+    garden: first("garden") ?? undefined,
+    parking: first("parking") ?? undefined,
   };
 }
 

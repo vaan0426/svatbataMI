@@ -7,10 +7,17 @@
 
 from django.db import transaction
 from django.db.models import Max, Min, Sum
+from django.utils import timezone
 
 from apps.directory.models import Business, ServiceCategory, VenueFacts
 
 from .models import HallLayout, Menu, MenuVariant
+
+
+def confirm_allergens(menu) -> None:
+    """Отметката „алергените са проверени“ (действието confirm-allergens)."""
+    menu.allergens_confirmed_at = timezone.now()
+    menu.save(update_fields=["allergens_confirmed_at", "updated_at"])
 
 
 def computed_facts(business) -> dict:
