@@ -238,3 +238,225 @@ msgstr "Одобрени, но не се показват на младожен�
 #: apps/core/admin.py
 msgid "There is no such module switch. Write module_on_ and the code of a module in lower case, for example module_on_mag."
 msgstr "Няма такъв изключвател на модул. Напишете module_on_ и съкращението на модул с малки букви, например module_on_mag."
+
+#: apps/venues/models.py
+msgid "Only a restaurant / venue can have halls and menus."
+msgstr "Само ресторант или зала може да има зали и менюта."
+
+#: apps/venues/models.py
+msgid "head table"
+msgstr "маса на младоженците"
+
+#: apps/venues/serializers.py
+msgid "This layout already has a table with this number."
+msgstr "В тази подредба вече има маса с този номер."
+
+#: apps/venues/serializers.py
+msgid "This hall already has a layout with this name."
+msgstr "В тази зала вече има подредба с това име."
+
+#: apps/venues/views.py
+#, python-format
+msgid "This hall already has the most seating layouts allowed (%(limit)d)."
+msgstr "Тази зала вече има най-многото позволени подредби (%(limit)d)."
+
+#: apps/core/allergens.py
+msgid "Cereals containing gluten"
+msgstr "Зърнени култури, съдържащи глутен"
+
+#: apps/core/allergens.py
+msgid "Crustaceans"
+msgstr "Ракообразни"
+
+#: apps/core/allergens.py
+msgid "Eggs"
+msgstr "Яйца"
+
+#: apps/core/allergens.py
+msgid "Fish"
+msgstr "Риба"
+
+#: apps/core/allergens.py
+msgid "Peanuts"
+msgstr "Фъстъци"
+
+#: apps/core/allergens.py
+msgid "Soybeans"
+msgstr "Соя"
+
+#: apps/core/allergens.py
+msgid "Milk"
+msgstr "Мляко"
+
+#: apps/core/allergens.py
+msgid "Nuts"
+msgstr "Ядки"
+
+#: apps/core/allergens.py
+msgid "Celery"
+msgstr "Целина"
+
+#: apps/core/allergens.py
+msgid "Mustard"
+msgstr "Синап (горчица)"
+
+#: apps/core/allergens.py
+msgid "Sesame seeds"
+msgstr "Сусам"
+
+#: apps/core/allergens.py
+msgid "Sulphur dioxide and sulphites"
+msgstr "Серен диоксид и сулфити"
+
+#: apps/core/allergens.py
+msgid "Lupin"
+msgstr "Лупина"
+
+#: apps/core/allergens.py
+msgid "Molluscs"
+msgstr "Мекотели"
+
+#: apps/core/allergens.py
+msgid "Allergens are a list of codes."
+msgstr "Алергените се изпращат като списък от кодове."
+
+#: apps/core/allergens.py
+#, python-format
+msgid "Unknown allergens: %(codes)s."
+msgstr "Непознати алергени: %(codes)s."
+
+#: apps/core/allergens.py
+msgid "Each allergen is marked only once."
+msgstr "Всеки алерген се отбелязва само веднъж."
+
+#: apps/venues/models.py
+#: apps/venues/admin.py
+msgid "allergens"
+msgstr "алергени"
+
+#: apps/venues/models.py
+msgid "allergens checked on"
+msgstr "алергените са проверени на"
+
+#: apps/venues/models.py
+msgid "menu kind"
+msgstr "вид на менюто"
+
+#: apps/venues/models.py
+msgctxt "menu kind"
+msgid "Standard"
+msgstr "Основно"
+
+#: apps/venues/models.py
+msgctxt "menu kind"
+msgid "Children's"
+msgstr "Детско"
+
+#: apps/venues/models.py
+msgctxt "menu kind"
+msgid "Vegetarian"
+msgstr "Вегетарианско"
+
+#: apps/venues/models.py
+msgctxt "menu kind"
+msgid "Vegan"
+msgstr "Веганско"
+
+#: apps/venues/models.py
+msgctxt "menu kind"
+msgid "Fasting"
+msgstr "Постно"
+
+#: apps/venues/models.py
+msgctxt "menu kind"
+msgid "Other"
+msgstr "Друго"
+
+#: apps/venues/models.py
+msgctxt "venue terms"
+msgid "Not allowed"
+msgstr "Не се позволява"
+
+#: apps/venues/models.py
+msgctxt "venue terms"
+msgid "Free of charge"
+msgstr "Без такса"
+
+#: apps/venues/models.py
+msgctxt "venue terms"
+msgid "For a fee"
+msgstr "Срещу такса"
+
+#: apps/venues/models.py
+msgctxt "venue terms"
+msgid "Ask us"
+msgstr "Питайте ни"
+
+#: apps/venues/models.py
+msgid "Per bottle"
+msgstr "На бутилка"
+
+#: apps/venues/models.py
+msgid "Per guest"
+msgstr "На гост"
+
+#: apps/venues/models.py
+msgid "own drinks"
+msgstr "собствени напитки"
+
+#: apps/venues/models.py
+msgid "corkage charged"
+msgstr "таксата „тапа“ се взима"
+
+#: apps/venues/models.py
+msgid "corkage fee"
+msgstr "такса „тапа“"
+
+#: apps/venues/models.py
+msgid "outside cake"
+msgstr "торта отвън"
+
+#: apps/venues/models.py
+msgid "outside catering"
+msgstr "кетъринг отвън"
+
+#: apps/venues/models.py
+msgid "fee for an outside cake or catering"
+msgstr "такса за торта или кетъринг отвън"
+
+#: apps/venues/models.py
+msgid "final guest count, days before"
+msgstr "краен брой гости, дни преди сватбата"
+
+#: apps/venues/models.py
+msgid "own kitchen"
+msgstr "собствена кухня"
+
+#: apps/venues/models.py
+msgid "venue terms"
+msgstr "условия на ресторанта"
+
+#: apps/venues/models.py
+msgid "Enter the corkage fee."
+msgstr "Напишете колко е таксата „тапа“."
+
+#: apps/venues/models.py
+msgid "Say whether the corkage fee is per bottle or per guest."
+msgstr "Посочете дали таксата „тапа“ е на бутилка или на гост."
+
+#: apps/venues/models.py
+msgid "Fill this in only when own drinks are allowed for a fee."
+msgstr "Попълва се само когато собствените напитки са срещу такса."
+
+#: apps/venues/models.py
+msgid "Enter the fee for an outside cake or catering."
+msgstr "Напишете колко е таксата за торта или кетъринг отвън."
+
+#: apps/venues/models.py
+msgid "Fill this in only when an outside cake or catering is allowed for a fee."
+msgstr "Попълва се само когато торта или кетъринг отвън са срещу такса."
+
+#: apps/venues/models.py
+#: apps/venues/views.py
+msgid "Only a restaurant / venue can have terms."
+msgstr "Само ресторант или зала може да има условия."

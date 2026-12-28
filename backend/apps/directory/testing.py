@@ -12,3 +12,9 @@ def make_business(owner, name, category=ServiceCategory.VENUE, **extra) -> Busin
     extra.setdefault("city", city())
     extra.setdefault("is_approved", True)
     return Business.objects.create(owner=owner, name=name, category=category, **extra)
+
+
+def hide_business(business) -> None:
+    """Прави фирмата невидима за младоженците. Пробите на другите части минават
+    оттук и не знаят по кое поле търсачката решава това."""
+    Business.objects.filter(pk=business.pk).update(is_approved=False)

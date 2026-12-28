@@ -591,6 +591,7 @@ class DemoMarkTests(APITestCase):
         "cover_photo",
         "distance_km",
         "is_demo",
+        "venue_facts",
     }
 
     @classmethod

@@ -71,8 +71,8 @@ class CityListView(PublicMixin, generics.ListAPIView):
 class BusinessListView(PublicMixin, generics.ListAPIView):
     """Сватбената търсачка.
 
-    Търси одобрените фирми по град, вид услуга или модул, част от името и свободна
-    дата. Фирмите от затворен вид ги няма: търсене по такъв вид връща празен списък.
+    Търси одобрените фирми по град, вид услуга или модул, част от името, свободна
+    дата и — за ресторантите — брой места, куверт, градина и паркинг. Фирмите от затворен вид ги няма: търсене по такъв вид връща празен списък.
     С lat и lon резултатът е нареден от най-близката фирма и всяка носи
     разстоянието си в километри.
     """
@@ -84,7 +84,11 @@ class BusinessListView(PublicMixin, generics.ListAPIView):
         search.is_valid(raise_exception=True)
         params = search.validated_data
 
-        businesses = Business.objects.approved().select_related("city").prefetch_related("photos")
+        businesses = (
+            Business.objects.approved()
+            .select_related("city", "venue_facts")
+            .prefetch_related("photos")
+        )
         if "q" in params:
             businesses = businesses.filter(name__icontains=params["q"])
         if "city" in params:
@@ -95,6 +99,18 @@ class BusinessListView(PublicMixin, generics.ListAPIView):
             businesses = businesses.filter(category__in=categories_of(params["module"]))
         if "free_on" in params:
             businesses = businesses.free_on(params["free_on"])
+        if "seats" in params:
+            # „Има ли място за толкова гости“: най-голямата подредба ги побира.
+            # Малката подредба не е долна граница — зала за 200 побира и 150.
+            businesses = businesses.filter(venue_facts__seats_max__gte=params["seats"])
+        if "price_to" in params:
+            businesses = businesses.filter(
+                venue_facts__price_per_person_from__lte=params["price_to"]
+            )
+        if params.get("garden"):
+            businesses = businesses.filter(venue_facts__has_garden=True)
+        if params.get("parking"):
+            businesses = businesses.filter(venue_facts__has_parking=True)
         if "lat" in params:
             return businesses.near(params["lat"], params["lon"], params["radius_km"])
         return businesses.order_by("name", "id")
@@ -103,5 +119,7 @@ class BusinessListView(PublicMixin, generics.ListAPIView):
 class BusinessDetailView(PublicMixin, generics.RetrieveAPIView):
     serializer_class = BusinessDetailSerializer
     queryset = (
-        Business.objects.approved().select_related("city").prefetch_related("photos", "packages")
+        Business.objects.approved()
+        .select_related("city", "venue_facts")
+        .prefetch_related("photos", "packages")
     )
