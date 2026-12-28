@@ -52,11 +52,27 @@ export function firmMetaDescription(
   return `${(lastSpace > maxLength / 2 ? cut.slice(0, lastSpace) : cut).replace(/[\s,.;:]+$/, "")}\u2026`;
 }
 
-/** Цената на пакет: „1 500 € за събитието“; непозната мярка — само сумата. */
-export function packagePrice(pkg: Pick<BusinessPackage, "price" | "unit">, currency = "EUR"): string | null {
+/**
+ * Менютата, които друг модул показва под страницата на фирмата — обикновени данни, не код.
+ * null или липсва: фирмата няма такива и пакетите ѝ се показват както са.
+ */
+export interface MenusBelow {
+  /** Пакетите, които повтарят някое от менютата отдолу — не се показват втори път. */
+  repeatedPackageIds: readonly number[];
+}
+
+/**
+ * Цената на пакет: „1 500 € за събитието“; непозната мярка — само сумата.
+ * perGuest: до менютата на ресторант „на човек“ се пише „на гост“, както е при тях.
+ */
+export function packagePrice(
+  pkg: Pick<BusinessPackage, "price" | "unit">,
+  currency = "EUR",
+  { perGuest = false }: { perGuest?: boolean } = {},
+): string | null {
   const price = formatMoney(pkg.price, currency);
   if (price === null) return null;
-  const unitKey = `firm.packages.unit.${String(pkg.unit)}`;
+  const unitKey = perGuest && pkg.unit === "person" ? "firm.packages.perGuest" : `firm.packages.unit.${String(pkg.unit)}`;
   return hasMessage(unitKey) ? t("firm.packages.price", { price, unit: t(unitKey) }) : price;
 }
 

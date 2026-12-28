@@ -23,7 +23,7 @@ const navigation = vi.hoisted(() => ({
   }),
 }));
 vi.mock("next/navigation", () => navigation);
-const cache = vi.hoisted(() => ({ refresh: vi.fn() }));
+const cache = vi.hoisted(() => ({ refresh: vi.fn(), updateTag: vi.fn() }));
 vi.mock("next/cache", () => cache);
 const api = vi.hoisted(() => ({ getVenueTerms: vi.fn(), replaceVenueTerms: vi.fn(), getBusiness: vi.fn() }));
 vi.mock("@/lib/api", () => api);
@@ -191,7 +191,6 @@ describe("пробният профил", () => {
     await show();
     expect(document.querySelector("form")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
-    expect(document.body.textContent).not.toContain(t("res.terms.onPageLater"));
     const text = document.body.textContent;
     expect(text).toContain(t("res.terms.ownDrinksOptions.fee"));
     expect(text).toContain("5,50\u00a0€, на бутилка");
@@ -230,6 +229,8 @@ describe("записът", () => {
     expect(body).toMatchObject({ own_drinks: "", corkage_fee: null, final_count_days: null, has_kitchen: false });
     expect(screen.getByRole("status")).toHaveTextContent(t("res.terms.saved"));
     expect(cache.refresh).toHaveBeenCalled();
+    // Пазеният отговор за условията на тази фирма е стар още сега.
+    expect(cache.updateTag).toHaveBeenCalledExactlyOnceWith("firm-5");
   });
 
   it("след запис полетата показват записаното от сървъра", async () => {
@@ -275,6 +276,7 @@ describe("записът", () => {
     expect(state).toMatchObject({ ok: false, message: t(key) });
     expect(JSON.stringify(state)).not.toContain("Enter the");
     expect(cache.refresh).not.toHaveBeenCalled();
+    expect(cache.updateTag).not.toHaveBeenCalled();
   });
 });
 

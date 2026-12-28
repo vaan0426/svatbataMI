@@ -20,8 +20,9 @@ import { DONE_PARAM, firmMenuHref, firmMenusHref, stepHref } from "@/lib/routes"
 import { dishesFingerprint } from "./fingerprint";
 import { formId } from "./form";
 import { parseDishForm, parseMenuForm } from "./menuFields";
+import { quotedName } from "./quotedName";
 import { DONE } from "./steps";
-import { added, broken, writer } from "./writer";
+import { added, broken, firmChanged, writer } from "./writer";
 
 // Действията за менютата и ястията. Както останалите: входът се проверява наново,
 // пробният профил не стига до сървъра, а чия е фирмата, решава сървърът.
@@ -52,7 +53,7 @@ export async function createMenuAction(_prev: FormState, formData: FormData): Pr
   if (firm === null) return broken(parsed.values);
 
   const result = await createVenueMenu(auth.token, firm, parsed.input);
-  return added(result, "menu", parsed.values, t("res.menu.added", { name: parsed.input.name }));
+  return added(firm, result, "menu", parsed.values, t("res.menu.added", { name: quotedName(parsed.input.name) }));
 }
 
 export async function updateMenuAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -66,6 +67,7 @@ export async function updateMenuAction(_prev: FormState, formData: FormData): Pr
 
   const result = await updateVenueMenu(auth.token, firm, menu, parsed.input);
   if (!result.ok) return failureState(result, "menu", parsed.values);
+  firmChanged(firm);
   redirect(stepHref(firmMenuHref(firm, menu), DONE_PARAM, DONE.saved));
 }
 
@@ -78,6 +80,7 @@ export async function deleteMenuAction(_prev: FormState, formData: FormData): Pr
 
   const result = await deleteVenueMenu(auth.token, firm, menu);
   if (!result.ok) return failureState(result, "menu");
+  firmChanged(firm);
   redirect(stepHref(firmMenusHref(firm), DONE_PARAM, DONE.menuDeleted));
 }
 
@@ -104,6 +107,8 @@ export async function confirmAllergensAction(_prev: FormState, formData: FormDat
 }
 
 // ——— Ястията ———
+// Нищо пазено не зависи от тях: менютата на страницата не се пазят, а кувертът в търсенето
+// идва от цената на менюто.
 
 export async function createDishAction(_prev: DishState, formData: FormData): Promise<DishState> {
   const parsed = parseDishForm(formData);
@@ -118,7 +123,7 @@ export async function createDishAction(_prev: DishState, formData: FormData): Pr
   if (!result.ok) return failureState(result, "dish", parsed.values);
   const dropped = await confirmationDropped(formData, auth.token, firm, menu);
   refresh();
-  return { ok: true, message: t("res.dish.added", { name: parsed.input.name }), dropped };
+  return { ok: true, message: t("res.dish.added", { name: quotedName(parsed.input.name) }), dropped };
 }
 
 export async function updateDishAction(_prev: DishState, formData: FormData): Promise<DishState> {

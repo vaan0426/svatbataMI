@@ -120,6 +120,13 @@ describe("пазенето", () => {
     expect(cacheInit({ method: "POST", path: "/api/auth/token/", cache: "static" })).toEqual({ cache: "no-store" });
     expect(cacheInit({ path: "/api/x/" })).toEqual({ cache: "no-store" });
   });
+
+  it("етикетите отиват само при пазен отговор — по тях се обявява за стар преди срока", () => {
+    const tags = ["firm-5"];
+    expect(cacheInit({ path: "/api/businesses/5/", cache: "listing", tags })).toEqual({ next: { revalidate: 60, tags } });
+    expect(cacheInit({ path: "/api/businesses/5/", cache: "listing", tags, token: "x" })).toEqual({ cache: "no-store" });
+    expect(cacheInit({ path: "/api/businesses/5/", tags })).toEqual({ cache: "no-store" });
+  });
 });
 
 describe("отговорите", () => {

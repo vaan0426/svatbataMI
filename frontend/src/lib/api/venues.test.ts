@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const client = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("./client", () => client);
 
+import { getBusiness } from "./endpoints";
 import {
   confirmMenuAllergens,
   createVenueDish,
@@ -156,7 +157,16 @@ describe("адресите на условията и публичното че�
 
   it("условията за всички: без ключ и пазени колкото страницата на фирмата", async () => {
     await getPublicVenueTerms(5);
-    expect(client.api).toHaveBeenCalledExactlyOnceWith({ path: "/api/businesses/5/terms/", cache: "listing" });
+    expect(client.api).toHaveBeenCalledExactlyOnceWith({
+      path: "/api/businesses/5/terms/",
+      cache: "listing",
+      tags: ["firm-5"],
+    });
+  });
+
+  it("страницата на фирмата носи същия етикет: записът на ресторанта опреснява и нея", async () => {
+    await getBusiness(5);
+    expect(client.api).toHaveBeenCalledExactlyOnceWith({ path: "/api/businesses/5/", cache: "listing", tags: ["firm-5"] });
   });
 
   it("залите за всички: без ключ и никога пазени — спряна отметка не показва стария наем", async () => {

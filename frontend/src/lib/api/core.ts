@@ -28,6 +28,12 @@ export const REVALIDATE_SECONDS: Record<Exclude<CacheMode, "none">, number> = {
   listing: 60,
 };
 
+/**
+ * Етикетът на пазените четения за една фирма (страницата ѝ и условията на ресторант). След запис
+ * действието на сайта ги обявява за стари с updateTag и следващото отваряне чете наново.
+ */
+export const firmTag = (business: number): string => `firm-${business}`;
+
 export const READ_TIMEOUT_MS = 25_000;
 export const WRITE_TIMEOUT_MS = 20_000;
 
@@ -48,6 +54,8 @@ export interface ApiRequest {
   /** Ключът за достъп (access). С него отговорът никога не се пази. */
   token?: string | null;
   cache?: CacheMode;
+  /** Етикети на пазения отговор, по които се обявява за стар преди срока си. */
+  tags?: string[];
   /** Адресът (IP) на посетителя — изпраща се само заедно с ключа на сайта. */
   clientIp?: string | null;
   timeoutMs?: number;
@@ -145,7 +153,8 @@ export function cacheInit(request: ApiRequest): Pick<NextFetchInit, "cache" | "n
   const method = request.method ?? "GET";
   const mode = request.cache ?? "none";
   if (request.token || method !== "GET" || mode === "none") return { cache: "no-store" };
-  return { next: { revalidate: REVALIDATE_SECONDS[mode] } };
+  const revalidate = REVALIDATE_SECONDS[mode];
+  return { next: request.tags ? { revalidate, tags: request.tags } : { revalidate } };
 }
 
 function isStringArray(value: unknown): value is string[] {

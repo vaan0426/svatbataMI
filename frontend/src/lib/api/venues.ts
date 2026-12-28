@@ -1,7 +1,7 @@
 import "server-only";
 
 import { api } from "./client";
-import type { ApiResult } from "./core";
+import { firmTag, type ApiResult } from "./core";
 import type { IsoDateTime, Money } from "./types";
 
 // Адресите, с които ресторантът държи сам залите, подредбите, масите и менютата си и
@@ -374,7 +374,7 @@ export function replaceVenueTerms(
 // ——— Публичното четене ———
 // Без ключ: сървърът тогава дава само каквото вижда всеки (действащите менюта, алергени само
 // след потвърждение, сумите на залите само с разрешение). Условията се пазят колкото страницата
-// на фирмата; залите и менютата — не.
+// на фирмата, с нейния етикет (запис от сайта ги опреснява веднага); залите и менютата — не.
 
 /**
  * GET …/halls/ без вход. Не се пази заради сумите: пазеният отговор се дава още веднъж и след
@@ -394,5 +394,5 @@ export function getPublicVenueMenus(business: number): Promise<ApiResult<PublicM
 
 /** GET …/terms/ без вход. */
 export function getPublicVenueTerms(business: number): Promise<ApiResult<VenueTerms>> {
-  return api<VenueTerms>({ path: firmPath(business, "terms/"), cache: "listing" });
+  return api<VenueTerms>({ path: firmPath(business, "terms/"), cache: "listing", tags: [firmTag(business)] });
 }

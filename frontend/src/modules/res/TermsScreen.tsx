@@ -80,10 +80,7 @@ export async function TermsScreen({ rawFirm }: { rawFirm: string }) {
           <p>{t("res.terms.lead", { name: quotedName(firm.name) })}</p>
           {listed ? (
             <>
-              <p className="mt-2 font-semibold text-ink">
-                {t("res.terms.onPage")}
-                {canWrite ? ` ${t("res.terms.onPageLater")}` : null}
-              </p>
+              <p className="mt-2 font-semibold text-ink">{t("res.terms.onPage")}</p>
               <Link href={firmHref(firm.id)} prefetch={false} className="inline-flex min-h-11 items-center font-bold underline">
                 {t("res.terms.viewPage")}
               </Link>

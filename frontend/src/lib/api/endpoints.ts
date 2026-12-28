@@ -1,7 +1,7 @@
 import "server-only";
 
 import { api } from "./client";
-import type { ApiResult } from "./core";
+import { firmTag, type ApiResult } from "./core";
 import type {
   ApiInfo,
   BusinessDetail,
@@ -161,7 +161,11 @@ export function searchBusinesses(params: BusinessSearchParams = {}): Promise<Api
 
 /** GET /api/businesses/<id>/ — страницата на фирма (404 за непозната или неодобрена). */
 export function getBusiness(id: number): Promise<ApiResult<BusinessDetail>> {
-  return api<BusinessDetail>({ path: `/api/businesses/${encodeURIComponent(String(id))}/`, cache: "listing" });
+  return api<BusinessDetail>({
+    path: `/api/businesses/${encodeURIComponent(String(id))}/`,
+    cache: "listing",
+    tags: [firmTag(id)],
+  });
 }
 
 // ——— Сватбата (MG) ———

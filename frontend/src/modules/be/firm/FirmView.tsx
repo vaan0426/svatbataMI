@@ -15,13 +15,14 @@ import {
   safeHttpUrl,
   shownVenueFacts,
   telHref,
+  type MenusBelow,
   type ShownVenueFacts,
 } from "./helpers";
 
 // Видът на страницата на фирма — без връзка със сървъра (данните идват отвън).
 // „Запитване“ още го няма на сървъра — показва се като „Предстои“.
 
-export function FirmView({ firm }: { firm: BusinessDetail }) {
+export function FirmView({ firm, menusBelow = null }: { firm: BusinessDetail; menusBelow?: MenusBelow | null }) {
   const place = firmPlace(firm);
   const price = formatPriceRange(firm.price_from, firm.price_to, firm.currency);
   const phone = telHref(firm.phone);
@@ -29,6 +30,11 @@ export function FirmView({ firm }: { firm: BusinessDetail }) {
   const address = firm.address.trim();
   const description = firm.description.trim();
   const venue = shownVenueFacts(firm);
+  // Всяко нещо се казва веднъж: повтореното в менютата отдолу не се изрежда и тук. Ако не остане
+  // нито един пакет, ресторантът с менюта няма раздел „Пакети“ (и „още няма пакети“ не се пише).
+  const packages = menusBelow
+    ? firm.packages.filter((pkg) => !menusBelow.repeatedPackageIds.includes(pkg.id))
+    : firm.packages;
   return (
     <Container className="flex flex-col gap-6 pb-12 pt-4">
       {firm.is_demo ? <DemoNotice /> : null}
@@ -84,31 +90,33 @@ export function FirmView({ firm }: { firm: BusinessDetail }) {
 
           {venue ? <VenueSection facts={venue} isDemo={firm.is_demo} /> : null}
 
-          <section aria-labelledby="firm-packages" className="flex flex-col gap-3">
-            <h2 id="firm-packages" className="text-21">
-              {t("firm.packages.title")}
-            </h2>
-            {firm.packages.length > 0 ? (
-              <ul className="grid gap-3 sm:grid-cols-2">
-                {firm.packages.map((pkg) => {
-                  const pkgPrice = packagePrice(pkg, firm.currency);
-                  return (
-                    <li key={pkg.id}>
-                      <Card as="article" padding="sm" className="h-full">
-                        <h3 className="font-sans text-16 font-bold">{pkg.name}</h3>
-                        {pkg.description.trim() ? (
-                          <p className="whitespace-pre-line text-14 text-muted">{pkg.description.trim()}</p>
-                        ) : null}
-                        {pkgPrice ? <p className="mt-auto text-16 font-extrabold text-main">{pkgPrice}</p> : null}
-                      </Card>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="text-14 text-muted">{t("firm.packages.none")}</p>
-            )}
-          </section>
+          {menusBelow && packages.length === 0 ? null : (
+            <section aria-labelledby="firm-packages" className="flex flex-col gap-3">
+              <h2 id="firm-packages" className="text-21">
+                {t("firm.packages.title")}
+              </h2>
+              {packages.length > 0 ? (
+                <ul className="grid gap-3 sm:grid-cols-2">
+                  {packages.map((pkg) => {
+                    const pkgPrice = packagePrice(pkg, firm.currency, { perGuest: menusBelow !== null });
+                    return (
+                      <li key={pkg.id}>
+                        <Card as="article" padding="sm" className="h-full">
+                          <h3 className="font-sans text-16 font-bold">{pkg.name}</h3>
+                          {pkg.description.trim() ? (
+                            <p className="whitespace-pre-line text-14 text-muted">{pkg.description.trim()}</p>
+                          ) : null}
+                          {pkgPrice ? <p className="mt-auto text-16 font-extrabold text-main">{pkgPrice}</p> : null}
+                        </Card>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="text-14 text-muted">{t("firm.packages.none")}</p>
+              )}
+            </section>
+          )}
         </div>
 
         <aside aria-labelledby="firm-details" className="flex min-w-0 flex-col gap-4">
