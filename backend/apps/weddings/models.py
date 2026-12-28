@@ -1,14 +1,16 @@
 """Сватбата: профилът ѝ, хората с достъп до нея и списъкът със задачи."""
 
+from calendar import monthrange
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
-from django.db.models import F, Q
+from django.db import models, transaction
+from django.db.models import Case, F, Q, Value, When
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from apps.core.models import (
     TimeStamped,
@@ -21,6 +23,7 @@ from apps.core.models import (
 from apps.core.services import country_time_zone
 from apps.directory.models import Business, City, ServiceCategory
 from apps.venues.models import HallLayout, Menu
+from config import modules
 
 
 def check_venue_choices(venue, layout, menu):
@@ -62,12 +65,22 @@ class WeddingQuerySet(models.QuerySet):
         return any(wedding.is_active for wedding in owned.only("date", "country"))
 
 
+def last_day_of_month(day):
+    """Последният ден от месеца на тази дата."""
+    return day.replace(day=monthrange(day.year, day.month)[1])
+
+
 class Wedding(TimeStamped):
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="weddings"
     )
     title = models.CharField(max_length=160)
     date = models.DateField(null=True, blank=True)
+    # Двойката знае само месеца: тогава `date` е последният ден от него (save го
+    # изправя), а сроковете от готовите набори са приблизителни.
+    # Стойност има и в самата база: докато се качва новата версия, старата още
+    # прави сватби и не познава това поле.
+    date_month_only = models.BooleanField(default=False, db_default=False)
 
     country = models.CharField(max_length=2, validators=[validate_country], default=default_country)
     city = models.ForeignKey(
@@ -109,6 +122,29 @@ class Wedding(TimeStamped):
 
     def clean(self):
         check_venue_choices(self.venue, self.layout, self.menu)
+
+    def settle_date(self):
+        """Изправя датата, когато е известен само месецът: последният му ден."""
+        if self.date is None:
+            self.date_month_only = False
+        elif self.date_month_only:
+            self.date = last_day_of_month(self.date)
+
+    def save(self, *args, **kwargs):
+        """Записът на сватбата; сменена дата мести и сроковете от готовите набори."""
+        # Внася се тук, защото task_rows.py внася този файл.
+        from .task_rows import recompute_due_dates
+
+        self.settle_date()
+        update_fields = kwargs.get("update_fields")
+        dates = {"date", "date_month_only"}
+        with transaction.atomic():
+            before = None
+            if self.pk and (update_fields is None or dates & set(update_fields)):
+                before = Wedding.objects.filter(pk=self.pk).values_list(*sorted(dates)).first()
+            super().save(*args, **kwargs)
+            if before is not None and before != (self.date, self.date_month_only):
+                recompute_due_dates(self)
 
     @property
     def is_active(self) -> bool:
@@ -236,14 +272,226 @@ class WeddingMember(models.Model):
         return f"{self.user} @ {self.wedding}"
 
 
+class TaskTrack(models.TextChoices):
+    """Чия е задачата: на булката, на младоженеца или обща."""
+
+    BRIDE = "bride", pgettext_lazy("task", "Bride")
+    GROOM = "groom", pgettext_lazy("task", "Groom")
+    BOTH = "both", pgettext_lazy("task", "Shared")
+
+
+class TaskStage(models.TextChoices):
+    PRE_EVENT = "pre_event", pgettext_lazy("task", "Before the wedding day")
+    EVENT = "event", pgettext_lazy("task", "On the wedding day")
+    AFTER = "after", pgettext_lazy("task", "After the wedding")
+
+
+class TaskKind(models.TextChoices):
+    TODO = "todo", pgettext_lazy("task", "To do")
+    DECISION = "decision", pgettext_lazy("task", "Decision")
+    FIRM = "firm", pgettext_lazy("task", "Choosing a business")
+    PAPER = "paper", pgettext_lazy("task", "Document")
+    PAYMENT = "payment", pgettext_lazy("task", "Payment")
+
+
+class TaskStatus(models.TextChoices):
+    TODO = "todo", pgettext_lazy("task", "Not started")
+    DOING = "doing", pgettext_lazy("task", "In progress")
+    WAITING = "waiting", pgettext_lazy("task", "Waiting")
+    DONE = "done", pgettext_lazy("task", "Done")
+    SKIPPED = "skipped", pgettext_lazy("task", "Not needed")
+
+
+# Приключените: не са отворени, не закъсняват и срокът им не се мести.
+CLOSED_STATUSES = (TaskStatus.DONE, TaskStatus.SKIPPED)
+
+# Кой е добавил реда: двойката на ръка, готов набор или модул (съкращението му).
+ORIGIN_COUPLE = "couple"
+ORIGIN_READY_SET = "ready_set"
+# Тези два вида редове може да се махнат; ред от модул само се отбелязва „не ни трябва“.
+REMOVABLE_ORIGINS = (ORIGIN_COUPLE, ORIGIN_READY_SET)
+
+
+def is_known_origin(origin) -> bool:
+    return origin in REMOVABLE_ORIGINS or origin in modules.all_codes()
+
+
+def validate_origin(origin):
+    if not is_known_origin(origin):
+        raise ValidationError(_("Unknown source of a task."))
+
+
+def validate_category(category):
+    """Вид фирма от търсачката.
+
+    Проверява се тук, а не с `choices` на полето: новият вид фирма не иска
+    промяна в таблицата със задачите.
+    """
+    if category not in ServiceCategory.values:
+        raise ValidationError(_("Unknown kind of business."))
+
+
 class Task(TimeStamped):
+    """Ред в единствения списък със задачи на сватбата.
+
+    Другите модули добавят редове само през `task_rows.create_task_row`.
+    """
+
     wedding = models.ForeignKey(Wedding, on_delete=models.CASCADE, related_name="tasks")
     title = models.CharField(max_length=200)
+    notes = models.TextField(blank=True)
+    track = models.CharField(max_length=8, choices=TaskTrack.choices, default=TaskTrack.BOTH)
+    stage = models.CharField(max_length=16, choices=TaskStage.choices, default=TaskStage.PRE_EVENT)
+    kind = models.CharField(max_length=16, choices=TaskKind.choices, default=TaskKind.TODO)
+    origin = models.CharField(max_length=16, validators=[validate_origin], default=ORIGIN_COUPLE)
+    # Ключът на реда в готовия набор (или в образеца на модула); празен — писан на ръка.
+    template_key = models.CharField(max_length=64, blank=True)
+    # Вид фирма, до който води задачата.
+    category = models.CharField(max_length=32, blank=True, validators=[validate_category])
+
     due_date = models.DateField(null=True, blank=True)
-    done = models.BooleanField(default=False)
+    # Срок, пипан на ръка, не се мести при смяна на датата на сватбата.
+    date_is_manual = models.BooleanField(default=False)
+    # Срокът е сметнат от сватба, за която е известен само месецът.
+    date_is_approximate = models.BooleanField(default=False)
+
+    status = models.CharField(max_length=8, choices=TaskStatus.choices, default=TaskStatus.TODO)
+    # Днес скрит ред виждат само двамата от двойката (task_rows.visible_rows).
+    is_private = models.BooleanField(default=False)
+
+    # Кой върши задачата — човек от списъка на сватбата; не дава никакъв достъп.
+    person = models.ForeignKey(
+        "guests.Guest", null=True, blank=True, on_delete=models.SET_NULL, related_name="tasks"
+    )
+    business = models.ForeignKey(
+        Business, null=True, blank=True, on_delete=models.SET_NULL, related_name="wedding_tasks"
+    )
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    completed_at = models.DateTimeField(null=True, blank=True)
+    completed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
 
     class Meta:
-        ordering = ["done", "due_date", "id"]
+        # Първо отворените, после по срок (без срок — накрая) и по номер. Мястото
+        # на редовете без срок е казано изрично: двете бази ги слагат различно.
+        ordering = [
+            Case(When(status__in=CLOSED_STATUSES, then=Value(1)), default=Value(0)),
+            F("due_date").asc(nulls_last=True),
+            "id",
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["wedding", "origin", "template_key"],
+                condition=~Q(template_key=""),
+                name="one_task_per_template_key",
+            ),
+        ]
+
+    @property
+    def done(self) -> bool:
+        return self.status == TaskStatus.DONE
+
+    def clean(self):
+        if self.person_id and self.person.wedding_id != self.wedding_id:
+            raise ValidationError({"person": _("This person is not part of the wedding.")})
+
+    def save(self, *args, **kwargs):
+        """Кога е свършена задачата следва състоянието ѝ, откъдето и да идва промяната."""
+        if self.status != TaskStatus.DONE:
+            self.completed_at = self.completed_by = None
+        elif self.completed_at is None:
+            self.completed_at = timezone.now()
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None and "status" in update_fields:
+            kwargs["update_fields"] = {*update_fields, "completed_at", "completed_by"}
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.title
+
+
+class ReadySet(models.TextChoices):
+    BRIDE = "bride", pgettext_lazy("task", "Bride")
+    GROOM = "groom", pgettext_lazy("task", "Groom")
+    COMMON = "common", pgettext_lazy("task", "Common")
+
+
+class TemplateCondition(models.TextChoices):
+    """Кога ред от готовия набор важи за сватбата."""
+
+    ALWAYS = "always", pgettext_lazy("task", "Always")
+    CHURCH = "church", pgettext_lazy("task", "Church wedding")
+    OFFSITE = "offsite", pgettext_lazy("task", "Ceremony away from the registry office")
+    HAS_BRIDESMAIDS = "has_bridesmaids", pgettext_lazy("task", "With bridesmaids")
+    RENTED_DRESS = "rented_dress", pgettext_lazy("task", "Rented dress")
+    RENTED_SUIT = "rented_suit", pgettext_lazy("task", "Rented suit")
+
+
+class TaskTemplate(models.Model):
+    """Ред от готов набор на екипа: коя задача, за кого и колко дни спрямо сватбата.
+
+    Началните редове за България са в ready_set_data.py и влизат с миграция.
+    """
+
+    country = models.CharField(max_length=2, validators=[validate_country], default=default_country)
+    set_code = models.CharField(max_length=8, choices=ReadySet.choices)
+    track = models.CharField(max_length=8, choices=TaskTrack.choices)
+    stage = models.CharField(max_length=16, choices=TaskStage.choices, default=TaskStage.PRE_EVENT)
+    kind = models.CharField(max_length=16, choices=TaskKind.choices, default=TaskKind.TODO)
+    key = models.CharField(max_length=64)
+    # Текстът, какъвто го вижда двойката — на езика на държавата, не минава през gettext.
+    title = models.CharField(max_length=200)
+    category = models.CharField(max_length=32, blank=True, validators=[validate_category])
+    # Срокът: толкова дни преди или след сватбата (едно от двете е нула).
+    days_before = models.PositiveSmallIntegerField(default=0)
+    days_after = models.PositiveSmallIntegerField(default=0)
+    condition = models.CharField(
+        max_length=16, choices=TemplateCondition.choices, default=TemplateCondition.ALWAYS
+    )
+    default_private = models.BooleanField(default=False)
+    order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["country", "set_code", "order", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["country", "key"], name="one_template_key_per_country"),
+            models.CheckConstraint(
+                condition=Q(days_before=0) | Q(days_after=0), name="template_before_or_after"
+            ),
+        ]
+
+    def __str__(self):
+        return self.title
+
+
+class RemovedTaskKey(models.Model):
+    """Ред от готов набор, който двойката е изтрила: не се добавя отново."""
+
+    wedding = models.ForeignKey(Wedding, on_delete=models.CASCADE, related_name="removed_task_keys")
+    origin = models.CharField(max_length=16, validators=[validate_origin])
+    template_key = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["wedding", "origin", "template_key"], name="one_removed_task_key"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.template_key} @ {self.wedding_id}"

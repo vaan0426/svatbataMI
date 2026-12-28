@@ -222,3 +222,142 @@ msgstr "Одобрени, но не се показват на младожен�
 #: apps/core/admin.py
 msgid "There is no such module switch. Write module_on_ and the code of a module in lower case, for example module_on_mag."
 msgstr "Няма такъв изключвател на модул. Напишете module_on_ и съкращението на модул с малки букви, например module_on_mag."
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Bride"
+msgstr "Булката"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Groom"
+msgstr "Младоженецът"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Shared"
+msgstr "Обща"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Before the wedding day"
+msgstr "Преди сватбения ден"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "On the wedding day"
+msgstr "В сватбения ден"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "After the wedding"
+msgstr "След сватбата"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "To do"
+msgstr "За вършене"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Decision"
+msgstr "Решение"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Choosing a business"
+msgstr "Избор на фирма"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Document"
+msgstr "Документ"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Payment"
+msgstr "Плащане"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Not started"
+msgstr "Не е започната"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "In progress"
+msgstr "Работи се"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Waiting"
+msgstr "Чака"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Done"
+msgstr "Готова"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Not needed"
+msgstr "Не ни трябва"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Common"
+msgstr "Общи"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Always"
+msgstr "Винаги"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Church wedding"
+msgstr "Църковен брак"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Ceremony away from the registry office"
+msgstr "Изнесен ритуал"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "With bridesmaids"
+msgstr "С шаферки"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Rented dress"
+msgstr "Рокля под наем"
+
+#: apps/weddings/models.py
+msgctxt "task"
+msgid "Rented suit"
+msgstr "Костюм под наем"
+
+#: apps/weddings/models.py
+msgid "Unknown source of a task."
+msgstr "Непознат източник на задача."
+
+#: apps/weddings/models.py
+msgid "Unknown kind of business."
+msgstr "Непознат вид фирма."
+
+#: apps/weddings/models.py
+msgid "This person is not part of the wedding."
+msgstr "Този човек не е от тази сватба."
+
+#: apps/weddings/task_rows.py
+msgid "This task cannot be deleted. Mark it as not needed instead."
+msgstr "Тази задача не се трие. Отбележете, че не ви трябва."
+
+#: apps/weddings/task_serializers.py
+msgid "Only the couple can choose a business or hide a task."
+msgstr "Само двамата младоженци могат да избират фирма и да скриват задача."
+
+#: apps/weddings/task_views.py
+msgid "Unknown filter value."
+msgstr "Непозната стойност за отсяване."

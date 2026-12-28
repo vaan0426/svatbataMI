@@ -59,7 +59,7 @@ class OpenWeddingProbe(WeddingProbe):
 class TaskSerializer(serializers.ModelSerializer):
     class Meta:
         model = Task
-        fields = ["id", "title", "done", "wedding"]
+        fields = ["id", "title", "status", "wedding"]
         # Сватбата нарочно може да се прати в заявката: основата не бива да я слуша.
         extra_kwargs = {"wedding": {"required": False}}
 
@@ -520,7 +520,7 @@ class WeddingScopedRowsTests(ScopedTestCase):
         self.client.force_authenticate(self.owner)
         url = self.wedding_url(f"tasks/{self.second_task.pk}/")
         self.assertEqual(self.client.get(url).status_code, 404)
-        self.assertEqual(self.client.patch(url, {"done": True}, format="json").status_code, 404)
+        self.assertEqual(self.client.patch(url, {"status": "done"}, format="json").status_code, 404)
         self.assertEqual(self.client.delete(url).status_code, 404)
         self.second_task.refresh_from_db()
         self.assertFalse(self.second_task.done)
@@ -540,7 +540,7 @@ class WeddingScopedRowsTests(ScopedTestCase):
         self.client.force_authenticate(self.owner)
         changed = self.client.patch(
             self.wedding_url(f"tasks/{self.task.pk}/"),
-            {"done": True, "wedding": self.second.pk},
+            {"status": "done", "wedding": self.second.pk},
             format="json",
         )
         self.assertEqual(changed.status_code, 200, changed.data)
@@ -568,9 +568,9 @@ class WeddingScopedRowsTests(ScopedTestCase):
         url = self.wedding_url(f"leaky-tasks/{self.second_task.pk}/")
         leaked = self.client.get(url)
         self.assertEqual((leaked.status_code, leaked.data), (404, missing.data))
-        self.assertEqual(self.client.patch(url, {"done": True}, format="json").status_code, 404)
+        self.assertEqual(self.client.patch(url, {"status": "done"}, format="json").status_code, 404)
         self.assertEqual(self.client.delete(url).status_code, 404)
-        self.assertTrue(Task.objects.filter(pk=self.second_task.pk, done=False).exists())
+        self.assertTrue(Task.objects.filter(pk=self.second_task.pk, status="todo").exists())
         # Своят ред през същия адрес се вижда.
         own = self.client.get(self.wedding_url(f"leaky-tasks/{self.task.pk}/"))
         self.assertEqual(own.status_code, 200)
@@ -582,16 +582,17 @@ class WeddingScopedRowsTests(ScopedTestCase):
         self.assertEqual(self.client.get(url).data["title"], "Торта")
         added = self.client.post(self.wedding_url("tasks/"), {"title": "Още"}, format="json")
         self.assert_section_denied(added)
-        self.assert_section_denied(self.client.patch(url, {"done": True}, format="json"))
+        self.assert_section_denied(self.client.patch(url, {"status": "done"}, format="json"))
         self.assert_section_denied(self.client.delete(url))
-        self.assertEqual(list(self.wedding.tasks.values_list("title", "done")), [("Торта", False)])
+        rows = list(self.wedding.tasks.values_list("title", "status"))
+        self.assertEqual(rows, [("Торта", "todo")])
 
     def test_kum_adds_changes_and_deletes_the_rows(self):
         self.invite(MemberPreset.KUM)
         url = self.wedding_url(f"tasks/{self.task.pk}/")
         added = self.client.post(self.wedding_url("tasks/"), {"title": "Още"}, format="json")
         self.assertEqual(added.status_code, 201)
-        self.assertEqual(self.client.patch(url, {"done": True}, format="json").status_code, 200)
+        self.assertEqual(self.client.patch(url, {"status": "done"}, format="json").status_code, 200)
         self.assertEqual(self.client.delete(url).status_code, 204)
         self.assertEqual(list(self.wedding.tasks.values_list("title", flat=True)), ["Още"])
 
@@ -615,11 +616,11 @@ class PlainWeddingObjectTests(ScopedTestCase):
     def test_viewer_reads_but_does_not_change(self):
         self.invite(MemberPreset.VIEWER)
         self.assertEqual(self.client.get(self.url).status_code, 200)
-        self.assert_section_denied(self.client.patch(self.url, {"done": True}, format="json"))
+        self.assert_section_denied(self.client.patch(self.url, {"status": "done"}, format="json"))
 
     def test_kum_changes(self):
         self.invite(MemberPreset.KUM)
-        changed = self.client.patch(self.url, {"done": True}, format="json")
+        changed = self.client.patch(self.url, {"status": "done"}, format="json")
         self.assertEqual(changed.status_code, 200)
         self.task.refresh_from_db()
         self.assertTrue(self.task.done)
@@ -629,7 +630,7 @@ class PlainWeddingObjectTests(ScopedTestCase):
             with self.subTest(user=user.email):
                 self.client.force_authenticate(user)
                 self.assertEqual(self.client.get(self.url).status_code, 403)
-                changed = self.client.patch(self.url, {"done": True}, format="json")
+                changed = self.client.patch(self.url, {"status": "done"}, format="json")
                 self.assertEqual(changed.status_code, 403)
         self.task.refresh_from_db()
         self.assertFalse(self.task.done)
