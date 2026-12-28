@@ -1662,3 +1662,7 @@ msgid "%(count)d demo business has a deal, so it was not deleted: it is kept, hi
 msgid_plural "%(count)d demo businesses have deals, so they were not deleted: they are kept, hidden from the site."
 msgstr[0] "%(count)d примерна фирма има сделка и не е изтрита: остава, скрита от сайта."
 msgstr[1] "%(count)d примерни фирми имат сделки и не са изтрити: остават, скрити от сайта."
+
+#: apps/deals/services.py
+msgid "This offer can no longer be accepted. Ask the firm to send a new one."
+msgstr "Тази оферта вече не може да бъде приета. Помолете фирмата да прати нова."

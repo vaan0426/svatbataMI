@@ -27,6 +27,7 @@ from apps.weddings.models import Task, Wedding
 from . import letters
 from .models import Deal, DealPayment, DealStage, DealVersion, Instalment, InstalmentKind
 from .totals import current_instalments, left_of
+from .visibility import can_see
 
 # Коя версия на общите условия важи за нова версия на сделка (core.Setting).
 TERMS_VERSION_KEY, TERMS_VERSION = "deal_terms_version", 1
@@ -154,20 +155,20 @@ def _price_holder(deal: Deal) -> Task | None:
     return first.offer.recipient.inquiry.task if first else None
 
 
-def _price_target(task: Task | None, holder: Task | None) -> Task | None:
+def _price_target(task: Task | None, holder: Task | None, hidden: str) -> Task | None:
     """В чий ред отива новата цена; None — в ничий, старата остава.
 
     `task` е задачата на приетата оферта, `holder` — тази, чийто ред държи
-    цената досега. Редът за сделката е един, а цена по скрита задача не се пише
+    цената досега, а `hidden` — от чий скрит списък е офертата (празно —
+    споделена). Редът за сделката е един, а цена по скрита задача не се пише
     в по-видим ред, нито в реда на другия.
     """
     if holder is None:
         return task
-    if task is None:
-        return holder
-    hidden = private_of_task(task)
     if hidden:
         return holder if private_of_task(holder) == hidden else None
+    if task is None:
+        return holder
     # Споделена цена не се крие в личен ред: мести се в споделения.
     return task if private_of_task(holder) else holder
 
@@ -186,7 +187,9 @@ def _agree_on_the_task(deal: Deal, offer, inquiry, *, by) -> None:
     """
     task, business = inquiry.task, deal.business
     holder = _price_holder(deal)
-    target = _price_target(task, holder)
+    # Скритата задача може вече да е изтрита: тогава скритото помни запитването.
+    hidden = private_of_task(task) if task else inquiry.private_of
+    target = _price_target(task, holder, hidden)
     # Сметката е във валутата на сватбата, а превръщане между валути няма. Ред,
     # останал от изтрита задача, вече държи цената: втори не се прави.
     if offer.currency != deal.wedding.currency or deal.price_row_left:
@@ -249,6 +252,15 @@ def open_from_offer(offer, *, by) -> DealVersion:
             if deal.cancelled_at and (
                 offer.sent_at is None or offer.sent_at <= deal.cancelled_at
             ):
+                # Който не вижда сделката, не научава за нея и от отказа.
+                if not can_see(by, deal):
+                    raise _refused(
+                        "offer_not_open",
+                        _(
+                            "This offer can no longer be accepted. "
+                            "Ask the firm to send a new one."
+                        ),
+                    )
                 raise _cancelled(
                     _(
                         "This offer was sent before the deal was cancelled, so it cannot "
@@ -258,6 +270,11 @@ def open_from_offer(offer, *, by) -> DealVersion:
             deal.stage = DealStage.AGREED
             deal.recipient = recipient
             deal.save(update_fields=["stage", "recipient", "updated_at"])
+        # Задачата е изтрита преди приемането: сделката помни скритото сама и без
+        # запитването си.
+        if inquiry.private_of and not deal.private_of:
+            deal.private_of = inquiry.private_of
+            deal.save(update_fields=["private_of", "updated_at"])
         deal.wedding, deal.business = wedding, business
         last = deal.versions.aggregate(number=Max("number"))["number"] or 0
         snapshot = snapshot_of(offer, business)

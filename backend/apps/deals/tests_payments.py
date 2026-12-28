@@ -18,6 +18,7 @@ from apps.budget.services import summarize
 from apps.core.management.commands.compile_translations import parse_po
 from apps.directory.models import ServiceCategory
 from apps.directory.testing import make_business
+from apps.inquiries.services import today_of
 from apps.inquiries.tests_api import SITE
 from apps.weddings.models import MemberPreset, Task, Wedding, WeddingMember
 
@@ -171,13 +172,15 @@ class MarkTests(MarkCase):
         self.assertEqual(self.mark("couple", self.rest, "900.00").status_code, 201)
 
     def test_bad_input_is_refused(self):
+        # „Утре“ по часовника на сватбата: след полунощ в София денят по UTC е още вчерашният.
+        tomorrow = today_of(self.wedding) + timedelta(days=1)
         for name, body, field in (
             ("zero", {"amount": "0"}, "amount"),
             ("negative", {"amount": "-5"}, "amount"),
             ("three decimals", {"amount": "1.005"}, "amount"),
             ("no amount", {"amount": ""}, "amount"),
             ("no day", {"moved_on": ""}, "moved_on"),
-            ("in the future", {"moved_on": str(today() + timedelta(days=1))}, "moved_on"),
+            ("in the future", {"moved_on": str(tomorrow)}, "moved_on"),
             ("long note", {"note": "а" * 201}, "note"),
         ):
             with self.subTest(name=name):

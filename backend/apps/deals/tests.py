@@ -625,6 +625,41 @@ class HiddenDealTests(DealCase):
         self.assertEqual(summarize(self.wedding, self.partner).deals.agreed, Decimal("0"))
         self.assertEqual(summarize(self.wedding, self.couple).deals.agreed, Decimal("1200.00"))
 
+    def test_the_price_of_a_deleted_hidden_task_stays_out_of_the_shared_row(self):
+        self.deal_from(self.recipient(task=self.task))
+        offer = self.send_offer(self.first, final_price="7777.00")
+        self.secret.delete()
+        self.accept(offer)
+        self.assertEqual(self.row(self.task), (Decimal("1200.00"), ""))
+        self.assertEqual(summarize(self.wedding, self.partner).services, Decimal("1200.00"))
+
+    def test_the_price_of_a_deleted_hidden_task_stays_out_of_the_others_hidden_row(self):
+        self.deal_from(self.first)
+        his = self.grooms_secret()
+        offer = self.send_offer(self.recipient(task=his), final_price="7777.00")
+        his.delete()
+        self.accept(offer, self.partner)
+        self.assertEqual(self.row(self.secret), (Decimal("1200.00"), "bride"))
+        self.assertEqual(summarize(self.wedding, self.couple).services, Decimal("1200.00"))
+
+    def test_a_deal_born_hidden_stays_hidden_without_its_inquiry(self):
+        offer = self.send_offer(self.first)
+        self.secret.delete()
+        self.accept(offer)
+        # Изтрито от таблото запитване: сделката вече не сочи към него.
+        self.first.inquiry.delete()
+        self.assert_hidden_from_the_partner(Deal.objects.get())
+
+    def test_a_refused_shared_offer_does_not_tell_of_the_hidden_deal(self):
+        # Пратена по споделено запитване преди отмяната на скритата сделка.
+        waiting = self.send_offer(self.recipient())
+        self.assertEqual(self.cancel_firm(self.deal_from(self.first)).status_code, 200)
+        refused = self.answer(waiting, "accept", self.partner)
+        self.assertEqual((refused.status_code, refused.data["code"]), (400, "offer_not_open"))
+        self.assertNotRegex(str(refused.data["detail"]).lower(), "сделка|отмян|deal|cancel")
+        # Който вижда сделката, научава защо.
+        self.assertEqual(self.answer(waiting, "accept").data["code"], "deal_cancelled")
+
     def test_one_hidden_version_hides_the_whole_card(self):
         deal = self.deal_from(self.recipient(task=self.task))
         offer = self.send_offer(self.first, final_price="7777.00")
