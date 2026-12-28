@@ -9,9 +9,12 @@ from rest_framework import mixins, serializers
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.budget.serializers import BudgetLineSerializer
 from apps.core.permissions import IsVerifiedEmail
 from apps.core.viewsets import WeddingScopedViewSet
 
+from .agreement_serializers import AgreedWithFirmSerializer, AgreedWithOutsideFirmSerializer
+from .agreements import agree
 from .home import summarize_tasks, week_end
 from .models import (
     CLOSED_STATUSES,
@@ -25,7 +28,7 @@ from .models import (
 from .privacy import filter_visible
 from .rights import Section
 from .task_rows import remove_task, today_for
-from .task_serializers import TaskSerializer
+from .task_serializers import CoupleOnly, TaskSerializer
 from .tracks import open_common_part
 
 # Филтрите с изброени стойности: име в адреса -> позволеното.
@@ -37,6 +40,8 @@ CHOICE_FILTERS = {
 }
 # Стойността на „person“ за задачите, на които още няма човек.
 NOBODY = "none"
+# Защо „уговорено“ не е направило ред в сметката.
+VENUE_NOT_A_ROW = "venue_not_a_row"
 
 
 def bad_filter(name):
@@ -95,7 +100,8 @@ class WeddingTaskViewSet(
 
     def get_queryset(self):
         # Скрит ред, който не е за този човек, е като липсващ: 404.
-        return filter_visible(self.request.user, super().get_queryset())
+        rows = filter_visible(self.request.user, super().get_queryset())
+        return rows.select_related("outside_firm")
 
     def list(self, request, *args, **kwargs):
         open_common_part(self.wedding)
@@ -111,6 +117,47 @@ class WeddingTaskViewSet(
 
     def perform_destroy(self, instance):
         remove_task(instance)
+
+    def agreed(self, request, **kwargs):
+        """„Уговорено“ с фирма от платформата."""
+        task = self.task_to_agree()
+        data = self.checked(AgreedWithFirmSerializer, task)
+        return self.agreement(
+            task, business=data.validated_data["business"], amounts=data.amounts()
+        )
+
+    def outside_firm(self, request, **kwargs):
+        """„Уговорено“ с фирма, вписана на ръка."""
+        task = self.task_to_agree()
+        data = self.checked(AgreedWithOutsideFirmSerializer, task)
+        return self.agreement(
+            task, firm=data.firm(), details=data.details(), amounts=data.amounts()
+        )
+
+    def task_to_agree(self):
+        """Задачата от адреса. Скритата на другия е 404; фирма избират само двамата."""
+        task = self.get_object()
+        if not self.rights.is_couple:
+            raise CoupleOnly()
+        return task
+
+    def checked(self, serializer_class, task):
+        context = {**self.get_serializer_context(), "task": task}
+        serializer = serializer_class(data=self.request.data, context=context)
+        serializer.is_valid(raise_exception=True)
+        return serializer
+
+    def agreement(self, task, **choice):
+        task, line = agree(task, self.request.user, **choice)
+        return Response(
+            {
+                "task": self.get_serializer(task).data,
+                "budget": {
+                    "line": BudgetLineSerializer(line).data if line else None,
+                    "reason": None if line else VENUE_NOT_A_ROW,
+                },
+            }
+        )
 
 
 class WeddingHomeViewSet(WeddingScopedViewSet):

@@ -3,22 +3,29 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework.fields import empty
 
+from apps.budget.services import has_line
 from apps.core.exceptions import Denied
-from apps.directory.models import Business, ServiceCategory
+from apps.directory.models import Business, CategoryPolicy, ServiceCategory
 from apps.guests.models import Guest
 
 from .models import (
     CLOSED_STATUSES,
     ORIGIN_COUPLE,
     PERSONAL_TRACKS,
+    OutsideFirm,
     Task,
     TaskStatus,
     TaskTrack,
 )
 from .privacy import partner_rows, track_of
+from .rights import Section
 from .task_rows import create_task_row, recompute_due_dates
 
 NOTES_LENGTH = 2000
+
+# Защо задачата не води към търсачката — тогава двойката вписва фирмата на ръка.
+NO_KIND = "no_kind"
+KIND_CLOSED = "kind_closed"
 
 
 class CoupleOnly(Denied):
@@ -37,6 +44,30 @@ class GivenBoolean(serializers.BooleanField):
     default_empty_html = empty
 
 
+class OutsideFirmSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = OutsideFirm
+        fields = ["id", "name", "category", "city", "phone", "website", "note"]
+        read_only_fields = fields
+
+
+class TaskOutsideFirmField(serializers.Field):
+    """Вписаната фирма на задачата. Оттук само се маха (null).
+
+    Слага се с адреса „outside-firm“, който пише и сметката.
+    """
+
+    default_error_messages = {
+        "only_remove": _("A typed-in business can only be removed here.")
+    }
+
+    def to_representation(self, value):
+        return OutsideFirmSerializer(value).data
+
+    def to_internal_value(self, data):
+        self.fail("only_remove")
+
+
 class TaskSerializer(serializers.ModelSerializer):
     is_private = GivenBoolean(required=False)
     category = serializers.ChoiceField(
@@ -44,6 +75,10 @@ class TaskSerializer(serializers.ModelSerializer):
     )
     notes = serializers.CharField(allow_blank=True, required=False, max_length=NOTES_LENGTH)
     done = serializers.BooleanField(read_only=True)
+    outside_firm = TaskOutsideFirmField(required=False, allow_null=True)
+    # Какво трябва на сайта за връзката към търсачката; адресът е негова работа.
+    search = serializers.SerializerMethodField()
+    search_unavailable = serializers.SerializerMethodField()
 
     class Meta:
         model = Task
@@ -65,6 +100,9 @@ class TaskSerializer(serializers.ModelSerializer):
             "is_private",
             "person",
             "business",
+            "outside_firm",
+            "search",
+            "search_unavailable",
             "completed_at",
             "created_at",
             "updated_at",
@@ -79,6 +117,41 @@ class TaskSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def shown_kinds(self) -> set:
+        """Видовете, които младоженците виждат днес — пита се веднъж за целия списък."""
+        if "shown_kinds" not in self.context:
+            shown = CategoryPolicy.objects.shown().values_list("category", flat=True)
+            self.context["shown_kinds"] = set(shown)
+        return self.context["shown_kinds"]
+
+    def get_search_unavailable(self, task) -> str | None:
+        if not task.category:
+            return NO_KIND
+        return None if task.category in self.shown_kinds() else KIND_CLOSED
+
+    def get_search(self, task) -> dict | None:
+        """Градът, видът и денят на сватбата за търсенето на този вид фирми.
+
+        Изключен град и дата, от която се знае само месецът, не се пращат.
+        """
+        if self.get_search_unavailable(task):
+            return None
+        wedding = self.context["view"].wedding
+        city = wedding.city
+        day = None if wedding.date_month_only else wedding.date
+        return {
+            "city": city.slug if city and city.is_active else None,
+            "category": task.category,
+            "date": day.isoformat() if day else None,
+        }
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # Само в отговора на промяната, с която задачата е отворена наново.
+        if getattr(instance, "budget_row_kept", False):
+            data["budget_row_kept"] = True
+        return data
 
     def get_fields(self):
         """Човекът е само от тази сватба; фирмата — само такава, каквато двойката вижда."""
@@ -102,6 +175,9 @@ class TaskSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         """Фирмата и „скрито“ са само на двамата; „скрито“ — само на своя списък."""
         if not self.context["view"].rights.is_couple:
+            current_firm = getattr(self.instance, "outside_firm_id", None)
+            if "outside_firm" in attrs and current_firm is not None:
+                raise CoupleOnly()
             current_business = getattr(self.instance, "business_id", None)
             new_business = attrs["business"] if "business" in attrs else None
             if "business" in attrs and getattr(new_business, "pk", None) != current_business:
@@ -157,6 +233,13 @@ class TaskSerializer(serializers.ModelSerializer):
         )
         if finished:
             instance.completed_by = self.context["request"].user
+        # На задачата стои една фирма: избраната от платформата сменя вписаната.
+        if validated_data.get("business") is not None:
+            instance.outside_firm = None
+        undone = (
+            instance.status == TaskStatus.DONE
+            and validated_data.get("status", instance.status) != TaskStatus.DONE
+        )
         reopened = (
             instance.status in CLOSED_STATUSES
             and validated_data.get("status", instance.status) not in CLOSED_STATUSES
@@ -166,4 +249,7 @@ class TaskSerializer(serializers.ModelSerializer):
             if reopened:
                 recompute_due_dates(self.context["view"].wedding, task=task)
                 task.refresh_from_db()
+        # Редът в сметката остава; казва се на този, който вижда сметката.
+        if undone and self.context["view"].rights.can(Section.BUDGET) and has_line(task):
+            task.budget_row_kept = True
         return task

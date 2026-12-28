@@ -337,6 +337,39 @@ def validate_category(category):
         raise ValidationError(_("Unknown kind of business."))
 
 
+class OutsideFirm(TimeStamped):
+    """Фирма извън платформата, вписана на ръка от двойката.
+
+    Живее само в тази сватба и се вижда през задачите, на които стои: фирма от
+    скрита задача не се показва на другия (outside_firms.visible_firms). Екипът
+    получава само името, вида и града (outside_firms.suggested). Писмо или
+    покана до нея не се праща.
+    """
+
+    wedding = models.ForeignKey(Wedding, on_delete=models.CASCADE, related_name="outside_firms")
+    name = models.CharField(max_length=160)
+    # Празен — за това още няма вид фирма (например халките).
+    category = models.CharField(max_length=32, blank=True, validators=[validate_category])
+    # Текст, а не градът от търсачката: фирмата може да е и в село.
+    city = models.CharField(max_length=120)
+    phone = models.CharField(max_length=32, blank=True)
+    website = models.URLField(blank=True)
+    note = models.CharField(max_length=500, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+
+    class Meta:
+        ordering = ["name", "id"]
+
+    def __str__(self):
+        return self.name
+
+
 class Task(TimeStamped):
     """Ред в единствения списък със задачи на сватбата.
 
@@ -371,6 +404,10 @@ class Task(TimeStamped):
     )
     business = models.ForeignKey(
         Business, null=True, blank=True, on_delete=models.SET_NULL, related_name="wedding_tasks"
+    )
+    # Уговорена фирма извън платформата — вместо `business`, не заедно с нея.
+    outside_firm = models.ForeignKey(
+        OutsideFirm, null=True, blank=True, on_delete=models.SET_NULL, related_name="tasks"
     )
 
     created_by = models.ForeignKey(
@@ -412,11 +449,18 @@ class Task(TimeStamped):
     def clean(self):
         if self.person_id and self.person.wedding_id != self.wedding_id:
             raise ValidationError({"person": _("This person is not part of the wedding.")})
+        if self.outside_firm_id and self.outside_firm.wedding_id != self.wedding_id:
+            raise ValidationError(
+                {"outside_firm": _("This business is not part of the wedding.")}
+            )
         if self.is_private and self.track not in PERSONAL_TRACKS:
             raise ValidationError({"is_private": _("A shared task cannot be private.")})
 
     def save(self, *args, **kwargs):
-        """Кога е свършена задачата следва състоянието ѝ, откъдето и да идва промяната."""
+        """Кога е свършена задачата следва състоянието ѝ, откъдето и да идва промяната.
+
+        Редът ѝ в сметката следва името ѝ и дали тя е скрита.
+        """
         if self.status != TaskStatus.DONE:
             self.completed_at = self.completed_by = None
         elif self.completed_at is None:
@@ -424,7 +468,16 @@ class Task(TimeStamped):
         update_fields = kwargs.get("update_fields")
         if update_fields is not None and "status" in update_fields:
             kwargs["update_fields"] = {*update_fields, "completed_at", "completed_by"}
-        super().save(*args, **kwargs)
+        line_may_change = not self._state.adding and (
+            update_fields is None or bool({"is_private", "track", "title"} & set(update_fields))
+        )
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if line_may_change:
+                # Внася се тук, защото budget/models.py внася този файл.
+                from apps.budget.services import sync_task_line
+
+                sync_task_line(self)
 
     def __str__(self):
         return self.title

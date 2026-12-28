@@ -397,3 +397,23 @@ msgstr "Вие вече водите другия личен списък."
 #: apps/weddings/task_serializers.py
 msgid "Only the owner of this personal list can do that."
 msgstr "Това може само собственикът на личния списък."
+
+#: apps/weddings/models.py
+msgid "This business is not part of the wedding."
+msgstr "Тази фирма не е от сватбата."
+
+#: apps/weddings/task_serializers.py
+msgid "A typed-in business can only be removed here."
+msgstr "Оттук вписаната фирма може само да се махне."
+
+#: apps/weddings/agreement_serializers.py
+msgid "Give either a saved business or the details of a new one."
+msgstr "Изберете вече вписана фирма или попълнете данните на нова."
+
+#: apps/weddings/agreement_serializers.py
+msgid "Type the name of the business."
+msgstr "Напишете името на фирмата."
+
+#: apps/weddings/agreement_serializers.py
+msgid "Type the city of the business."
+msgstr "Напишете града на фирмата."

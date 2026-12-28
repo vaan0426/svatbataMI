@@ -94,4 +94,5 @@ class WeddingViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["get"], section=Section.BUDGET)
     def budget(self, request, pk=None):
         """Колко струва сватбата до момента."""
-        return Response(BudgetSummarySerializer(summarize(self.get_object())).data)
+        summary = summarize(self.get_object(), request.user)
+        return Response(BudgetSummarySerializer(summary).data)
