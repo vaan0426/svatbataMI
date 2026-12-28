@@ -138,16 +138,24 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                 # Сделки, рейтинг и резервации — само когато потрябват.
                 planned_apps=("apps.deals", "apps.reviews", "apps.bookings"),
                 depends_on={
-                    # inquiries/models.py и plans/models.py сочат към Wedding;
+                    # inquiries/models.py и plans/models.py сочат към Wedding, а
+                    # Inquiry.task — към weddings.Task; inquiries/letters.py търси
+                    # другия от двойката сред WeddingMember;
                     # core/permissions.py, core/viewsets.py и accounts/me.py
                     # питат weddings/rights.py; plans/services.py брои Guest,
                     # Invitation и WeddingMember; accounts/demo.py (пробните
-                    # данни, seed_demo) прави сватбата на пробната двойка.
+                    # данни, seed_demo) прави сватбата на пробната двойка;
+                    # core/views.py (сигналите) търси поканата по личната връзка
+                    # на госта и пита Wedding.objects.visible_to.
                     "MG": (
-                        "Запитването и платеният пакет са за конкретна сватба; проверките "
+                        "Запитването и платеният пакет са за конкретна сватба; запитването "
+                        "може да сочи задачата на двойката, от която е тръгнало "
+                        "(Inquiry.task), а писмата по него стигат и до другия от двойката; "
+                        "проверките "
                         "на достъпа и „кой съм аз“ питат сватбата кой какво може; "
-                        "платеното брои гостите и поканите ѝ; пробните данни правят "
-                        "примерна сватба."
+                        "платеното брои гостите и поканите ѝ; сигналът на гост се приема "
+                        "по личната връзка на поканата, а сигнал срещу двойка — само от "
+                        "човек с достъп или поканен; пробните данни правят примерна сватба."
                     ),
                 },
             ),

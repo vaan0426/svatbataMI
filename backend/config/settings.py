@@ -253,6 +253,9 @@ REST_FRAMEWORK = {
         # Входът в таблото на екипа: същото броене, отделен брояч
         # (apps.core.middleware.AdminLoginGuardMiddleware).
         "admin_login": None if TESTING else "10/min",
+        # Сигналите (POST /api/reports/): адресът е отворен и за гости, а всеки
+        # сигнал праща писмо — затова са броени по посетител.
+        "report": None if TESTING else "10/hour",
     },
 }
 

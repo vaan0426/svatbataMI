@@ -1,0 +1,8 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% if accepted %}{% blocktranslate %}The couple accepted the offer of your firm “{{ firm }}”.{% endblocktranslate %}{% else %}{% blocktranslate %}The couple declined the offer of your firm “{{ firm }}”.{% endblocktranslate %}{% endif %}
+
+{% translate "Open the site to see it:" %}
+
+{{ url }}
+{% endautoescape %}

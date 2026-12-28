@@ -84,7 +84,7 @@ def snapshot() -> dict:
                 "longitude",
                 "price_from",
                 "price_to",
-                "is_approved",
+                "status",
                 "is_demo",
                 "updated_at",
             )

@@ -144,7 +144,8 @@ export interface MeBusiness {
   name: string;
   /** Ключ на вида: "venue", "photo" … */
   category: string;
-  status: "approved" | "pending";
+  /** Докъде е страницата: двойките виждат само одобрените (виж is_listed). */
+  status: "draft" | "pending" | "approved" | "returned" | "hidden";
   my_role: "owner";
   /** Виждат ли я двойките сега: одобрена, във включен град и от показван вид. */
   is_listed: boolean;

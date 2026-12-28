@@ -31,3 +31,10 @@ class DemoReadOnly(Denied):
         "This is the shared demo profile: you can look around, but nothing can be changed. "
         "Create your own account to plan your wedding."
     )
+
+
+class InvitationNotFound(Denied):
+    """Подадената лична връзка не е на никоя покана."""
+
+    default_code = "invitation_not_found"
+    default_detail = _("This invitation link is not valid.")

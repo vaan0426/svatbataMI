@@ -5,14 +5,14 @@ import type { MeBusiness } from "@/lib/api/types";
 import { firmHref } from "@/lib/routes";
 import { Badge, Card, KindChip } from "@/ui";
 
-// Една фирма на профила: име, вид, състояние (чака одобрение / одобрена)
-// и — само за фирма, която двойките виждат — връзка към публичната ѝ страница
+// Една фирма на профила: име, вид, състояние (чернова, чака одобрение,
+// одобрена, върната за поправка, скрита) и — само за фирма, която двойките виждат — връзка към публичната ѝ страница
 // (за неодобрена и за непоказвана страницата дава 404).
 
 export function FirmCard({ firm }: { firm: MeBusiness }) {
   const approved = firm.status === "approved";
   const listed = approved && firm.is_listed !== false;
-  const text = !approved ? "pendingText" : listed ? "approvedText" : "approvedHiddenText";
+  const text = firm.status !== "approved" ? (`${firm.status}Text` as const) : listed ? "approvedText" : "approvedHiddenText";
   return (
     <Card as="article">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -20,7 +20,7 @@ export function FirmCard({ firm }: { firm: MeBusiness }) {
         {approved ? (
           <Badge tone="success">{t("firmHome.list.approved")}</Badge>
         ) : (
-          <Badge tone="warning">{t("firmHome.list.pending")}</Badge>
+          <Badge tone="warning">{t(`firmHome.list.${firm.status}`)}</Badge>
         )}
       </div>
       <div>

@@ -1,0 +1,8 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% blocktranslate %}The firm “{{ firm }}” declined your inquiry.{% endblocktranslate %}
+
+{% translate "You can ask another firm. Open the site to see your inquiries:" %}
+
+{{ url }}
+{% endautoescape %}

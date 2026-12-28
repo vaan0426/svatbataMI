@@ -99,13 +99,14 @@ class ReasonedForm(forms.ModelForm):
         return cleaned
 
 
-def ask_reason(modeladmin, request, queryset, *, action: str, title):
+def ask_reason(modeladmin, request, queryset, *, action: str, title, note=""):
     """Писмената причина за действие от списък в таблото — без нея то не става.
 
     Връща (причина, None), когато човекът я е написал и потвърдил. Иначе
     връща (None, страница): междинната страница, която пита за причината;
     действието я връща като свой отговор. `action` е името на действието,
-    както е записано в `actions` на страницата.
+    както е записано в `actions` на страницата. `note` е изречение за
+    страницата — например при кого отива причината освен в дневника.
     """
     confirmed = "apply" in request.POST
     form = ReasonForm(request.POST if confirmed else None)
@@ -119,6 +120,7 @@ def ask_reason(modeladmin, request, queryset, *, action: str, title):
         "objects": queryset,
         "action": action,
         "form": form,
+        "note": note,
         "action_checkbox_name": helpers.ACTION_CHECKBOX_NAME,
         "media": modeladmin.media,
     }

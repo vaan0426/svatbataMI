@@ -59,6 +59,8 @@ class StaffGroupsTests(TestCase):
         "directory.view_city",
         "directory.change_city",
         "accounts.view_user",
+        "core.view_report",
+        "core.change_report",
     }
     BILLING = {
         "plans.view_plan",
@@ -83,7 +85,10 @@ class StaffGroupsTests(TestCase):
                 with self.subTest(group=name, right=right):
                     app_label, codename = right.split(".")
                     self.assertFalse(codename.startswith("delete_"))
-                    self.assertNotIn(app_label, {"guests", "inquiries", "budget", "auth", "core"})
+                    self.assertNotIn(app_label, {"guests", "inquiries", "budget", "auth"})
+                    # От core екипът пипа само сигналите — не числата и дневниците.
+                    if app_label == "core":
+                        self.assertEqual((name, codename.split("_")[1]), ("moderator", "report"))
 
     def test_there_are_only_these_two_groups(self):
         names = set(Group.objects.values_list("name", flat=True))

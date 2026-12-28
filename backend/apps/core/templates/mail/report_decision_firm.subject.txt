@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% translate "A decision on a report about your firm on svatbataMI" %}{% endautoescape %}

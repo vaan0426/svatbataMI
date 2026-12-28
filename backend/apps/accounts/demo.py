@@ -47,7 +47,14 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.core.services import country_time_zone
-from apps.directory.models import Business, City, PriceUnit, ServiceCategory, ServicePackage
+from apps.directory.models import (
+    Business,
+    BusinessStatus,
+    City,
+    PriceUnit,
+    ServiceCategory,
+    ServicePackage,
+)
 from apps.weddings.models import Wedding
 
 from .models import AccountKind, Role, User, clean_email
@@ -573,7 +580,7 @@ def _firm_values(plan: FirmPlan, city: City) -> dict:
         "price_to": plan.price_to,
         "phone": "",
         "website": "",
-        "is_approved": True,
+        "status": BusinessStatus.APPROVED,
         "is_demo": True,
     }
 

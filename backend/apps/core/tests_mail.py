@@ -1,6 +1,7 @@
 """Проби за писмата: apps/core/mail.py и дневникът core.EmailLog."""
 
 import re
+from datetime import date
 from io import StringIO
 from unittest import mock
 
@@ -58,21 +59,38 @@ class SendTests(TestCase):
 
     def test_link_arrives_exactly_as_it_was_given(self):
         # Писмото е обикновен текст: „&“ във връзката не става „&amp;“.
-        for key in mail.TEMPLATES:
+        for key in WITH_LINK:
             with self.subTest(key=key):
                 django_mail.outbox.clear()
                 mail.send(key, TO, CONTEXT)
                 self.assertIn(f"\n{URL}\n", django_mail.outbox[0].body)
 
-    def test_there_are_exactly_three_letters_and_each_has_both_templates(self):
-        self.assertEqual(mail.TEMPLATES, ("verify_email", "reset_password", "paid_part_on"))
+    def test_every_letter_is_listed_and_has_both_templates(self):
+        self.assertEqual(
+            mail.TEMPLATES,
+            (
+                "verify_email",
+                "reset_password",
+                "paid_part_on",
+                "firm_approved",
+                "firm_returned",
+                "firm_hidden",
+                "report_received",
+                "report_decision",
+                "report_decision_firm",
+                "inquiry_new",
+                "offer_new",
+                "offer_decided",
+                "business_decision",
+            ),
+        )
         for key in mail.TEMPLATES:
             with self.subTest(key=key):
                 get_template(f"mail/{key}.subject.txt")
                 get_template(f"mail/{key}.body.txt")
-                self.assertIs(mail.send(key, TO, CONTEXT), True)
+                self.assertIs(mail.send(key, TO, context_of(key)), True)
         subjects = [letter.subject for letter in django_mail.outbox]
-        self.assertEqual(len(set(subjects)), 3)
+        self.assertEqual(len(set(subjects)), len(mail.TEMPLATES))
         for subject in subjects:
             self.assertNotIn("\n", subject)
             self.assertTrue(subject)
@@ -321,6 +339,71 @@ ENGLISH = {
         "The paid part of svatbataMI is now switched on for you.",
         "Thank you!",
     ),
+    "firm_approved": (
+        "Your firm page on svatbataMI is approved",
+        "Hello,",
+        "The team approved the page of your firm",
+        "Couples can see it now.",
+        "What the team wrote:",
+    ),
+    "firm_returned": (
+        "Your firm page on svatbataMI needs corrections",
+        "Hello,",
+        "for corrections.",
+        "Couples do not see it until it is approved.",
+        "What needs to be corrected:",
+    ),
+    "firm_hidden": (
+        "Your firm page on svatbataMI is hidden",
+        "Hello,",
+        "The team hid the page of your firm",
+        "Couples do not see it.",
+        "Why:",
+    ),
+    "report_received": (
+        "We received your report to svatbataMI",
+        "Hello,",
+        "We received your report number 7.",
+        "We will answer by",
+    ),
+    "report_decision": (
+        "A decision on your report to svatbataMI",
+        "Hello,",
+        "The team decided on your report number 7.",
+        "The team agrees with the report.",
+        "The reasons:",
+    ),
+    "report_decision_firm": (
+        "A decision on a report about your firm on svatbataMI",
+        "Hello,",
+        "The team looked at a report about the page of your firm",
+        "The team agrees with the report.",
+        "The reasons:",
+    ),
+    "inquiry_new": (
+        "A new inquiry for your firm on svatbataMI",
+        "Hello,",
+        "A couple sent an inquiry to your firm",
+        "Open the site to see it and to answer:",
+    ),
+    "offer_new": (
+        "You have an offer on svatbataMI",
+        "Hello,",
+        "sent you an offer.",
+        "Open the site to see it and to answer:",
+    ),
+    "offer_decided": (
+        "Your offer on svatbataMI has an answer",
+        "Hello,",
+        "The couple accepted the offer of your firm",
+        "Open the site to see it:",
+    ),
+    "business_decision": (
+        "A firm declined your inquiry on svatbataMI",
+        "Hello,",
+        "declined your inquiry.",
+        "You can ask another firm.",
+    ),
 }
 BULGARIAN = {
     "verify_email": (
@@ -344,7 +427,101 @@ BULGARIAN = {
         "Платената част на svatbataMI вече е включена за Вас.",
         "Благодарим Ви!",
     ),
+    "firm_approved": (
+        "Страницата на фирмата Ви в svatbataMI е одобрена",
+        "Здравейте,",
+        "Екипът одобри страницата на фирмата Ви „Зала Липа“.",
+        "Младоженците вече могат да я виждат.",
+        "Какво написа екипът:",
+    ),
+    "firm_returned": (
+        "Страницата на фирмата Ви в svatbataMI има нужда от поправка",
+        "Здравейте,",
+        "Екипът върна за поправка страницата на фирмата Ви „Зала Липа“.",
+        "Младоженците не я виждат, докато не бъде одобрена.",
+        "Какво трябва да се поправи:",
+    ),
+    "firm_hidden": (
+        "Страницата на фирмата Ви в svatbataMI е скрита",
+        "Здравейте,",
+        "Екипът скри страницата на фирмата Ви „Зала Липа“.",
+        "Младоженците не я виждат.",
+        "Защо:",
+    ),
+    "report_received": (
+        "Получихме сигнала Ви до svatbataMI",
+        "Здравейте,",
+        "Получихме сигнала Ви с номер 7.",
+        "Ще отговорим до",
+    ),
+    "report_decision": (
+        "Решение по сигнала Ви до svatbataMI",
+        "Здравейте,",
+        "Екипът взе решение по сигнала Ви с номер 7.",
+        "Екипът приема сигнала.",
+        "Мотиви:",
+    ),
+    "report_decision_firm": (
+        "Решение по сигнал за фирмата Ви в svatbataMI",
+        "Здравейте,",
+        "Екипът разгледа сигнал за страницата на фирмата Ви „Зала Липа“.",
+        "Екипът приема сигнала.",
+        "Мотиви:",
+    ),
+    "inquiry_new": (
+        "Ново запитване към фирмата Ви в svatbataMI",
+        "Здравейте,",
+        "Младоженци изпратиха запитване до фирмата Ви „Зала Липа“.",
+        "Отворете сайта, за да го видите и да отговорите:",
+    ),
+    "offer_new": (
+        "Имате оферта в svatbataMI",
+        "Здравейте,",
+        "Фирма „Зала Липа“ Ви изпрати оферта.",
+        "Отворете сайта, за да го видите и да отговорите:",
+    ),
+    "offer_decided": (
+        "Има отговор по офертата Ви в svatbataMI",
+        "Здравейте,",
+        "Младоженците приеха офертата на фирмата Ви „Зала Липа“.",
+        "Отворете сайта, за да видите:",
+    ),
+    "business_decision": (
+        "Фирма отказа запитването Ви в svatbataMI",
+        "Здравейте,",
+        "Фирма „Зала Липа“ отказа запитването Ви.",
+        "Можете да попитате друга фирма.",
+    ),
 }
+# С какво се пълни всяко писмо и кои писма носят връзка.
+LETTER_CONTEXT = {
+    "firm": "Зала Липа",
+    "reason": "Прегледано е.",
+    "listed": True,
+    "number": 7,
+    "due_on": date(2027, 1, 4),
+    "upheld": True,
+    "accepted": True,
+}
+WITH_LINK = (
+    "verify_email",
+    "reset_password",
+    "paid_part_on",
+    "inquiry_new",
+    "offer_new",
+    "offer_decided",
+    "business_decision",
+)
+# Писмата за запитванията носят и връзка, и името на фирмата.
+INQUIRY_LETTERS = ("inquiry_new", "offer_new", "offer_decided", "business_decision")
+
+
+def context_of(key):
+    if key in INQUIRY_LETTERS:
+        return {**LETTER_CONTEXT, **CONTEXT}
+    return CONTEXT if key in WITH_LINK else LETTER_CONTEXT
+
+
 # Две латински думи една до друга — английско изречение (името svatbataMI е само).
 LATIN_WORDS = re.compile(r"[A-Za-z]+[ ,.:!']+[A-Za-z]+")
 
@@ -352,7 +529,7 @@ LATIN_WORDS = re.compile(r"[A-Za-z]+[ ,.:!']+[A-Za-z]+")
 class LetterLanguageTests(TestCase):
     def letter(self, key, language):
         django_mail.outbox.clear()
-        self.assertIs(mail.send(key, TO, CONTEXT, language=language), True)
+        self.assertIs(mail.send(key, TO, context_of(key), language=language), True)
         (letter,) = django_mail.outbox
         return letter
 
@@ -364,7 +541,8 @@ class LetterLanguageTests(TestCase):
                     whole = " ".join(f"{letter.subject}\n{letter.body}".split())
                     for sentence in BULGARIAN[key]:
                         self.assertIn(sentence, whole)
-                    self.assertIn(f"\n{URL}\n", letter.body)
+                    if key in WITH_LINK:
+                        self.assertIn(f"\n{URL}\n", letter.body)
                     without_link = whole.replace(URL, "")
                     self.assertIsNone(LATIN_WORDS.search(without_link), without_link)
                     for sentence in ENGLISH[key]:
@@ -377,8 +555,11 @@ class LetterLanguageTests(TestCase):
                 whole = " ".join(f"{letter.subject}\n{letter.body}".split())
                 for sentence in ENGLISH[key]:
                     self.assertIn(sentence, whole)
-                self.assertIn(f"\n{URL}\n", letter.body)
-                self.assertNotRegex(whole, r"[а-яА-Я]")
+                if key in WITH_LINK:
+                    self.assertIn(f"\n{URL}\n", letter.body)
+                # Името на фирмата и мотивите са както са написани.
+                ours = whole.replace("Зала Липа", "").replace("Прегледано е.", "")
+                self.assertNotRegex(ours, r"[а-яА-Я]")
 
     def test_the_language_of_the_request_does_not_decide(self):
         with translation.override("en"):
@@ -441,6 +622,10 @@ class LetterLanguageTests(TestCase):
                 text,
             ):
                 found.add(f"{single}\0{plural}".replace("{{ hours }}", "%(hours)s"))
+            for plain in re.findall(
+                r"{% blocktranslate(?: with [^%]+)? %}(.*?){% endblocktranslate %}", text
+            ):
+                found.add(re.sub(r"{{ (\w+) }}", r"%(\1)s", plain))
         self.assertTrue(found)
         self.assertEqual(found - set(catalog), set())
 

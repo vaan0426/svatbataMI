@@ -23,10 +23,6 @@ from .demo import is_demo_account
 
 # Фирмите още нямат екип: който управлява фирмата, е собственикът ѝ.
 BUSINESS_OWNER = "owner"
-# Засега фирмата има само „одобрена“ или „чака“; състоянията идват в етап 3.
-APPROVED = "approved"
-PENDING = "pending"
-
 # Положенията на плана, които екраните познават, са четири: none, provisional,
 # active, read_only. Пакет, на който е свършило и времето за гледане
 # („expired“ в plans.services), за екраните е „няма платено“; кодът на плана
@@ -111,7 +107,7 @@ def _businesses(user) -> list[dict]:
                 "id": business.pk,
                 "name": business.name,
                 "category": business.category,
-                "status": APPROVED if business.is_approved else PENDING,
+                "status": business.status,
                 "my_role": BUSINESS_OWNER,
                 # Виждат ли я младоженците сега — и дали страницата ѝ се отваря.
                 "is_listed": business.is_listed,

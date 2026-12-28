@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% translate "Your firm page on svatbataMI is approved" %}{% endautoescape %}

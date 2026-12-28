@@ -1,11 +1,13 @@
 """Общи неща, които ползват всички части: дати на запис, пари, държава, валута,
-числата на платформата, дневникът на писмата и дневникът на действията на екипа."""
+числата на платформата, дневникът на писмата, дневникът на действията на екипа
+и сигналите."""
 
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 validate_country = RegexValidator(
@@ -114,6 +116,10 @@ class AdminAction(models.Model):
     # Действията, които се записват днес. Ново действие се добавя тук.
     BUSINESS_APPROVED = "business_approved"
     BUSINESS_HIDDEN = "business_hidden"
+    BUSINESS_RETURNED = "business_returned"
+    # Решение по сигнал: приет или отхвърлен.
+    REPORT_UPHELD = "report_upheld"
+    REPORT_REJECTED = "report_rejected"
     BUSINESS_OWNER_CHANGED = "business_owner_changed"
     # Вид фирма, отворен или затворен за младоженците, и цял модул, изключен или включен.
     KIND_OPENED = "kind_opened"
@@ -182,3 +188,110 @@ class AdminAction(models.Model):
 
     def __str__(self):
         return f"{self.action}: {self.target_text}"
+
+
+class ReportTarget(models.TextChoices):
+    """За какво е сигналът. Снимка, съобщение, покана и отзив се добавят тук."""
+
+    BUSINESS = "business", _("Firm")
+    # Сигнал срещу двойка: само знак за екипа.
+    WEDDING = "wedding", _("Couple")
+
+
+class ReportKind(models.TextChoices):
+    WRONG_INFO = "wrong_info", _("Wrong or misleading information")
+    ILLEGAL = "illegal", _("Illegal content")
+    RIGHTS = "rights", _("Uses my photos, text or name without permission")
+    OFFENSIVE = "offensive", _("Insulting or offensive")
+    NOT_FOR_ME = "not_for_me", _("This invitation is not for me")
+    OTHER = "other", _("Something else")
+
+
+class ReportStatus(models.TextChoices):
+    NEW = "new", _("New")
+    IN_WORK = "in_work", _("In work")
+    DECIDED = "decided", _("Upheld")
+    REJECTED = "rejected", _("Rejected")
+
+
+class ReportDecision(models.TextChoices):
+    UPHELD = "upheld", _("Upheld")
+    REJECTED = "rejected", _("Rejected")
+
+
+OPEN_REPORTS = (ReportStatus.NEW, ReportStatus.IN_WORK)
+
+
+class ReportQuerySet(models.QuerySet):
+    def open(self):
+        """Още без решение."""
+        return self.filter(status__in=OPEN_REPORTS)
+
+    def overdue(self):
+        """Без решение, а срокът е минал."""
+        return self.open().filter(due_at__lt=timezone.now())
+
+
+class Report(TimeStamped):
+    """Един сигнал: за какво, от кого, докога трябва отговор и какво е решено.
+
+    Нещото, за което е, се пази като вид и номер, а не като връзка — сигналът
+    остава и след като то бъде изтрито. Прави се и се решава само през
+    apps/core/reports.py. Личната връзка на поканата не се пази тук никога.
+    """
+
+    target_type = models.CharField(_("about"), max_length=16, choices=ReportTarget.choices)
+    target_id = models.PositiveBigIntegerField()
+    kind = models.CharField(
+        _("kind of report"), max_length=16, choices=ReportKind.choices, default=ReportKind.OTHER
+    )
+    text = models.TextField(_("what was reported"), max_length=2000)
+
+    # Празно при гост: гостите нямат профил.
+    reporter = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("reported by"),
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="reports",
+    )
+    reporter_email = models.EmailField(_("e-mail for the answer"), blank=True)
+
+    against_couple = models.BooleanField(_("against a couple"), default=False)
+    status = models.CharField(
+        _("status"), max_length=10, choices=ReportStatus.choices, default=ReportStatus.NEW
+    )
+    due_at = models.DateTimeField(_("answer due by"))
+    # Кога е тръгнало писмото „получихме сигнала“; празно, ако няма имейл.
+    acknowledged_at = models.DateTimeField(_("receipt confirmed on"), null=True, blank=True)
+
+    decision = models.CharField(
+        _("decision"), max_length=10, choices=ReportDecision.choices, blank=True
+    )
+    statement_of_reasons = models.TextField(_("reasons for the decision"), blank=True)
+    decided_at = models.DateTimeField(_("decided on"), null=True, blank=True)
+
+    objects = ReportQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = _("report")
+        verbose_name_plural = _("reports")
+        # Опашка: най-близкият срок е най-отгоре.
+        ordering = ["due_at", "id"]
+        indexes = [
+            models.Index(fields=["status", "due_at"]),
+            models.Index(fields=["target_type", "target_id"]),
+        ]
+
+    @property
+    def is_open(self) -> bool:
+        return self.status in OPEN_REPORTS
+
+    @property
+    def is_overdue(self) -> bool:
+        return self.is_open and self.due_at < timezone.now()
+
+    def __str__(self):
+        # Без кой и какво е писал: този надпис влиза и в дневника на действията.
+        return f"#{self.pk}: {self.target_type} {self.target_id}"
