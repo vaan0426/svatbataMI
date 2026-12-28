@@ -35,6 +35,49 @@ export function parseFirmId(value: string): number | null {
   return id > 0 ? id : null;
 }
 
+// Екраните на ресторанта под „Моята фирма“. Защитени са от само себе си: пътят им е под myFirm.
+
+/** „Зали и подредби“ на един ресторант: /moyata-firma/12/zali */
+export function firmHallsHref(firm: number): string {
+  return `${routes.myFirm}/${firm}/zali`;
+}
+
+/** Една зала с подредбите ѝ: /moyata-firma/12/zali/3 */
+export function firmHallHref(firm: number, hall: number): string {
+  return `${firmHallsHref(firm)}/${hall}`;
+}
+
+/** Една подредба с масите ѝ: /moyata-firma/12/zali/3/8 */
+export function firmLayoutHref(firm: number, hall: number, layout: number): string {
+  return `${firmHallHref(firm, hall)}/${layout}`;
+}
+
+/** „Менюта“ на един ресторант: /moyata-firma/12/menyuta */
+export function firmMenusHref(firm: number): string {
+  return `${routes.myFirm}/${firm}/menyuta`;
+}
+
+/** Едно меню с ястията му: /moyata-firma/12/menyuta/4 */
+export function firmMenuHref(firm: number, menu: number): string {
+  return `${firmMenusHref(firm)}/${menu}`;
+}
+
+/** „Условия“ на един ресторант: /moyata-firma/12/uslovia */
+export function firmTermsHref(firm: number): string {
+  return `${routes.myFirm}/${firm}/uslovia`;
+}
+
+/** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
+export const EDIT_STEP_PARAM = "promyana";
+export const DELETE_STEP_PARAM = "iztrivane";
+/** Бележката „готово“ след записа: ?gotovo=… */
+export const DONE_PARAM = "gotovo";
+
+/** Адрес на стъпка: stepHref("/moyata-firma/12/zali/3", "promyana", "zala"). */
+export function stepHref(base: string, param: string, value: string | number): string {
+  return `${base}?${new URLSearchParams({ [param]: String(value) }).toString()}`;
+}
+
 /** Пътищата, за които трябва вход. Без вход — към /vhod?next=… */
 export const PROTECTED_PATHS: readonly string[] = [routes.myWedding, routes.myFirm, routes.profile];
 

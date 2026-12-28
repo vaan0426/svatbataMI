@@ -47,7 +47,7 @@ export async function MyFirmScreen() {
             ))}
           </div>
           <ComingSoon module="BE" title={t("firmHome.editSoon.title")} headingLevel={3}>
-            {t("firmHome.editSoon.text")}
+            {t(firms.some((firm) => firm.category === "venue") ? "firmHome.editSoon.venueText" : "firmHome.editSoon.text")}
           </ComingSoon>
         </section>
       ) : (

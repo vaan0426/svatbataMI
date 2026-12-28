@@ -43,6 +43,7 @@ describe("FirmCard", () => {
     expect(screen.getByText("Фирмата е одобрена, но в момента не се показва на двойките.")).toBeInTheDocument();
     expect(screen.queryByText(t("firmHome.list.approvedText"))).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByText(t("res.links.halls"))).toBeNull();
   });
 
   it("чака одобрение: без връзка (страницата още дава 404)", () => {
@@ -63,7 +64,27 @@ describe("FirmCard — състоянията след решение на ек�
     expect(screen.getByText(label)).toBeInTheDocument();
     expect(screen.getByText(t(`firmHome.list.${status}Text`))).toBeInTheDocument();
     expect(screen.queryByText(t("firmHome.list.pendingText"))).toBeNull();
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("link", { name: t("firmHome.list.view") })).toBeNull();
+  });
+});
+
+describe("FirmCard — екраните на ресторанта", () => {
+  it.each(["approved", "pending", "draft", "returned", "hidden"] as const)(
+    "ресторант (%s): връзки към залите, менютата и условията",
+    (status) => {
+      render(<FirmCard firm={firm(status)} />);
+      expect(screen.getByRole("link", { name: t("res.links.halls") })).toHaveAttribute("href", "/moyata-firma/12/zali");
+      expect(screen.getByRole("link", { name: t("res.links.menus") })).toHaveAttribute("href", "/moyata-firma/12/menyuta");
+      expect(screen.getByRole("link", { name: t("res.links.terms") })).toHaveAttribute("href", "/moyata-firma/12/uslovia");
+    },
+  );
+
+  it.each(["photo", "dj", "agency", "other", "nonsense"])("друг вид фирма (%s): без тези връзки", (category) => {
+    render(<FirmCard firm={firm("approved", category)} />);
+    expect(screen.queryByText(t("res.links.halls"))).toBeNull();
+    expect(screen.queryByText(t("res.links.menus"), { exact: false })).toBeNull();
+    expect(screen.queryByText(t("res.links.terms"), { exact: false })).toBeNull();
+    expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 });
 

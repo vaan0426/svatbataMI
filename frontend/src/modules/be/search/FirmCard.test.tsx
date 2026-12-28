@@ -125,3 +125,12 @@ describe("FirmCard — фактите на ресторант", () => {
     }
   });
 });
+
+describe("FirmCard — ресторант с куверт, но без ценови диапазон", () => {
+  it("до „куверт от …“ не пише „Без посочена цена“", () => {
+    const facts = { seats_min: null, seats_max: null, price_per_person_from: "45.00", has_garden: false, has_parking: false };
+    render(<FirmCard firm={firm({ price_from: null, price_to: null, venue_facts: facts })} />);
+    expect(screen.getByText("куверт от 45 €")).toBeInTheDocument();
+    expect(screen.queryByText("Без посочена цена")).not.toBeInTheDocument();
+  });
+});

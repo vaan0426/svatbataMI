@@ -119,7 +119,9 @@ export function FirmView({ firm }: { firm: BusinessDetail }) {
             <dl className="flex flex-col gap-3 text-14">
               <div className="flex flex-col gap-0.5">
                 <dt className="font-bold text-muted">{t("firm.price")}</dt>
-                <dd className="text-16 font-bold">{price ?? t("firm.noPrice")}</dd>
+                <dd className="text-16 font-bold">
+                  {price ?? (venue?.price ? t("firm.menuPrice", { price: venue.price }) : t("firm.noPrice"))}
+                </dd>
               </div>
               <div className="flex flex-col gap-0.5">
                 <dt className="font-bold text-muted">{t("firm.address")}</dt>

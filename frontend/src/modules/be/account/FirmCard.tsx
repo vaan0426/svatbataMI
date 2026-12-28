@@ -2,12 +2,37 @@ import Link from "next/link";
 
 import { t } from "@/i18n";
 import type { MeBusiness } from "@/lib/api/types";
-import { firmHref } from "@/lib/routes";
+import { firmHallsHref, firmHref, firmMenusHref, firmTermsHref } from "@/lib/routes";
 import { Badge, Card, KindChip } from "@/ui";
 
 // Една фирма на профила: име, вид, състояние (чернова, чака одобрение,
 // одобрена, върната за поправка, скрита) и — само за фирма, която двойките виждат — връзка към публичната ѝ страница
-// (за неодобрена и за непоказвана страницата дава 404).
+// (за неодобрена и за непоказвана страницата дава 404). Ресторантът има и връзки към своите
+// екрани (модул RES) — още преди одобрението, за да си въведе залите.
+
+const LINK = "inline-flex min-h-11 items-center font-bold underline";
+
+function VenueLinks({ firm }: { firm: MeBusiness }) {
+  return (
+    <ul aria-label={t("res.links.label", { name: firm.name })} className="flex flex-col border-t border-line pt-1">
+      <li>
+        <Link href={firmHallsHref(firm.id)} prefetch={false} className={LINK}>
+          {t("res.links.halls")}
+        </Link>
+      </li>
+      <li>
+        <Link href={firmMenusHref(firm.id)} prefetch={false} className={LINK}>
+          {t("res.links.menus")}
+        </Link>
+      </li>
+      <li>
+        <Link href={firmTermsHref(firm.id)} prefetch={false} className={LINK}>
+          {t("res.links.terms")}
+        </Link>
+      </li>
+    </ul>
+  );
+}
 
 export function FirmCard({ firm }: { firm: MeBusiness }) {
   const approved = firm.status === "approved";
@@ -28,10 +53,11 @@ export function FirmCard({ firm }: { firm: MeBusiness }) {
       </div>
       <p className="text-14 text-muted">{t(`firmHome.list.${text}`)}</p>
       {listed ? (
-        <Link href={firmHref(firm.id)} className="inline-flex min-h-11 items-center font-bold underline">
+        <Link href={firmHref(firm.id)} className={LINK}>
           {t("firmHome.list.view")}
         </Link>
       ) : null}
+      {firm.category === "venue" ? <VenueLinks firm={firm} /> : null}
     </Card>
   );
 }

@@ -1,16 +1,17 @@
 import type { NextRequest } from "next/server";
 
-import { missingFirmPath } from "@/lib/firmGate";
+import { missingFirmPath, missingOwnVenuePath } from "@/lib/firmGate";
 import { callRefreshEndpoint, handleSession, isPrefetchRequest } from "@/lib/session/proxySession";
 
 // Proxy (в Next.js 16 така се казва бившият middleware). Тече преди страниците:
 // подновява входа и пази защитените страници. Логиката е в src/lib/session/proxySession.ts.
-// Фирма, която я няма, получава „Няма такава страница“ с 404 (виж src/lib/firmGate.ts).
+// Фирма, която я няма, получава „Няма такава страница“ с 404 (виж src/lib/firmGate.ts);
+// така и чужд или липсващ екран на ресторант под „Моята фирма“.
 export async function proxy(request: NextRequest) {
   const notFoundPath = isPrefetchRequest(request.headers)
     ? null
     : await missingFirmPath(request.nextUrl.pathname, request.headers);
-  return handleSession(request, callRefreshEndpoint, notFoundPath);
+  return handleSession(request, callRefreshEndpoint, notFoundPath, missingOwnVenuePath);
 }
 
 export const config = {

@@ -147,3 +147,18 @@ describe("FirmView — „Зала и куверт“", () => {
     expect(screen.queryByRole("heading", { name: "Зала и куверт" })).not.toBeInTheDocument();
   });
 });
+
+describe("FirmView — ресторант с менюта, но без посочени цени на фирмата", () => {
+  const facts = { seats_min: null, seats_max: null, price_per_person_from: "45.00", has_garden: false, has_parking: false };
+
+  it("„Цени“ казва куверта, а не че фирмата не е посочила цени", () => {
+    render(<FirmView firm={detail({ price_from: null, price_to: null, venue_facts: facts })} />);
+    expect(screen.getByText("Цени").nextElementSibling).toHaveTextContent("Куверт от 45 €");
+    expect(screen.queryByText("Фирмата още не е посочила цени.")).not.toBeInTheDocument();
+  });
+
+  it("посочените цени на фирмата остават както са", () => {
+    render(<FirmView firm={detail({ venue_facts: facts })} />);
+    expect(screen.getByText("Цени").nextElementSibling).toHaveTextContent("от 40 €");
+  });
+});

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  firmHallHref,
+  firmHallsHref,
   firmHref,
+  firmLayoutHref,
   isGuestOnlyPath,
   isProtectedPath,
   parseSearchFilters,
@@ -9,6 +12,7 @@ import {
   routes,
   searchHref,
   signInHref,
+  stepHref,
 } from "./routes";
 
 describe("адресите", () => {
@@ -61,6 +65,16 @@ describe("адресите", () => {
     expect(registerHref()).toBe("/registracia");
     expect(registerHref({ kind: "personal" })).toBe("/registracia");
     expect(registerHref({ kind: "business" })).toBe("/registracia?kind=business");
+  });
+
+  it("екраните на ресторанта са под „Моята фирма“ и искат вход", () => {
+    expect(firmHallsHref(12)).toBe("/moyata-firma/12/zali");
+    expect(firmHallHref(12, 3)).toBe("/moyata-firma/12/zali/3");
+    expect(firmLayoutHref(12, 3, 8)).toBe("/moyata-firma/12/zali/3/8");
+    expect(stepHref(firmHallHref(12, 3), "iztrivane", "zala")).toBe("/moyata-firma/12/zali/3?iztrivane=zala");
+    for (const path of [firmHallsHref(12), firmHallHref(12, 3), firmLayoutHref(12, 3, 8)]) {
+      expect(isProtectedPath(path), path).toBe(true);
+    }
   });
 
   it("защитените и пътищата само за гости", () => {
