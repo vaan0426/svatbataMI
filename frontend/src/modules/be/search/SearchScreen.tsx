@@ -5,7 +5,7 @@ import { errorMessage } from "@/i18n/errors";
 import { routes, searchHref, type SearchFilters } from "@/lib/routes";
 import { ButtonLink, Container, DemoNotice, EmptyState, ErrorState, PageHeader, pageCount, Pagination } from "@/ui";
 
-import { cityName, cleanFilters, hasAnyFilter, searchTitle } from "./filters";
+import { cityName, cleanFilters, hasAnyFilter, hasVenueFilter, searchTitle, VENUE_KIND } from "./filters";
 import { FirmCard } from "./FirmCard";
 import { loadSearchLists, loadSearchPage } from "./lists";
 import { IgnoredFiltersNotice, SearchFiltersForm } from "./SearchFiltersForm";
@@ -29,6 +29,7 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
     lists: { cities, kinds },
     filters,
     ignored,
+    invalid,
     result,
   } = await loadSearchPage(raw);
   const title = searchTitle(filters.category, cityName(cities, filters.city));
@@ -48,9 +49,16 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
     body = <ErrorState retryHref={searchHref(filters)}>{errorMessage(result, "search")}</ErrorState>;
   } else if (result.data.results.length === 0) {
     const filtered = hasAnyFilter(filters);
+    const restaurants = filters.category === VENUE_KIND;
+    let emptyTitle = filtered ? t("search.empty.filteredTitle") : t("search.empty.title");
+    let emptyText = filtered ? t("search.empty.filteredText") : t("search.empty.text");
+    if (restaurants) {
+      emptyTitle = t("search.empty.venueTitle");
+      emptyText = hasVenueFilter(filters) ? t("search.empty.venueFactsText") : t("search.empty.venueText");
+    }
     body = (
       <EmptyState
-        title={filtered ? t("search.empty.filteredTitle") : t("search.empty.title")}
+        title={emptyTitle}
         action={
           filtered ? (
             <ButtonLink href={routes.search} variant="quiet">
@@ -59,7 +67,7 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
           ) : undefined
         }
       >
-        {filtered ? t("search.empty.filteredText") : t("search.empty.text")}
+        {emptyText}
       </EmptyState>
     );
   } else {
@@ -92,7 +100,7 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
       <PageHeader title={title} lead={t("search.lead")} />
       <div className="flex flex-col gap-6">
         {ignored ? <IgnoredFiltersNotice /> : null}
-        <SearchFiltersForm filters={filters} cities={cities} kinds={kinds} />
+        <SearchFiltersForm filters={filters} cities={cities} kinds={kinds} invalid={invalid} />
         <section aria-labelledby="search-results" className="flex flex-col gap-4">
           <h2 id="search-results" className="sr-only">
             {t("search.results")}

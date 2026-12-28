@@ -101,3 +101,49 @@ describe("FirmView", () => {
     expect(screen.getByText("Фирмата още не е посочила цени.")).toBeInTheDocument();
   });
 });
+
+describe("FirmView — „Зала и куверт“", () => {
+  const facts = {
+    seats_min: 48,
+    seats_max: 200,
+    price_per_person_from: "48.00",
+    has_garden: true,
+    has_parking: true,
+  };
+  const section = () => screen.getByRole("heading", { level: 2, name: "Зала и куверт" }).closest("section") as HTMLElement;
+
+  it("фактите с кратки изречения и откъде са", () => {
+    render(<FirmView firm={detail({ is_demo: false, venue_facts: facts })} />);
+    expect(within(section()).getAllByRole("listitem").map((item) => item.textContent?.replace(/\s/g, " "))).toEqual([
+      "Местата са от 48 до 200, според подредбата на масите.",
+      "Кувертът (менюто за един гост) е от 48 €.",
+      "Има градина.",
+      "Има паркинг.",
+    ]);
+    expect(within(section()).getByText("Данните са въведени от ресторанта.")).toBeInTheDocument();
+  });
+
+  it("примерна фирма: не се казва, че ресторант ги е въвел", () => {
+    render(<FirmView firm={detail({ venue_facts: facts })} />);
+    expect(within(section()).getByText("Това са примерни данни на ресторант, който не е истински.")).toBeInTheDocument();
+    expect(screen.queryByText("Данните са въведени от ресторанта.")).not.toBeInTheDocument();
+  });
+
+  it("само въведеното: една подредба, без цена, градина и паркинг", () => {
+    render(
+      <FirmView
+        firm={detail({
+          venue_facts: { ...facts, seats_min: 200, price_per_person_from: null, has_garden: false, has_parking: false },
+        })}
+      />,
+    );
+    expect(within(section()).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Побира до 200 гости."]);
+  });
+
+  it("без факти секцията я няма", () => {
+    const { rerender } = render(<FirmView firm={detail({ venue_facts: null })} />);
+    expect(screen.queryByRole("heading", { name: "Зала и куверт" })).not.toBeInTheDocument();
+    rerender(<FirmView firm={detail()} />);
+    expect(screen.queryByRole("heading", { name: "Зала и куверт" })).not.toBeInTheDocument();
+  });
+});

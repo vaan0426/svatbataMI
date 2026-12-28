@@ -73,3 +73,55 @@ describe("FirmCard", () => {
     expect(container.querySelector("img")).toBeNull();
   });
 });
+
+describe("FirmCard — фактите на ресторант", () => {
+  const facts = {
+    seats_min: 80,
+    seats_max: 220,
+    price_per_person_from: "45.00",
+    has_garden: true,
+    has_parking: true,
+  };
+
+  it("всичко: места от-до, куверт, градина и паркинг", () => {
+    render(<FirmCard firm={firm({ venue_facts: facts })} />);
+    expect(screen.getByText("от 80 до 220 места · куверт от 45 €", { collapseWhitespace: true })).toBeInTheDocument();
+    expect(screen.getByText("Градина")).toBeInTheDocument();
+    expect(screen.getByText("Паркинг")).toBeInTheDocument();
+  });
+
+  it("една подредба — „до …“; без градина и паркинг знаци няма", () => {
+    render(<FirmCard firm={firm({ venue_facts: { ...facts, seats_min: 220, has_garden: false, has_parking: false } })} />);
+    expect(screen.getByText(/^до 220 места/)).toBeInTheDocument();
+    expect(screen.queryByText("Градина")).not.toBeInTheDocument();
+    expect(screen.queryByText("Паркинг")).not.toBeInTheDocument();
+  });
+
+  it("частични факти: липсващото не се измисля и няма нули", () => {
+    const { container, rerender } = render(
+      <FirmCard firm={firm({ venue_facts: { ...facts, price_per_person_from: null, has_parking: false } })} />,
+    );
+    expect(screen.getByText("от 80 до 220 места")).toBeInTheDocument();
+    expect(container).not.toHaveTextContent("куверт");
+    rerender(
+      <FirmCard firm={firm({ venue_facts: { ...facts, seats_min: 0, seats_max: 0, price_per_person_from: "0.00" } })} />,
+    );
+    expect(container).not.toHaveTextContent("места");
+    expect(container).not.toHaveTextContent("куверт");
+    expect(screen.getByText("Градина")).toBeInTheDocument();
+  });
+
+  it("без факти (null, по-стар сървър или друг вид фирма) не се казва нищо", () => {
+    const nothing = { seats_min: null, seats_max: null, price_per_person_from: null, has_garden: false, has_parking: false };
+    for (const card of [
+      firm({ venue_facts: null }),
+      firm(),
+      firm({ venue_facts: nothing }),
+      firm({ category: "photo", venue_facts: facts }),
+    ]) {
+      const { container, unmount } = render(<FirmCard firm={card} />);
+      expect(container).not.toHaveTextContent(/места|куверт|Градина|Паркинг/);
+      unmount();
+    }
+  });
+});

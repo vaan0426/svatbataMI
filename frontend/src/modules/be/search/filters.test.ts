@@ -3,7 +3,20 @@ import { describe, expect, it } from "vitest";
 
 import type { City } from "@/lib/api/types";
 
-import { cityName, cleanFilters, formatKm, hasAnyFilter, inCity, kindsFrom, searchTitle } from "./filters";
+import { parseSearchFilters, searchHref } from "@/lib/routes";
+
+import {
+  cityName,
+  cleanFilters,
+  formatKm,
+  hasAnyFilter,
+  hasVenueFilter,
+  inCity,
+  kindsFrom,
+  MAX_PRICE_TO,
+  MAX_SEATS,
+  searchTitle,
+} from "./filters";
 
 const city = (slug: string, name: string, business_count = 0): City => ({
   slug,
@@ -132,5 +145,78 @@ describe("formatKm", () => {
     expect(formatKm(null)).toBeNull();
     expect(formatKm(-1)).toBeNull();
     expect(formatKm(Number.NaN)).toBeNull();
+  });
+});
+
+describe("филтрите за ресторанти", () => {
+  const venue = (extra: Record<string, string>) => cleanFilters({ category: "venue", ...extra }, null);
+
+  it("четат се от адреса и остават при вид „Ресторанти“", () => {
+    const raw = parseSearchFilters({ category: "venue", seats: " 150 ", price_to: "60", garden: "1", parking: "1" });
+    const out = cleanFilters(raw, null);
+    expect(out.ignored).toBe(false);
+    expect(out.invalid).toEqual({});
+    expect(out.filters).toMatchObject({ seats: "150", price_to: "60", garden: "1", parking: "1" });
+  });
+
+  it("адресът ги носи след общите, и на следващите страници", () => {
+    const { filters } = venue({ seats: "0150", price_to: "60", garden: "1", parking: "1" });
+    expect(searchHref({ ...filters, page: 2 })).toBe(
+      "/tarsene?category=venue&seats=150&price_to=60&garden=1&parking=1&page=2",
+    );
+  });
+
+  it("при друг вид или без вид отпадат — тихо — и не са в адреса", () => {
+    for (const category of ["photo", null]) {
+      const out = cleanFilters({ category, seats: "150", price_to: "abc", garden: "1", parking: "1" }, null);
+      expect(out.ignored).toBe(false);
+      expect(out.invalid).toEqual({});
+      expect(hasVenueFilter(out.filters)).toBe(false);
+      expect(searchHref(out.filters)).toBe(category ? "/tarsene?category=photo" : "/tarsene");
+    }
+  });
+
+  it("затворен вид „Ресторанти“ ги маха заедно с вида", () => {
+    const out = cleanFilters({ category: "venue", seats: "150" }, null, ["photo"]);
+    expect(out.filters.category).toBeNull();
+    expect(out.filters.seats).toBeUndefined();
+  });
+
+  it("само цели положителни числа до границите на сървъра", () => {
+    for (const wrong of ["0", "-5", "1.5", "1,5", "abc", "1e3", String(MAX_SEATS + 1)]) {
+      const out = venue({ seats: wrong });
+      expect(out.filters.seats, wrong).toBeUndefined();
+      expect(out.invalid.seats, wrong).toBe(wrong);
+      // Обяснено е под полето — горната бележка за непознати филтри не е за него.
+      expect(out.ignored, wrong).toBe(false);
+    }
+    expect(venue({ seats: String(MAX_SEATS) }).filters.seats).toBe("100000");
+    expect(venue({ price_to: String(MAX_PRICE_TO) }).filters.price_to).toBe("9999999999");
+    expect(venue({ price_to: String(MAX_PRICE_TO + 1) }).invalid.price_to).toBe("10000000000");
+    expect(venue({ price_to: "0" }).invalid.price_to).toBe("0");
+  });
+
+  it("празни места между цифрите не пречат: „1 000“ е 1000", () => {
+    for (const spaced of ["1 000", "1\u00a0000", "1\u202f000"]) {
+      const out = venue({ seats: spaced, price_to: spaced });
+      expect(out.invalid, spaced).toEqual({});
+      expect(out.filters, spaced).toMatchObject({ seats: "1000", price_to: "1000" });
+    }
+    expect(venue({ seats: "100 000" }).filters.seats).toBe(String(MAX_SEATS));
+    expect(venue({ seats: "100 001" }).invalid.seats).toBe("100 001");
+  });
+
+  it("градина и паркинг: само „1“; „0“ е без значение; друго се маха и се казва", () => {
+    expect(venue({ garden: "0", parking: "0" })).toMatchObject({ ignored: false });
+    expect(venue({ garden: "0" }).filters.garden).toBeUndefined();
+    const out = venue({ garden: "yes" });
+    expect(out.filters.garden).toBeUndefined();
+    expect(out.ignored).toBe(true);
+  });
+
+  it("всеки от тях се брои за филтър", () => {
+    expect(hasAnyFilter({ seats: "10" })).toBe(true);
+    expect(hasVenueFilter({ category: "venue" })).toBe(false);
+    expect(hasVenueFilter({ parking: "1" })).toBe(true);
   });
 });

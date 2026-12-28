@@ -1,13 +1,22 @@
 import Link from "next/link";
 
-import { t } from "@/i18n";
+import { t, tn } from "@/i18n";
 import type { BusinessDetail } from "@/lib/api/types";
-import { formatPriceRange } from "@/lib/format";
+import { formatNumber, formatPriceRange } from "@/lib/format";
 import { searchHref } from "@/lib/routes";
 import { Card, ComingSoon, Container, DemoMark, DemoNotice, KindChip, PageHeader } from "@/ui";
 
 import { FirmPhoto } from "./FirmPhoto";
-import { displayUrl, firmPlace, fullAddress, packagePrice, safeHttpUrl, telHref } from "./helpers";
+import {
+  displayUrl,
+  firmPlace,
+  fullAddress,
+  packagePrice,
+  safeHttpUrl,
+  shownVenueFacts,
+  telHref,
+  type ShownVenueFacts,
+} from "./helpers";
 
 // Видът на страницата на фирма — без връзка със сървъра (данните идват отвън).
 // „Запитване“ още го няма на сървъра — показва се като „Предстои“.
@@ -19,6 +28,7 @@ export function FirmView({ firm }: { firm: BusinessDetail }) {
   const website = safeHttpUrl(firm.website);
   const address = firm.address.trim();
   const description = firm.description.trim();
+  const venue = shownVenueFacts(firm);
   return (
     <Container className="flex flex-col gap-6 pb-12 pt-4">
       {firm.is_demo ? <DemoNotice /> : null}
@@ -71,6 +81,8 @@ export function FirmView({ firm }: { firm: BusinessDetail }) {
             </h2>
             <p className="max-w-prose whitespace-pre-line text-16">{description || t("firm.noDescription")}</p>
           </section>
+
+          {venue ? <VenueSection facts={venue} isDemo={firm.is_demo} /> : null}
 
           <section aria-labelledby="firm-packages" className="flex flex-col gap-3">
             <h2 id="firm-packages" className="text-21">
@@ -145,5 +157,36 @@ export function FirmView({ firm }: { firm: BusinessDetail }) {
         </aside>
       </div>
     </Container>
+  );
+}
+
+/** „Зала и куверт“ — фактите на ресторанта в кратки изречения и откъде са. */
+function VenueSection({ facts, isDemo }: { facts: ShownVenueFacts; isDemo: boolean }) {
+  const { seatsMin, seatsMax, price, garden, parking } = facts;
+  let seats: string | null = null;
+  if (seatsMax !== null) {
+    seats =
+      seatsMin !== null
+        ? t("firm.venue.seatsRange", { min: formatNumber(seatsMin), max: formatNumber(seatsMax) })
+        : tn("firm.venue.seatsUpTo", seatsMax);
+  }
+  const sentences = [
+    seats,
+    price ? t("firm.venue.price", { price }) : null,
+    garden ? t("firm.venue.garden") : null,
+    parking ? t("firm.venue.parking") : null,
+  ].filter((sentence): sentence is string => sentence !== null);
+  return (
+    <section aria-labelledby="firm-venue" className="flex flex-col gap-3">
+      <h2 id="firm-venue" className="text-21">
+        {t("firm.venue.title")}
+      </h2>
+      <ul className="flex max-w-prose flex-col gap-1.5 text-16">
+        {sentences.map((sentence) => (
+          <li key={sentence}>{sentence}</li>
+        ))}
+      </ul>
+      <p className="text-13 text-muted">{isDemo ? t("firm.venue.sourceDemo") : t("firm.venue.source")}</p>
+    </section>
   );
 }

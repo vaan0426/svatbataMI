@@ -259,6 +259,19 @@ export interface BusinessListItem {
   distance_km: number | null;
   /** Примерна фирма (пробни данни): показва се надписът „Примерна фирма“. */
   is_demo: boolean;
+  /** Фактите за един ресторант; null, когато няма нищо въведено. По-стар сървър не го праща. */
+  venue_facts?: PublicVenueFacts | null;
+}
+
+/** Каквото търсачката знае за залите и менютата на един ресторант (venue_facts). */
+export interface PublicVenueFacts {
+  /** Местата в най-малката и в най-голямата подредба на масите. */
+  seats_min: number | null;
+  seats_max: number | null;
+  /** Най-ниският куверт (меню за един възрастен гост), във валутата на фирмата. */
+  price_per_person_from: Money | null;
+  has_garden: boolean;
+  has_parking: boolean;
 }
 
 export interface BusinessPhoto {
@@ -291,6 +304,14 @@ export interface BusinessSearchParams {
   lon?: number | null;
   radius_km?: number | null;
   page?: number | null;
+  /** Само ресторанти с място за толкова гости. */
+  seats?: string | number | null;
+  /** Само ресторанти с куверт до толкова. */
+  price_to?: string | number | null;
+  /** "1" — само с градина. */
+  garden?: string | null;
+  /** "1" — само с паркинг. */
+  parking?: string | null;
 }
 
 // ——— Сватбата (MG) ———

@@ -150,6 +150,10 @@ export function searchBusinesses(params: BusinessSearchParams = {}): Promise<Api
       lon: params.lon,
       radius_km: params.radius_km,
       page: params.page && params.page > 1 ? params.page : undefined,
+      seats: params.seats,
+      price_to: params.price_to,
+      garden: params.garden,
+      parking: params.parking,
     },
     cache: "listing",
   });

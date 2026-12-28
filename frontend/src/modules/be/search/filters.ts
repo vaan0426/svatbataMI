@@ -10,6 +10,13 @@ import type { SearchFilters } from "@/lib/routes";
 /** Най-дългото име, което сървърът приема (q, max 80 знака). */
 export const MAX_QUERY_LENGTH = 80;
 
+/** Видът „Ресторанти“: само за него са филтрите по гости, куверт, градина и паркинг. */
+export const VENUE_KIND = "venue";
+
+/** Горните граници, които сървърът приема: seats до 100 000; price_to — до 10 цифри преди запетаята. */
+export const MAX_SEATS = 100_000;
+export const MAX_PRICE_TO = 9_999_999_999;
+
 // „във“ пред град, който започва с „в“ или „ф“ (Варна, Велико Търново); иначе „в“.
 // Буквите са записани с кодовете си, защото в кода не се пише на кирилица.
 const VUV_LETTERS = /^[\u0412\u0432\u0424\u0444]/;
@@ -29,13 +36,34 @@ export interface SearchQuery {
   q: string | null;
   free_on: string | null;
   page: number;
+  /** Долните четири ги има само при вид „Ресторанти“ и само когато са попълнени. */
+  seats?: string;
+  price_to?: string;
+  garden?: "1";
+  parking?: "1";
+}
+
+/** Числата, които човекът е написал, но сървърът не би приел — за да се покажат под полетата. */
+export interface InvalidNumbers {
+  seats?: string;
+  price_to?: string;
 }
 
 export interface CleanFilters {
   /** Филтрите, които сървърът ще приеме. */
   filters: SearchQuery;
-  /** Дали нещо от адреса е било махнато, защото не е разпознато. */
+  /** Дали нещо от адреса е махнато, защото не е разпознато, и няма поле, под което да се обясни. */
   ignored: boolean;
+  /** Сгрешените числа от филтрите за ресторанти (празно, когато всичко е наред). */
+  invalid: InvalidNumbers;
+}
+
+/** Цяло положително число до горната граница, без водещи нули; иначе null. „1 000“ е 1000. */
+function wholeNumber(raw: string, max: number): string | null {
+  const digits = raw.replace(/\s/g, "");
+  if (!/^\d+$/.test(digits)) return null;
+  const value = Number(digits);
+  return value >= 1 && value <= max ? String(value) : null;
 }
 
 /**
@@ -44,6 +72,9 @@ export interface CleanFilters {
  * (когато списъкът с градовете е зареден). Затворен вид (когато отворените са
  * известни) се маха като непознат — сайтът не го показва и в заглавието. Старият
  * ключ от запазена връзка (OLD_KINDS) се сменя с новия, без да се брои за махнат.
+ * Филтрите за ресторанти (seats, price_to, garden, parking) важат само при вид „Ресторанти“;
+ * при друг вид или без вид отпадат тихо. Сгрешено число се връща само в invalid (не в ignored):
+ * обяснява се под полето си.
  */
 export function cleanFilters(
   raw: SearchFilters,
@@ -69,12 +100,38 @@ export function cleanFilters(
   }
   const q = raw.q ? raw.q.slice(0, MAX_QUERY_LENGTH) : null;
   const page = typeof raw.page === "number" && Number.isInteger(raw.page) && raw.page > 1 ? raw.page : 1;
-  return { filters: { city, category, q, free_on: freeOn, page }, ignored };
+  const filters: SearchQuery = { city, category, q, free_on: freeOn, page };
+  const invalid: InvalidNumbers = {};
+  if (category === VENUE_KIND) {
+    const limits = { seats: MAX_SEATS, price_to: MAX_PRICE_TO } as const;
+    for (const key of ["seats", "price_to"] as const) {
+      const typed = raw[key];
+      if (!typed) continue;
+      const value = wholeNumber(typed, limits[key]);
+      if (value === null) {
+        invalid[key] = typed;
+      } else {
+        filters[key] = value;
+      }
+    }
+    for (const key of ["garden", "parking"] as const) {
+      const typed = raw[key];
+      if (typed === "1") filters[key] = "1";
+      // „0“ и за сървъра значи „без значение“.
+      else if (typed && typed !== "0") ignored = true;
+    }
+  }
+  return { filters, ignored, invalid };
 }
 
 /** Дали има поне един филтър (без страницата). */
 export function hasAnyFilter(filters: SearchFilters): boolean {
-  return Boolean(filters.city || filters.category || filters.q || filters.free_on);
+  return Boolean(filters.city || filters.category || filters.q || filters.free_on) || hasVenueFilter(filters);
+}
+
+/** Дали се търси по гости, куверт, градина или паркинг. */
+export function hasVenueFilter(filters: SearchFilters): boolean {
+  return Boolean(filters.seats || filters.price_to || filters.garden || filters.parking);
 }
 
 /** Името на града по slug; непознат → null. */

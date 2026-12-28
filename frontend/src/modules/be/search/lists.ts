@@ -35,6 +35,10 @@ function searchFor(filters: SearchQuery): Promise<ApiResult<Paginated<BusinessLi
     q: filters.q,
     free_on: filters.free_on,
     page: filters.page,
+    seats: filters.seats,
+    price_to: filters.price_to,
+    garden: filters.garden,
+    parking: filters.parking,
   });
 }
 
@@ -52,12 +56,12 @@ export interface SearchPageData extends CleanFilters {
 export async function loadSearchPage(raw: SearchFilters): Promise<SearchPageData> {
   const early = cleanFilters(raw, null).filters;
   const [lists, earlyResult] = await Promise.all([loadSearchLists(), searchFor(early)]);
-  const { filters, ignored } = cleanFilters(
+  const { filters, ignored, invalid } = cleanFilters(
     raw,
     lists.cities ? lists.cities.map((city) => city.slug) : null,
     lists.kinds.map((kind) => kind.key),
   );
   const unchanged = filters.city === early.city && filters.category === early.category;
   const result = unchanged ? earlyResult : await searchFor(filters);
-  return { lists, filters, ignored, result };
+  return { lists, filters, ignored, invalid, result };
 }
