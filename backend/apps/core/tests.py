@@ -88,6 +88,7 @@ SEEDED_NUMBERS = {
     "offer_letter_gap_hours": 24,
     "common_part_wait_days": 7,
     "deal_terms_version": 1,
+    "deal_mark_letter_minutes": 60,
     # Изключвателите на модулите с фирми: всички са включени.
     "module_on_res": 1,
     "module_on_muz": 1,
@@ -115,6 +116,7 @@ class SettingSeedTests(TestCase):
             "max_date_shift_days",
             "report_answer_days",
             "offer_letter_gap_hours",
+            "deal_mark_letter_minutes",
         ):
             with self.subTest(key=key):
                 self.assertIn("Provisional", Setting.objects.get(key=key).description)

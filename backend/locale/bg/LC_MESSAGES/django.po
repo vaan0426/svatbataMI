@@ -1659,7 +1659,7 @@ msgstr "Друго"
 
 #: apps/core/templates/mail/offer_decided.body.txt
 msgid "The accepted offer is now a deal with a locked text, kept with your firm on the site."
-msgstr "Приетата оферта вече е сделка със заключен текст, записана към вашата фирма на сайта."
+msgstr "Приетата оферта вече е сделка със заключен текст, записана към фирмата Ви на сайта."
 
 #: apps/accounts/management/commands/seed_demo.py
 msgid "%(count)d demo business has a deal, so it was not deleted: it is kept, hidden from the site."

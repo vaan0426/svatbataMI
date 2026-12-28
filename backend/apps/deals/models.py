@@ -52,8 +52,9 @@ class Deal(TimeStamped):
     cancelled_side = models.CharField(max_length=6, choices=Side.choices, blank=True)
     cancel_reason = models.TextField(blank=True)
 
-    # Пълни се само когато скрита задача на сделката бъде изтрита: скритото
-    # остава скрито, както при реда в сметката (signals.py).
+    # Пълни се само когато скрита задача на сделката или оферта по скрито
+    # запитване бъде изтрита: скритото остава скрито, както при реда в сметката
+    # (signals.py).
     private_of = models.CharField(
         max_length=8,
         blank=True,

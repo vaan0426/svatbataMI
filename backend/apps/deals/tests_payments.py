@@ -16,6 +16,7 @@ from apps.accounts.testing import make_user
 from apps.budget.models import BudgetLine
 from apps.budget.services import summarize
 from apps.core.management.commands.compile_translations import parse_po
+from apps.core.models import Setting
 from apps.directory.models import ServiceCategory
 from apps.directory.testing import make_business
 from apps.inquiries.services import today_of
@@ -478,6 +479,13 @@ class MarkLetterTests(MarkCase):
         self.assertEqual(len(django_mail.outbox), 2)
         later = time.time() + 3601
         with mock.patch("time.time", return_value=later):
+            self.made("couple", amount="1.00")
+        self.assertEqual(len(django_mail.outbox), 3)
+
+    def test_the_team_changes_how_often_from_the_panel(self):
+        # Нула: писмо за всяка отметка.
+        Setting.objects.filter(key="deal_mark_letter_minutes").update(value_int=0)
+        for _again in range(3):
             self.made("couple", amount="1.00")
         self.assertEqual(len(django_mail.outbox), 3)
 

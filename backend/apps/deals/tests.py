@@ -650,6 +650,36 @@ class HiddenDealTests(DealCase):
         self.first.inquiry.delete()
         self.assert_hidden_from_the_partner(Deal.objects.get())
 
+    def assert_hidden_after(self, delete):
+        """Изтрито от таблото, докато скритата задача още стои: нищо не се открива."""
+        deal = self.deal_from(self.first, final_price="7777.00")
+        delete(InquiryRecipient.objects.get(pk=self.first.pk))
+        self.assertIsNone(deal.versions.get().offer)
+        self.assertTrue(Task.objects.filter(pk=self.secret.pk).exists())
+        self.assert_hidden_from_the_partner(deal)
+        for user, agreed in ((self.partner, "0"), (self.couple, "7777.00")):
+            with self.subTest(user=user.email):
+                self.assertEqual(summarize(self.wedding, user).deals.agreed, Decimal(agreed))
+        django_mail.outbox.clear()
+        self.assertEqual(self.cancel_firm(deal).status_code, 200)
+        self.assertEqual([letter.to for letter in django_mail.outbox], [["maria@example.com"]])
+
+    def test_deleting_the_offer_does_not_show_the_deal(self):
+        self.assert_hidden_after(lambda recipient: recipient.offers.get().delete())
+
+    def test_deleting_the_recipient_does_not_show_the_deal(self):
+        self.assert_hidden_after(lambda recipient: recipient.delete())
+
+    def test_deleting_the_inquiry_does_not_show_the_deal(self):
+        self.assert_hidden_after(lambda recipient: recipient.inquiry.delete())
+
+    def test_deleting_a_shared_inquiry_leaves_the_deal_shared(self):
+        deal = self.deal_from(self.recipient(task=self.task))
+        deal.recipient.inquiry.delete()
+        deal.refresh_from_db()
+        self.assertEqual(deal.private_of, "")
+        self.assertEqual(self.card(deal, self.partner).status_code, 200)
+
     def test_a_refused_shared_offer_does_not_tell_of_the_hidden_deal(self):
         # Пратена по споделено запитване преди отмяната на скритата сделка.
         waiting = self.send_offer(self.recipient())
@@ -824,7 +854,10 @@ class LetterTests(DealCase):
         deal_letters = {letter.to[0]: letter for letter in django_mail.outbox}
         firm_letter = deal_letters["foto-a@example.com"]
         self.assertEqual(firm_letter.subject, "Има отговор по офертата Ви в svatbataMI")
-        self.assertIn("вече е сделка със заключен текст", firm_letter.body)
+        self.assertIn(
+            "вече е сделка със заключен текст, записана към фирмата Ви на сайта.",
+            firm_letter.body,
+        )
         for to, letter in deal_letters.items():
             with self.subTest(to=to):
                 text = letter.subject + letter.body
