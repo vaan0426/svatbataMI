@@ -56,7 +56,7 @@ export function ForFirmsScreen() {
             </li>
           ))}
           <li>
-            <ComingSoon module="BE" title={t("forFirms.join.page.title")} headingLevel={3} className="h-full">
+            <ComingSoon module="BE" sign="page" title={t("forFirms.join.page.title")} headingLevel={3} className="h-full">
               {t("forFirms.join.page.text")}
             </ComingSoon>
           </li>

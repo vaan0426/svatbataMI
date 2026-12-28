@@ -8,20 +8,22 @@ import { Spinner } from "./Spinner";
 
 // Бутоните на сайта. Вариантите:
 // - primary — златен, главното действие („Търси“, „Изпрати“); текстът е тъмен;
-// - quiet — бял с тънък контур в цвета на акцента (второстепенно действие, „Вход“);
+// - accent — плътен в цвета на акцента (сливово), второто действие до златното; най-много един;
+// - quiet — бял с тънък контур в цвета на акцента (по-тихо действие, „Вход“);
 // - danger — червен контур (изтриване, изход от всички устройства);
 // - link — изглежда като връзка, но е бутон.
 // Най-малко 44 px висок. loading показва въртящ се кръг и спира натискането.
 
-export type ButtonVariant = "primary" | "quiet" | "danger" | "link";
+export type ButtonVariant = "primary" | "accent" | "quiet" | "danger" | "link";
 export type ButtonSize = "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 text-center font-bold no-underline transition-colors disabled:cursor-not-allowed aria-disabled:cursor-not-allowed";
+  "inline-flex items-center justify-center gap-2 text-center font-bold no-underline disabled:cursor-not-allowed aria-disabled:cursor-not-allowed";
 
 const variants: Record<ButtonVariant, string> = {
   primary:
-    "bg-gold text-ink font-extrabold hover:brightness-95 hover:text-ink disabled:opacity-60 aria-disabled:opacity-60",
+    "bg-gold text-ink font-extrabold shadow-gold hover:brightness-[0.97] hover:text-ink disabled:opacity-60 aria-disabled:opacity-60",
+  accent: "bg-main text-surface shadow-action hover:text-surface disabled:opacity-60 aria-disabled:opacity-60",
   quiet:
     "border border-main bg-surface text-main hover:bg-tint hover:text-main-dark disabled:opacity-60 aria-disabled:opacity-60",
   danger:
@@ -30,8 +32,8 @@ const variants: Record<ButtonVariant, string> = {
 };
 
 const sizes: Record<ButtonSize, string> = {
-  md: "min-h-11 px-[18px] text-14",
-  lg: "min-h-13 px-6 text-16",
+  md: "min-h-11 px-5 text-14",
+  lg: "min-h-13 px-7 text-16",
 };
 
 export function buttonClasses(
@@ -40,7 +42,7 @@ export function buttonClasses(
   fullWidth = false,
   className?: string,
 ): string {
-  const shape = variant === "link" ? "min-h-11 px-1" : "rounded-control";
+  const shape = variant === "link" ? "min-h-11 px-1" : "motion-nudge rounded-full";
   return cx(base, variants[variant], variant === "link" ? "text-16" : sizes[size], shape, fullWidth && "w-full", className);
 }
 

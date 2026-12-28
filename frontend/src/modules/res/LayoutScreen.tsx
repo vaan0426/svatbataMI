@@ -41,7 +41,7 @@ function TableRow({ table, href, canWrite }: { table: VenueTable; href: string; 
         </p>
       </div>
       {canWrite ? (
-        <div className="flex gap-4">
+        <div className="-mx-1 flex gap-4">
           <Link
             href={stepHref(href, EDIT_STEP_PARAM, table.id)}
             prefetch={false}

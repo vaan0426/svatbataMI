@@ -91,6 +91,15 @@ describe("„Моята сватба“", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
+  it("всяка част от подготовката има своя икона", async () => {
+    session.requireUser.mockResolvedValue(makeSession("owner", true));
+    render(await MyWeddingScreen());
+    const icons = screen.getAllByRole("article").map((tile) => tile.querySelector("svg")?.innerHTML);
+    expect(icons.length).toBeGreaterThanOrEqual(7);
+    expect(icons).not.toContain(undefined);
+    expect(new Set(icons).size).toBe(icons.length);
+  });
+
   it("собственик (не пробен) — формата за промяна е там", async () => {
     session.requireUser.mockResolvedValue(makeSession("owner", false));
     render(await MyWeddingScreen());

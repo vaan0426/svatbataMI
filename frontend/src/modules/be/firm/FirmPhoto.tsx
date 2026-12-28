@@ -1,11 +1,10 @@
 import { t } from "@/i18n";
-import { categoryOf } from "@/lib/categories";
-import { cx, ModuleSign } from "@/ui";
+import { cx, KindIcon } from "@/ui";
 
 import { safeHttpUrl } from "./helpers";
 
 // Снимка на фирма в съотношение 4:3. Без снимка (или с неправилен адрес) —
-// много светло поле с тънка рамка, иконата на модула на вида и „Още няма снимки“.
+// много светло поле с тънка рамка, иконата на вида и „Още няма снимки“.
 
 export function FirmPhoto({
   src,
@@ -35,6 +34,7 @@ export function FirmPhoto({
       />
     );
   }
+  // Бялото кръгче отделя розовите икони от розовото поле.
   return (
     <div
       className={cx(
@@ -43,7 +43,9 @@ export function FirmPhoto({
         className,
       )}
     >
-      <ModuleSign code={categoryOf(kind).module} size="sm" />
+      <span className="grid place-items-center rounded-full bg-surface p-1.5">
+        <KindIcon kind={kind} size={compact ? "sm" : "lg"} />
+      </span>
       <span>{t("common.noPhoto")}</span>
     </div>
   );

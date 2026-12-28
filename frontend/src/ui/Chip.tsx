@@ -12,7 +12,7 @@ export interface ChipProps {
   selected?: boolean;
   href?: string;
   onClick?: () => void;
-  /** Нещо пред текста — например <ModuleSign size="xs" />. */
+  /** Нещо пред текста — например <KindIcon size="xs" />. */
   icon?: ReactNode;
   className?: string;
 }
@@ -23,6 +23,7 @@ export function chipClasses(selected = false, interactive = true, className?: st
     selected
       ? "border-2 border-main bg-tint px-[17px] text-main hover:text-main"
       : "border border-line-strong bg-surface px-[18px] text-ink hover:text-ink",
+    interactive && "motion-nudge",
     interactive && !selected && "hover:border-main",
     className,
   );

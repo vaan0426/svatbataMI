@@ -4,7 +4,7 @@ import { t, tn } from "@/i18n";
 import type { BusinessDetail } from "@/lib/api/types";
 import { formatNumber, formatPriceRange } from "@/lib/format";
 import { searchHref } from "@/lib/routes";
-import { Card, ComingSoon, Container, DemoMark, DemoNotice, KindChip, PageHeader } from "@/ui";
+import { Card, ComingSoon, Container, DemoMark, DemoNotice, Icon, KindChip, PageHeader } from "@/ui";
 
 import { FirmPhoto } from "./FirmPhoto";
 import {
@@ -34,9 +34,9 @@ export function FirmView({ firm }: { firm: BusinessDetail }) {
       {firm.is_demo ? <DemoNotice /> : null}
       <Link
         href={searchHref({ city: firm.city.slug, category: firm.category })}
-        className="inline-flex min-h-11 items-center gap-2 self-start font-semibold text-link"
+        className="inline-flex min-h-11 items-center gap-1.5 self-start font-semibold text-link"
       >
-        <span aria-hidden="true">{"\u2190"}</span>
+        <Icon name="back" className="size-[18px]" />
         {t("firm.backToResults", { place })}
       </Link>
       <PageHeader title={firm.name}>
@@ -153,7 +153,7 @@ export function FirmView({ firm }: { firm: BusinessDetail }) {
               ) : null}
             </dl>
           </Card>
-          <ComingSoon module="BE" title={t("firm.inquiry.title")}>
+          <ComingSoon module="BE" sign="inquiry" title={t("firm.inquiry.title")}>
             {t("firm.inquiry.text")}
           </ComingSoon>
         </aside>

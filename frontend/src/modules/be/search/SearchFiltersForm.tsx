@@ -41,7 +41,7 @@ export function SearchFiltersForm({
       action={routes.search}
       role="search"
       aria-label={t("search.filters.label")}
-      className="flex flex-col gap-4 rounded-tile border border-line bg-surface p-4 sm:p-5"
+      className="flex flex-col gap-4 rounded-tile border border-line bg-surface p-4 shadow-card sm:p-5"
     >
       <KindAwareFields
         kind={filters.category ?? ""}

@@ -67,7 +67,7 @@ function DishRow({
         {allergens ? <p className="text-14">{dishAllergens(dish, confirmed, allergens)}</p> : null}
       </div>
       {canWrite ? (
-        <div className="flex gap-4">
+        <div className="-mx-1 flex gap-4">
           {allergens ? (
             <Link
               href={stepHref(href, EDIT_STEP_PARAM, dish.id)}

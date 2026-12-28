@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope, Philosopher } from "next/font/google";
+import { Manrope, Marck_Script, Playfair_Display } from "next/font/google";
 
 import { t } from "@/i18n";
 import { getEnv } from "@/lib/env";
@@ -15,12 +15,21 @@ const manrope = Manrope({
   display: "swap",
 });
 
-const philosopher = Philosopher({
+// Заглавията и логото. Шрифтът е с променлива дебелина, затова weight не се пише.
+const playfair = Playfair_Display({
   subsets: ["cyrillic", "latin"],
-  weight: ["400", "700"],
   style: ["normal", "italic"],
-  variable: "--font-philosopher",
+  variable: "--font-playfair",
   display: "swap",
+});
+
+// Ръкописният — само за кратки акценти; не се сваля предварително, защото не е на всяка страница.
+const marck = Marck_Script({
+  subsets: ["cyrillic", "latin"],
+  weight: "400",
+  variable: "--font-marck",
+  display: "swap",
+  preload: false,
 });
 
 const env = getEnv();
@@ -38,14 +47,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: "#fff9f6",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="bg" className={`${manrope.variable} ${philosopher.variable}`}>
+    <html lang="bg" className={`${manrope.variable} ${playfair.variable} ${marck.variable}`}>
       <body className="flex min-h-dvh flex-col antialiased">{children}</body>
     </html>
   );

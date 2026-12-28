@@ -45,8 +45,8 @@ describe("LookScreen (/vizia)", () => {
       expect(sample.getByRole("heading", { level: 3, name: t(`look.themes.roles.${key}.name`) })).toBeInTheDocument();
       expect(sample.getByText(t(`look.themes.roles.${key}.who`))).toBeInTheDocument();
       expect(sample.getByRole("link", { name: t("look.themes.sample.link") })).toBeInTheDocument();
-      expect(sample.getByRole("button", { name: t("look.themes.sample.outline") })).toBeInTheDocument();
-      expect(sample.getByRole("button", { name: t("look.themes.sample.gold") })).toBeInTheDocument();
+      expect(sample.getByRole("button", { name: t("look.buttons.quiet") })).toBeInTheDocument();
+      expect(sample.getByRole("button", { name: t("look.buttons.primary") })).toBeInTheDocument();
     }
     // Без data-theme-area: мострите не оцветяват горната и долната лента на /vizia.
     expect(container.querySelector("[data-theme-area]")).toBeNull();
@@ -70,8 +70,19 @@ describe("LookScreen (/vizia)", () => {
     }
     // По-тъмната рамка на полетата е показана с кода си и като предложение.
     const colors = document.getElementById("cvetove") as HTMLElement;
-    expect(within(colors).getByText("#857394")).toBeInTheDocument();
+    expect(within(colors).getByText("#8F6F8A")).toBeInTheDocument();
     expect(within(colors).getByText(t("look.controlsTitle")).parentElement).toHaveTextContent(t("look.proposal"));
     expect(screen.getByText(t("nav.pagination.current", { page: 3, total: 12 }))).toBeInTheDocument();
+  });
+
+  it("двойката на деня: трите примерни двойки, всяка със знака си, без връзка към сайт", () => {
+    render(<LookScreen />);
+    const section = document.getElementById("dvoyka") as HTMLElement;
+    expect(within(section).getAllByText("Примерна двойка")).toHaveLength(3);
+    for (const city of ["Пловдив", "Варна", "Велико Търново"]) {
+      expect(within(section).getByText(city).parentElement).toHaveTextContent("ресторант „Примерен“");
+    }
+    expect(within(section).getByText("1 / 3")).toBeInTheDocument();
+    expect(section.querySelectorAll("a")).toHaveLength(0);
   });
 });

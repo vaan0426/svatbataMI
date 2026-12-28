@@ -9,6 +9,7 @@ import type {
   BusinessSearchParams,
   CategoryOption,
   City,
+  CoupleOfTheDay,
   DetailResponse,
   MeResponse,
   Paginated,
@@ -123,6 +124,18 @@ export async function getSiteStatus(): Promise<SiteStatus> {
   if (typeof data.demo !== "boolean" || typeof data.mail !== "boolean") return { ...SITE_STATUS_FALLBACK };
   // demo_venue липсва при по-стар сървър: това значи само „няма такъв бутон“.
   return { demo: data.demo, demo_venue: data.demo_venue === true, mail: data.mail };
+}
+
+// ——— Двойката на деня (BE) ———
+
+/**
+ * Двойките, които се женят днес, за горната част на началната страница.
+ * Днес връща празен списък, БЕЗ да пита сървъра: никоя двойка още не може да се включи.
+ * Адресът на сървъра идва с възможността „сайт на сватбата“ — тогава тук влиза заявка с
+ * cache: "listing" (обща за всички посетители), а при грешка пак се връща празен списък.
+ */
+export async function getCouplesOfTheDay(): Promise<CoupleOfTheDay[]> {
+  return [];
 }
 
 // ——— Търсачката (BE) ———

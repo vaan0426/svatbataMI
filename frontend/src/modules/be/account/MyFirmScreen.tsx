@@ -46,7 +46,7 @@ export async function MyFirmScreen() {
               <FirmCard key={firm.id} firm={firm} />
             ))}
           </div>
-          <ComingSoon module="BE" title={t("firmHome.editSoon.title")} headingLevel={3}>
+          <ComingSoon module="BE" sign="page" title={t("firmHome.editSoon.title")} headingLevel={3}>
             {t(firms.some((firm) => firm.category === "venue") ? "firmHome.editSoon.venueText" : "firmHome.editSoon.text")}
           </ComingSoon>
         </section>

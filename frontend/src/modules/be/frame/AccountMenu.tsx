@@ -32,7 +32,7 @@ export function AccountMenu({ session }: { session: Session }) {
   return (
     <nav
       aria-label={t("nav.account.menu")}
-      className="flex flex-col gap-1 rounded-panel border border-line bg-surface p-3 md:sticky md:top-4"
+      className="flex flex-col gap-1 rounded-panel border border-line bg-surface p-3 shadow-card md:sticky md:top-4"
     >
       <p className="px-3.5 pb-1 text-13 text-muted [overflow-wrap:anywhere]">
         {t("nav.account.signedInAs", { email: session.user.email })}

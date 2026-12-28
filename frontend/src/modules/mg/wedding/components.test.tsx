@@ -72,7 +72,7 @@ describe("PlanningTile", () => {
   it("предстои, с това, което позволява планът", () => {
     render(
       <PlanningTile
-        code="MG"
+        icon={null}
         title="Гости"
         text="Хората, които каните."
         allowance={featureAllowance("guest_details", { mode: "full", limit: 10, used: 0 })}
@@ -87,13 +87,13 @@ describe("PlanningTile", () => {
 
   it("изключено в плана → ключалка; без право → само това", () => {
     const { unmount } = render(
-      <PlanningTile code="MG" title="Сметка" text="…" allowance={featureAllowance("budget_detailed", { mode: "off", limit: null, used: null })} allowanceLabel="Детайлна сметка:" />,
+      <PlanningTile icon={null} title="Сметка" text="…" allowance={featureAllowance("budget_detailed", { mode: "off", limit: null, used: null })} allowanceLabel="Детайлна сметка:" />,
     );
     expect(screen.getByText(`Детайлна сметка: ${t("plan.locked")}`)).toBeInTheDocument();
     unmount();
     render(
       <PlanningTile
-        code="MG"
+        icon={null}
         title="Сметка"
         text="…"
         noAccess

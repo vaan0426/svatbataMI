@@ -371,6 +371,23 @@ export interface WeddingBudget {
   over_budget: boolean;
 }
 
+// ——— Двойката на деня (началната страница) ———
+
+/** Двойка, която се жени днес и е съгласна да я покажем. Сървърът още не дава такива. */
+export interface CoupleOfTheDay {
+  id: number;
+  first_name: string;
+  second_name: string;
+  date: IsoDate;
+  city: string;
+  /** Мястото, например ресторантът — ако двойката го е посочила. */
+  place?: string | null;
+  /** Адресите на една до три снимки; първата е голямата. */
+  photos: string[];
+  /** Сайтът на сватбата; без него няма бутон към сайт. */
+  site_url?: string | null;
+}
+
 // ——— Кодовете на отказите (поле "code" в отговора) ———
 
 export type ApiErrorCode =

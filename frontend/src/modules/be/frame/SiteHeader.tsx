@@ -11,7 +11,7 @@ import { SignOutButton } from "../auth/SignOutButton";
 import { MobileMenu } from "./MobileMenu";
 
 // Горната лента на целия сайт: лого, основните връзки и входът.
-// Посетител: „Вход“ и „Регистрация“. Влязъл: „Профил“ и „Изход“; фирмата — и „Моята фирма“.
+// Посетител: „Вход“ и златната „Регистрация“. Влязъл: „Профил“ и „Изход“; фирмата — и „Моята фирма“.
 // „Моята сватба“ е вече в основните връзки, затова двойката я вижда само веднъж.
 // Менюто в ред се показва от 1024 px; под това е бутонът „Меню“ (иначе връзките не се побират).
 
@@ -45,7 +45,7 @@ async function AccountLinks({ vertical = false }: { vertical?: boolean }) {
         <ButtonLink href={routes.signIn} variant="quiet" className="px-[22px]">
           {t("nav.signIn")}
         </ButtonLink>
-        <ButtonLink href={routes.register} variant="quiet">
+        <ButtonLink href={routes.register}>
           {t("nav.register")}
         </ButtonLink>
       </div>
@@ -91,7 +91,7 @@ function AccountSlot({ vertical = false }: { vertical?: boolean }) {
 
 export function SiteHeader() {
   return (
-    <header className="relative border-b border-line bg-surface">
+    <header className="relative bg-page">
       <Container className="flex items-center justify-between gap-4 py-3">
         <Logo />
         <nav aria-label={t("nav.main")} className="hidden items-center gap-4 lg:flex">

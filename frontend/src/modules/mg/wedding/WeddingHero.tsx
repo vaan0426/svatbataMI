@@ -35,7 +35,7 @@ export function WeddingHero({
   return (
     <section
       aria-labelledby="wedding-title"
-      className="flex flex-wrap items-center justify-between gap-4 rounded-panel border border-line bg-surface p-5 sm:p-6"
+      className="flex flex-wrap items-center justify-between gap-4 rounded-panel border border-line bg-surface p-5 shadow-card sm:p-6"
     >
       <div className="flex min-w-0 flex-1 basis-72 flex-col gap-3">
         <p className="text-13 font-bold uppercase tracking-[0.12em] text-main">{t("wedding.eyebrow")}</p>

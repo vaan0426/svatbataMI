@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { t } from "@/i18n";
+import { KindChip } from "@/ui";
 
 import { FirmPhoto } from "./FirmPhoto";
 
@@ -12,6 +13,17 @@ describe("FirmPhoto", () => {
     render(<FirmPhoto src={null} alt="" kind="venue" />);
     expect(box()).toEqual(expect.arrayContaining(["bg-tint", "border", "border-line", "aspect-[4/3]"]));
     expect(box()).not.toContain("bg-tint-strong");
+  });
+
+  it("без снимка: иконата е същата като в чипа за вида до нея", () => {
+    const { container } = render(
+      <>
+        <FirmPhoto src={null} alt="" kind="venue" />
+        <KindChip kind="venue" />
+      </>,
+    );
+    const [photo, chip] = container.querySelectorAll("svg");
+    expect(photo.innerHTML).toBe(chip.innerHTML);
   });
 
   it("в списък празното поле е по-ниско на тесен екран", () => {
