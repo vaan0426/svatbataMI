@@ -67,6 +67,19 @@ export function firmTermsHref(firm: number): string {
   return `${routes.myFirm}/${firm}/uslovia`;
 }
 
+// „Запитвания“ на фирмата (модул BE) — за всеки вид фирма.
+
+/** Получените запитвания на една фирма: /moyata-firma/12/zapitvania (…?page=2 — по-старите). */
+export function firmInquiriesHref(firm: number, page = 1): string {
+  const base = `${routes.myFirm}/${firm}/zapitvania`;
+  return page > 1 ? `${base}?page=${page}` : base;
+}
+
+/** Едно запитване с разговора по него: /moyata-firma/12/zapitvania/7 */
+export function firmInquiryHref(firm: number, inquiry: number): string {
+  return `${firmInquiriesHref(firm)}/${inquiry}`;
+}
+
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";
 export const DELETE_STEP_PARAM = "iztrivane";

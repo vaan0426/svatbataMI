@@ -476,7 +476,10 @@ class FirmAccessTests(InquiryCase):
         detail = answers[1].data
         self.assertEqual(
             set(detail),
-            {"id", "status", "created_at", "first_reply_at", "inquiry", "messages", "offers"},
+            {
+                *("id", "status", "created_at", "first_reply_at", "inquiry", "awaits_reply"),
+                *("messages", "offers"),
+            },
         )
         self.assertEqual(
             set(detail["inquiry"]),

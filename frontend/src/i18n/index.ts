@@ -20,6 +20,7 @@ import { res } from "./bg/res";
 import { search } from "./bg/search";
 import { states } from "./bg/states";
 import { wedding } from "./bg/wedding";
+import { firmInquiries } from "./bg/firmInquiries";
 
 export { plural, type Plural } from "./plural";
 
@@ -43,6 +44,7 @@ export const dictionary = {
   profile,
   res,
   look,
+  firmInquiries,
 } as const;
 
 export type Dictionary = typeof dictionary;

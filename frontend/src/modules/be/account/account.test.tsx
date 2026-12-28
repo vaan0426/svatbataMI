@@ -42,14 +42,14 @@ describe("FirmCard", () => {
     expect(screen.getByText(t("firmHome.list.approved"))).toBeInTheDocument();
     expect(screen.getByText("Фирмата е одобрена, но в момента не се показва на двойките.")).toBeInTheDocument();
     expect(screen.queryByText(t("firmHome.list.approvedText"))).toBeNull();
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("link", { name: t("firmHome.list.view") })).toBeNull();
     expect(screen.queryByText(t("res.links.halls"))).toBeNull();
   });
 
   it("чака одобрение: без връзка (страницата още дава 404)", () => {
     render(<FirmCard firm={firm("pending", "nonsense")} />);
     expect(screen.getByText(t("firmHome.list.pending"))).toBeInTheDocument();
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("link", { name: t("firmHome.list.view") })).toBeNull();
     expect(screen.getByText(t("kinds.other"))).toBeInTheDocument();
   });
 });
@@ -84,7 +84,20 @@ describe("FirmCard — екраните на ресторанта", () => {
     expect(screen.queryByText(t("res.links.halls"))).toBeNull();
     expect(screen.queryByText(t("res.links.menus"), { exact: false })).toBeNull();
     expect(screen.queryByText(t("res.links.terms"), { exact: false })).toBeNull();
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    // Само публичната страница и „Запитвания“.
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+  });
+});
+
+describe("FirmCard — „Запитвания“", () => {
+  it.each(["approved", "pending", "draft", "returned", "hidden"] as const)("%s: има връзка за всеки вид фирма", (status) => {
+    for (const category of ["venue", "photo", "dj", "other"]) {
+      const { unmount } = render(<FirmCard firm={firm(status, category)} />);
+      const link = screen.getByRole("link", { name: t("firmInquiries.cardLinkName", { name: "Липите" }) });
+      expect(link).toHaveAttribute("href", "/moyata-firma/12/zapitvania");
+      expect(link).toHaveTextContent(t("firmInquiries.cardLink"));
+      unmount();
+    }
   });
 });
 

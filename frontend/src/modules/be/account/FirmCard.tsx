@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { t } from "@/i18n";
 import type { MeBusiness } from "@/lib/api/types";
-import { firmHallsHref, firmHref, firmMenusHref, firmTermsHref } from "@/lib/routes";
+import { firmHallsHref, firmHref, firmInquiriesHref, firmMenusHref, firmTermsHref } from "@/lib/routes";
 import { Badge, Card, KindChip } from "@/ui";
 
 // Една фирма на профила: име, вид, състояние (чернова, чака одобрение,
@@ -57,6 +57,9 @@ export function FirmCard({ firm }: { firm: MeBusiness }) {
           {t("firmHome.list.view")}
         </Link>
       ) : null}
+      <Link href={firmInquiriesHref(firm.id)} prefetch={false} className={`${LINK} -mt-3`} aria-label={t("firmInquiries.cardLinkName", { name: firm.name })}>
+        {t("firmInquiries.cardLink")}
+      </Link>
       {firm.category === "venue" ? <VenueLinks firm={firm} /> : null}
     </Card>
   );
