@@ -680,30 +680,36 @@ class HiddenDealTests(DealCase):
         self.assertEqual(deal.private_of, "")
         self.assertEqual(self.card(deal, self.partner).status_code, 200)
 
-    def test_a_refused_shared_offer_does_not_tell_of_the_hidden_deal(self):
-        # Пратена по споделено запитване преди отмяната на скритата сделка.
-        waiting = self.send_offer(self.recipient())
-        self.assertEqual(self.cancel_firm(self.deal_from(self.first)).status_code, 200)
-        refused = self.answer(waiting, "accept", self.partner)
-        self.assertEqual((refused.status_code, refused.data["code"]), (400, "offer_not_open"))
-        self.assertNotRegex(str(refused.data["detail"]).lower(), "сделка|отмян|deal|cancel")
-        # Който вижда сделката, научава защо.
-        self.assertEqual(self.answer(waiting, "accept").data["code"], "deal_cancelled")
-
-    def test_one_hidden_version_hides_the_whole_card(self):
+    def test_one_version_hidden_later_hides_the_whole_card(self):
+        """Обща сделка с две версии: скрита е само задачата на едната."""
+        other = Task.objects.create(wedding=self.wedding, title="Още снимки")
         deal = self.deal_from(self.recipient(task=self.task))
-        offer = self.send_offer(self.first, final_price="7777.00")
-        django_mail.outbox.clear()
+        offer = self.send_offer(self.recipient(task=other), final_price="1500.00")
         self.accept(offer)
-        self.assertNotIn(
-            "ivan@example.com", [to for letter in django_mail.outbox for to in letter.to]
-        )
+        self.assertEqual(self.card(deal, self.partner).data["version_number"], 2)
+
+        other.refresh_from_db()
+        other.track, other.is_private = "bride", True
+        other.save()
         self.assert_hidden_from_the_partner(deal)
-        # Цената по скритата задача не влиза в споделения ред на сметката.
-        self.assertEqual(self.row(self.task), (Decimal("1200.00"), ""))
-        # Скритата задача все пак е уговорена; цената не се брои втори път.
-        self.assert_agreed(self.secret)
-        self.assertEqual(self.row(self.secret), (Decimal("0"), "bride"))
+        self.assertEqual(summarize(self.wedding, self.partner).deals.agreed, Decimal("0"))
+        django_mail.outbox.clear()
+        self.assertEqual(self.cancel_firm(deal).status_code, 200)
+        self.assertEqual([letter.to for letter in django_mail.outbox], [["maria@example.com"]])
+
+    def test_a_price_hidden_later_does_not_go_into_the_shared_row(self):
+        other = Task.objects.create(wedding=self.wedding, title="Още снимки")
+        self.deal_from(self.recipient(task=self.task))
+        second = self.recipient(task=other)
+        self.deal_from(second, final_price="1500.00")
+        other.refresh_from_db()
+        other.track, other.is_private = "bride", True
+        other.save()
+        self.deal_from(second, final_price="7777.00")
+        self.assertEqual(self.row(self.task), (Decimal("1500.00"), ""))
+        # Скритата задача е уговорена; цената не се брои втори път.
+        self.assert_agreed(other)
+        self.assertEqual(self.row(other), (Decimal("0"), "bride"))
 
     def row(self, task):
         line = BudgetLine.objects.get(task=task)
@@ -718,24 +724,25 @@ class HiddenDealTests(DealCase):
             wedding=self.wedding, title="Подарък", track="groom", is_private=True
         )
 
-    def test_a_hidden_price_does_not_go_into_the_other_partners_hidden_row(self):
+    def test_each_hidden_price_is_in_its_own_hidden_row(self):
         self.deal_from(self.first)
         mine = self.grooms_secret()
         self.deal_from(self.recipient(task=mine), user=self.partner, final_price="7777.00")
         self.assertEqual(self.row(self.secret), (Decimal("1200.00"), "bride"))
         self.assert_agreed(mine)
-        self.assertEqual(self.row(mine), (Decimal("0"), "groom"))
+        self.assertEqual(self.row(mine), (Decimal("7777.00"), "groom"))
         self.assertEqual(summarize(self.wedding, self.couple).services, Decimal("1200.00"))
+        self.assertEqual(summarize(self.wedding, self.partner).services, Decimal("7777.00"))
 
-    def test_a_price_agreed_on_a_shared_task_moves_out_of_the_hidden_row(self):
+    def test_a_price_agreed_on_a_shared_task_leaves_the_hidden_row(self):
         self.deal_from(self.first)
         self.deal_from(self.recipient(task=self.task), user=self.partner, final_price="2000.00")
         self.assert_agreed(self.task)
         self.assertEqual(self.row(self.task), (Decimal("2000.00"), ""))
-        self.assertEqual(self.row(self.secret), (Decimal("0"), "bride"))
-        for user in (self.couple, self.partner):
-            with self.subTest(user=user.email):
-                self.assertEqual(summarize(self.wedding, user).services, Decimal("2000.00"))
+        self.assertEqual(self.row(self.secret), (Decimal("1200.00"), "bride"))
+        self.assertEqual(summarize(self.wedding, self.partner).services, Decimal("2000.00"))
+        # Двете уговорки са отделни: булката вижда и двете.
+        self.assertEqual(summarize(self.wedding, self.couple).services, Decimal("3200.00"))
 
     def test_the_grooms_secret_is_hidden_from_the_owner_too(self):
         offer = self.send_offer(self.recipient(task=self.grooms_secret()))

@@ -11,7 +11,7 @@ from apps.budget.services import private_of_task
 from apps.inquiries.models import Offer
 from apps.weddings.models import Task
 
-from .models import Deal
+from .models import Deal, DealVersion
 from .tracks import track_of
 
 
@@ -37,9 +37,17 @@ def keep_hidden_without_the_offer(sender, instance, **kwargs):
 
 @receiver(pre_delete, sender=Task, dispatch_uid="deals_remember_price_row")
 def remember_price_row(sender, instance, **kwargs):
+    # Редът държи цената на последната приета оферта по задачата; друга сделка със
+    # същата фирма, минала по-рано през нея, вече не е в него.
     # Фирмата се сравнява в базата: подаденият обект може да е отпреди „уговорено“.
-    Deal.objects.filter(
-        versions__offer__recipient__inquiry__task=instance,
-        versions__offer__recipient__inquiry__task__business=F("business"),
-        versions__offer__recipient__inquiry__task__budget_line__agreed__gt=0,
-    ).update(price_row_left=True)
+    last = (
+        DealVersion.objects.filter(
+            offer__recipient__inquiry__task=instance,
+            offer__recipient__inquiry__task__business=F("deal__business"),
+            offer__recipient__inquiry__task__budget_line__agreed__gt=0,
+        )
+        .order_by("-id")
+        .first()
+    )
+    if last:
+        Deal.objects.filter(pk=last.deal_id).update(price_row_left=True)

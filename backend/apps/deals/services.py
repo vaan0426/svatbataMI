@@ -11,9 +11,10 @@
 import hashlib
 import json
 from decimal import Decimal
+from typing import NoReturn
 
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Exists, Max, OuterRef, Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework.exceptions import NotFound, ValidationError
@@ -27,6 +28,7 @@ from apps.weddings.models import Task, Wedding
 from . import letters
 from .models import Deal, DealPayment, DealStage, DealVersion, Instalment, InstalmentKind
 from .totals import current_instalments, left_of
+from .tracks import on_track, track_of
 from .visibility import can_see
 
 # Коя версия на общите условия важи за нова версия на сделка (core.Setting).
@@ -129,21 +131,39 @@ def _plan_instalments(version: DealVersion, offer) -> None:
 # --- Приетата оферта ---------------------------------------------------------------
 
 
+def _deal_of(recipient) -> Deal | None:
+    """Сделката, която този разговор води сега: тази на последната му версия."""
+    version = (
+        DealVersion.objects.filter(offer__recipient=recipient)
+        .select_related("deal")
+        .order_by("-id")
+        .first()
+    )
+    return version.deal if version else None
+
+
 def conversation_closed(recipient) -> bool:
     """Отменена ли е сделката, тръгнала от този разговор."""
-    return Deal.objects.filter(
-        stage=DealStage.CANCELLED, versions__offer__recipient=recipient
-    ).exists()
+    deal = _deal_of(recipient)
+    return deal is not None and deal.stage == DealStage.CANCELLED
 
 
 def _price_holder(deal: Deal) -> Task | None:
     """Задачата на сделката, в чийто ред стои цената ѝ.
 
     Само ако още е уговорена с тази фирма: задача, която двойката после е
-    уговорила с друга, не се пипа.
+    уговорила с друга, не се пипа. Задача, по която следващата приета оферта е
+    отишла в друга сделка, държи цената на нея.
     """
+    taken_over = DealVersion.objects.filter(
+        ~Q(deal=OuterRef("deal")),
+        pk__gt=OuterRef("pk"),
+        deal__business=OuterRef("deal__business"),
+        offer__recipient__inquiry__task=OuterRef("offer__recipient__inquiry__task"),
+    )
     first = (
         deal.versions.filter(
+            ~Exists(taken_over),
             offer__recipient__inquiry__task__wedding=deal.wedding,
             offer__recipient__inquiry__task__business=deal.business,
             offer__recipient__inquiry__task__budget_line__agreed__gt=0,
@@ -160,17 +180,12 @@ def _price_target(task: Task | None, holder: Task | None, hidden: str) -> Task |
 
     `task` е задачата на приетата оферта, `holder` — тази, чийто ред държи
     цената досега, а `hidden` — от чий скрит списък е офертата (празно —
-    споделена). Редът за сделката е един, а цена по скрита задача не се пише
-    в по-видим ред, нито в реда на другия.
+    споделена). Редът за сделката е един. Сделка, скрита след като е била обща,
+    още държи цената си в общ ред: скритата цена не се пише там.
     """
     if holder is None:
         return task
-    if hidden:
-        return holder if private_of_task(holder) == hidden else None
-    if task is None:
-        return holder
-    # Споделена цена не се крие в личен ред: мести се в споделения.
-    return task if private_of_task(holder) else holder
+    return holder if private_of_task(holder) == hidden else None
 
 
 def _write_price(task: Task, business, amount: Decimal) -> None:
@@ -187,9 +202,7 @@ def _agree_on_the_task(deal: Deal, offer, inquiry, *, by) -> None:
     """
     task, business = inquiry.task, deal.business
     holder = _price_holder(deal)
-    # Скритата задача може вече да е изтрита: тогава скритото помни запитването.
-    hidden = private_of_task(task) if task else inquiry.private_of
-    target = _price_target(task, holder, hidden)
+    target = _price_target(task, holder, track_of(inquiry))
     # Сметката е във валутата на сватбата, а превръщане между валути няма. Ред,
     # останал от изтрита задача, вече държи цената: втори не се прави.
     if offer.currency != deal.wedding.currency or deal.price_row_left:
@@ -208,29 +221,94 @@ def _agree_on_the_task(deal: Deal, offer, inquiry, *, by) -> None:
         return
     if task is None or target_id != task.pk:
         _write_price(target, business, offer.final_price)
-    elif holder is not None and holder.pk != target_id:
-        # Цената е преместена тук: старият ред не я брои още веднъж.
-        _write_price(holder, business, 0)
+
+
+def _refuse_cancelled(deal: Deal, detail: str, *, by) -> NoReturn:
+    """Отказ заради отмяна. Който не вижда сделката, не научава за нея и от него."""
+    if can_see(by, deal):
+        raise _cancelled(detail)
+    raise _refused(
+        "offer_not_open",
+        _("This offer can no longer be accepted. Ask the firm to send a new one."),
+    )
+
+
+def _deal_to_continue(offer, inquiry, wedding, *, by) -> Deal | None:
+    """Коя сделка получава приетата оферта за своя версия; None — прави се нова.
+
+    Само сделка от същия списък като запитването (tracks.py): споделена уговорка
+    не влиза в скрита сделка, а скрита не скрива споделена. Ако такива са няколко
+    (скрита, която после е станала обща), продължава тази на разговора, после тази
+    на задачата — оттам е тръгнало уговореното; иначе действащата пред отменената
+    и най-новата.
+    """
+    recipient, task = offer.recipient, inquiry.task
+    # Заключени в един и същи ред: докато се избира, никоя не може да бъде отменена.
+    deals = list(
+        Deal.objects.select_for_update()
+        .filter(wedding=wedding, business=recipient.business, category=inquiry.category)
+        .order_by("id")
+    )
+    own = _deal_of(recipient)
+    if own is not None and own.stage == DealStage.CANCELLED:
+        _refuse_cancelled(
+            own,
+            _(
+                "The deal from this conversation was cancelled, so this offer "
+                "cannot be accepted."
+            ),
+            by=by,
+        )
+    track = track_of(inquiry)
+    same_track = [deal for deal in deals if on_track(deal, track)]
+    # Отмяна не се връща с оферта отпреди нея — и след нова уговорка. Разговор със
+    # своя действаща сделка отговаря само за нейната отмяна.
+    for deal in [deal for deal in same_track if deal == own] or same_track:
+        if deal.cancelled_at and (offer.sent_at is None or offer.sent_at <= deal.cancelled_at):
+            _refuse_cancelled(
+                deal,
+                _(
+                    "This offer was sent before the deal was cancelled, so it cannot "
+                    "be accepted. Ask the firm to send a new one."
+                ),
+                by=by,
+            )
+    of_the_task = set()
+    if task is not None:
+        of_the_task = set(
+            DealVersion.objects.filter(
+                deal__in=same_track, offer__recipient__inquiry__task=task
+            ).values_list("deal_id", flat=True)
+        )
+    return max(
+        same_track,
+        key=lambda deal: (
+            deal == own,
+            deal.pk in of_the_task,
+            deal.stage == DealStage.AGREED,
+            deal.created_at,
+            deal.pk,
+        ),
+        default=None,
+    )
 
 
 def open_from_offer(offer, *, by) -> DealVersion:
-    """Приетата оферта става нова сделка или следваща версия на същата.
+    """Приетата оферта става нова сделка или следваща версия на съществуваща.
 
-    Вика се само от inquiries.services.accept_offer. Отменена сделка се уговаря
-    отново само с оферта, пратена след отмяната, и то от друг разговор (ново
-    запитване или такъв, който още не е правил версия); иначе — отказ.
+    Вика се само от inquiries.services.accept_offer. Коя сделка продължава, казва
+    `_deal_to_continue`. Отменена сделка се уговаря отново само с оферта, пратена
+    след отмяната, и то от друг разговор (ново запитване или такъв, който още не е
+    правил версия); иначе — отказ.
     """
     recipient = offer.recipient
     inquiry, business = recipient.inquiry, recipient.business
     with transaction.atomic():
-        # Заключената сватба не дава две приети оферти да направят две сделки.
-        # no_key: редовете, които само сочат към сватбата, не чакат.
+        # Заключената сватба не дава две приети оферти да направят две сделки от
+        # един списък: базата не го пази. no_key: редовете, които само сочат към
+        # сватбата, не чакат.
         wedding = Wedding.objects.select_for_update(no_key=True).get(pk=inquiry.wedding_id)
-        deal = (
-            Deal.objects.select_for_update()
-            .filter(wedding=wedding, business=business, category=inquiry.category)
-            .first()
-        )
+        deal = _deal_to_continue(offer, inquiry, wedding, by=by)
         if deal is None:
             deal = Deal.objects.create(
                 wedding=wedding,
@@ -239,34 +317,6 @@ def open_from_offer(offer, *, by) -> DealVersion:
                 recipient=recipient,
             )
         else:
-            if deal.stage == DealStage.CANCELLED and (
-                deal.versions.filter(offer__recipient=recipient).exists()
-            ):
-                raise _cancelled(
-                    _(
-                        "The deal from this conversation was cancelled, so this offer "
-                        "cannot be accepted."
-                    )
-                )
-            # Отмяна не се връща с оферта отпреди нея — и след нова уговорка.
-            if deal.cancelled_at and (
-                offer.sent_at is None or offer.sent_at <= deal.cancelled_at
-            ):
-                # Който не вижда сделката, не научава за нея и от отказа.
-                if not can_see(by, deal):
-                    raise _refused(
-                        "offer_not_open",
-                        _(
-                            "This offer can no longer be accepted. "
-                            "Ask the firm to send a new one."
-                        ),
-                    )
-                raise _cancelled(
-                    _(
-                        "This offer was sent before the deal was cancelled, so it cannot "
-                        "be accepted. Ask the firm to send a new one."
-                    )
-                )
             deal.stage = DealStage.AGREED
             deal.recipient = recipient
             deal.save(update_fields=["stage", "recipient", "updated_at"])

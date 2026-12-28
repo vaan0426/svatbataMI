@@ -156,7 +156,8 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                     # през weddings/agreements.py (то пише реда в сметката), а
                     # сумата в реда на по-ранна задача сменя със save_task_line
                     # от budget/services.py; deals/signals.py гледа изтритата
-                    # задача и пита budget/services.py чий е скритият ред.
+                    # задача, а то и deals/tracks.py питат budget/services.py чий
+                    # е скритият ред.
                     # core/admin_pages.py и templatetags/team_home.py четат
                     # weddings/outside_firms.suggested() за „Предложени фирми“.
                     "MG": (
