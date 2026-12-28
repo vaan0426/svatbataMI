@@ -174,13 +174,21 @@ class MenuSerializer(AllergensConfirmedMixin, serializers.ModelSerializer):
             "is_active",
             "variant",
             "allergens_confirmed",
+            "allergens_confirmed_at",
             "items",
         ]
-        read_only_fields = ["id"]
+        # Датата се слага само с действието confirm-allergens.
+        read_only_fields = ["id", "allergens_confirmed_at"]
 
 
 class PublicMenuSerializer(CheckedMarksOnlyMixin, MenuSerializer):
-    """Менюто, както го вижда всеки на страницата на ресторанта."""
+    """Менюто, както го вижда всеки на страницата на ресторанта.
+
+    Кога е сложена отметката, се казва само на собственика.
+    """
+
+    class Meta(MenuSerializer.Meta):
+        fields = [name for name in MenuSerializer.Meta.fields if name != "allergens_confirmed_at"]
 
 
 class GuestMenuItemSerializer(serializers.ModelSerializer):

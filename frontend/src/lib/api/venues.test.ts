@@ -5,18 +5,28 @@ const client = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("./client", () => client);
 
 import {
+  confirmMenuAllergens,
+  createVenueDish,
   createVenueHall,
   createVenueLayout,
+  createVenueMenu,
   createVenueTable,
+  deleteVenueDish,
   deleteVenueHall,
   deleteVenueLayout,
+  deleteVenueMenu,
   deleteVenueTable,
+  getAllergens,
   getVenueFacts,
   getVenueHall,
+  getVenueMenu,
   listVenueHalls,
+  listVenueMenus,
+  updateVenueDish,
   updateVenueFacts,
   updateVenueHall,
   updateVenueLayout,
+  updateVenueMenu,
   updateVenueTable,
 } from "./venues";
 
@@ -74,5 +84,46 @@ describe("адресите на залите, подредбите, масите
     await call();
     // С ключа на човека — такъв отговор никога не се пази.
     expect(client.api).toHaveBeenCalledExactlyOnceWith({ token: "at", ...expected });
+  });
+});
+
+describe("адресите на менютата и ястията", () => {
+  const MENU = { name: "М", description: "", price_per_person: "45", is_active: true, variant: "standard" } as const;
+  const DISH = { course: "main", name: "Супа", description: "", order: 0, allergens: ["celery"] };
+
+  it.each([
+    ["менютата", () => listVenueMenus("at", 5), { path: "/api/businesses/5/menus/" }],
+    ["едно меню", () => getVenueMenu("at", 5, 4), { path: "/api/businesses/5/menus/4/" }],
+    ["ново меню", () => createVenueMenu("at", 5, MENU), { method: "POST", path: "/api/businesses/5/menus/", body: MENU }],
+    [
+      "промяна на меню",
+      () => updateVenueMenu("at", 5, 4, MENU),
+      { method: "PATCH", path: "/api/businesses/5/menus/4/", body: MENU },
+    ],
+    ["триене на меню", () => deleteVenueMenu("at", 5, 4), { method: "DELETE", path: "/api/businesses/5/menus/4/" }],
+    [
+      "потвърждаване на алергените",
+      () => confirmMenuAllergens("at", 5, 4),
+      { method: "POST", path: "/api/businesses/5/menus/4/confirm-allergens/" },
+    ],
+    [
+      "ново ястие",
+      () => createVenueDish("at", 5, 4, { ...DISH, course: "main" }),
+      { method: "POST", path: "/api/businesses/5/menus/4/items/", body: DISH },
+    ],
+    [
+      "промяна на ястие",
+      () => updateVenueDish("at", 5, 9, { ...DISH, course: "main" }),
+      { method: "PATCH", path: "/api/businesses/5/items/9/", body: DISH },
+    ],
+    ["триене на ястие", () => deleteVenueDish("at", 5, 9), { method: "DELETE", path: "/api/businesses/5/items/9/" }],
+  ])("%s", async (_name, call, expected) => {
+    await call();
+    expect(client.api).toHaveBeenCalledExactlyOnceWith({ token: "at", ...expected });
+  });
+
+  it("списъкът с алергените е общ: без ключ и се пази като другите постоянни списъци", async () => {
+    await getAllergens();
+    expect(client.api).toHaveBeenCalledExactlyOnceWith({ path: "/api/allergens/", cache: "static" });
   });
 });

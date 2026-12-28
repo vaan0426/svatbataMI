@@ -10,6 +10,12 @@ export const DONE = {
   hallDeleted: "iztrita-zala",
   layoutDeleted: "iztrita-podredba",
   tableDeleted: "iztrita-masa",
+  menuDeleted: "iztrito-menyu",
+  dishDeleted: "iztrito-yastie",
+  confirmed: "potvardeni",
+  /** Записано, но потвърждението на алергените падна. */
+  savedDropped: "zapisano-nepotvardeni",
+  dishDeletedDropped: "iztrito-yastie-nepotvardeni",
 } as const;
 
 const DONE_TEXTS: Record<string, MessageKey> = {
@@ -17,11 +23,17 @@ const DONE_TEXTS: Record<string, MessageKey> = {
   [DONE.hallDeleted]: "res.done.hallDeleted",
   [DONE.layoutDeleted]: "res.done.layoutDeleted",
   [DONE.tableDeleted]: "res.done.tableDeleted",
+  [DONE.menuDeleted]: "res.done.menuDeleted",
+  [DONE.dishDeleted]: "res.done.dishDeleted",
+  [DONE.confirmed]: "res.done.confirmed",
+  [DONE.savedDropped]: "res.done.savedDropped",
+  [DONE.dishDeletedDropped]: "res.done.dishDeletedDropped",
 };
 
-/** Кое се променя или трие: залата, подредбата (по име на стъпката) или маса (по номер). */
+/** Кое се променя или трие: залата, подредбата, менюто (по име на стъпката), маса или ястие (по номер). */
 export const HALL_STEP = "zala";
 export const LAYOUT_STEP = "podredba";
+export const MENU_STEP = "menyu";
 
 export type Query = Record<string, string | string[] | undefined>;
 

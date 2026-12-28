@@ -23,7 +23,7 @@ export type Parsed<T> =
   | { ok: true; input: T; values: Record<string, string> }
   | { ok: false; state: FormState; values: Record<string, string> };
 
-function outcome<T>(input: T, errors: Record<string, string>, values: Record<string, string>): Parsed<T> {
+export function outcome<T>(input: T, errors: Record<string, string>, values: Record<string, string>): Parsed<T> {
   if (Object.keys(errors).length === 0) return { ok: true, input, values };
   return { ok: false, state: { ok: false, message: t("errors.checkFields"), fieldErrors: errors, values }, values };
 }
@@ -50,7 +50,7 @@ export function parseWhole(raw: string, min: number, max: number): number | null
   return value >= min && value <= max ? value : null;
 }
 
-function requiredText(value: string, max: number, required: string, tooLong: string): string | null {
+export function requiredText(value: string, max: number, required: string, tooLong: string): string | null {
   if (value === "") return required;
   return value.length > max ? tooLong : null;
 }

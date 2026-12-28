@@ -20,6 +20,8 @@ export type ErrorContext =
   | "hall"
   | "layout"
   | "table"
+  | "menu"
+  | "dish"
   | "search"
   | "demo";
 

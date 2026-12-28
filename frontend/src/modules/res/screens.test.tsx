@@ -43,6 +43,7 @@ vi.mock("./actions", () => ({
   deleteTableAction: vi.fn(),
   saveAmenitiesAction: vi.fn(),
 }));
+vi.mock("./menuActions", () => ({ deleteMenuAction: vi.fn(), deleteDishAction: vi.fn() }));
 
 import { HallScreen } from "./HallScreen";
 import { HallsScreen } from "./HallsScreen";

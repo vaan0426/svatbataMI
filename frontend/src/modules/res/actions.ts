@@ -16,38 +16,17 @@ import {
   updateVenueLayout,
   updateVenueTable,
 } from "@/lib/api";
-import type { ApiResult } from "@/lib/api/core";
 import type { VenueAmenitiesInput } from "@/lib/api/venues";
-import type { ErrorContext } from "@/i18n/errors";
 import { failureState, formChecked, type FormState } from "@/lib/forms";
 import { DONE_PARAM, firmHallHref, firmHallsHref, firmLayoutHref, stepHref } from "@/lib/routes";
-import { getAccessToken, getSession } from "@/lib/session";
 
 import { formId, parseHallForm, parseLayoutForm, parseTableForm } from "./form";
 import { DONE } from "./steps";
 import { tableText } from "./tableName";
+import { added, broken, writer } from "./writer";
 
 // Действията на екраните на ресторанта. Всяко проверява входа наново (не вярва на
 // страницата); пробният профил не стига до сървъра. Чия е фирмата, решава сървърът.
-
-type Writer = { token: string; refusal?: never } | { token?: never; refusal: string };
-
-async function writer(): Promise<Writer> {
-  const session = await getSession();
-  const token = await getAccessToken();
-  if (!session || !token) return { refusal: t("errors.signInNeeded") };
-  if (session.isDemo) return { refusal: t("errors.demoReadOnly") };
-  return { token };
-}
-
-const broken = (values?: Record<string, string>): FormState => ({ ok: false, message: t("errors.generic"), values });
-
-/** Нов ред: при успех остава на същата страница, с празна форма и бележка. */
-function added(result: ApiResult<unknown>, context: ErrorContext, values: Record<string, string>, message: string) {
-  if (!result.ok) return failureState(result, context, values);
-  refresh();
-  return { ok: true, message } satisfies FormState;
-}
 
 // ——— Залите ———
 

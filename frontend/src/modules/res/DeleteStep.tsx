@@ -7,11 +7,18 @@ import { initialFormState } from "@/lib/forms";
 import { ButtonLink, Card, Notice, SubmitButton, useFocusOnError } from "@/ui";
 
 import { deleteHallAction, deleteLayoutAction, deleteTableAction } from "./actions";
+import { deleteDishAction, deleteMenuAction } from "./menuActions";
 
 // Потвърждението за триене — отделна стъпка: какво ще изчезне и какво става с двойките,
 // после „Да, изтрийте …“ или „Откажете“.
 
-const ACTIONS = { hall: deleteHallAction, layout: deleteLayoutAction, table: deleteTableAction } as const;
+const ACTIONS = {
+  hall: deleteHallAction,
+  layout: deleteLayoutAction,
+  table: deleteTableAction,
+  menu: deleteMenuAction,
+  dish: deleteDishAction,
+} as const;
 
 export function DeleteStep({
   kind,
@@ -21,7 +28,7 @@ export function DeleteStep({
   cancelHref,
 }: {
   kind: keyof typeof ACTIONS;
-  /** Номерата, които действието чете: firm, hall и при нужда layout и table. */
+  /** Скритите полета, които действието чете: firm и номерата под нея; за ястие и was_confirmed. */
   ids: Record<string, number>;
   /** Какво се изтрива заедно с него и какво следва — изреченията над бутоните. */
   lines: string[];

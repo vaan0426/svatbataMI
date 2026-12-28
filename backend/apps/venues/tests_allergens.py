@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone, translation
+from django.utils.dateparse import parse_datetime
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import User
@@ -194,6 +195,27 @@ class ConfirmTests(AllergenData):
         self.menu.refresh_from_db()
         self.assertGreaterEqual(self.menu.allergens_confirmed_at, before)
         self.assertIs(self.client.get(self.menu_address).json()["allergens_confirmed"], True)
+
+    def test_the_owner_reads_when_the_tick_was_set_and_it_falls_with_it(self):
+        self.assertIsNone(self.client.get(self.menu_address).json()["allergens_confirmed_at"])
+        confirmed = self.client.post(self.confirm_address).json()
+        self.menu.refresh_from_db()
+        self.assertEqual(
+            parse_datetime(confirmed["allergens_confirmed_at"]), self.menu.allergens_confirmed_at
+        )
+        listed = self.client.get(self.url("menus/")).json()
+        self.assertEqual(listed[0]["allergens_confirmed_at"], confirmed["allergens_confirmed_at"])
+        self.client.patch(self.item_address, {"allergens": ["milk"]}, format="json")
+        self.assertIsNone(self.client.get(self.menu_address).json()["allergens_confirmed_at"])
+
+    def test_nobody_outside_the_firm_reads_when_the_tick_was_set(self):
+        confirm(self.menu)
+        for user in (None, self.stranger, self.other_owner):
+            self.client.force_authenticate(user)
+            with self.subTest(user=user):
+                seen = self.client.get(self.url("menus/")).json()
+                self.assertIs(seen[0]["allergens_confirmed"], True)
+                self.assertNotIn("allergens_confirmed_at", seen[0])
 
     def test_the_tick_cannot_be_set_by_writing_the_menu(self):
         sent = {"allergens_confirmed": True, "allergens_confirmed_at": "2026-01-01T00:00:00Z"}

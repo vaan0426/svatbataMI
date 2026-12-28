@@ -70,14 +70,13 @@ describe("FirmCard — състоянията след решение на ек�
 
 describe("FirmCard — екраните на ресторанта", () => {
   it.each(["approved", "pending", "draft", "returned", "hidden"] as const)(
-    "ресторант (%s): връзка към залите; менютата и условията са „Предстои“, не са връзки",
+    "ресторант (%s): връзки към залите и менютата; условията са „Предстои“, не са връзка",
     (status) => {
       render(<FirmCard firm={firm(status)} />);
       expect(screen.getByRole("link", { name: t("res.links.halls") })).toHaveAttribute("href", "/moyata-firma/12/zali");
-      for (const key of ["menus", "terms"] as const) {
-        expect(screen.getByText(t(`res.links.${key}`), { exact: false })).toHaveTextContent("(предстои)");
-        expect(screen.queryByRole("link", { name: new RegExp(t(`res.links.${key}`)) })).toBeNull();
-      }
+      expect(screen.getByRole("link", { name: t("res.links.menus") })).toHaveAttribute("href", "/moyata-firma/12/menyuta");
+      expect(screen.getByText(t("res.links.terms"), { exact: false })).toHaveTextContent("(предстои)");
+      expect(screen.queryByRole("link", { name: new RegExp(t("res.links.terms")) })).toBeNull();
     },
   );
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { t } from "@/i18n";
 import type { MeBusiness } from "@/lib/api/types";
-import { firmHallsHref, firmHref } from "@/lib/routes";
+import { firmHallsHref, firmHref, firmMenusHref } from "@/lib/routes";
 import { Badge, Card, ComingHint, KindChip } from "@/ui";
 
 // Една фирма на профила: име, вид, състояние (чернова, чака одобрение,
@@ -20,11 +20,14 @@ function VenueLinks({ firm }: { firm: MeBusiness }) {
           {t("res.links.halls")}
         </Link>
       </li>
-      {(["menus", "terms"] as const).map((key) => (
-        <li key={key} className="flex min-h-9 items-center gap-1.5 text-14 text-muted">
-          {t(`res.links.${key}`)} <ComingHint />
-        </li>
-      ))}
+      <li>
+        <Link href={firmMenusHref(firm.id)} prefetch={false} className={LINK}>
+          {t("res.links.menus")}
+        </Link>
+      </li>
+      <li className="flex min-h-9 items-center gap-1.5 text-14 text-muted">
+        {t("res.links.terms")} <ComingHint />
+      </li>
     </ul>
   );
 }
