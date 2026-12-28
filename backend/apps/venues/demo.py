@@ -129,6 +129,8 @@ class HallPlan:
     layouts: tuple[LayoutPlan, ...]
     rental_price: Decimal = Decimal("0.00")
     min_spend: Decimal | None = None
+    # Виждат ли двойките двете суми; без него — „при запитване“.
+    prices_public: bool = False
 
 
 @dataclass(frozen=True)
@@ -238,12 +240,14 @@ RESTAURANTS = {
                 "Светла зала с дансинг и изход към градината.",
                 (_round(10, 19), _round(8, 19, 8, "Маси по 8 с широк дансинг")),
                 min_spend=Decimal("4000.00"),
+                prices_public=True,
             ),
             HallPlan(
                 "Малката зала",
                 "За по-тесен кръг или за обяда на следващия ден.",
                 (_long(12, 4, 12), _round(6, 7, 6)),
                 rental_price=Decimal("250.00"),
+                prices_public=True,
             ),
         ),
         menus=(
@@ -480,6 +484,7 @@ def _sync_halls(firm, plan: RestaurantPlan) -> bool:
             "description": hall_plan.description,
             "rental_price": hall_plan.rental_price,
             "min_spend": hall_plan.min_spend,
+            "prices_public": hall_plan.prices_public,
             "width_cm": width,
             "length_cm": length,
         }

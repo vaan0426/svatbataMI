@@ -5,6 +5,9 @@
 списъците със залите и с менютата и гледането на условията: тях гледа всеки, но
 само за фирма, която младоженците виждат.
 
+Наемът и минималната консумация на залата се дават на хората извън фирмата само
+ако ресторантът е разрешил (PublicHallSerializer).
+
 Списъците не са на страници: залите, масите и ястията на една фирма са малко и
 екранът ги иска всички наведнъж.
 """
@@ -41,6 +44,7 @@ from .serializers import (
     HallTableSerializer,
     MenuItemSerializer,
     MenuSerializer,
+    PublicHallSerializer,
     PublicMenuSerializer,
     VenueTermsSerializer,
 )
@@ -111,6 +115,9 @@ class PublicListMixin:
 class HallViewSet(PublicListMixin, FirmViewSet):
     queryset = Hall.objects.prefetch_related("layouts__tables")
     serializer_class = HallSerializer
+
+    def get_serializer_class(self):
+        return PublicHallSerializer if self.is_public_read else super().get_serializer_class()
 
 
 class MenuViewSet(PublicListMixin, FirmViewSet):

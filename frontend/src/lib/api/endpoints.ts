@@ -1,7 +1,7 @@
 import "server-only";
 
 import { api } from "./client";
-import type { ApiResult } from "./core";
+import { firmTag, type ApiResult } from "./core";
 import type {
   ApiInfo,
   BusinessDetail,
@@ -9,6 +9,7 @@ import type {
   BusinessSearchParams,
   CategoryOption,
   City,
+  CoupleOfTheDay,
   DetailResponse,
   MeResponse,
   Paginated,
@@ -125,6 +126,18 @@ export async function getSiteStatus(): Promise<SiteStatus> {
   return { demo: data.demo, demo_venue: data.demo_venue === true, mail: data.mail };
 }
 
+// ——— Двойката на деня (BE) ———
+
+/**
+ * Двойките, които се женят днес, за горната част на началната страница.
+ * Днес връща празен списък, БЕЗ да пита сървъра: никоя двойка още не може да се включи.
+ * Адресът на сървъра идва с възможността „сайт на сватбата“ — тогава тук влиза заявка с
+ * cache: "listing" (обща за всички посетители), а при грешка пак се връща празен списък.
+ */
+export async function getCouplesOfTheDay(): Promise<CoupleOfTheDay[]> {
+  return [];
+}
+
 // ——— Търсачката (BE) ———
 
 /** GET /api/categories/ — ключовете на видовете фирми (етикетите на сайта са в src/lib/categories.ts). */
@@ -161,7 +174,11 @@ export function searchBusinesses(params: BusinessSearchParams = {}): Promise<Api
 
 /** GET /api/businesses/<id>/ — страницата на фирма (404 за непозната или неодобрена). */
 export function getBusiness(id: number): Promise<ApiResult<BusinessDetail>> {
-  return api<BusinessDetail>({ path: `/api/businesses/${encodeURIComponent(String(id))}/`, cache: "listing" });
+  return api<BusinessDetail>({
+    path: `/api/businesses/${encodeURIComponent(String(id))}/`,
+    cache: "listing",
+    tags: [firmTag(id)],
+  });
 }
 
 // ——— Сватбата (MG) ———

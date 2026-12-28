@@ -1,16 +1,16 @@
 import type { ReactNode } from "react";
 
 import { t } from "@/i18n";
-import type { ModuleCode } from "@/lib/modules";
-import { Badge, Card, ModuleSign, PlanMark } from "@/ui";
+import { Badge, Card, PlanMark } from "@/ui";
 
 import type { Allowance } from "./plan";
 
-// Една част от подготовката (гости, покани, настаняване …): знакът на модула,
+// Една част от подготовката (гости, покани, настаняване …): иконата ѝ,
 // заглавие, какво ще правите там, дали екранът вече работи и какво позволява планът.
 
 export interface PlanningTileProps {
-  code: ModuleCode;
+  /** Меката икона на частта — за какво е плочката: <IconPad …> или <KindIcon …>. */
+  icon: ReactNode;
   title: string;
   text: string;
   /** true — екранът работи; иначе е „Предстои“. */
@@ -40,7 +40,7 @@ function AllowanceLine({ allowance, label }: { allowance: Allowance; label?: str
 }
 
 export function PlanningTile({
-  code,
+  icon,
   title,
   text,
   ready = false,
@@ -53,7 +53,7 @@ export function PlanningTile({
   return (
     <Card as="article" padding="sm" className="h-full">
       <div className="flex items-start gap-3">
-        <ModuleSign code={code} size="sm" />
+        {icon}
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <h3 className="text-18 font-bold">{title}</h3>
           <div className="flex flex-wrap gap-2">

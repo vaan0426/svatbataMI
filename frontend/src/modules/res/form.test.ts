@@ -29,6 +29,7 @@ describe("parseHallForm", () => {
         description: "С тераса",
         rental_price: "1 500,50",
         min_spend: "3000",
+        prices_public: "on",
         width_cm: "1200",
         length_cm: "2400",
       }),
@@ -38,6 +39,7 @@ describe("parseHallForm", () => {
       description: "С тераса",
       rental_price: "1500.50",
       min_spend: "3000",
+      prices_public: true,
       width_cm: 1200,
       length_cm: 2400,
     });
@@ -45,7 +47,13 @@ describe("parseHallForm", () => {
 
   it("само име: наемът е 0, без минимална консумация, размерът не се праща", () => {
     const parsed = parseHallForm(form({ name: "Малка" }));
-    expect(parsed.ok && parsed.input).toEqual({ name: "Малка", description: "", rental_price: "0", min_spend: null });
+    expect(parsed.ok && parsed.input).toEqual({
+      name: "Малка",
+      description: "",
+      rental_price: "0",
+      min_spend: null,
+      prices_public: false,
+    });
   });
 
   it("грешките са при полетата си и написаното остава", () => {
@@ -143,6 +151,7 @@ describe("помощните", () => {
       description: "",
       rental_price: "0.00",
       min_spend: "2000.00",
+      prices_public: false,
       width_cm: 2000,
       length_cm: 1500,
       layouts: [],
@@ -152,8 +161,10 @@ describe("помощните", () => {
       description: "",
       rental_price: "",
       min_spend: "2000",
+      prices_public: "",
       width_cm: "2000",
       length_cm: "1500",
     });
+    expect(hallFormValues({ ...hall, prices_public: true }).prices_public).toBe("1");
   });
 });

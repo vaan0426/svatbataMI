@@ -17,7 +17,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/lib/api", () => api);
 const session = vi.hoisted(() => ({ getSession: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("@/lib/session", () => session);
-const cache = vi.hoisted(() => ({ refresh: vi.fn() }));
+const cache = vi.hoisted(() => ({ refresh: vi.fn(), updateTag: vi.fn() }));
 vi.mock("next/cache", () => cache);
 const navigation = vi.hoisted(() => ({
   redirect: vi.fn((url: string) => {
@@ -102,7 +102,7 @@ describe("менюта", () => {
       variant: "standard",
     });
     expect(cache.refresh).toHaveBeenCalled();
-    expect(state).toEqual({ ok: true, message: t("res.menu.added", { name: "Сватбено" }) });
+    expect(state).toEqual({ ok: true, message: t("res.menu.added", { name: "„Сватбено“" }) });
   });
 
   it("грешка от сървъра отива при полето си — на български", async () => {
@@ -185,7 +185,7 @@ describe("ястия и паднало потвърждение", () => {
       order: 0,
       allergens: ["gluten", "milk"],
     });
-    expect(state).toEqual({ ok: true, message: t("res.dish.added", { name: "Супа" }), dropped: false });
+    expect(state).toEqual({ ok: true, message: t("res.dish.added", { name: "„Супа“" }), dropped: false });
     // Менюто не беше потвърдено — няма какво да се пита.
     expect(api.getVenueMenu).not.toHaveBeenCalled();
   });
@@ -225,5 +225,35 @@ describe("ястия и паднало потвърждение", () => {
     const state = await createDishAction({}, form({ ...DISH, name: "" }));
     expect(state.fieldErrors?.name).toBe(t("res.fields.nameRequired"));
     expect(written()).toBe(0);
+  });
+});
+
+describe("пазените четения на фирмата след запис", () => {
+  // Кувертът „от“ идва от менютата и стои на пазената страница на фирмата.
+  it.each(WRITES.slice(0, 3))("%s: обявява ги за стари — само на тази фирма", async (_name, action, data) => {
+    await action({}, form(data)).catch(() => undefined);
+    expect(cache.updateTag).toHaveBeenCalledExactlyOnceWith("firm-5");
+  });
+
+  it.each(WRITES.slice(0, 3))("%s: отказ от сървъра — нищо не се пипа", async (_name, action, data) => {
+    for (const fn of Object.values(api)) fn.mockResolvedValue(toFailure(404, {}));
+    await action({}, form(data));
+    expect(cache.updateTag).not.toHaveBeenCalled();
+  });
+
+  // Ястията и алергените са само в менютата, а те не се пазят.
+  it.each(WRITES.slice(3))("%s: няма пазено за опресняване", async (_name, action, data) => {
+    api.getVenueMenu.mockResolvedValue({ ok: true, data: { items: [] } });
+    await action({}, form({ ...data, seen: dishesFingerprint([]) })).catch(() => undefined);
+    expect(cache.updateTag).not.toHaveBeenCalled();
+  });
+});
+
+describe("име със свои кавички в бележката", () => {
+  it("меню и ястие не се ограждат втори път", async () => {
+    const menu = await createMenuAction({}, form({ ...MENU, name: "Меню „Проба“" }));
+    expect(menu.message).toBe("Менюто Меню „Проба“ е добавено. Отворете го, за да добавите ястията.");
+    const dish = await createDishAction({}, form({ ...DISH, name: "Торта „Гараш“" }));
+    expect(dish.message).toBe("Ястието Торта „Гараш“ е добавено.");
   });
 });

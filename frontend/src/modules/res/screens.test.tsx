@@ -61,6 +61,7 @@ const HALL: VenueHall = {
   description: "С тераса",
   rental_price: "500.00",
   min_spend: "3000.00",
+  prices_public: false,
   width_cm: 1200,
   length_cm: 2400,
   layouts: [
@@ -153,6 +154,56 @@ describe("кой може да отвори екраните", () => {
   });
 });
 
+describe("виждат ли двойките наема и минималната консумация", () => {
+  const SHOWN: VenueHall = { ...GARDEN, prices_public: true };
+
+  it.each([
+    ["собственика", false],
+    ["пробния профил", true],
+  ])("списъкът със залите казва състоянието на всяка зала (%s)", async (_who, isDemo) => {
+    signIn({ isDemo });
+    api.listVenueHalls.mockResolvedValue({ ok: true, data: [HALL, SHOWN] });
+    render(await halls());
+    const card = (name: string) => screen.getByRole("heading", { level: 3, name }).closest("li")!;
+    expect(card("Голяма зала")).toHaveTextContent(t("res.hall.pricesOnRequest"));
+    expect(card("Голяма зала")).not.toHaveTextContent(t("res.hall.pricesShown"));
+    expect(card("Градина")).toHaveTextContent(t("res.hall.pricesShown"));
+    // Собственикът вижда сумите си и когато двойките не ги виждат.
+    expect(card("Голяма зала")).toHaveTextContent(/500\s€/);
+    expect(card("Голяма зала")).toHaveTextContent(/3\s000\s€/);
+  });
+
+  it.each([
+    [false, "res.hall.pricesOnRequest"],
+    [true, "res.hall.pricesShown"],
+  ] as const)("екранът на залата (prices_public: %s)", async (prices_public, key) => {
+    api.getVenueHall.mockResolvedValue({ ok: true, data: { ...HALL, prices_public } });
+    render(await hall());
+    expect(screen.getByText(t(key))).toBeInTheDocument();
+  });
+
+  it.each([false, true])("формата за промяна носи отметката, както е записана (%s)", async (prices_public) => {
+    api.getVenueHall.mockResolvedValue({ ok: true, data: { ...HALL, prices_public } });
+    render(await hall({ promyana: "zala" }));
+    const box = screen.getByRole("checkbox", { name: t("res.hall.showPrices") });
+    expect((box as HTMLInputElement).checked).toBe(prices_public);
+    expect(box).toHaveAccessibleDescription(t("res.hall.showPricesHint"));
+  });
+
+  it("новата зала тръгва без отметка", async () => {
+    api.listVenueHalls.mockResolvedValue({ ok: true, data: [] });
+    render(await halls());
+    expect(screen.getByRole("checkbox", { name: t("res.hall.showPrices") })).not.toBeChecked();
+  });
+
+  it("пробният профил вижда състоянието, но няма отметка за смяна", async () => {
+    signIn({ isDemo: true });
+    render(await hall({ promyana: "zala" }));
+    expect(screen.getByText(t("res.hall.pricesOnRequest"))).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+});
+
 describe("„Зали и подредби“", () => {
   it("празно: обяснение, формата за нова зала и „още няма“ за местата и куверта", async () => {
     api.listVenueHalls.mockResolvedValue({ ok: true, data: [] });
@@ -169,7 +220,7 @@ describe("„Зали и подредби“", () => {
     render(await halls());
     expect(screen.getByRole("heading", { level: 3, name: "Голяма зала" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 3, name: "Градина" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: t("res.halls.openName", { name: "Голяма зала" }) })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: t("res.halls.openName", { name: "„Голяма зала“" }) })).toHaveAttribute(
       "href",
       "/moyata-firma/5/zali/3",
     );
@@ -217,8 +268,20 @@ describe("„Зали и подредби“", () => {
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(screen.getByText(t("res.search.hasGarden", { answer: t("common.yes") }))).toBeInTheDocument();
-    expect(screen.getByText(t("res.search.hasParking", { answer: t("common.no") }))).toBeInTheDocument();
+    expect(screen.getByText("Градина: Да")).toBeInTheDocument();
+    expect(screen.getByText("Паркинг: не е отбелязан")).toBeInTheDocument();
+  });
+
+  it.each([
+    [false, false, "Градина: не е отбелязана", "Паркинг: не е отбелязан"],
+    [true, true, "Градина: Да", "Паркинг: Да"],
+  ])("градина %s, паркинг %s: без отметка не се твърди „Не“", async (has_garden, has_parking, garden, parking) => {
+    signIn({ isDemo: true });
+    api.getVenueFacts.mockResolvedValue({ ok: true, data: { ...NO_FACTS, has_garden, has_parking } });
+    render(await halls());
+    expect(screen.getByText(garden)).toBeInTheDocument();
+    expect(screen.getByText(parking)).toBeInTheDocument();
+    expect(screen.queryByText(/: Не$/)).toBeNull();
   });
 
   it("без потвърден имейл: всичко се вижда и пише защо не може да се записва", async () => {
@@ -243,7 +306,7 @@ describe("една зала", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Голяма зала" })).toBeInTheDocument();
     expect(screen.getByText(t("res.layouts.explain"))).toBeInTheDocument();
     expect(screen.getByText(`${tn("res.count.tables", 3)} · ${tn("res.count.seats", 24)}`)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: t("res.layouts.openName", { name: "Кръгли маси" }) })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: t("res.layouts.openName", { name: "„Кръгли маси“" }) })).toHaveAttribute(
       "href",
       "/moyata-firma/5/zali/3/8",
     );
@@ -256,7 +319,7 @@ describe("една зала", () => {
 
   it("триенето е отделна стъпка и казва какво отива с него и какво става с двойките", async () => {
     render(await hall({ iztrivane: "zala" }));
-    expect(screen.getByRole("heading", { level: 1, name: t("res.remove.hallTitle", { name: "Голяма зала" }) })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: t("res.remove.hallTitle", { name: "„Голяма зала“" }) })).toBeInTheDocument();
     expect(
       screen.getByText(t("res.remove.hallWith", { layouts: tn("res.count.layouts", 2), tables: tn("res.count.tables", 3) })),
     ).toBeInTheDocument();
@@ -388,5 +451,48 @@ describe("име на ресторант със свои кавички", () => 
     expect(container.textContent).not.toContain("““");
     signIn();
     expect(render(await halls()).container.textContent).toContain("Залите на „Липите“, подредбите");
+  });
+});
+
+describe("зала и подредба със свои кавички в имената", () => {
+  const NAMED: VenueHall = {
+    ...HALL,
+    name: "Зала „Лозята“",
+    layouts: [{ id: 8, hall: 3, name: "Маси „Кумови“", capacity: 24, tables: TABLES }],
+  };
+  const title = (name: string) => screen.getByRole("heading", { level: 1, name });
+  const link = (name: string) => screen.getByRole("link", { name });
+
+  beforeEach(() => {
+    api.listVenueHalls.mockResolvedValue({ ok: true, data: [NAMED] });
+    api.getVenueHall.mockResolvedValue({ ok: true, data: NAMED });
+  });
+
+  it("в изреченията на трите екрана кавичките не се удвояват", async () => {
+    const list = render(await halls());
+    expect(link("Отворете залата Зала „Лозята“")).toBeInTheDocument();
+    list.unmount();
+    const room = render(await hall());
+    expect(link("Вижте масите в Маси „Кумови“")).toBeInTheDocument();
+    room.unmount();
+    const removal = render(await hall({ iztrivane: "zala" }));
+    expect(title("Да изтрия ли залата Зала „Лозята“?")).toBeInTheDocument();
+    expect(link("Към залата Зала „Лозята“")).toBeInTheDocument();
+    removal.unmount();
+    const tables = render(await layout());
+    expect(screen.getByText("Подредба в Зала „Лозята“")).toBeInTheDocument();
+    expect(link("Към залата Зала „Лозята“")).toBeInTheDocument();
+    tables.unmount();
+    render(await layout({ iztrivane: "podredba" }));
+    expect(title("Да изтрия ли подредбата Маси „Кумови“?")).toBeInTheDocument();
+    expect(link("Към подредбата Маси „Кумови“")).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("““");
+  });
+
+  it("обикновено име си остава в кавички", async () => {
+    api.getVenueHall.mockResolvedValue({ ok: true, data: HALL });
+    render(await layout({ iztrivane: "podredba" }));
+    expect(title("Да изтрия ли подредбата „Кръгли маси“?")).toBeInTheDocument();
+    expect(link("Към подредбата „Кръгли маси“")).toBeInTheDocument();
   });
 });

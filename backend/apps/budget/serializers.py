@@ -55,3 +55,5 @@ class BudgetSummarySerializer(serializers.Serializer):
     over_budget = serializers.BooleanField()
     lines = BudgetLineSerializer(many=True)
     deals = BudgetDealsSerializer()
+    # Залата не е сметната: ресторантът казва сумите ѝ при запитване.
+    hall_on_request = serializers.BooleanField()

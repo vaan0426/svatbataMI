@@ -8,8 +8,9 @@ import { PlanCard } from "../home/PlanCard";
 import { firmPlan } from "../home/plans";
 
 // „За фирми“ (/za-firmi): какво е безплатно и какво ще е платено за фирма и какво може да
-// направи сега. Въвеждането на страницата от самата фирма още го няма — казваме го направо
-// (без обещание, че някой ще пише на фирмата, и без измислен адрес за връзка).
+// направи сега. Сама фирмата още не се вписва; ресторантът вече въвежда залите, менютата и
+// условията си — казваме направо кое има и кое предстои (без срокове, без обещание, че някой
+// ще пише на фирмата, и без измислен адрес за връзка).
 
 export function ForFirmsScreen() {
   const plan = firmPlan();
@@ -56,7 +57,7 @@ export function ForFirmsScreen() {
             </li>
           ))}
           <li>
-            <ComingSoon module="BE" title={t("forFirms.join.page.title")} headingLevel={3} className="h-full">
+            <ComingSoon module="BE" sign="page" title={t("forFirms.join.page.title")} headingLevel={3} className="h-full">
               {t("forFirms.join.page.text")}
             </ComingSoon>
           </li>

@@ -4,6 +4,7 @@ import { t } from "@/i18n";
 
 import { buttonClasses } from "./Button";
 import { cx } from "./cx";
+import { Icon } from "./Icon";
 
 // Страници с връзки (без JavaScript): ‹ Предишна · 1 … 4 5 6 … 12 · Следваща ›.
 // hrefFor(page) дава адреса на страницата, например (p) => searchHref({ ...filters, page: p }).
@@ -41,11 +42,12 @@ export function Pagination({
 }) {
   if (totalPages <= 1) return null;
   const current = Math.min(Math.max(1, page), totalPages);
-  const cell = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-control text-14 no-underline";
+  const cell = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-14 no-underline";
   return (
     <nav aria-label={t("nav.pagination.label")} className={cx("flex flex-wrap items-center justify-center gap-2", className)}>
       {current > 1 ? (
         <Link href={hrefFor(current - 1)} rel="prev" className={buttonClasses("quiet")}>
+          <Icon name="back" />
           {t("nav.pagination.previous")}
         </Link>
       ) : null}
@@ -75,6 +77,7 @@ export function Pagination({
       {current < totalPages ? (
         <Link href={hrefFor(current + 1)} rel="next" className={buttonClasses("quiet")}>
           {t("nav.pagination.next")}
+          <Icon name="arrow" />
         </Link>
       ) : null}
     </nav>

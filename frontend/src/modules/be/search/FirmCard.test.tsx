@@ -6,8 +6,8 @@ import type { BusinessListItem } from "@/lib/api/types";
 import { FirmCard } from "./FirmCard";
 
 vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
+  default: ({ href, children, prefetch, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => (
+    <a href={href} data-prefetch={String(prefetch ?? "auto")} {...rest}>
       {children}
     </a>
   ),
@@ -37,6 +37,11 @@ function firm(overrides: Partial<BusinessListItem> = {}): BusinessListItem {
 }
 
 describe("FirmCard", () => {
+  it("връзката не зарежда предварително страницата — търсенето не изчерпва заявките на посетителя", () => {
+    render(<FirmCard firm={firm()} />);
+    expect(screen.getByRole("link", { name: "Липите" })).toHaveAttribute("data-prefetch", "false");
+  });
+
   it("име-връзка, вид, град, адрес и цена", () => {
     render(<FirmCard firm={firm()} />);
     expect(screen.getByRole("link", { name: "Липите" })).toHaveAttribute("href", "/firmi/7");

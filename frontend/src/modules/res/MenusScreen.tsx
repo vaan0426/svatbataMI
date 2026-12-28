@@ -40,7 +40,7 @@ function MenuCard({ firm, menu, currency }: { firm: number; menu: VenueMenu; cur
           href={firmMenuHref(firm, menu.id)}
           prefetch={false}
           variant="quiet"
-          aria-label={t("res.menus.openName", { name: menu.name })}
+          aria-label={t("res.menus.openName", { name: quotedName(menu.name) })}
         >
           {t("res.menus.open")}
         </ButtonLink>

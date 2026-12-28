@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { t } from "@/i18n";
 import type { MeBusiness } from "@/lib/api/types";
-import { DemoMark, Notice } from "@/ui";
+import { DemoMark, Icon, Notice, RoseSprig } from "@/ui";
 
 // Малките общи части на екраните на ресторанта.
 //
@@ -15,13 +15,13 @@ import { DemoMark, Notice } from "@/ui";
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link href={href} prefetch={false} className="inline-flex min-h-11 items-center gap-1.5 self-start font-bold underline">
-      <span aria-hidden="true">←</span>
+      <Icon name="back" className="size-[18px]" />
       <span className="[overflow-wrap:anywhere]">{children}</span>
     </Link>
   );
 }
 
-/** Заглавието на екран: връзка нагоре, надзаглавие, h1 и по желание увод и действия. */
+/** Заглавието на екран: връзка нагоре, надзаглавие, h1 и по желание увод и действия; клонка вдясно, когато има място — както в PageHeader. */
 export function ScreenHead({
   back,
   backLabel,
@@ -41,19 +41,22 @@ export function ScreenHead({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex flex-col gap-2">
-      <BackLink href={back}>{backLabel}</BackLink>
-      {eyebrow ? (
-        <p className="text-13 font-bold uppercase tracking-[0.12em] text-main [overflow-wrap:anywhere]">{eyebrow}</p>
-      ) : null}
-      <h1 className="text-26 sm:text-34 [overflow-wrap:anywhere]">{title}</h1>
-      {demo ? (
-        <div>
-          <DemoMark />
-        </div>
-      ) : null}
-      {lead ? <div className="max-w-lead text-16 text-muted [overflow-wrap:anywhere]">{lead}</div> : null}
-      {actions ? <div className="flex flex-wrap gap-3 pt-1">{actions}</div> : null}
+    <header className="motion-rise @container flex items-center justify-between gap-8">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <BackLink href={back}>{backLabel}</BackLink>
+        {eyebrow ? (
+          <p className="text-13 font-bold uppercase tracking-[0.12em] text-main [overflow-wrap:anywhere]">{eyebrow}</p>
+        ) : null}
+        <h1 className="text-26 sm:text-34 [overflow-wrap:anywhere]">{title}</h1>
+        {demo ? (
+          <div>
+            <DemoMark />
+          </div>
+        ) : null}
+        {lead ? <div className="max-w-lead text-16 text-muted [overflow-wrap:anywhere]">{lead}</div> : null}
+        {actions ? <div className="flex flex-wrap gap-3 pt-1">{actions}</div> : null}
+      </div>
+      <RoseSprig className="hidden h-auto w-52 shrink-0 @3xl:block" />
     </header>
   );
 }

@@ -5,10 +5,11 @@ import { moduleName, type ModuleCode } from "@/lib/modules";
 
 import { Badge } from "./Badge";
 import { cx } from "./cx";
-import { ModuleSign } from "./ModuleSign";
+import { IconPad } from "./Icon";
+import type { SignName } from "./signDrawings";
 
-// „Предстои“: частта още я няма (няма адрес на сървъра за нея). Показва знака на
-// модула, името му и кратко изречение. Никога бутон, който не прави нищо.
+// „Предстои“: частта още я няма (няма адрес на сървъра за нея). Показва меката
+// икона на това, което предстои, името на частта и кратко изречение. Никога бутон, който не прави нищо.
 
 /** Малкото „(предстои)“ до нещо в списък, което още не е готово. */
 export function ComingHint({ className }: { className?: string }) {
@@ -17,6 +18,7 @@ export function ComingHint({ className }: { className?: string }) {
 
 export function ComingSoon({
   module,
+  sign,
   title,
   children,
   headingLevel = 2,
@@ -24,6 +26,8 @@ export function ComingSoon({
 }: {
   /** Модулът, на който е частта. */
   module: ModuleCode;
+  /** Иконата — за какво е частта (гости, запитване, страница …), не на кой модул е. */
+  sign: SignName;
   /** Какво предстои, например „Запитвания и оферти“; иначе — името на модула. */
   title?: ReactNode;
   /** Пояснение; иначе — общото „Тази част се подготвя…“. */
@@ -36,9 +40,9 @@ export function ComingSoon({
   const Heading = headingLevel === 3 ? "h3" : "h2";
   return (
     <section
-      className={cx("flex flex-wrap items-start gap-4 rounded-panel border border-dashed border-line-strong bg-surface p-5", className)}
+      className={cx("flex flex-wrap items-start gap-4 rounded-panel border border-dashed border-line-strong bg-lilac p-5", className)}
     >
-      <ModuleSign code={module} size="md" />
+      <IconPad name={sign} size="md" />
       <div className="flex min-w-0 flex-1 basis-56 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="outline">{t("states.coming")}</Badge>

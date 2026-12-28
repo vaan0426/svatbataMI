@@ -14,6 +14,7 @@ import { HallForm } from "./HallForm";
 import { HallPrices } from "./HallPrices";
 import { LayoutForm } from "./LayoutForm";
 import { ScreenHead, ScreenNotes } from "./parts";
+import { quotedName } from "./quotedName";
 import { HALL_STEP, readSteps, type Query } from "./steps";
 
 // Една зала (модул RES): подробностите ѝ, подредбите на масите и формата за нова подредба.
@@ -49,7 +50,7 @@ function LayoutCard({ firm, layout }: { firm: number; layout: VenueLayout }) {
           href={firmLayoutHref(firm, layout.hall, layout.id)}
           prefetch={false}
           variant="quiet"
-          aria-label={t("res.layouts.openName", { name: layout.name })}
+          aria-label={t("res.layouts.openName", { name: quotedName(layout.name) })}
         >
           {t("res.layouts.open")}
         </ButtonLink>
@@ -75,13 +76,13 @@ export async function HallScreen({ rawFirm, rawHall, query }: { rawFirm: string;
   }
   const hall = result.data;
   const steps = readSteps(query);
-  const backHere = { back: here, backLabel: t("res.back.hall", { name: hall.name }) };
+  const backHere = { back: here, backLabel: t("res.back.hall", { name: quotedName(hall.name) }) };
 
   // Пробният профил няма стъпки за запис: адресът им показва самата зала.
   if (canWrite && steps.remove === HALL_STEP) {
     return (
       <div className="flex flex-col gap-6 pb-8">
-        <ScreenHead {...backHere} title={t("res.remove.hallTitle", { name: hall.name })} />
+        <ScreenHead {...backHere} title={t("res.remove.hallTitle", { name: quotedName(hall.name) })} />
         <ScreenNotes done={null} unverified={unverified} />
         <DeleteStep
           kind="hall"

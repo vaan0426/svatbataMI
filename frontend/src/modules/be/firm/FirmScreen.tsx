@@ -9,15 +9,16 @@ import { firmHref } from "@/lib/routes";
 import { Container, ErrorState } from "@/ui";
 
 import { FirmView } from "./FirmView";
-import { firmMetaDescription, parseFirmId, safeHttpUrl } from "./helpers";
+import { firmMetaDescription, parseFirmId, safeHttpUrl, type MenusBelow } from "./helpers";
 
 // Страницата на една фирма (/firmi/[id]): описание, адрес, цени, пакети и снимки.
 // Непозната, неодобрена или скрита фирма → страницата „Няма такава страница“ (404).
 // Обикновено това го решава Proxy още преди страницата (src/lib/firmGate.ts), за да има
 // 404 с целия HTML; notFound() тук остава за случая, когато сървърът не е отговорил там.
 
-// Една заявка за страницата и за заглавието ѝ в рамките на едно отваряне.
-const loadFirm = cache((id: number) => getBusiness(id));
+// Една заявка за страницата и за заглавието ѝ в рамките на едно отваряне. Ползва я и частта на
+// ресторанта под страницата (modules/res/public/menusBelow.ts), за да няма второ чакане.
+export const loadFirm = cache((id: number) => getBusiness(id));
 
 export async function firmMetadata(rawId: string): Promise<Metadata> {
   const id = parseFirmId(rawId);
@@ -43,7 +44,7 @@ export async function firmMetadata(rawId: string): Promise<Metadata> {
   };
 }
 
-export async function FirmScreen({ rawId }: { rawId: string }) {
+export async function FirmScreen({ rawId, menusBelow }: { rawId: string; menusBelow?: MenusBelow | null }) {
   const id = parseFirmId(rawId);
   if (id === null) notFound();
   const result = await loadFirm(id);
@@ -56,5 +57,5 @@ export async function FirmScreen({ rawId }: { rawId: string }) {
       </Container>
     );
   }
-  return <FirmView firm={result.data} />;
+  return <FirmView firm={result.data} menusBelow={menusBelow} />;
 }

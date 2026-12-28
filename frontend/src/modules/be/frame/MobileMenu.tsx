@@ -12,7 +12,7 @@ export function MobileMenu({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   return (
     <details key={pathname} className="group lg:hidden">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control border border-line-strong px-4 text-14 font-bold text-ink [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full border border-line-control bg-surface px-4 text-14 font-bold text-ink [&::-webkit-details-marker]:hidden">
         <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <path d="M4 7h16M4 12h16M4 17h16" className="group-open:hidden" />
           <path d="M6 6l12 12M18 6L6 18" className="hidden group-open:block" />
@@ -20,7 +20,7 @@ export function MobileMenu({ children }: { children: ReactNode }) {
         <span className="group-open:hidden">{t("nav.menu")}</span>
         <span className="hidden group-open:inline">{t("nav.closeMenu")}</span>
       </summary>
-      <div className="absolute inset-x-0 top-full z-20 border-b-2 border-line-strong bg-surface px-4 py-3">{children}</div>
+      <div className="absolute inset-x-0 top-full z-20 rounded-b-tile border-b border-line bg-surface px-4 pb-5 pt-3 shadow-float">{children}</div>
     </details>
   );
 }

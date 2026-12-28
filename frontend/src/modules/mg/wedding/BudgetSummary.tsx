@@ -16,11 +16,12 @@ export function isEmptyBudget(budget: WeddingBudget): boolean {
 
 export function BudgetSummary({ budget }: { budget: WeddingBudget }) {
   const money = (value: string | null) => formatMoney(value, budget.currency) ?? "—";
+  // Скрита от ресторанта сума не се пише като „0 €“.
   const rows: Array<[string, string]> = [
-    [t("wedding.budget.food"), budget.food],
-    [t("wedding.budget.hall"), budget.hall],
-    [t("wedding.budget.services"), budget.services],
-    [t("wedding.budget.reserve"), budget.reserve],
+    [t("wedding.budget.food"), money(budget.food)],
+    [t("wedding.budget.hall"), budget.hall_on_request ? t("wedding.budget.hallOnRequest") : money(budget.hall)],
+    [t("wedding.budget.services"), money(budget.services)],
+    [t("wedding.budget.reserve"), money(budget.reserve)],
   ];
   const cell = "border-b border-line px-2.5 py-2.5";
 
@@ -46,7 +47,7 @@ export function BudgetSummary({ budget }: { budget: WeddingBudget }) {
               <th scope="row" className={`${cell} text-left font-bold`}>
                 {label}
               </th>
-              <td className={`${cell} text-right font-bold`}>{money(value)}</td>
+              <td className={`${cell} text-right font-bold`}>{value}</td>
             </tr>
           ))}
         </tbody>
@@ -61,6 +62,7 @@ export function BudgetSummary({ budget }: { budget: WeddingBudget }) {
           </tr>
         </tfoot>
       </table>
+      {budget.hall_on_request ? <p className="text-14 font-semibold">{t("wedding.budget.hallOnRequestNote")}</p> : null}
       <dl className="grid gap-2 text-14 sm:grid-cols-3">
         <div className="rounded-control bg-tint px-3 py-2.5">
           <dt className="text-12 font-bold text-muted">{t("wedding.budget.budgetTotal")}</dt>

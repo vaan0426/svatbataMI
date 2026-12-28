@@ -1,15 +1,16 @@
 @import "tailwindcss";
 
 /*
-  Визията на svatbataMI — стойностите са от образеца на екраните (design_map.json).
-  Стандартните цветове, размери на буквите, радиуси и сенки на Tailwind са махнати
+  Визията на svatbataMI — посока А „Романтика“ (избор на собственика от 28.12.2026);
+  стойностите са от образците на платното. Стандартните цветове, размери на буквите, радиуси и сенки на Tailwind са махнати
   („initial“), за да се ползват само тези токени. Класове: bg-page, text-ink,
   text-16, rounded-control, shadow-float, font-display …
 
-  Видът е бял. Лилавото е само акцент: логото, заглавията, връзките, иконите, контурите,
-  тънките рамки и светлите подложки. С main не се запълва нищо по-голямо от малък знак
-  (пази го src/test/rules/surfaces.test.ts). След вход всяка роля има своя тема — виж
-  блоковете [data-theme] най-долу.
+  Страницата е топло кремава, картите са бели, а разделите може да са в меко розово (tint),
+  меко люляково (lilac) или меко зелено (sage). Сливовото е за заглавия, връзки и второто
+  действие, розовото — за кратки акценти, златното — за главното действие. Тъмен фон на
+  страница и големи наситени повърхности няма (пази го src/test/rules/surfaces.test.ts).
+  След вход всяка роля има своя тема — виж блоковете [data-theme]; движението е най-долу.
 */
 @theme {
   --color-*: initial;
@@ -17,44 +18,78 @@
   --color-black: #000000;
 
   /* Повърхности и текст */
-  --color-page: #ffffff;
+  --color-page: #fff9f6;
   --color-surface: #ffffff;
-  --color-ink: #2a1b33;
-  --color-muted: #5e5266;
-  --color-muted-strong: #4a3d52;
+  --color-ink: #2b1b33;
+  --color-muted: #5e4d66;
+  --color-muted-strong: #4a3a52;
   --color-link: #5b2a6e;
-  --color-link-hover: #3a1b47;
+  --color-link-hover: #b8355f;
 
   /* Марката: само за логото и името svatbataMI — не се сменя с темата на ролята */
   --color-brand: #5b2a6e;
+  --color-brand-gold: #f0b429;
 
-  /* Акцентът (лилаво за основната тема) и светлите му подложки */
+  /* Розовото за кратък текст: надзаглавия и ръкописни думи */
+  --color-rose: #b8355f;
+
+  /* Акцентът (сливово за основната тема) и светлите му подложки (меко розово) */
   --color-main: #5b2a6e;
   --color-main-dark: #3a1b47;
-  --color-tint: #f4eef7;
-  --color-tint-strong: #efe6f4;
+  --color-tint: #fceaed;
+  --color-tint-strong: #fbe4e8;
+  /* Още две меки повърхности за раздели: люляк и зелено */
+  --color-lilac: #f3e8f7;
+  --color-sage: #eaf4e8;
 
   /* Линии */
-  --color-line: #e6dcec;
-  --color-line-strong: #cdbfd6;
-  /* Рамката на полетата (предложение, чака „да“ на /vizia): 4,31:1 върху бяло */
-  --color-line-control: #857394;
+  --color-line: #f0dfe7;
+  --color-line-strong: #dcc6d4;
+  /* Рамката на полетата (предложение, чака „да“ на /vizia): 4,37:1 върху бяло */
+  --color-line-control: #8f6f8a;
 
   /* Злато: главното действие и „платено“ (никога текст върху бяло) */
-  --color-gold: #f0b429;
-  --color-locked: #fdf3d6;
-  --color-on-locked: #4a3200;
+  --color-gold: #e9b949;
+  --color-locked: #fbefc9;
+  --color-on-locked: #5c4300;
   --color-paid-text: #6b4a00;
 
   /* Състояния (предложение, чака „да“ на /vizia) */
-  --color-success: #1e7a46;
-  --color-success-bg: #e6f4ec;
-  --color-warning: #4a3200;
-  --color-warning-bg: #fdf3d6;
+  --color-success: #2f6b3a;
+  --color-success-bg: #e2efe2;
+  --color-warning: #5c4300;
+  --color-warning-bg: #fbefc9;
   --color-error: #b3261e;
-  --color-error-bg: #fbeae8;
+  --color-error-bg: #fde4de;
   --color-info: #5b2a6e;
-  --color-info-bg: #f4eef7;
+  --color-info-bg: #f3e8f7;
+
+  /*
+    Рисунките: иконите „Линия с цвят“, розите и листенцата. Само за SVG и за петната под
+    иконите — никога за текст. icon е линията; spot — цветът в иконата; pad — петното под нея.
+  */
+  --color-icon: #5b2a6e;
+  --color-spot-rose: #f2a7b8;
+  --color-spot-peach: #f7b58a;
+  --color-spot-lilac: #c9a7e0;
+  --color-spot-sage: #9ccba0;
+  --color-spot-gold: #ebc65a;
+  --color-spot-sky: #94c4e0;
+  --color-pad-rose: #fbe4e8;
+  --color-pad-peach: #fde7d6;
+  --color-pad-lilac: #eee3f6;
+  --color-pad-sage: #e2efe2;
+  --color-pad-gold: #fbefc9;
+  --color-pad-sky: #dfeef6;
+  --color-petal-line: #b8355f;
+  --color-petal-heart: #d9486f;
+  --color-petal-light: #fad3dc;
+  --color-petal-deep: #e77f9b;
+  --color-petal-gold: #f3d88a;
+  --color-petal-lilac: #dcc3ec;
+  --color-leaf: #cfe3cf;
+  --color-leaf-light: #ddebd5;
+  --color-leaf-line: #5f8f68;
 
   /* Модулите — същите като в backend/config/modules.py */
   --color-mod-fe: #6d3fc4;
@@ -71,7 +106,7 @@
   --color-mod-cer: #ffffff;
   --color-mod-ink: #1f232b;
 
-  /* Размери на буквите — само тези (предложение): 12, 13, 14, 16, 18, 21, 26, 34 и заглавието на началната */
+  /* Размери на буквите — само тези (предложение): 12, 13, 14, 16, 18, 21, 26, 34, заглавието на началната и имената на двойката */
   --text-*: initial;
   --text-12: 12px;
   --text-12--line-height: 1.4;
@@ -89,21 +124,33 @@
   --text-26--line-height: 1.2;
   --text-34: 34px;
   --text-34--line-height: 1.12;
-  --text-hero: clamp(36px, 5vw, 60px);
-  --text-hero--line-height: 1.08;
+  --text-hero: clamp(34px, 3.7vw, 52px);
+  --text-hero--line-height: 1.12;
+  --text-names: clamp(46px, 5.7vw, 80px);
+  --text-names--line-height: 1.05;
 
-  /* Радиуси */
+  /* Радиуси: едри и меки; blob-… са неправилните петна под иконите */
   --radius-*: initial;
-  --radius-chip: 8px;
-  --radius-control: 12px;
-  --radius-button-lg: 14px;
-  --radius-card: 16px;
-  --radius-panel: 18px;
-  --radius-tile: 20px;
+  --radius-chip: 10px;
+  --radius-control: 16px;
+  --radius-button-lg: 18px;
+  --radius-card: 24px;
+  --radius-panel: 26px;
+  --radius-tile: 28px;
+  --radius-hero: 40px;
+  --radius-photo: 10px;
+  --radius-blob-a: 46% 54% 58% 42% / 52% 44% 56% 48%;
+  --radius-blob-b: 55% 45% 44% 56% / 46% 56% 44% 54%;
+  --radius-blob-c: 48% 52% 42% 58% / 56% 46% 54% 44%;
+  --radius-blob-d: 52% 48% 56% 44% / 44% 54% 46% 56%;
 
-  /* Една-единствена сянка: плаващата търсачка */
+  /* Сенки: меки, в цвета на сливата */
   --shadow-*: initial;
-  --shadow-float: 0 18px 40px rgba(42, 27, 51, 0.14);
+  --shadow-card: 0 6px 16px rgba(91, 42, 110, 0.08);
+  --shadow-lift: 0 16px 30px rgba(91, 42, 110, 0.16);
+  --shadow-float: 0 22px 46px rgba(91, 42, 110, 0.18);
+  --shadow-photo: 0 14px 28px rgba(43, 27, 51, 0.22);
+  --shadow-gold: 0 6px 14px rgba(233, 185, 73, 0.4);
 
   /* Ширини: съдържание до 1200 px; текст 58ch / 70ch */
   --container-content: 1200px;
@@ -117,7 +164,14 @@
 @theme inline {
   --font-*: initial;
   --font-sans: var(--font-manrope), "Segoe UI", Arial, sans-serif;
-  --font-display: var(--font-philosopher), Georgia, serif;
+  --font-display: var(--font-playfair), Georgia, serif;
+  /* Цифрите в заглавията са с еднаква височина (Playfair по начало ги рисува „стари“). */
+  --font-display--font-feature-settings: "lnum";
+  /* Ръкописният шрифт: само за няколко думи — никога за изречение, бутон или форма. */
+  --font-script: var(--font-marck), "Segoe Script", cursive;
+
+  /* Сянката на пълния бутон следва акцента на темата. */
+  --shadow-action: 0 10px 22px color-mix(in srgb, var(--color-main) 28%, transparent);
 }
 
 @layer base {
@@ -138,7 +192,8 @@
   h2 {
     color: var(--color-main);
     font-family: var(--font-display);
-    font-weight: 700;
+    font-feature-settings: "lnum";
+    font-weight: 600;
     text-wrap: balance;
   }
 
@@ -169,13 +224,17 @@
     outline-offset: 2px;
   }
 
+  /*
+    Едно правило спира всяко движение за хората, поискали по-малко движение. Всеки елемент
+    изглежда завършен и без анимация (пази го src/test/rules/motion.test.ts). !important в
+    слой е по-силно от всичко извън слоевете, затова правилото важи и за класовете най-долу.
+  */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      animation: none !important;
+      transition: none !important;
       scroll-behavior: auto !important;
     }
   }
@@ -184,7 +243,7 @@
 /*
   Темите по роли (кой коя получава: src/lib/themes.ts; мострите са на /vizia).
   Темата сменя само акцента и светлите повърхности около него. Текстът, бялото, златото,
-  марката и цветовете за състояния остават еднакви. Основната тема (младоженци и гости,
+  марката, рисунките и цветовете за състояния остават еднакви. Основната тема (младоженци и гости,
   и всички публични страници) е без атрибут — стойностите горе.
 
   [data-theme="…"] оцветява всичко вътре в елемента. body:has(…) пренася темата и върху
@@ -197,6 +256,9 @@ body:has([data-theme-area][data-theme]) {
   --color-link-hover: var(--color-main-dark);
   --color-info: var(--color-main);
   --color-info-bg: var(--color-tint);
+  /* Розовото и люлякът на основната визия отстъпват на акцента на ролята. */
+  --color-rose: var(--color-main);
+  --color-lilac: var(--color-tint-strong);
 }
 
 /* Ресторанти и зали */
@@ -204,9 +266,9 @@ body:has([data-theme-area][data-theme]) {
 body:has([data-theme-area][data-theme="res"]) {
   --color-main: #9c4a08;
   --color-main-dark: #6a3205;
-  --color-page: #fdfaf9;
-  --color-tint: #f9f4f0;
-  --color-tint-strong: #f4ebe4;
+  --color-page: #fffaf5;
+  --color-tint: #fdf1e6;
+  --color-tint-strong: #fbebdd;
   --color-line: #f0e4da;
   --color-line-strong: #e1c9b5;
   --color-line-control: #bb8255;
@@ -243,9 +305,9 @@ body:has([data-theme-area][data-theme="ag"]) {
 body:has([data-theme-area][data-theme="mag"]) {
   --color-main: #b02e6e;
   --color-main-dark: #781f4b;
-  --color-page: #fdfafb;
-  --color-tint: #faf2f6;
-  --color-tint-strong: #f6e8ef;
+  --color-page: #fff9f8;
+  --color-tint: #fdeef4;
+  --color-tint-strong: #fae2ec;
   --color-line: #f3e0e9;
   --color-line-strong: #e7c0d4;
   --color-line-control: #ca739e;
@@ -256,9 +318,9 @@ body:has([data-theme-area][data-theme="mag"]) {
 body:has([data-theme-area][data-theme="fv"]) {
   --color-main: #7a4a2b;
   --color-main-dark: #53321d;
-  --color-page: #fcfafa;
-  --color-tint: #f7f4f2;
-  --color-tint-strong: #f0ebe8;
+  --color-page: #fefaf6;
+  --color-tint: #faf1e9;
+  --color-tint-strong: #f4e5d9;
   --color-line: #ebe4df;
   --color-line-strong: #d7c9bf;
   --color-line-control: #a98975;
@@ -269,9 +331,9 @@ body:has([data-theme-area][data-theme="fv"]) {
 body:has([data-theme-area][data-theme="pc"]) {
   --color-main: #7a5c00;
   --color-main-dark: #533f00;
-  --color-page: #fcfbf9;
-  --color-tint: #f7f5f0;
-  --color-tint-strong: #f0ede3;
+  --color-page: #fffbf2;
+  --color-tint: #fbf5e1;
+  --color-tint-strong: #f6ecca;
   --color-line: #ebe7d9;
   --color-line-strong: #d7ceb2;
   --color-line-control: #a28d4c;
@@ -340,4 +402,93 @@ body:has([data-theme-area][data-theme="team"]) {
   --color-line: #dddedf;
   --color-line-strong: #bcbdbf;
   --color-line-control: #8d8f93;
+}
+
+/*
+  Движението — само CSS. Правилата:
+  - всеки клас започва с motion-, а кадрите му са със същото начало;
+  - без анимация елементът изглежда завършен; никой кадър не го скрива напълно;
+  - при посочване оживяват иконите и картите в „домакин“: връзка, бутон или .motion-host;
+  - всичко спира с правилото prefers-reduced-motion по-горе.
+*/
+@keyframes motion-rise {
+  from { opacity: 0.35; transform: translateY(14px); }
+}
+@keyframes motion-fall {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(100%); }
+}
+@keyframes motion-turn {
+  from { transform: translateX(-14px) rotate(-40deg); }
+  to { transform: translateX(16px) rotate(140deg); }
+}
+@keyframes motion-lean {
+  from { transform: rotate(-2.5deg); }
+  to { transform: rotate(2.5deg); }
+}
+@keyframes motion-sway {
+  from { transform: rotate(-2deg); }
+  to { transform: rotate(3deg); }
+}
+@keyframes motion-bob {
+  to { transform: translateY(-8px); }
+}
+@keyframes motion-beat {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(1.18); }
+}
+@keyframes motion-nod {
+  0%, 7%, 100% { transform: none; }
+  2% { transform: rotate(-9deg) scale(1.06); }
+  4.5% { transform: rotate(7deg) scale(1.06); }
+}
+@keyframes motion-wiggle {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-13deg); }
+  60% { transform: rotate(10deg); }
+  82% { transform: rotate(-4deg); }
+}
+@keyframes motion-hop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  15% { transform: translateY(1px) scale(1.08, 0.9); }
+  45% { transform: translateY(-7px) scale(0.96, 1.05); }
+  75% { transform: translateY(0) scale(1.05, 0.95); }
+}
+@keyframes motion-pulse {
+  0%, 100% { transform: scale(1); }
+  30% { transform: scale(1.2); }
+  50% { transform: scale(1); }
+  70% { transform: scale(1.12); }
+}
+@keyframes motion-draw {
+  from { stroke-dasharray: 70; stroke-dashoffset: 70; }
+  to { stroke-dasharray: 70; stroke-dashoffset: 0; }
+}
+
+/* Сами по себе: меко появяване, падащи листенца, полюшване. */
+.motion-rise { animation: motion-rise 0.7s ease-out; }
+.motion-fall { animation: motion-fall var(--motion-time, 13s) linear var(--motion-delay, 0s) infinite; }
+.motion-turn { animation: motion-turn 4s ease-in-out var(--motion-delay, 0s) infinite alternate; }
+.motion-lean { animation: motion-lean 7s ease-in-out infinite alternate; }
+.motion-sway { animation: motion-sway 5s ease-in-out infinite alternate; }
+.motion-bob { animation: motion-bob 4s ease-in-out infinite alternate; }
+.motion-beat { animation: motion-beat 1.4s ease-in-out infinite; }
+.motion-nod { animation: motion-nod 14s ease-in-out var(--motion-delay, 0s) infinite; }
+
+/* При посочване: повдигане на карта и бутон, петното под иконата става кръг. */
+.motion-lift,
+.motion-nudge {
+  transition: transform 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease, color 0.25s ease;
+}
+.motion-pad { transition: border-radius 0.6s ease; }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .motion-lift:hover { box-shadow: var(--shadow-lift); transform: translateY(-6px); }
+  .motion-nudge:not(:disabled, [aria-disabled="true"]):hover { transform: translateY(-2px); }
+
+  :is(a, button, .motion-host):is(:hover, :focus-visible) .motion-pad { border-radius: 50%; }
+  :is(a, button, .motion-host):is(:hover, :focus-visible) .motion-wiggle { animation: motion-wiggle 0.8s ease; }
+  :is(a, button, .motion-host):is(:hover, :focus-visible) .motion-hop { animation: motion-hop 0.75s ease; }
+  :is(a, button, .motion-host):is(:hover, :focus-visible) .motion-pulse { animation: motion-pulse 0.9s ease; }
+  :is(a, button, .motion-host):is(:hover, :focus-visible) .motion-draw * { animation: motion-draw 1.1s ease-out; }
 }

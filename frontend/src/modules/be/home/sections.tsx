@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -5,12 +6,12 @@ import { t, tn } from "@/i18n";
 import type { City } from "@/lib/api/types";
 import type { Category } from "@/lib/categories";
 import { routes, searchHref } from "@/lib/routes";
-import { ButtonLink, Card, Container, ErrorState, ModuleSign } from "@/ui";
+import { ButtonLink, Container, cx, ErrorState, Icon, KindTile, Polaroid, RoseCorner, SectionHeading } from "@/ui";
 
-import { PlanCard } from "./PlanCard";
-import { couplePlan, firmPlan } from "./plans";
+import { LookPicture, PlanPicture, SearchPicture, StepsPath, StepTurn, Wave } from "./drawings";
+import { freePhoto } from "./freePhotos";
 
-// Разделите на началната страница под търсачката. Без връзка със сървъра:
+// Разделите на началната страница под горната част. Без връзка със сървъра:
 // данните (видове, градове) идват отвън, за да се проверяват с проби.
 
 /** Раздел с h2 и кратък увод. */
@@ -18,43 +19,37 @@ export function HomeSection({
   id,
   title,
   lead,
+  align,
+  ornament,
   children,
-  className,
 }: {
   id: string;
   title: string;
   lead?: string;
+  align?: "left" | "center";
+  ornament?: boolean;
   children: ReactNode;
-  className?: string;
 }) {
   return (
-    <section aria-labelledby={id} className={className}>
-      <Container className="flex flex-col gap-5 py-10 sm:py-12">
-        <div className="flex flex-col gap-2">
-          <h2 id={id} className="text-26 sm:text-34">
-            {title}
-          </h2>
-          {lead ? <p className="max-w-lead text-16 text-muted">{lead}</p> : null}
-        </div>
+    <section aria-labelledby={id}>
+      <Container className="flex flex-col gap-6 py-7 sm:py-9">
+        <SectionHeading id={id} title={title} lead={lead} align={align} ornament={ornament} />
         {children}
       </Container>
     </section>
   );
 }
 
-/** Видовете фирми като карти: знакът (икона и цвят) на модула и името; водят към търсенето. */
+/** Мрежата на видовете: по три на телефон и по седем на компютър — 21-те вида пълнят редовете. */
+export const KIND_GRID = "grid grid-cols-2 gap-3 min-[380px]:grid-cols-3 sm:grid-cols-4 sm:gap-4 lg:grid-cols-7";
+
+/** Видовете фирми като плочки: иконата на вида и името; водят към търсенето. */
 export function KindCards({ kinds }: { kinds: readonly Category[] }) {
   return (
-    <ul className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-      {kinds.map((kind) => (
+    <ul className={KIND_GRID}>
+      {kinds.map((kind, index) => (
         <li key={kind.key}>
-          <Link
-            href={searchHref({ category: kind.key })}
-            className="flex min-h-11 items-center gap-3 rounded-card border border-line bg-surface p-4 font-bold text-ink no-underline hover:border-main hover:text-main"
-          >
-            <ModuleSign code={kind.module} size="md" />
-            <span>{kind.label}</span>
-          </Link>
+          <KindTile kind={kind.key} href={searchHref({ category: kind.key })} order={index} />
         </li>
       ))}
     </ul>
@@ -73,22 +68,25 @@ export function CityList({ cities }: { cities: readonly City[] | null }) {
           const count = city.business_count > 0 ? tn("common.count.firms", city.business_count) : t("home.cities.none");
           const inner = (
             <>
-              <span className="font-bold">{city.name}</span>
+              <span className="flex min-w-0 items-center gap-2.5 font-bold">
+                <Icon name="place" className="size-6 text-icon" />
+                {city.name}
+              </span>
               <span className="text-14 text-muted">{count}</span>
             </>
           );
-          const box = "flex min-h-11 items-center justify-between gap-3 rounded-control px-4 py-3";
+          const box = "flex min-h-13 items-center justify-between gap-3 rounded-card px-4 py-3";
           return (
             <li key={city.slug}>
               {city.business_count > 0 ? (
                 <Link
                   href={searchHref({ city: city.slug })}
-                  className={`${box} border border-line bg-surface text-ink no-underline hover:border-main`}
+                  className={`motion-nudge ${box} bg-surface text-ink no-underline shadow-card hover:text-main`}
                 >
                   {inner}
                 </Link>
               ) : (
-                <div className={`${box} border border-line bg-tint text-ink`}>{inner}</div>
+                <div className={`${box} border border-dashed border-line-strong text-ink`}>{inner}</div>
               )}
             </li>
           );
@@ -98,58 +96,94 @@ export function CityList({ cities }: { cities: readonly City[] | null }) {
   );
 }
 
-/** Как работи — три стъпки. */
+const STEPS = [
+  { id: "search", picture: <SearchPicture />, number: "text-rose" },
+  { id: "look", picture: <LookPicture />, number: "text-paid-text" },
+  { id: "plan", picture: <PlanPicture />, number: "text-main" },
+] as const;
+
+/**
+ * Как работи — три стъпки с картинки в розов раздел с вълнисти краища. На компютър са една до
+ * друга, средната малко по-ниско; на телефон картинката и текстът си сменят страната.
+ */
 export function HowItWorks() {
-  const steps = [
-    { id: "search", title: t("home.steps.search.title"), text: t("home.steps.search.text") },
-    { id: "look", title: t("home.steps.look.title"), text: t("home.steps.look.text") },
-    { id: "plan", title: t("home.steps.plan.title"), text: t("home.steps.plan.text") },
-  ];
   return (
-    <ol className="grid gap-4 md:grid-cols-3">
-      {steps.map((step, index) => (
-        <li key={step.id}>
-          <Card className="h-full">
-            <span aria-hidden="true" className="font-display text-21 italic text-main">
-              {String(index + 1).padStart(2, "0")}
-            </span>
-            <h3 className="text-21">{step.title}</h3>
-            <p className="text-14 text-muted">{step.text}</p>
-          </Card>
-        </li>
-      ))}
-    </ol>
+    <section aria-labelledby="home-steps" className="py-4">
+      <Wave />
+      <div className="bg-tint py-4 sm:py-6">
+        <Container className="flex flex-col gap-8">
+          <SectionHeading id="home-steps" title={t("home.steps.title")} align="center" ornament={false} />
+          <div className="relative">
+            <StepsPath />
+            <ol className="relative grid gap-3 lg:grid-cols-3 lg:gap-12">
+              {STEPS.map((step, index) => {
+                const swapped = index % 2 === 1;
+                return (
+                  <li key={step.id} className={cx(swapped && "lg:pt-9")}>
+                    <div
+                      className={cx(
+                        "flex items-center gap-5 lg:flex-col lg:gap-4 lg:text-center",
+                        swapped && "flex-row-reverse lg:flex-col",
+                      )}
+                    >
+                      <div className="relative w-[45%] max-w-[330px] shrink-0 lg:w-full">
+                        {step.picture}
+                        <span
+                          aria-hidden="true"
+                          className={cx(
+                            "absolute -top-2 grid size-12 place-items-center rounded-full bg-surface font-script text-34 leading-none shadow-card lg:-left-3 lg:right-auto lg:size-15",
+                            swapped ? "right-0" : "-left-1",
+                            step.number,
+                          )}
+                        >
+                          {index + 1}
+                        </span>
+                      </div>
+                      <div className="flex min-w-0 flex-1 flex-col gap-2">
+                        <h3 className="font-display text-21 font-semibold text-main sm:text-26">{t(`home.steps.${step.id}.title`)}</h3>
+                        <p className="max-w-[320px] text-16 text-pretty text-muted-strong lg:mx-auto">{t(`home.steps.${step.id}.text`)}</p>
+                      </div>
+                    </div>
+                    {index < STEPS.length - 1 ? <StepTurn flip={swapped} /> : null}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </Container>
+      </div>
+      <Wave bottom />
+    </section>
   );
 }
 
-/** Безплатно и платено — за двойките и за фирмите, без цени. */
-export function HomePlans() {
-  const couples = couplePlan();
-  const firms = firmPlan();
-  return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <PlanCard
-        title={t("home.plans.couples.title")}
-        free={couples.free}
-        paid={couples.paid}
-        paidNote={t("home.plans.couples.paidNote")}
-      />
-      <PlanCard title={t("home.plans.firms.title")} free={firms.free} paid={firms.paid} />
-    </div>
-  );
-}
-
-/** Покана към фирмите — води към „За фирми“. */
+/** Покана към фирмите — две снимки и пътят към „За фирми“, където е и техният списък. */
 export function FirmsInvite() {
   return (
-    <Container className="pb-12">
-      <Card tone="tint" className="items-start gap-4 sm:p-8">
-        <h2 className="text-26 sm:text-34">{t("home.invite.title")}</h2>
-        <p className="max-w-lead text-16 text-muted">{t("home.invite.text")}</p>
-        <ButtonLink href={routes.forFirms} size="lg">
-          {t("home.invite.action")}
-        </ButtonLink>
-      </Card>
+    <Container as="section" className="pb-10 pt-5">
+      <div className="relative overflow-hidden rounded-tile bg-lilac p-5 sm:rounded-hero sm:p-9">
+        <RoseCorner className="absolute -bottom-2 -right-2 hidden w-[240px] lg:block" />
+        <div className="relative grid items-center gap-8 lg:grid-cols-[minmax(0,376px)_minmax(0,1fr)] lg:gap-14">
+          <div className="relative mx-auto w-full max-w-[376px] pb-7 pr-8">
+            <Image
+              {...freePhoto("cups")}
+              alt={freePhoto("cups").alt}
+              sizes="(min-width: 640px) 340px, 80vw"
+              className="h-auto w-full -rotate-[1.5deg] rounded-panel border-[6px] border-surface shadow-float sm:border-8"
+            />
+            <Polaroid caption={t("home.photos.ringsCaption")} tilt="right" sway className="absolute bottom-0 right-0 w-[48%] sm:w-[44%]">
+              <Image {...freePhoto("rings")} alt={freePhoto("rings").alt} sizes="160px" className="object-left" />
+            </Polaroid>
+          </div>
+          <div className="flex min-w-0 flex-col items-start gap-3 lg:pr-28">
+            <h2 className="text-26 sm:text-34">{t("home.invite.title")}</h2>
+            <p className="max-w-lead text-16 text-muted-strong">{t("home.invite.text")}</p>
+            <ButtonLink href={routes.forFirms} variant="accent" size="lg" className="mt-2 py-2">
+              {t("home.invite.action")}
+            </ButtonLink>
+          </div>
+        </div>
+      </div>
     </Container>
   );
 }

@@ -7,7 +7,7 @@ import type { MeWedding, WeddingBudget } from "@/lib/api/types";
 import { todayIso } from "@/lib/format";
 import { routes, signInHref } from "@/lib/routes";
 import { getAccessToken, requireUser } from "@/lib/session";
-import { ButtonLink, Card, ErrorState, Notice, PageHeader, type SelectOption } from "@/ui";
+import { ButtonLink, Card, ErrorState, IconPad, KindIcon, Notice, PageHeader, type SelectOption } from "@/ui";
 
 import { BudgetSummary } from "./wedding/BudgetSummary";
 import { weddingFormValues } from "./wedding/form";
@@ -104,7 +104,7 @@ function PlanningParts({ me }: { me: MeWedding | null }) {
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <PlanningTile
-          code="BE"
+          icon={<IconPad name="search" />}
           title={t("wedding.parts.search.title")}
           text={t("wedding.parts.search.text")}
           ready
@@ -116,35 +116,35 @@ function PlanningParts({ me }: { me: MeWedding | null }) {
           }
         />
         <PlanningTile
-          code="MG"
+          icon={<IconPad name="guests" />}
           title={t("wedding.parts.guests.title")}
           text={t("wedding.parts.guests.text")}
           allowance={featureAllowance("guest_details", features.guest_details)}
           noAccess={!hasRight(me, "guests:read")}
         />
         <PlanningTile
-          code="MG"
+          icon={<KindIcon kind="invitations" />}
           title={t("wedding.parts.invitations.title")}
           text={t("wedding.parts.invitations.text")}
           allowance={featureAllowance("invitations", features.invitations)}
           noAccess={!hasRight(me, "invitations:read")}
         />
         <PlanningTile
-          code="MG"
+          icon={<IconPad name="seating" />}
           title={t("wedding.parts.seating.title")}
           text={t("wedding.parts.seating.text")}
           allowance={featureAllowance("seating", features.seating)}
           noAccess={!hasRight(me, "seating:read")}
         />
         <PlanningTile
-          code="MG"
+          icon={<IconPad name="tasks" />}
           title={t("wedding.parts.tasks.title")}
           text={t("wedding.parts.tasks.text")}
           free
           noAccess={!hasRight(me, "tasks:read")}
         />
         <PlanningTile
-          code="MG"
+          icon={<IconPad name="budget" />}
           title={t("wedding.parts.budget.title")}
           text={t("wedding.parts.budget.text")}
           free
@@ -160,7 +160,7 @@ function PlanningParts({ me }: { me: MeWedding | null }) {
           }
         />
         <PlanningTile
-          code="BE"
+          icon={<IconPad name="inquiry" />}
           title={t("wedding.parts.inquiries.title")}
           text={t("wedding.parts.inquiries.text")}
           free

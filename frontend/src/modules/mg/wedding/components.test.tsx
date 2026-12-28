@@ -72,7 +72,7 @@ describe("PlanningTile", () => {
   it("предстои, с това, което позволява планът", () => {
     render(
       <PlanningTile
-        code="MG"
+        icon={null}
         title="Гости"
         text="Хората, които каните."
         allowance={featureAllowance("guest_details", { mode: "full", limit: 10, used: 0 })}
@@ -87,13 +87,13 @@ describe("PlanningTile", () => {
 
   it("изключено в плана → ключалка; без право → само това", () => {
     const { unmount } = render(
-      <PlanningTile code="MG" title="Сметка" text="…" allowance={featureAllowance("budget_detailed", { mode: "off", limit: null, used: null })} allowanceLabel="Детайлна сметка:" />,
+      <PlanningTile icon={null} title="Сметка" text="…" allowance={featureAllowance("budget_detailed", { mode: "off", limit: null, used: null })} allowanceLabel="Детайлна сметка:" />,
     );
     expect(screen.getByText(`Детайлна сметка: ${t("plan.locked")}`)).toBeInTheDocument();
     unmount();
     render(
       <PlanningTile
-        code="MG"
+        icon={null}
         title="Сметка"
         text="…"
         noAccess
@@ -117,6 +117,7 @@ const budget: WeddingBudget = {
   remaining: "6490.00",
   budget_total: "18000.00",
   over_budget: false,
+  hall_on_request: false,
 };
 
 describe("BudgetSummary", () => {
@@ -137,6 +138,21 @@ describe("BudgetSummary", () => {
     expect(screen.getByText(t("wedding.budget.overBudget"))).toBeInTheDocument();
     expect(screen.getByText(t("wedding.budget.zeroNote"))).toBeInTheDocument();
     expect(screen.getByText(t("wedding.budget.budgetNotSet"))).toBeInTheDocument();
+  });
+
+  it("скрита от ресторанта зала: „при запитване“ вместо сума и защо общото е без нея", () => {
+    render(<BudgetSummary budget={{ ...budget, hall: "0.00", total: "5990.00", hall_on_request: true }} />);
+    const row = screen.getByRole("row", { name: /Зала/ });
+    expect(row.textContent).toContain("при запитване");
+    expect(row.textContent).not.toContain("€");
+    expect(screen.getByText(t("wedding.budget.hallOnRequestNote"))).toBeInTheDocument();
+  });
+
+  it("видима зала: сумата ѝ и никаква уговорка", () => {
+    render(<BudgetSummary budget={budget} />);
+    expect(screen.getByRole("row", { name: /Зала/ }).textContent).toContain("500\u00a0€");
+    expect(screen.queryByText(t("wedding.budget.hallOnRequestNote"))).toBeNull();
+    expect(document.body.textContent).not.toContain("при запитване");
   });
 
   it("платените досега пари са „Платено досега“ — „Платено“ е само платеният пакет", () => {

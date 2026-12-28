@@ -23,6 +23,20 @@ describe("ForFirmsScreen (/za-firmi)", () => {
     expect(screen.getByText(t("forFirms.cta.text"))).toBeInTheDocument();
   });
 
+  it("казва какво ресторантът вече въвежда сам и какво предстои за всяка фирма", () => {
+    render(<ForFirmsScreen />);
+    const notice = screen.getByRole("status");
+    for (const own of [/Моята фирма/, /залите с подредбите и масите/, /менютата с ястията и алергените/, /условията/]) {
+      expect(notice).toHaveTextContent(own);
+    }
+    const soon = document.querySelector("ol")!.lastElementChild as HTMLElement;
+    for (const later of [/Предстои/, /описанието, снимките и пакетите/, /другите видове фирми/]) {
+      expect(soon).toHaveTextContent(later);
+    }
+    // Старото изречение вече не е вярно.
+    expect(document.body.textContent).not.toMatch(/още не може да се въвежда|цените от вас/);
+  });
+
   it("третата стъпка („Предстои“) е h3 като другите две, не нов раздел", () => {
     render(<ForFirmsScreen />);
     const steps = document.querySelector("ol") as HTMLElement;
