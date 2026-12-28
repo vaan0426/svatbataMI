@@ -263,7 +263,7 @@ describe("едно меню: алергените", () => {
   it("имената под ястието са в реда на списъка, не в реда на записа", async () => {
     render(await one());
     expect(
-      screen.getByText(t("res.dishes.marked", { list: "Зърнени култури, съдържащи глутен, Мляко" })),
+      screen.getByText(t("res.dishes.marked", { list: "Зърнени култури, съдържащи глутен; Мляко" })),
     ).toBeInTheDocument();
   });
 

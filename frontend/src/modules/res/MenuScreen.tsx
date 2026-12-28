@@ -24,12 +24,15 @@ import { DONE, MENU_STEP, readSteps, type Query } from "./steps";
 
 const ROW_LINK = "inline-flex min-h-11 items-center px-1 font-bold underline";
 
-/** Имената на отбелязаните алергени, в реда на списъка от сървъра. */
+/**
+ * Имената на отбелязаните алергени, в реда на списъка от сървъра. Делят се с „;“, както на
+ * публичната страница: някои имена сами съдържат запетая.
+ */
 export function allergenNames(codes: readonly string[], allergens: readonly Allergen[]): string {
   return allergens
     .filter((allergen) => codes.includes(allergen.code))
     .map((allergen) => allergen.label)
-    .join(", ");
+    .join("; ");
 }
 
 /**

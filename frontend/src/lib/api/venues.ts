@@ -362,16 +362,19 @@ export function replaceVenueTerms(
 
 // ——— Публичното четене ———
 // Без ключ: сървърът тогава дава само каквото вижда всеки (действащите менюта, алергени само
-// след потвърждение). Пази се колкото страницата на фирмата.
+// след потвърждение). Залите и условията се пазят колкото страницата на фирмата; менютата — не.
 
 /** GET …/halls/ без вход. */
 export function getPublicVenueHalls(business: number): Promise<ApiResult<VenueHall[]>> {
   return api<VenueHall[]>({ path: firmPath(business, "halls/"), cache: "listing" });
 }
 
-/** GET …/menus/ без вход. */
+/**
+ * GET …/menus/ без вход. Не се пази заради алергените: пазеният отговор се дава още веднъж и след
+ * срока си (дори дни по-късно), а паднало потвърждение не бива да показва стария списък.
+ */
 export function getPublicVenueMenus(business: number): Promise<ApiResult<PublicMenu[]>> {
-  return api<PublicMenu[]>({ path: firmPath(business, "menus/"), cache: "listing" });
+  return api<PublicMenu[]>({ path: firmPath(business, "menus/"), cache: "none" });
 }
 
 /** GET …/terms/ без вход. */

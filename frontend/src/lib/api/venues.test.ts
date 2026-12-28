@@ -156,10 +156,14 @@ describe("адресите на условията и публичното че�
 
   it.each([
     ["залите", getPublicVenueHalls, "halls"],
-    ["менютата", getPublicVenueMenus, "menus"],
     ["условията", getPublicVenueTerms, "terms"],
   ] as const)("%s за всички: без ключ и пазени колкото страницата на фирмата", async (_name, call, tail) => {
     await call(5);
     expect(client.api).toHaveBeenCalledExactlyOnceWith({ path: `/api/businesses/5/${tail}/`, cache: "listing" });
+  });
+
+  it("менютата за всички: без ключ и никога пазени — паднало потвърждение не показва стар списък с алергени", async () => {
+    await getPublicVenueMenus(5);
+    expect(client.api).toHaveBeenCalledExactlyOnceWith({ path: "/api/businesses/5/menus/", cache: "none" });
   });
 });

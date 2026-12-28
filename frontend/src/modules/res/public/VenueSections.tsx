@@ -10,7 +10,8 @@ import { parseFirmId } from "@/lib/routes";
 import { VenueInfo } from "./VenueInfo";
 
 // Какво ресторантът е въвел — за страницата, която двойките отварят (модул RES). Само за
-// ресторанти и зали. Чете се без ключ и се пази колкото самата страница на фирмата.
+// ресторанти и зали. Чете се без ключ; залите и условията се пазят колкото самата страница на
+// фирмата, менютата не се пазят (алергените).
 
 export async function VenueSections({ rawId }: { rawId: string }) {
   const id = parseFirmId(rawId);
