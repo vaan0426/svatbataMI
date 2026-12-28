@@ -106,7 +106,7 @@
   --color-mod-cer: #ffffff;
   --color-mod-ink: #1f232b;
 
-  /* Размери на буквите — само тези (предложение): 12, 13, 14, 16, 18, 21, 26, 34 и заглавието на началната */
+  /* Размери на буквите — само тези (предложение): 12, 13, 14, 16, 18, 21, 26, 34, заглавието на началната и имената на двойката */
   --text-*: initial;
   --text-12: 12px;
   --text-12--line-height: 1.4;
@@ -124,8 +124,10 @@
   --text-26--line-height: 1.2;
   --text-34: 34px;
   --text-34--line-height: 1.12;
-  --text-hero: clamp(36px, 5vw, 60px);
-  --text-hero--line-height: 1.08;
+  --text-hero: clamp(34px, 3.7vw, 52px);
+  --text-hero--line-height: 1.12;
+  --text-names: clamp(46px, 5.7vw, 80px);
+  --text-names--line-height: 1.05;
 
   /* Радиуси: едри и меки; blob-… са неправилните петна под иконите */
   --radius-*: initial;

@@ -2,9 +2,9 @@ import Link from "next/link";
 
 import { t } from "@/i18n";
 import { routes } from "@/lib/routes";
-import { Container } from "@/ui";
+import { Container, Rings, RoseSprig } from "@/ui";
 
-/** Долната лента (светла, с линия отгоре): марката и връзките към условията и поверителността. */
+/** Долната лента: марката, нарисувана клонка (само на широк екран) и връзките към условията и поверителността. */
 export function SiteFooter() {
   const links = [
     { href: routes.forFirms, label: t("nav.forFirms") },
@@ -12,16 +12,19 @@ export function SiteFooter() {
     { href: routes.privacy, label: t("nav.privacy") },
   ];
   return (
-    <footer className="mt-auto border-t border-line bg-tint text-14 text-muted-strong">
-      <Container className="flex flex-col gap-3 py-6 sm:flex-row sm:items-center sm:justify-between">
-        <p>
-          <span className="font-bold text-brand">{t("brand.name")}</span> · {t("brand.project")}
+    <footer className="mt-auto text-14 text-muted-strong">
+      <Container className="flex flex-col items-center gap-2 pb-7 pt-5 md:flex-row md:justify-between md:gap-6">
+        <p className="flex flex-wrap items-center justify-center gap-x-2.5">
+          <Rings />
+          <span className="font-display text-21 font-bold text-brand">{t("brand.name")}</span>
+          <span>{t("brand.project")}</span>
         </p>
+        <RoseSprig className="hidden h-auto w-[200px] lg:block" />
         <nav aria-label={t("nav.footer")}>
-          <ul className="flex flex-wrap gap-x-2">
+          <ul className="flex flex-wrap justify-center gap-x-2">
             {links.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} className="inline-flex min-h-11 items-center px-2 underline">
+                <Link href={link.href} className="inline-flex min-h-11 items-center px-2 font-semibold no-underline hover:underline">
                   {link.label}
                 </Link>
               </li>

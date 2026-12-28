@@ -21,7 +21,7 @@ export function KindIcon({ kind, size = "sm", className }: { kind: string; size?
 export function KindTile({ kind, href, order = 0, className }: { kind: string; href?: string; order?: number; className?: string }) {
   const { label } = categoryOf(kind);
   const box = cx(
-    "flex h-full flex-col items-center gap-3 rounded-panel bg-surface px-2.5 pb-5 pt-6 text-center text-14 font-bold text-ink shadow-card sm:text-16",
+    "flex h-full flex-col items-center gap-3 rounded-panel bg-surface px-1.5 pb-5 sm:px-2.5 pt-6 text-center text-14 font-bold text-ink shadow-card sm:text-16 lg:text-14 xl:text-16",
     className,
   );
   const content = (

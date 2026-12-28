@@ -50,6 +50,8 @@ import {
 } from "@/ui";
 
 import { MENU_ITEM_ACTIVE_CLASSES, MENU_ITEM_CLASSES } from "../frame/AccountMenu";
+import { CouplesPanel } from "../home/CouplesPanel";
+import { HomeHeadline } from "../home/HomeHeadline";
 
 import {
   BRAND_COLORS,
@@ -62,6 +64,7 @@ import {
   TYPE_SCALE,
   type Swatch,
 } from "./palette";
+import { sampleCouples } from "./sampleCouples";
 
 // /vizia — цялата визия на една страница, за „да“ или „сменете“ от собственика (модул FE;
 // екранът е в be/look, защото FE няма папка). Тук И САМО ТУК се виждат съкращенията на модулите.
@@ -77,6 +80,7 @@ const SECTIONS: Array<{ id: string; title: MessageKey }> = [
   { id: "bukvi", title: "look.sections.type" },
   { id: "ikoni", title: "look.sections.icons" },
   { id: "risunki", title: "look.sections.drawings" },
+  { id: "dvoyka", title: "look.sections.couple" },
   { id: "dvizhenie", title: "look.sections.motion" },
   { id: "forma", title: "look.sections.shapes" },
   { id: "butoni", title: "look.sections.buttons" },
@@ -260,7 +264,7 @@ export function LookScreen({ page = 1 }: { page?: number }) {
               <span className="text-13 text-muted">
                 <span className="font-bold text-ink">{item.size}</span> — {t(item.use)}
               </span>
-              <span className={cx(item.className, item.className === "text-hero" || item.className === "text-34" ? "font-display font-semibold" : "")}>
+              <span className={cx(item.className, ["text-34", "text-hero", "text-names"].includes(item.className) ? "font-display font-semibold" : "")}>
                 {t("look.sampleHeading")}
               </span>
             </li>
@@ -365,6 +369,12 @@ export function LookScreen({ page = 1 }: { page?: number }) {
             </li>
           ))}
         </ul>
+      </Section>
+
+      <Section id="dvoyka" title="look.sections.couple" lead={t("look.coupleLead")}>
+        <CouplesPanel couples={sampleCouples()} sample className="pb-8" />
+        <p className="text-14 font-bold">{t("look.coupleHeadline")}</p>
+        <HomeHeadline as="h3" />
       </Section>
 
       <Section id="dvizhenie" title="look.sections.motion" lead={t("look.motionLead")}>

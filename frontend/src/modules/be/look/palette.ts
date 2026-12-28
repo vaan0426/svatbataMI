@@ -92,7 +92,8 @@ export const TYPE_SCALE: ReadonlyArray<{ className: string; size: string; use: M
   { className: "text-21", size: "21 px", use: "look.scale.s21" },
   { className: "text-26", size: "26 px", use: "look.scale.s26" },
   { className: "text-34", size: "34 px", use: "look.scale.s34" },
-  { className: "text-hero", size: "36–60 px", use: "look.scale.hero" },
+  { className: "text-hero", size: "34–52 px", use: "look.scale.hero" },
+  { className: "text-names", size: "46–80 px", use: "look.scale.names" },
 ];
 
 /** Заоблянията: класът, размерът и къде се ползва. */

@@ -74,4 +74,15 @@ describe("LookScreen (/vizia)", () => {
     expect(within(colors).getByText(t("look.controlsTitle")).parentElement).toHaveTextContent(t("look.proposal"));
     expect(screen.getByText(t("nav.pagination.current", { page: 3, total: 12 }))).toBeInTheDocument();
   });
+
+  it("двойката на деня: трите примерни двойки, всяка със знака си, без връзка към сайт", () => {
+    render(<LookScreen />);
+    const section = document.getElementById("dvoyka") as HTMLElement;
+    expect(within(section).getAllByText("Примерна двойка")).toHaveLength(3);
+    for (const city of ["Пловдив", "Варна", "Велико Търново"]) {
+      expect(within(section).getByText(city).parentElement).toHaveTextContent("ресторант „Примерен“");
+    }
+    expect(within(section).getByText("1 / 3")).toBeInTheDocument();
+    expect(section.querySelectorAll("a")).toHaveLength(0);
+  });
 });

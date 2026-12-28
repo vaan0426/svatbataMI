@@ -1,19 +1,21 @@
 import { Suspense } from "react";
 
 import { t } from "@/i18n";
-import { getSiteStatus, searchBusinesses } from "@/lib/api";
+import { getCouplesOfTheDay, getSiteStatus, searchBusinesses } from "@/lib/api";
 import { DemoNotice, Skeleton } from "@/ui";
 
 import { loadSearchLists } from "../search/lists";
 
-import { HomeHero } from "./HomeHero";
+import { CouplePlans } from "./CouplePlans";
+import { fairOrder } from "./couples";
+import { HomeTop } from "./HomeTop";
 import { SearchPlate, SearchPlateSkeleton } from "./SearchPlate";
-import { CityList, FirmsInvite, HomePlans, HomeSection, HowItWorks, KindCards } from "./sections";
+import { CityList, FirmsInvite, HomeSection, HowItWorks, KIND_GRID, KindCards } from "./sections";
 
-// Началната страница. Горният блок и текстовете излизат веднага; търсачката,
+// Началната страница. Горната част и текстовете излизат веднага; търсачката,
 // видовете и градовете идват от сървъра и се показват, щом той отговори
-// (безплатният сървър понякога се събужда до минута). Страницата е бяла; разделът със
-// стъпките е светла лента, за да има ритъм.
+// (безплатният сървър понякога се събужда до минута). Кое стои най-горе — двойките на деня
+// или свободните снимки — решава getCouplesOfTheDay().
 
 async function LoadedPlate() {
   const { cities, kinds } = await loadSearchLists();
@@ -45,39 +47,44 @@ async function LoadedCities() {
   );
 }
 
-function GridSkeleton({ count }: { count: number }) {
+function GridSkeleton({ count, grid, item }: { count: number; grid: string; item: string }) {
   return (
-    <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3" role="status" aria-live="polite">
+    <div className={grid} role="status" aria-live="polite">
       <span className="sr-only">{t("states.loading")}</span>
       {Array.from({ length: count }, (_, index) => (
-        <Skeleton key={index} className="h-16" />
+        <Skeleton key={index} className={item} />
       ))}
     </div>
   );
 }
 
-export function HomeScreen() {
+export async function HomeScreen() {
+  const couples = fairOrder(await getCouplesOfTheDay());
   return (
     <>
-      <HomeHero />
-      <Suspense fallback={<SearchPlateSkeleton />}>
-        <LoadedPlate />
-      </Suspense>
-      <HomeSection id="home-kinds" title={t("home.kinds.title")} lead={t("home.kinds.lead")} className="pt-4">
-        <Suspense fallback={<GridSkeleton count={8} />}>
+      <HomeTop
+        couples={couples}
+        search={
+          <Suspense fallback={<SearchPlateSkeleton />}>
+            <LoadedPlate />
+          </Suspense>
+        }
+      />
+      <HomeSection id="home-kinds" title={t("home.kinds.title")} lead={t("home.kinds.lead")}>
+        <Suspense fallback={<GridSkeleton count={21} grid={KIND_GRID} item="h-[152px]" />}>
           <LoadedKinds />
         </Suspense>
       </HomeSection>
-      <HomeSection id="home-cities" title={t("home.cities.title")} lead={t("home.cities.lead")}>
-        <Suspense fallback={<GridSkeleton count={6} />}>
+      <HomeSection id="home-cities" title={t("home.cities.title")} lead={t("home.cities.lead")} ornament={false}>
+        <Suspense
+          fallback={<GridSkeleton count={6} grid="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3" item="h-13" />}
+        >
           <LoadedCities />
         </Suspense>
       </HomeSection>
-      <HomeSection id="home-steps" title={t("home.steps.title")} className="border-y border-line bg-tint">
-        <HowItWorks />
-      </HomeSection>
-      <HomeSection id="home-plans" title={t("home.plans.title")} lead={t("home.plans.lead")}>
-        <HomePlans />
+      <HowItWorks />
+      <HomeSection id="home-plans" title={t("home.plans.title")} lead={t("home.plans.lead")} align="center" ornament={false}>
+        <CouplePlans />
       </HomeSection>
       <FirmsInvite />
     </>

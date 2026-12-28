@@ -16,6 +16,8 @@ import { SRC, sourceFiles } from "../files";
 const MAIN_FILLS: Record<string, { count: number; reason: string }> = {
   "modules/be/frame/AccountMenu.tsx": { count: 1, reason: "лентата от 3 px до избраното в менюто" },
   "ui/Button.tsx": { count: 1, reason: "плътният сливов бутон — второто действие (образец А „Романтика“)" },
+  // Точката на избраната двойка: по образеца е розова, но наситеното розово не запълва нищо.
+  "modules/be/home/CoupleSlider.tsx": { count: 1, reason: "точката 30×12 px на двойката, която се вижда" },
   "modules/be/home/PlanCard.tsx": { count: 1, reason: "точката от 8 px пред безплатна възможност" },
 };
 

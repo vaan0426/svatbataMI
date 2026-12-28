@@ -28,7 +28,7 @@ export { Petals } from "./Petals";
 export { PlanMark, type PlanMarkKind } from "./PlanMark";
 export { Polaroid } from "./Polaroid";
 export { RadioCards, type RadioCardsProps, type RadioOption } from "./RadioCards";
-export { Rose, RoseBranch, RoseCorner, RoseSprig, type RoseTone } from "./Roses";
+export { Rose, RoseBranch, RoseCorner, RoseShape, RoseSprig, type RoseTone } from "./Roses";
 export { SectionHeading } from "./SectionHeading";
 export { Select, type SelectOption, type SelectProps } from "./Select";
 export { SIGN_NAMES, type SignName } from "./signDrawings";

@@ -6,7 +6,9 @@ import { openCategories } from "@/lib/categories";
 
 import { LegalPlaceholder } from "../legal/LegalPlaceholder";
 
-import { CityList, HomePlans, KindCards } from "./sections";
+import { CouplePlans } from "./CouplePlans";
+import { couplePlan } from "./plans";
+import { CityList, FirmsInvite, HowItWorks, KindCards } from "./sections";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -59,11 +61,12 @@ describe("CityList", () => {
   });
 });
 
-describe("HomePlans", () => {
+describe("CouplePlans", () => {
   // Думите на собственика (решено от водещия): нищо изпуснато. Готово е само търсенето —
   // всичко друго носи „(предстои)“ до името си.
+  // Списъкът за фирмите е на /za-firmi (образецът тук има само двата панела за двойките).
   it("думите на собственика; всичко, което още не е готово, е „(предстои)“; без нито една цена", () => {
-    const { container } = render(<HomePlans />);
+    const { container } = render(<CouplePlans />);
     const coming = [
       "Искане на оферти",
       "Базови разходи",
@@ -73,12 +76,6 @@ describe("HomePlans", () => {
       "Детайлен списък с гости",
       "Картички и покани",
       "AI проба на рокля и костюм",
-      "Представяне",
-      "Снимки",
-      "Разговор с двойките",
-      "Реклами в сайта и в други платформи",
-      "Детайлен мениджър на клиентите",
-      "Онлайн магазин в платформата",
     ];
     for (const text of coming) {
       const item = screen.getByText(text).closest("li") as HTMLElement;
@@ -87,10 +84,37 @@ describe("HomePlans", () => {
     const search = screen.getByText("Търсене").closest("li") as HTMLElement;
     expect(search).not.toHaveTextContent("предстои");
     expect(screen.getAllByText("(предстои)")).toHaveLength(coming.length);
-    expect(screen.getAllByText("Безплатно")).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: "Безплатно за двойките" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Платен пакет за сватбата" })).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/завинаги/);
     expect(screen.getByText("Една такса за сватбата — важи до деня на сватбата.")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\d|€/);
+  });
+
+  it("всяка възможност има своя икона", () => {
+    render(<CouplePlans />);
+    const items = screen.getAllByRole("listitem");
+    const plan = couplePlan();
+    expect(items).toHaveLength(plan.free.length + plan.paid.length);
+    for (const item of items) expect(item.querySelector("svg"), item.textContent ?? "").not.toBeNull();
+  });
+});
+
+describe("HowItWorks и поканата към фирмите", () => {
+  it("три стъпки с h3; картинките са само украса", () => {
+    render(<HowItWorks />);
+    expect(screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([
+      "Търсите",
+      "Разглеждате",
+      "Планирате",
+    ]);
+    expect(screen.queryAllByRole("img")).toHaveLength(0);
+  });
+
+  it("поканата води към „За фирми“, а снимките ѝ имат описание", () => {
+    render(<FirmsInvite />);
+    expect(screen.getByRole("link", { name: "Вижте какво предстои за фирмите" })).toHaveAttribute("href", "/za-firmi");
+    for (const photo of screen.getAllByRole("img")) expect(photo.getAttribute("alt")).toMatch(/[а-я]{4}/);
   });
 });
 

@@ -27,7 +27,7 @@ export function Polaroid({
       <div className="grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-[6px] bg-tint-strong [&>img]:size-full [&>img]:object-cover">
         {children}
       </div>
-      {caption ? <figcaption className="pt-0.5 text-center font-script text-21 text-main">{caption}</figcaption> : null}
+      {caption ? <figcaption className="pt-0.5 text-center font-script text-18 text-main sm:text-21">{caption}</figcaption> : null}
     </figure>
   );
 }

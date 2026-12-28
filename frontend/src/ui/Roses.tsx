@@ -16,8 +16,8 @@ const roseTones: Record<RoseTone, { outer: string; inner: string; heart: string 
   lilac: { outer: "fill-pad-lilac", inner: "fill-petal-lilac", heart: "fill-spot-lilac" },
 };
 
-/** Розата като част от по-голяма рисунка; at е transform в мярката на рисунката. */
-function RoseShape({ at, tone = "rose" }: { at?: string; tone?: RoseTone }) {
+/** Розата като част от по-голяма рисунка (вътре в <svg>); at е transform в мярката на рисунката. */
+export function RoseShape({ at, tone = "rose" }: { at?: string; tone?: RoseTone }) {
   const color = roseTones[tone];
   return (
     <g transform={at} className="stroke-petal-line" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
