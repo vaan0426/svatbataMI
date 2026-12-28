@@ -174,7 +174,7 @@ describe("„Менюта“", () => {
     expect(cards[1]).toHaveTextContent(t("res.menus.confirmed"));
     expect(cards[1]).toHaveTextContent(t("res.menus.noDishes"));
     expect(cards[2]).toHaveTextContent(t("res.menus.inactive"));
-    expect(screen.getByRole("link", { name: t("res.menus.openName", { name: "Постно" }) })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: t("res.menus.openName", { name: "„Постно“" }) })).toHaveAttribute(
       "href",
       "/moyata-firma/5/menyuta/8",
     );
@@ -286,7 +286,7 @@ describe("едно меню: алергените", () => {
     // Без списъка екранът не показва отбелязаното — тогава няма и какво да се потвърди.
     expect(confirmButton()).toBeNull();
     expect(screen.queryByRole("group", { name: t("res.dish.allergens") })).toBeNull();
-    expect(screen.queryByRole("link", { name: t("res.dishes.editName", { name: "Пиле" }) })).toBeNull();
+    expect(screen.queryByRole("link", { name: t("res.dishes.editName", { name: "„Пиле“" }) })).toBeNull();
     expect(screen.getByText("Пиле")).toBeInTheDocument();
   });
 });
@@ -356,7 +356,7 @@ describe("едно меню: стъпките и пробният профил",
   it("триене на ястие и на меню: отделни стъпки с предупреждение", async () => {
     answers(menu(CONFIRMED));
     const view = render(await one({ iztrivane: "91" }));
-    expect(screen.getByRole("heading", { level: 1, name: t("res.remove.dishTitle", { name: "Торта" }) })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: t("res.remove.dishTitle", { name: "„Торта“" }) })).toBeInTheDocument();
     expect(screen.getByText(t("res.remove.dishConfirmed"))).toBeInTheDocument();
     view.unmount();
     render(await one({ iztrivane: "menyu" }));
@@ -385,7 +385,7 @@ describe("едно меню: стъпките и пробният профил",
       expect(screen.queryByRole("textbox")).toBeNull();
       expect(screen.queryByRole("checkbox")).toBeNull();
       expect(screen.queryByRole("link", { name: t("res.menu.edit") })).toBeNull();
-      expect(screen.queryByRole("link", { name: t("res.dishes.deleteName", { name: "Пиле" }) })).toBeNull();
+      expect(screen.queryByRole("link", { name: t("res.dishes.deleteName", { name: "„Пиле“" }) })).toBeNull();
     },
   );
 });
@@ -396,5 +396,30 @@ describe("име на ресторант със свои кавички — „�
     const { container } = render(await menus());
     expect(container.textContent).toContain("Менютата на Примерен ресторант „Липите“, ястията");
     expect(container.textContent).not.toContain("““");
+  });
+});
+
+describe("меню и ястие със свои кавички в имената", () => {
+  const NAMED = () => menu({ name: "Меню „Проба“", items: [dish(91, "Торта „Гараш“", { course: "dessert" })] });
+  const title = (name: string) => screen.getByRole("heading", { level: 1, name });
+  const link = (name: string) => screen.getByRole("link", { name });
+
+  it("в изреченията кавичките не се удвояват", async () => {
+    api.listVenueMenus.mockResolvedValue({ ok: true, data: [NAMED()] });
+    const list = render(await menus());
+    expect(link("Отворете менюто Меню „Проба“")).toBeInTheDocument();
+    list.unmount();
+    answers(NAMED());
+    const view = render(await one());
+    expect(link("Променете ястието Торта „Гараш“")).toBeInTheDocument();
+    expect(link("Изтрийте ястието Торта „Гараш“")).toBeInTheDocument();
+    view.unmount();
+    const removal = render(await one({ iztrivane: "menyu" }));
+    expect(title("Да изтрия ли менюто Меню „Проба“?")).toBeInTheDocument();
+    expect(link("Към менюто Меню „Проба“")).toBeInTheDocument();
+    removal.unmount();
+    render(await one({ iztrivane: "91" }));
+    expect(title("Да изтрия ли ястието Торта „Гараш“?")).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("““");
   });
 });

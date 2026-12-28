@@ -17,6 +17,7 @@ import { dishesFingerprint } from "./fingerprint";
 import { MenuForm } from "./MenuForm";
 import { COURSES, dishFormValues, menuFormValues } from "./menuFields";
 import { MenusOnPage, ScreenHead, ScreenNotes } from "./parts";
+import { quotedName } from "./quotedName";
 import { DONE, MENU_STEP, readSteps, type Query } from "./steps";
 
 // Едно меню (модул RES): данните му, отметката „алергените са проверени“, ястията по
@@ -73,7 +74,7 @@ function DishRow({
               href={stepHref(href, EDIT_STEP_PARAM, dish.id)}
               prefetch={false}
               className={ROW_LINK}
-              aria-label={t("res.dishes.editName", { name: dish.name })}
+              aria-label={t("res.dishes.editName", { name: quotedName(dish.name) })}
             >
               {t("res.dishes.edit")}
             </Link>
@@ -82,7 +83,7 @@ function DishRow({
             href={stepHref(href, DELETE_STEP_PARAM, dish.id)}
             prefetch={false}
             className={`${ROW_LINK} text-error hover:text-error`}
-            aria-label={t("res.dishes.deleteName", { name: dish.name })}
+            aria-label={t("res.dishes.deleteName", { name: quotedName(dish.name) })}
           >
             {t("res.dishes.delete")}
           </Link>
@@ -158,14 +159,14 @@ export async function MenuScreen({ rawFirm, rawMenu, query }: { rawFirm: string;
   const menu = result.data;
   const allergens = list.ok && list.data.length > 0 ? list.data : null;
   const steps = readSteps(query);
-  const backHere = { back: here, backLabel: t("res.back.menu", { name: menu.name }) };
+  const backHere = { back: here, backLabel: t("res.back.menu", { name: quotedName(menu.name) }) };
   const ids = { firm: firm.id, menu: menu.id };
 
   // Пробният профил няма стъпки за запис: адресът им показва самото меню.
   if (canWrite && steps.remove === MENU_STEP) {
     return (
       <div className="flex flex-col gap-6 pb-8">
-        <ScreenHead {...backHere} title={t("res.remove.menuTitle", { name: menu.name })} />
+        <ScreenHead {...backHere} title={t("res.remove.menuTitle", { name: quotedName(menu.name) })} />
         <ScreenNotes done={null} unverified={unverified} />
         <DeleteStep
           kind="menu"
@@ -197,7 +198,7 @@ export async function MenuScreen({ rawFirm, rawMenu, query }: { rawFirm: string;
   if (removed) {
     return (
       <div className="flex flex-col gap-6 pb-8">
-        <ScreenHead {...backHere} title={t("res.remove.dishTitle", { name: removed.name })} />
+        <ScreenHead {...backHere} title={t("res.remove.dishTitle", { name: quotedName(removed.name) })} />
         <ScreenNotes done={null} unverified={unverified} />
         <DeleteStep
           key={removed.id}

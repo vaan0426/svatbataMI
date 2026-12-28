@@ -16,7 +16,14 @@ export const TABLE_SHAPES: readonly TableShape[] = ["round", "rect"];
 const WHOLE_PATTERN = /^\d{1,10}$/;
 const MONEY_PATTERN = /^\d{1,10}(?:\.\d{1,2})?$/;
 
-export type HallFormField = "name" | "description" | "rental_price" | "min_spend" | "width_cm" | "length_cm";
+export type HallFormField =
+  | "name"
+  | "description"
+  | "rental_price"
+  | "min_spend"
+  | "prices_public"
+  | "width_cm"
+  | "length_cm";
 export type TableFormField = "label" | "seats" | "shape" | "is_head";
 
 export type Parsed<T> =
@@ -61,6 +68,7 @@ export function parseHallForm(formData: FormData): Parsed<VenueHallInput> {
     description: formText(formData, "description"),
     rental_price: formText(formData, "rental_price"),
     min_spend: formText(formData, "min_spend"),
+    prices_public: formChecked(formData, "prices_public") ? "1" : "",
     width_cm: formText(formData, "width_cm"),
     length_cm: formText(formData, "length_cm"),
   };
@@ -78,6 +86,9 @@ export function parseHallForm(formData: FormData): Parsed<VenueHallInput> {
   const minSpend = parseMoney(values.min_spend);
   if (minSpend === null) errors.min_spend = t("res.fields.moneyInvalid");
   else input.min_spend = minSpend === "" ? null : minSpend;
+
+  // Неотметнатото поле не идва с формата — значи „при запитване“.
+  input.prices_public = values.prices_public === "1";
 
   // Празен размер не се праща: при нова зала сървърът слага своя, при промяна остава записаният.
   for (const field of ["width_cm", "length_cm"] as const) {
@@ -136,6 +147,7 @@ export function hallFormValues(hall: VenueHall): Record<HallFormField, string> {
     description: hall.description,
     rental_price: rent === "0" ? "" : rent,
     min_spend: moneyForField(hall.min_spend),
+    prices_public: hall.prices_public ? "1" : "",
     width_cm: String(hall.width_cm),
     length_cm: String(hall.length_cm),
   };

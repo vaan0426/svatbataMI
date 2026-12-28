@@ -19,7 +19,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/lib/api", () => api);
 const session = vi.hoisted(() => ({ getSession: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("@/lib/session", () => session);
-const cache = vi.hoisted(() => ({ refresh: vi.fn() }));
+const cache = vi.hoisted(() => ({ refresh: vi.fn(), updateTag: vi.fn() }));
 vi.mock("next/cache", () => cache);
 const navigation = vi.hoisted(() => ({
   redirect: vi.fn((url: string) => {
@@ -110,9 +110,17 @@ describe("зали", () => {
       description: "",
       rental_price: "500",
       min_spend: null,
+      prices_public: false,
     });
     expect(cache.refresh).toHaveBeenCalled();
-    expect(state).toEqual({ ok: true, message: t("res.hall.added", { name: "Голяма" }) });
+    expect(state).toEqual({ ok: true, message: t("res.hall.added", { name: "„Голяма“" }) });
+  });
+
+  it("отметката за сумите стига до сървъра — и отметната, и махната", async () => {
+    // Успешната промяна води обратно към залата.
+    await expect(updateHallAction({}, form({ ...HALL, prices_public: "on" }))).rejects.toThrow("redirect:");
+    await expect(updateHallAction({}, form(HALL))).rejects.toThrow("redirect:");
+    expect(api.updateVenueHall.mock.calls.map((call) => call[3].prices_public)).toEqual([true, false]);
   });
 
   it("грешно поле: сървърът не се пита, написаното остава", async () => {
@@ -154,7 +162,7 @@ describe("подредби", () => {
   it("нова подредба", async () => {
     const state = await createLayoutAction({}, form(LAYOUT));
     expect(api.createVenueLayout).toHaveBeenCalledWith("at", 5, 3, { name: "Кръгли" });
-    expect(state).toEqual({ ok: true, message: t("res.layouts.added", { name: "Кръгли" }) });
+    expect(state).toEqual({ ok: true, message: t("res.layouts.added", { name: "„Кръгли“" }) });
   });
 
   it("границата на подредбите в залата е обикновено изречение, не съобщението на сървъра", async () => {
@@ -238,5 +246,35 @@ describe("градина и паркинг", () => {
     api.updateVenueFacts.mockResolvedValue({ ok: false, status: 0, code: "unreachable" });
     const state = await saveAmenitiesAction({}, form({ firm: "5", has_garden: "on" }));
     expect(state).toMatchObject({ ok: false, message: t("errors.unreachable"), values: { has_garden: "1" } });
+  });
+});
+
+describe("пазените четения на фирмата след запис", () => {
+  it.each(WRITES)("%s: успешният запис ги обявява за стари — само на тази фирма", async (_name, action, data) => {
+    // Промяната и триенето завършват с пренасочване.
+    await action({}, form(data)).catch(() => undefined);
+    expect(written()).toBe(1);
+    expect(cache.updateTag).toHaveBeenCalledExactlyOnceWith("firm-5");
+  });
+
+  it.each(WRITES)("%s: отказ от сървъра — нищо не се пипа", async (_name, action, data) => {
+    for (const fn of Object.values(api)) fn.mockResolvedValue(toFailure(404, {}));
+    await action({}, form(data));
+    expect(cache.updateTag).not.toHaveBeenCalled();
+  });
+
+  it.each(WRITES)("%s: пробният профил не опреснява нищо", async (_name, action, data) => {
+    signedIn(true);
+    await action({}, form(data));
+    expect(cache.updateTag).not.toHaveBeenCalled();
+  });
+});
+
+describe("име със свои кавички в бележката", () => {
+  it("зала и подредба не се ограждат втори път", async () => {
+    const hall = await createHallAction({}, form({ ...HALL, name: "Зала „Лозята“" }));
+    expect(hall.message).toBe("Залата Зала „Лозята“ е добавена.");
+    const layout = await createLayoutAction({}, form({ ...LAYOUT, name: "Маси \"по 10\"" }));
+    expect(layout.message).toBe("Подредбата Маси \"по 10\" е добавена.");
   });
 });

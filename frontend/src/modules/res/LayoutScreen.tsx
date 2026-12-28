@@ -13,6 +13,7 @@ import { DeleteStep } from "./DeleteStep";
 import { tableFormValues } from "./form";
 import { LayoutForm } from "./LayoutForm";
 import { ScreenHead, ScreenNotes } from "./parts";
+import { quotedName } from "./quotedName";
 import { LAYOUT_STEP, readSteps, type Query } from "./steps";
 import { shortLabel, tableText } from "./tableName";
 import { TableForm } from "./TableForm";
@@ -97,13 +98,13 @@ export async function LayoutScreen({
   const ids = { firm: firm.id, hall: hall.id, layout: layout.id };
   const tables = sortTables(layout.tables);
   const steps = readSteps(query);
-  const backHere = { back: here, backLabel: t("res.back.layout", { name: layout.name }) };
+  const backHere = { back: here, backLabel: t("res.back.layout", { name: quotedName(layout.name) }) };
 
   // Пробният профил няма стъпки за запис: адресът им показва самите маси.
   if (canWrite && steps.remove === LAYOUT_STEP) {
     return (
       <div className="flex flex-col gap-6 pb-8">
-        <ScreenHead {...backHere} title={t("res.remove.layoutTitle", { name: layout.name })} />
+        <ScreenHead {...backHere} title={t("res.remove.layoutTitle", { name: quotedName(layout.name) })} />
         <ScreenNotes done={null} unverified={unverified} />
         <DeleteStep
           kind="layout"
@@ -165,8 +166,8 @@ export async function LayoutScreen({
     <div className="flex flex-col gap-8 pb-8">
       <ScreenHead
         back={firmHallHref(firm.id, hall.id)}
-        backLabel={t("res.back.hall", { name: hall.name })}
-        eyebrow={t("res.layouts.eyebrow", { name: hall.name })}
+        backLabel={t("res.back.hall", { name: quotedName(hall.name) })}
+        eyebrow={t("res.layouts.eyebrow", { name: quotedName(hall.name) })}
         title={layout.name}
         demo={session.isDemo}
         lead={

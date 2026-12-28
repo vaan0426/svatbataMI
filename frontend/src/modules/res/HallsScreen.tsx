@@ -41,7 +41,7 @@ function HallCard({ firm, hall, currency }: { firm: number; hall: VenueHall; cur
         </ul>
       )}
       <div className="mt-auto pt-1">
-        <ButtonLink href={firmHallHref(firm, hall.id)} prefetch={false} variant="quiet" aria-label={t("res.halls.openName", { name: hall.name })}>
+        <ButtonLink href={firmHallHref(firm, hall.id)} prefetch={false} variant="quiet" aria-label={t("res.halls.openName", { name: quotedName(hall.name) })}>
           {t("res.halls.open")}
         </ButtonLink>
       </div>
@@ -68,7 +68,6 @@ function SearchFacts({
   canWrite: boolean;
 }) {
   const price = formatMoney(facts.price_per_person_from, currency);
-  const answer = (value: boolean) => (value ? t("common.yes") : t("common.no"));
   return (
     <>
       <dl className="grid gap-3 sm:grid-cols-2">
@@ -86,8 +85,8 @@ function SearchFacts({
         <AmenitiesForm firm={firm} hasGarden={facts.has_garden} hasParking={facts.has_parking} />
       ) : (
         <ul className="flex flex-col gap-1 text-16">
-          <li>{t("res.search.hasGarden", { answer: answer(facts.has_garden) })}</li>
-          <li>{t("res.search.hasParking", { answer: answer(facts.has_parking) })}</li>
+          <li>{t("res.search.hasGarden", { answer: t(facts.has_garden ? "common.yes" : "res.search.gardenUnmarked") })}</li>
+          <li>{t("res.search.hasParking", { answer: t(facts.has_parking ? "common.yes" : "res.search.parkingUnmarked") })}</li>
         </ul>
       )}
     </>

@@ -369,6 +369,8 @@ export interface WeddingBudget {
   remaining: Money;
   budget_total: Money | null;
   over_budget: boolean;
+  /** Залата не е сметната: ресторантът казва сумите ѝ при запитване. */
+  hall_on_request: boolean;
 }
 
 // ——— Двойката на деня (началната страница) ———

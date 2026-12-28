@@ -1305,7 +1305,9 @@ class BudgetStaysFreeTests(PlansTestCase):
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
-        hall = Hall.objects.create(business=cls.business, name="Зала", rental_price=Decimal("500"))
+        hall = Hall.objects.create(
+            business=cls.business, name="Зала", rental_price=Decimal("500"), prices_public=True
+        )
         cls.wedding.venue = cls.business
         cls.wedding.layout = HallLayout.objects.create(hall=hall, name="Кръгли маси")
         cls.wedding.menu = Menu.objects.create(

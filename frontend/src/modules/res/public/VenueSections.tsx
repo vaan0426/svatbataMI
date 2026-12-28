@@ -1,17 +1,12 @@
-import {
-  getAllergens,
-  getBusiness,
-  getPublicVenueHalls,
-  getPublicVenueMenus,
-  getPublicVenueTerms,
-} from "@/lib/api";
+import { getAllergens, getBusiness, getPublicVenueHalls, getPublicVenueTerms } from "@/lib/api";
 import { parseFirmId } from "@/lib/routes";
 
+import { loadPublicMenus } from "./menusBelow";
 import { VenueInfo } from "./VenueInfo";
 
 // Какво ресторантът е въвел — за страницата, която двойките отварят (модул RES). Само за
-// ресторанти и зали. Чете се без ключ; залите и условията се пазят колкото самата страница на
-// фирмата, менютата не се пазят (алергените).
+// ресторанти и зали. Чете се без ключ; условията се пазят колкото самата страница на фирмата,
+// залите и менютата не се пазят (сумите на залата и алергените).
 
 export async function VenueSections({ rawId }: { rawId: string }) {
   const id = parseFirmId(rawId);
@@ -22,7 +17,7 @@ export async function VenueSections({ rawId }: { rawId: string }) {
 
   const [halls, menus, terms, allergens] = await Promise.all([
     getPublicVenueHalls(id),
-    getPublicVenueMenus(id),
+    loadPublicMenus(id),
     getPublicVenueTerms(id),
     getAllergens(),
   ]);

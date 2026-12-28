@@ -8,7 +8,7 @@ import { failureState, type FormState } from "@/lib/forms";
 
 import { formId } from "./form";
 import { parseTermsForm, termsFormValues } from "./terms";
-import { broken, writer } from "./writer";
+import { broken, firmChanged, writer } from "./writer";
 
 // Записът на условията. Както останалите действия: входът се проверява наново,
 // пробният профил не стига до сървъра, а чия е фирмата, решава сървърът.
@@ -23,6 +23,7 @@ export async function saveTermsAction(_prev: FormState, formData: FormData): Pro
 
   const result = await replaceVenueTerms(auth.token, firm, parsed.input);
   if (!result.ok) return failureState(result, "terms", parsed.values);
+  firmChanged(firm);
   refresh();
   // Полетата показват записаното: скритите суми, които не са пратени, се изчистват.
   return { ok: true, message: t("res.terms.saved"), values: termsFormValues(result.data) };

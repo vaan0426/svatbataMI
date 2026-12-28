@@ -1,19 +1,20 @@
 import { t, tn } from "@/i18n";
-import type { Allergen, PublicDish, PublicMenu, VenueHall, VenueTerms } from "@/lib/api/venues";
-import { formatMoney } from "@/lib/format";
+import type { Allergen, PublicDish, PublicHall, PublicMenu, VenueTerms } from "@/lib/api/venues";
+import { formatAmount, formatMoney } from "@/lib/format";
 import { Card, Container, Notice } from "@/ui";
 
 import { COURSES } from "../menuFields";
 import { termSentences } from "./termsSentences";
 
 // Разделите „Зали“, „Менюта“ и „Условия“ на страницата на ресторанта — без връзка със сървъра.
-// Раздел без данни го няма. Алергени се показват само при потвърдено меню.
+// Раздел без данни го няма. Алергени се показват само при потвърдено меню, а наемът и
+// минималната консумация на залата — само ако ресторантът е разрешил.
 
 export interface VenueInfoProps {
   currency: string;
   /** Примерна фирма: данните са измислени и не бива да пише, че ги е въвел ресторант. */
   sample: boolean;
-  halls: VenueHall[];
+  halls: PublicHall[];
   menus: PublicMenu[];
   terms: VenueTerms | null;
   /** 14-те алергена с имената им; null — списъкът не се е заредил. */
@@ -22,7 +23,24 @@ export interface VenueInfoProps {
   failed: boolean;
 }
 
-function HallCard({ hall }: { hall: VenueHall }) {
+/**
+ * Наемът и минималната консумация. Сумите се пишат само при изрично разрешение
+ * (prices_on_request е false); иначе — „при запитване“. Нулева минимална консумация не е условие.
+ */
+function HallPriceLines({ hall, currency }: { hall: PublicHall; currency: string }) {
+  if (hall.prices_on_request !== false) return <p className="text-14">{t("res.public.pricesOnRequest")}</p>;
+  const rent = formatMoney(hall.rental_price, currency);
+  const free = formatAmount(hall.rental_price) === "0";
+  const minSpend = formatAmount(hall.min_spend) === "0" ? null : formatMoney(hall.min_spend, currency);
+  return (
+    <div className="flex flex-col gap-1 text-14 font-semibold">
+      {rent ? <p>{free ? t("res.hall.noRent") : t("res.public.hallRent", { amount: rent })}</p> : null}
+      {minSpend ? <p>{t("res.hall.minSpendLine", { amount: minSpend })}</p> : null}
+    </div>
+  );
+}
+
+function HallCard({ hall, currency }: { hall: PublicHall; currency: string }) {
   // Подредба без маси още няма какво да каже.
   const layouts = hall.layouts.filter((layout) => layout.capacity > 0);
   return (
@@ -40,6 +58,9 @@ function HallCard({ hall }: { hall: VenueHall }) {
           ))}
         </ul>
       ) : null}
+      <div className="border-t border-line pt-2">
+        <HallPriceLines hall={hall} currency={currency} />
+      </div>
     </Card>
   );
 }
@@ -137,7 +158,7 @@ export function VenueInfo({ currency, sample, halls, menus, terms, allergens, fa
           </h2>
           <ul className="grid gap-3 md:grid-cols-2">
             {halls.map((hall) => (
-              <HallCard key={hall.id} hall={hall} />
+              <HallCard key={hall.id} hall={hall} currency={currency} />
             ))}
           </ul>
         </section>

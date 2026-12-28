@@ -1,10 +1,10 @@
 import "server-only";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 
 import { t } from "@/i18n";
 import type { ErrorContext } from "@/i18n/errors";
-import type { ApiResult } from "@/lib/api/core";
+import { firmTag, type ApiResult } from "@/lib/api/core";
 import { failureState, type FormState } from "@/lib/forms";
 import { getAccessToken, getSession } from "@/lib/session";
 
@@ -24,9 +24,24 @@ export async function writer(): Promise<Writer> {
 
 export const broken = (values?: Record<string, string>): FormState => ({ ok: false, message: t("errors.generic"), values });
 
+/**
+ * След успешен запис: пазените четения на тази фирма (само на нея) са стари — още първото
+ * отваряне на страницата ѝ показва новото. Вика се само от Server Action.
+ */
+export function firmChanged(firm: number): void {
+  updateTag(firmTag(firm));
+}
+
 /** Нов ред: при успех остава на същата страница, с празна форма и бележка. */
-export function added(result: ApiResult<unknown>, context: ErrorContext, values: Record<string, string>, message: string) {
+export function added(
+  firm: number,
+  result: ApiResult<unknown>,
+  context: ErrorContext,
+  values: Record<string, string>,
+  message: string,
+) {
   if (!result.ok) return failureState(result, context, values);
+  firmChanged(firm);
   refresh();
   return { ok: true, message } satisfies FormState;
 }

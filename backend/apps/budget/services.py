@@ -39,6 +39,9 @@ class BudgetSummary:
     over_budget: bool
     # Редовете, от които е сметнато `services`: само тези, които човекът вижда.
     lines: tuple = ()
+    # Залата на сватбата е „при запитване“: в сбора няма нито наем, нито
+    # минимална консумация.
+    hall_on_request: bool = False
 
 
 def private_of_task(task) -> str:
@@ -138,9 +141,11 @@ def summarize(wedding, user=None) -> BudgetSummary:
         food = menu_price * guest_count
 
     # Зала: наемът, и минималната консумация, ако храната е под нея.
+    # Скритите от ресторанта суми не влизат: иначе всеки би ги прочел от сметката,
+    # като насочи своя сватба към залата.
     hall = ZERO
-    if wedding.layout:
-        hall_record = wedding.layout.hall
+    hall_record = wedding.layout.hall if wedding.layout else None
+    if hall_record and hall_record.prices_public:
         hall = hall_record.rental_price
         if hall_record.min_spend is not None:
             food = max(food, hall_record.min_spend)
@@ -165,4 +170,5 @@ def summarize(wedding, user=None) -> BudgetSummary:
         budget_total=wedding.budget_total,
         over_budget=wedding.budget_total is not None and total > wedding.budget_total,
         lines=tuple(lines),
+        hall_on_request=bool(hall_record) and not hall_record.prices_public,
     )

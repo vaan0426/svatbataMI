@@ -162,3 +162,40 @@ describe("FirmView — ресторант с менюта, но без посо�
     expect(screen.getByText("Цени").nextElementSibling).toHaveTextContent("от 40 €");
   });
 });
+
+describe("пакетите, когато под страницата има менюта", () => {
+  const heading = () => screen.queryByRole("heading", { level: 2, name: "Пакети" });
+
+  it("повтореният пакет не се показва, другите остават", () => {
+    render(<FirmView firm={detail()} menusBelow={{ repeatedPackageIds: [1] }} />);
+    expect(screen.queryByRole("heading", { level: 3, name: "Основно меню" })).toBeNull();
+    expect(screen.getByRole("heading", { level: 3, name: "Зала" })).toBeInTheDocument();
+    expect(screen.getByText("1 500 € за събитието")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["всички са повторени", {}],
+    ["фирмата няма пакети", { packages: [] }],
+  ])("%s: няма раздел „Пакети“ и не пише, че няма пакети", (_name, extra) => {
+    render(<FirmView firm={detail(extra)} menusBelow={{ repeatedPackageIds: [1, 2] }} />);
+    expect(heading()).toBeNull();
+    expect(screen.queryByText("Фирмата още няма пакети.")).toBeNull();
+    // „Накратко → Цени“ не зависи от пакетите на страницата.
+    expect(screen.getByText("от 40 €")).toBeInTheDocument();
+  });
+
+  it("останал пакет на човек се казва „на гост“, както при менютата", () => {
+    render(<FirmView firm={detail()} menusBelow={{ repeatedPackageIds: [] }} />);
+    expect(screen.getByText("45 € на гост")).toBeInTheDocument();
+    expect(screen.queryByText("45 € на човек")).toBeNull();
+  });
+
+  it.each([undefined, null])("без менюта (%s) нищо не се променя", (menusBelow) => {
+    const { unmount } = render(<FirmView firm={detail()} menusBelow={menusBelow} />);
+    expect(screen.getByText("45 € на човек")).toBeInTheDocument();
+    unmount();
+    render(<FirmView firm={detail({ packages: [] })} menusBelow={menusBelow} />);
+    expect(heading()).not.toBeNull();
+    expect(screen.getByText("Фирмата още няма пакети.")).toBeInTheDocument();
+  });
+});

@@ -137,6 +137,15 @@ class SampleRestaurantTests(TestCase):
         states = {menu.allergens_confirmed_at is None for menu in trial.menus.all()}
         self.assertEqual(states, {True, False})
 
+    def test_only_the_trial_restaurant_shows_its_hall_prices(self):
+        shown, hidden = set(), set()
+        for hall in Hall.objects.filter(business__is_demo=True).select_related("business"):
+            (shown if hall.prices_public else hidden).add(hall.business.name)
+        # На живия сайт се виждат и двете състояния.
+        self.assertEqual(shown, {sample_data.DEMO_VENUE_FIRM})
+        self.assertEqual(shown & hidden, set())
+        self.assertGreaterEqual(len(hidden), 2)
+
     def test_terms_are_filled_varied_and_valid(self):
         rows = []
         for firm in self.venues:
@@ -295,6 +304,22 @@ class SampleRestaurantAgainTests(TestCase):
         self.assertIsNone(unchecked.allergens_confirmed_at)
         self.assertEqual(report.firms.updated, 1)
         self.assertEqual(sample_data.seed().firms.updated, 0)
+
+    def test_sync_brings_old_sample_halls_to_the_described_switch(self):
+        # Както след миграцията на живо: всяка зала е тръгнала „при запитване“.
+        Hall.objects.update(prices_public=False)
+        # Ресторантът на друг пример пък е бил отворен на ръка.
+        other = firm_named("Боровете")
+        with override_settings(DEMO_DATA=True):
+            call_command("seed_demo", "--sync", stdout=StringIO())
+            trial = Hall.objects.filter(business__name=sample_data.DEMO_VENUE_FIRM)
+            self.assertEqual(set(trial.values_list("prices_public", flat=True)), {True})
+            Hall.objects.filter(business=other).update(prices_public=True)
+            call_command("seed_demo", "--sync", stdout=StringIO())
+            self.assertFalse(other.halls.filter(prices_public=True).exists())
+            before = venue_rows()
+            call_command("seed_demo", "--sync", stdout=StringIO())
+        self.assertEqual(venue_rows(), before)
 
     def test_a_missing_part_alone_is_noticed(self):
         firm = firm_named("Боровете")
