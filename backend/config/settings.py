@@ -166,25 +166,48 @@ if TESTING:
 # При пробите е винаги 1, каквото и да пише в .env.
 NUM_PROXIES = 1 if TESTING else env_int("NUM_PROXIES", 1)
 
+# Ключът, с който сървърът на сайта (Next.js във Vercel) се представя тук.
+# Всички заявки на посетителите минават през него, затова без ключа всички
+# биха делили един брояч на опитите — този на адреса на сайта. Само заявка с
+# този ключ (заглавка X-Frontend-Key) може да каже чий е опитът (X-Client-IP);
+# без ключа или с грешен ключ се брои както досега. Празно = никой не е
+# доверен. Решава apps/core/throttling.py. При пробите е винаги празно.
+FRONTEND_PROXY_KEY = "" if TESTING else os.environ.get("FRONTEND_PROXY_KEY", "").strip()
+
+# Пробните данни: примерни фирми и пробна двойка за разглеждане на сайта
+# (командата seed_demo и входът „с пробен профил“, POST /api/auth/demo-token/).
+# По подразбиране са изключени. При пробите е винаги изключено.
+DEMO_DATA = False if TESTING else env_bool("DEMO_DATA", False)
+
 REST_FRAMEWORK = {
     "NUM_PROXIES": NUM_PROXIES,
+    # Входът с ключ (JWT). Същият клас пази и пробния профил: влезлият с него
+    # само гледа (apps/accounts/authentication.py).
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.accounts.authentication.DemoAwareJWTAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
-    # Ограничение на броя заявки в минута; при пробите е изключено.
+    # Ограничение на броя заявки в минута; при пробите е изключено. Броячите
+    # са от apps/core/throttling.py — единственото място, което решава кой е
+    # посетителят.
     "DEFAULT_THROTTLE_CLASSES": []
     if TESTING
     else [
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
+        "apps.core.throttling.AnonRateThrottle",
+        "apps.core.throttling.UserRateThrottle",
+        "apps.core.throttling.WebsiteRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
         "anon": "60/min",
         "user": "240/min",
+        # Общите заявки на сървъра на сайта: с верния ключ, но без X-Client-IP
+        # (търсене, фирма, градове, които сайтът пази за всички посетители).
+        # Броят се отделно от anon и user, с висока граница — иначе един
+        # посетител с много различни търсения би спрял търсачката за всички.
+        "website": "3000/min",
         # Защита на входа: опитите от един адрес са броени. auth_token пази
         # входа; auth_register — регистрацията, „забравена парола“ и
         # повторното писмо за потвърждение (трите делят един брояч).
@@ -213,6 +236,8 @@ LANGUAGE_CODE = "bg"
 LANGUAGES = [("bg", "Български"), ("en", "English")]
 TIME_ZONE = "UTC"
 USE_I18N = True
+# Преводите на проекта (засега само писмата на български): backend/locale.
+LOCALE_PATHS = [BASE_DIR / "locale"]
 USE_TZ = True
 
 # Стойности по подразбиране за нова сватба и нова фирма.

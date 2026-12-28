@@ -8,6 +8,7 @@ from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 
 from apps.core.models import validate_country
 
+from .demo import is_demo_email
 from .models import AccountKind, Role, User, clean_email, hint_fits_kind
 from .tokens import RESET_PASSWORD, VERIFY_EMAIL, BadToken, read_token
 
@@ -16,6 +17,7 @@ from .tokens import RESET_PASSWORD, VERIFY_EMAIL, BadToken, read_token
 HINT_ROLES = [choice for choice in Role.choices if choice[0] != Role.ADMIN]
 
 BAD_LINK = _("This link is not valid any more. Ask for a new one.")
+RESERVED_EMAIL = _("This e-mail address cannot be used for an account. Use your own e-mail.")
 
 
 def check_password_rules(password: str, user) -> None:
@@ -50,7 +52,11 @@ class RegisterSerializer(serializers.Serializer):
     def validate_email(self, value):
         # Тук нарочно не се проверява дали имейлът е зает: отговорът е един и
         # същ и в двата случая (виж services.register).
-        return clean_email(value)
+        email = clean_email(value)
+        if is_demo_email(email):
+            # Домейнът е запазен за пробните профили (apps/accounts/demo.py).
+            raise serializers.ValidationError(RESERVED_EMAIL)
+        return email
 
     def validate_accept_terms(self, value):
         if not value:

@@ -117,6 +117,16 @@ class Business(TimeStamped):
 
     # Фирмата се вижда от младоженците едва след одобрение от администратор.
     is_approved = models.BooleanField(default=False)
+    # Примерна фирма от пробните данни (командата seed_demo), не истинска. Сайтът
+    # я показва със знак „Примерна фирма“. Слага се само от seed_demo. Има
+    # стойност и в самата база (db_default): докато се качва нова версия,
+    # старата още прави фирми и не познава полето.
+    is_demo = models.BooleanField(
+        _("demo"),
+        default=False,
+        db_default=False,
+        help_text=_("A sample business for showing the platform, not a real one."),
+    )
 
     objects = BusinessQuerySet.as_manager()
 

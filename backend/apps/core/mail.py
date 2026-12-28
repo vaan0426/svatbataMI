@@ -14,6 +14,12 @@ TEMPLATES; ново писмо се добавя там и с двата си о
 - за всеки опит оставя ред в core.EmailLog — кое писмо, до кого, тръгнало ли
   е и каква е грешката. Текстът на писмото и връзката в него не се записват.
 
+Езикът на писмото е езикът на получателя (User.language): английски само
+при „en“; при „bg“, празно или непознато — езикът на сайта (LANGUAGE_CODE,
+български). Преводите са в backend/locale.
+
+`can_send()` казва дали сървърът изобщо може да праща писма (GET /api/status/).
+
 От заявка на посетител писмото се праща със `send_later`: то тръгва след края
 на заявката и тя не го чака. Така бавна пощенска услуга не държи човека, а
 времето за отговор не издава дали изобщо е пратено писмо (тоест дали има
@@ -35,16 +41,59 @@ logger = logging.getLogger(__name__)
 
 TEMPLATES = ("verify_email", "reset_password", "paid_part_on")
 
+# Пощенски услуги, които не пращат писма до никого: показват ги в прозореца,
+# пазят ги във файл или ги изхвърлят.
+NOT_SENDING_BACKENDS = frozenset(
+    {
+        "django.core.mail.backends.console.EmailBackend",
+        "django.core.mail.backends.filebased.EmailBackend",
+        "django.core.mail.backends.dummy.EmailBackend",
+    }
+)
+SMTP_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+# Резервният подател от настройките: от него писмо не стига до никого.
+NO_SENDER_DOMAIN = "@localhost"
+
 ERROR_MAX_LENGTH = 500
 # По-късите стойности (език, брой часове) не са тайна и не се търсят в грешките.
 SECRET_MIN_LENGTH = 8
 
 
+def can_send() -> bool:
+    """Може ли сървърът наистина да праща писма.
+
+    Не може при услуга, която не праща до никого (на компютъра писмата само се
+    показват в прозореца), и при SMTP, на който липсва нещо от нужното:
+    адресът на пощенската услуга (EMAIL_HOST), името и ключът за вход в нея
+    (EMAIL_HOST_USER, EMAIL_HOST_PASSWORD) и истински подател
+    (DEFAULT_FROM_EMAIL — не резервният на „localhost“). Така адресът на
+    услугата може да се въведе предварително, без сайтът да обещава писма,
+    които няма да тръгнат. При пробите писмата остават в паметта — там се
+    броят за пратени.
+    """
+    backend = settings.EMAIL_BACKEND
+    if backend in NOT_SENDING_BACKENDS:
+        return False
+    if backend == SMTP_BACKEND:
+        needed = (settings.EMAIL_HOST, settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)
+        if not all((value or "").strip() for value in needed):
+            return False
+        sender = (settings.DEFAULT_FROM_EMAIL or "").strip().rstrip(">").strip()
+        return bool(sender) and not sender.endswith(NO_SENDER_DOMAIN)
+    return True
+
+
+def letter_language(language: str) -> str:
+    """Езикът, на който излиза писмото: този на получателя, ако е познат; иначе
+    езикът на сайта (LANGUAGE_CODE)."""
+    return language if language in dict(settings.LANGUAGES) else settings.LANGUAGE_CODE
+
+
 def send(template_key: str, to: str, context: dict | None = None, *, language: str = "") -> bool:
     """Праща писмото `template_key` до `to`. Връща дали е тръгнало.
 
-    `language` е езикът на получателя (User.language); без него писмото е
-    на езика на заявката.
+    `language` е езикът на получателя (User.language); без него или с
+    непознат език писмото е на езика на сайта (виж letter_language).
     """
     if template_key not in TEMPLATES:
         return _record(template_key, to, EmailStatus.FAILED, "unknown template")
@@ -76,8 +125,8 @@ def send_later(
     вижда в core.EmailLog. При пробите (MAIL_IN_BACKGROUND = False) тръгва
     веднага, на място.
     """
-    # Езикът на заявката се взима сега: в другата нишка него вече го няма.
-    language = language or translation.get_language() or ""
+    # Езикът се решава сега, по получателя — не по езика на заявката.
+    language = letter_language(language)
     context = dict(context or {})
     if not settings.MAIL_IN_BACKGROUND:
         send(template_key, to, context, language=language)
@@ -114,8 +163,7 @@ def _without_secrets(text: str, context: dict) -> str:
 
 
 def _render(template_key: str, context: dict, language: str) -> tuple[str, str]:
-    known = language in dict(settings.LANGUAGES)
-    with translation.override(language if known else translation.get_language()):
+    with translation.override(letter_language(language)):
         subject = render_to_string(f"mail/{template_key}.subject.txt", context)
         body = render_to_string(f"mail/{template_key}.body.txt", context)
     # Заглавието е един ред, каквото и да има в образеца.

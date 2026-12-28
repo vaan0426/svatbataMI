@@ -478,3 +478,65 @@ class OwnerAdminTests(TestCase):
         self.assertEqual(response.status_code, 302, getattr(response, "context", None))
         self.assertEqual(Business.objects.get(name="Нова градина").owner, self.other)
         self.assertFalse(AdminAction.objects.exists())
+
+
+class DemoMarkTests(APITestCase):
+    """Знакът „примерна фирма“ (is_demo): в отговорите е само за четене, в таблото — филтър."""
+
+    LIST = "/admin/directory/business/"
+    FIELDS = {
+        "id",
+        "name",
+        "category",
+        "description",
+        "city",
+        "address",
+        "latitude",
+        "longitude",
+        "currency",
+        "price_from",
+        "price_to",
+        "phone",
+        "website",
+        "cover_photo",
+        "distance_km",
+        "is_demo",
+    }
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user(email="zala@example.com", role=Role.VENUE)
+        cls.real = make_business(cls.owner, "Истински ресторант")
+        cls.sample = make_business(cls.owner, "Примерен ресторант „Липите“", is_demo=True)
+        cls.moderator = make_staff("moderator@example.com", "moderator")
+
+    def test_a_new_business_is_not_a_demo_one(self):
+        self.assertFalse(make_business(self.owner, "Нова").is_demo)
+        self.assertTrue(Business._meta.get_field("is_demo").has_db_default())
+
+    def test_list_and_detail_carry_is_demo_and_nothing_else_changed(self):
+        rows = {row["name"]: row for row in self.client.get("/api/businesses/").json()["results"]}
+        self.assertEqual(set(rows["Истински ресторант"]), self.FIELDS)
+        self.assertIs(rows["Истински ресторант"]["is_demo"], False)
+        self.assertIs(rows["Примерен ресторант „Липите“"]["is_demo"], True)
+        detail = self.client.get(f"/api/businesses/{self.sample.pk}/").json()
+        self.assertEqual(set(detail), self.FIELDS | {"photos", "packages"})
+        self.assertIs(detail["is_demo"], True)
+
+    def test_is_demo_is_read_only_in_the_serializer(self):
+        from .serializers import BusinessDetailSerializer, BusinessSerializer
+
+        for serializer in (BusinessSerializer, BusinessDetailSerializer):
+            with self.subTest(serializer=serializer.__name__):
+                self.assertTrue(serializer().fields["is_demo"].read_only)
+
+    def test_the_team_can_filter_but_not_tick_it(self):
+        self.client.force_login(self.moderator)
+        shown = self.client.get(self.LIST, {"is_demo__exact": "1"})
+        self.assertEqual(shown.status_code, 200)
+        self.assertEqual([row.pk for row in shown.context["cl"].result_list], [self.sample.pk])
+        hidden = self.client.get(self.LIST, {"is_demo__exact": "0"})
+        self.assertNotIn(self.sample.pk, [row.pk for row in hidden.context["cl"].result_list])
+        page = self.client.get(f"{self.LIST}{self.real.pk}/change/")
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, 'name="is_demo"')

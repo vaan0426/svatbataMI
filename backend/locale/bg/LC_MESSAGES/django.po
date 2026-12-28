@@ -1,0 +1,81 @@
+# Преводите на svatbataMI на български.
+# Засега тук са само трите писма (apps/core/templates/mail/).
+# След промяна тук: python manage.py compile_translations (прави django.mo до този файл).
+msgid ""
+msgstr ""
+"Project-Id-Version: svatbataMI\n"
+"Language: bg\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: apps/core/templates/mail/verify_email.body.txt
+#: apps/core/templates/mail/reset_password.body.txt
+#: apps/core/templates/mail/paid_part_on.body.txt
+msgid "Hello,"
+msgstr "Здравейте,"
+
+#: apps/core/templates/mail/verify_email.subject.txt
+msgid "Confirm your e-mail address for svatbataMI"
+msgstr "Потвърдете имейла си в svatbataMI"
+
+#: apps/core/templates/mail/verify_email.body.txt
+msgid "Please confirm your e-mail address for svatbataMI by opening this link:"
+msgstr "Моля, потвърдете имейла си в svatbataMI, като отворите тази връзка:"
+
+#: apps/core/templates/mail/verify_email.body.txt
+#, python-format
+msgid "The link works for %(hours)s hour."
+msgid_plural "The link works for %(hours)s hours."
+msgstr[0] "Връзката важи %(hours)s час."
+msgstr[1] "Връзката важи %(hours)s часа."
+
+#: apps/core/templates/mail/verify_email.body.txt
+msgid "Until you confirm the address, you can only look around the site."
+msgstr "Докато не потвърдите имейла, можете само да разглеждате сайта."
+
+#: apps/core/templates/mail/verify_email.body.txt
+msgid "If you did not create an account at svatbataMI, you can ignore this letter."
+msgstr "Ако не сте правили профил в svatbataMI, просто не обръщайте внимание на това писмо."
+
+#: apps/core/templates/mail/reset_password.subject.txt
+msgid "A new password for svatbataMI"
+msgstr "Нова парола за svatbataMI"
+
+#: apps/core/templates/mail/reset_password.body.txt
+msgid ""
+"Someone asked for a new password for your svatbataMI account. To choose a new "
+"password, open this link:"
+msgstr ""
+"Някой поиска нова парола за Вашия профил в svatbataMI. За да изберете нова "
+"парола, отворете тази връзка:"
+
+#: apps/core/templates/mail/reset_password.body.txt
+#, python-format
+msgid "The link works for %(hours)s hour and only once."
+msgid_plural "The link works for %(hours)s hours and only once."
+msgstr[0] "Връзката важи %(hours)s час и само веднъж."
+msgstr[1] "Връзката важи %(hours)s часа и само веднъж."
+
+#: apps/core/templates/mail/reset_password.body.txt
+msgid "If it was not you, ignore this letter: your password stays the same."
+msgstr ""
+"Ако не сте били Вие, не обръщайте внимание на това писмо: паролата Ви остава "
+"същата."
+
+#: apps/core/templates/mail/paid_part_on.subject.txt
+msgid "The paid part of svatbataMI is switched on"
+msgstr "Платената част на svatbataMI е включена"
+
+#: apps/core/templates/mail/paid_part_on.body.txt
+msgid ""
+"The paid part of svatbataMI is now switched on for you. Open the site to see "
+"what is included and until when:"
+msgstr ""
+"Платената част на svatbataMI вече е включена за Вас. Отворете сайта, за да "
+"видите какво включва и до кога важи:"
+
+#: apps/core/templates/mail/paid_part_on.body.txt
+msgid "Thank you!"
+msgstr "Благодарим Ви!"

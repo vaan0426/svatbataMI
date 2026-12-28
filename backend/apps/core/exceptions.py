@@ -21,3 +21,13 @@ class EmailNotVerified(Denied):
     default_detail = _(
         "Confirm your e-mail address first: open the link in the letter we sent you."
     )
+
+
+class DemoReadOnly(Denied):
+    """Пробният профил само гледа: всяка промяна се отказва (apps/accounts/authentication.py)."""
+
+    default_code = "demo_read_only"
+    default_detail = _(
+        "This is the shared demo profile: you can look around, but nothing can be changed. "
+        "Create your own account to plan your wedding."
+    )

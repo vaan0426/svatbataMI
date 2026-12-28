@@ -1,11 +1,16 @@
+from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from rest_framework import permissions, status
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from . import services
+from apps.core import mail
+from apps.core.throttling import ScopedRateThrottle, from_trusted_website
+
+from . import demo, services
 from .me import who_am_i
 from .serializers import (
     EmailSerializer,
@@ -101,6 +106,53 @@ class LoginView(TokenObtainPairView):
 
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth_token"
+
+
+def offered_demo_couple(request):
+    """Пробната двойка, ако входът с нея се предлага на тази заявка; иначе None.
+
+    Предлага се само ако пробните данни са включени (DEMO_DATA), заявката
+    идва от сървъра на сайта с верния ключ (X-Frontend-Key) и пробната двойка
+    я има (seed_demo). Същото пита и GET /api/status/ („demo“).
+    """
+    if not settings.DEMO_DATA or not from_trusted_website(request):
+        return None
+    return demo.demo_couple()
+
+
+class DemoTokenView(PublicView):
+    """Вход с пробния профил („Разгледайте с пробен профил“ на сайта).
+
+    POST: ключовете за вход на пробната двойка, както при обикновен вход:
+    {"access", "refresh"}. Опитите се броят заедно с тези за вход. Ако входът
+    не се предлага (виж offered_demo_couple) — 404, същият като за адрес,
+    който го няма: отвън не личи защо. Дали се предлага, сайтът пита в
+    GET /api/status/.
+    """
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_token"
+
+    def post(self, request):
+        user = offered_demo_couple(request)
+        if user is None:
+            raise NotFound()
+        refresh = RefreshToken.for_user(user)
+        return Response({"access": str(refresh.access_token), "refresh": str(refresh)})
+
+
+class StatusView(PublicView):
+    """GET /api/status/ — какво предлага сървърът днес. Винаги 200.
+
+    {"demo": дали входът с пробния профил би дал ключове на тази заявка,
+     "mail": дали сървърът наистина може да праща писма (mail.can_send)}.
+    Сайтът го пита веднъж и пази отговора за всички посетители.
+    """
+
+    def get(self, request):
+        return Response(
+            {"demo": offered_demo_couple(request) is not None, "mail": mail.can_send()}
+        )
 
 
 class RefreshView(TokenRefreshView):

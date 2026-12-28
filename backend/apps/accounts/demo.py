@@ -1,0 +1,635 @@
+"""Пробните данни: примерни фирми и пробна двойка, за да има какво да се разгледа на сайта.
+
+Правят се с командата seed_demo и се махат с „seed_demo --remove“. Включват се
+само когато е включено DEMO_DATA (settings.DEMO_DATA).
+
+Какво има:
+- един служебен профил „Примерни фирми“ (DEMO_FIRMS_EMAIL) — собственикът на
+  всички примерни фирми;
+- около 40 примерни фирми от всички видове в заредените градове, повече в
+  София, Пловдив, Варна и Бургас. Всяка е одобрена и носи знака is_demo, името
+  ѝ започва с „Примерен/Примерна/Примерно“ и описанието казва, че не е
+  истинска. Нямат снимки, телефони и имейли;
+- една пробна двойка (DEMO_COUPLE_EMAIL, Елена) с една сватба в София след
+  около девет месеца и с бюджет.
+
+Двата профила нямат парола, с която да се влезе, и не са от екипа. В пробната
+двойка се влиза само през POST /api/auth/demo-token/ (виж views.DemoTokenView).
+
+Правилата:
+- второ пускане не сменя нищо. Ако някой е променил пробните профили или
+  фирми (например имената на двойката от сайта), пускането ги връща както са
+  описани тук; сватбата на двойката не се пипа, щом има поне една (освен
+  датата на пробната, виж по-долу);
+- „--remove“ трие точно това, което прави seed_demo: примерните фирми на
+  профила „Примерни фирми“, самия профил (ако няма други фирми) и пробната
+  двойка заедно с всичко в нейните сватби. Нищо друго;
+- профил с тези имейли, който не е пробен (има парола или е от екипа), не се
+  пипа и не се трие — командата спира с обяснение. Изключение: регистрация,
+  която никой не е потвърдил (services.is_unclaimed_registration), не е ничий
+  профил — пускането я трие и прави пробния профил на нейното място;
+- датата на пробната сватба се държи в бъдещето: щом остане по-малко от
+  WEDDING_DAYS_MIN_AHEAD дни до нея, пускането я мести пак WEDDING_DAYS_AHEAD
+  дни напред;
+- домейнът DEMO_DOMAIN е само за пробни профили: с такъв имейл не може да се
+  направи профил (RegisterSerializer), а влезлият пробен профил само гледа —
+  всяка промяна се отказва с код demo_read_only (apps/accounts/authentication.py).
+"""
+
+from dataclasses import dataclass
+from datetime import timedelta
+from decimal import ROUND_HALF_UP, Decimal
+
+from django.db import transaction
+from django.db.models import ProtectedError
+from django.utils import timezone
+from django.utils.translation import gettext as _
+
+from apps.core.services import country_time_zone
+from apps.directory.models import Business, City, PriceUnit, ServiceCategory, ServicePackage
+from apps.weddings.models import Wedding
+
+from .models import AccountKind, Role, User, clean_email
+from .services import is_unclaimed_registration
+
+# Имейлите са в запазения домейн .example: писмо до тях не стига до никого.
+# Целият домейн е само за пробните профили (виж is_demo_email).
+DEMO_DOMAIN = "svatbatami.example"
+DEMO_COUPLE_EMAIL = f"demo@{DEMO_DOMAIN}"
+DEMO_FIRMS_EMAIL = f"demo-firmi@{DEMO_DOMAIN}"
+
+# Какви са двата пробни профила. Пускането ги връща към това всеки път.
+COUPLE_FIELDS = {
+    "account_kind": AccountKind.PERSONAL,
+    "role": Role.COUPLE,
+    "first_name": "Елена",
+    "last_name": "",
+    "phone": "",
+    "country": "BG",
+    "language": "bg",
+    "is_active": True,
+}
+FIRMS_FIELDS = {
+    "account_kind": AccountKind.BUSINESS,
+    "role": Role.VENDOR,
+    "first_name": "Примерни фирми",
+    "last_name": "",
+    "phone": "",
+    "country": "BG",
+    "language": "bg",
+    "is_active": True,
+}
+
+# Пробната сватба: в София, след около девет месеца, с бюджет.
+WEDDING_TITLE = "Елена и Георги"
+WEDDING_CITY = "sofia"
+WEDDING_DAYS_AHEAD = 270
+# По-малко дни до пробната сватба — пускането я мести пак WEDDING_DAYS_AHEAD напред.
+WEDDING_DAYS_MIN_AHEAD = 60
+WEDDING_GUESTS = 120
+WEDDING_BUDGET = Decimal("18000.00")
+WEDDING_RESERVE_PERCENT = Decimal("10.00")
+
+# Видовете фирми с думата за описанието.
+KIND_WORDS = {
+    ServiceCategory.VENUE: "ресторант и зала",
+    ServiceCategory.DECOR: "украса",
+    ServiceCategory.MUSIC: "DJ и музика",
+    ServiceCategory.DRESS: "рокли",
+    ServiceCategory.SUIT: "костюми",
+    ServiceCategory.PHOTO: "фотограф",
+    ServiceCategory.VIDEO: "видео",
+    ServiceCategory.GIFTS: "подаръци",
+    ServiceCategory.INVITATIONS: "покани",
+    ServiceCategory.AGENCY: "сватбена агенция",
+    ServiceCategory.OTHER: "транспорт и други услуги",
+}
+
+# Цените по вид в евро: горната граница и до три готови услуги
+# (име, цена, за какво е цената). Горната граница е над всяка услуга.
+PRICES = {
+    ServiceCategory.VENUE: (
+        "90",
+        [
+            ("Меню „Класика“", "48", PriceUnit.PERSON),
+            ("Меню „Празник“", "62", PriceUnit.PERSON),
+            ("Меню „Пълна вечер“", "78", PriceUnit.PERSON),
+        ],
+    ),
+    ServiceCategory.DECOR: (
+        "2500",
+        [
+            ("Украса на залата", "900", PriceUnit.EVENT),
+            ("Арка и пътека за ритуала", "450", PriceUnit.EVENT),
+            ("Цветя за масите", "600", PriceUnit.EVENT),
+        ],
+    ),
+    ServiceCategory.MUSIC: (
+        "1500",
+        [
+            ("DJ за цялата вечер", "700", PriceUnit.EVENT),
+            ("DJ с осветление и дим", "1000", PriceUnit.EVENT),
+            ("Допълнителен час", "120", PriceUnit.HOUR),
+        ],
+    ),
+    ServiceCategory.DRESS: (
+        "3000",
+        [
+            ("Рокля под наем", "450", PriceUnit.ITEM),
+            ("Нова рокля от колекцията", "1400", PriceUnit.ITEM),
+            ("Рокля по мярка", "2600", PriceUnit.ITEM),
+        ],
+    ),
+    ServiceCategory.SUIT: (
+        "1200",
+        [
+            ("Костюм под наем", "180", PriceUnit.ITEM),
+            ("Нов костюм", "520", PriceUnit.ITEM),
+            ("Костюм по мярка", "950", PriceUnit.ITEM),
+        ],
+    ),
+    ServiceCategory.PHOTO: (
+        "2000",
+        [
+            ("Фотограф за 6 часа", "700", PriceUnit.EVENT),
+            ("Фотограф за целия ден", "1100", PriceUnit.EVENT),
+            ("Албум със снимките", "250", PriceUnit.ITEM),
+        ],
+    ),
+    ServiceCategory.VIDEO: (
+        "2200",
+        [
+            ("Видео за 6 часа", "800", PriceUnit.EVENT),
+            ("Целият ден и кратък филм", "1300", PriceUnit.EVENT),
+            ("Заснемане с дрон", "250", PriceUnit.EVENT),
+        ],
+    ),
+    ServiceCategory.GIFTS: (
+        "60",
+        [
+            ("Подаръче за гостите", "3.50", PriceUnit.ITEM),
+            ("Кутийка с бонбони", "4.80", PriceUnit.ITEM),
+            ("Подарък за кумовете", "45", PriceUnit.ITEM),
+        ],
+    ),
+    ServiceCategory.INVITATIONS: (
+        "90",
+        [
+            ("Печатна покана", "1.80", PriceUnit.ITEM),
+            ("Покана с плик и восъчен печат", "3.90", PriceUnit.ITEM),
+            ("Табели и номера за масите", "85", PriceUnit.EVENT),
+        ],
+    ),
+    ServiceCategory.AGENCY: (
+        "5000",
+        [
+            ("Координация в деня на сватбата", "900", PriceUnit.EVENT),
+            ("Пълна организация", "3500", PriceUnit.EVENT),
+            ("Среща за съвет", "60", PriceUnit.HOUR),
+        ],
+    ),
+    ServiceCategory.OTHER: (
+        "600",
+        [
+            ("Кола за младоженците", "150", PriceUnit.EVENT),
+            ("Бус за гостите", "280", PriceUnit.EVENT),
+            ("Фотобудка", "450", PriceUnit.EVENT),
+        ],
+    ),
+}
+
+PACKAGE_DESCRIPTION = "Примерна услуга с примерна цена."
+
+# Малко по-ниски и по-високи цени, за да не са всички еднакви.
+PRICE_FACTORS = (Decimal("0.90"), Decimal("1.00"), Decimal("1.15"))
+
+# Примерните фирми: (град, вид, начало на името, име в кавички). Всеки вид
+# присъства; в четирите големи града са повече.
+V, DE, MU, DR, SU, PH, VI, GI, IN, AG, OT = (
+    ServiceCategory.VENUE,
+    ServiceCategory.DECOR,
+    ServiceCategory.MUSIC,
+    ServiceCategory.DRESS,
+    ServiceCategory.SUIT,
+    ServiceCategory.PHOTO,
+    ServiceCategory.VIDEO,
+    ServiceCategory.GIFTS,
+    ServiceCategory.INVITATIONS,
+    ServiceCategory.AGENCY,
+    ServiceCategory.OTHER,
+)
+CATALOGUE = (
+    ("sofia", V, "Примерен ресторант", "Липите"),
+    ("sofia", V, "Примерна зала", "Бялата роза"),
+    ("sofia", PH, "Примерно фото студио", "Светлина"),
+    ("sofia", MU, "Примерен DJ", "Ритъм"),
+    ("sofia", DR, "Примерен салон за рокли", "Дантела"),
+    ("sofia", DE, "Примерна украса", "Лавандула"),
+    ("sofia", AG, "Примерна сватбена агенция", "Два пръстена"),
+    ("sofia", VI, "Примерно видео студио", "Кадър"),
+    ("plovdiv", V, "Примерен ресторант", "Тепетата"),
+    ("plovdiv", PH, "Примерен фотограф", "Миг"),
+    ("plovdiv", MU, "Примерен DJ", "Нощна вълна"),
+    ("plovdiv", SU, "Примерно ателие за костюми", "Елегант"),
+    ("plovdiv", IN, "Примерно ателие за покани", "Перо"),
+    ("plovdiv", DE, "Примерна украса", "Божур"),
+    ("varna", V, "Примерен ресторант", "Морски бряг"),
+    ("varna", V, "Примерна зала", "Чайката"),
+    ("varna", PH, "Примерно фото студио", "Залез"),
+    ("varna", VI, "Примерно видео студио", "Прибой"),
+    ("varna", AG, "Примерна сватбена агенция", "Фар"),
+    ("varna", GI, "Примерна работилница за подаръци", "Мида"),
+    ("burgas", V, "Примерен ресторант", "Пясъка"),
+    ("burgas", MU, "Примерен DJ", "Вълната"),
+    ("burgas", DR, "Примерен салон за рокли", "Воал"),
+    ("burgas", PH, "Примерен фотограф", "Обектив"),
+    ("burgas", OT, "Примерен сватбен транспорт", "Път"),
+    ("ruse", V, "Примерен ресторант", "Дунавски кът"),
+    ("ruse", PH, "Примерен фотограф", "Рамка"),
+    ("ruse", SU, "Примерно ателие за костюми", "Папийонка"),
+    ("stara-zagora", V, "Примерна зала", "Липова алея"),
+    ("stara-zagora", MU, "Примерен DJ", "Такт"),
+    ("stara-zagora", IN, "Примерно ателие за покани", "Хартийка"),
+    ("pleven", V, "Примерен ресторант", "Кайлъка"),
+    ("pleven", DE, "Примерна украса", "Минзухар"),
+    ("pleven", GI, "Примерна работилница за подаръци", "Панделка"),
+    ("veliko-tarnovo", V, "Примерен ресторант", "Старата крепост"),
+    ("veliko-tarnovo", PH, "Примерно фото студио", "Хълм"),
+    ("veliko-tarnovo", AG, "Примерна сватбена агенция", "Венчелистче"),
+    ("blagoevgrad", V, "Примерна зала", "Боровете"),
+    ("blagoevgrad", DR, "Примерен салон за рокли", "Коприна"),
+    ("blagoevgrad", OT, "Примерен сватбен транспорт", "Кабриолет"),
+)
+
+
+class DemoError(Exception):
+    """Пробните данни не могат да се направят или махнат; текстът казва защо."""
+
+
+@dataclass
+class Counts:
+    """Какво е направило едно пускане — за отчета на командата."""
+
+    created: int = 0
+    updated: int = 0
+    unchanged: int = 0
+    removed: int = 0
+
+
+@dataclass
+class SeedReport:
+    accounts: Counts
+    firms: Counts
+    wedding_created: bool
+    wedding_moved: bool
+    skipped_cities: tuple[str, ...]
+
+
+@dataclass
+class RemoveReport:
+    firms: int
+    accounts: int
+    weddings: int
+    kept_firms_account: bool
+
+
+@dataclass(frozen=True)
+class FirmPlan:
+    """Една примерна фирма, както трябва да изглежда."""
+
+    city_slug: str
+    category: str
+    name: str
+    description: str
+    address: str
+    latitude: float
+    longitude: float
+    price_from: Decimal
+    price_to: Decimal
+    packages: tuple[tuple[str, Decimal, str], ...]
+
+
+def rounded(amount: Decimal) -> Decimal:
+    """Цена за хора: под 20 евро — до 10 стотинки, иначе цели евро."""
+    step = Decimal("0.10") if amount < 20 else Decimal("1")
+    return amount.quantize(step, rounding=ROUND_HALF_UP).quantize(Decimal("0.01"))
+
+
+def firm_plans(cities: dict[str, City]) -> list[FirmPlan]:
+    """Примерните фирми от CATALOGUE с адрес, място на картата и цени."""
+    plans = []
+    in_city: dict[str, int] = {}
+    for index, (slug, category, prefix, nickname) in enumerate(CATALOGUE):
+        city = cities.get(slug)
+        if city is None:
+            continue
+        place = in_city.get(slug, 0)
+        in_city[slug] = place + 1
+        top, templates = PRICES[category]
+        factor = PRICE_FACTORS[(index // 3) % len(PRICE_FACTORS)]
+        chosen = templates[: 1 + index % 3]
+        packages = tuple(
+            (name, rounded(Decimal(price) * factor), unit) for name, price, unit in chosen
+        )
+        plans.append(
+            FirmPlan(
+                city_slug=slug,
+                category=category,
+                name=f"{prefix} „{nickname}“",
+                description=(
+                    f"Примерна фирма ({KIND_WORDS[category]}) в град {city.name}, "
+                    "показана само за да се види как работи платформата — не е истинска."
+                ),
+                address=f"ул. „Примерна“ {10 + place * 7}, {city.name}",
+                # Близо до центъра, всяка на малко по-различно място (до 2–3 км),
+                # за да има смисъл търсенето по разстояние.
+                latitude=round(city.latitude + ((place * 7) % 11 - 5) * 0.004, 6),
+                longitude=round(city.longitude + ((place * 5) % 9 - 4) * 0.005, 6),
+                price_from=min(price for _, price, _ in packages),
+                price_to=rounded(Decimal(top) * factor),
+                packages=packages,
+            )
+        )
+    return plans
+
+
+# --- Профилите -------------------------------------------------------------------------
+
+
+def is_demo_email(email) -> bool:
+    """В домейна на пробните профили ли е имейлът (каквито и да са буквите)."""
+    return clean_email(email or "").rpartition("@")[2] == DEMO_DOMAIN
+
+
+def is_demo_account(user) -> bool:
+    """Пробен ли е профилът за правилата на сайта: само гледа, нищо не променя.
+
+    Решава имейлът: домейнът DEMO_DOMAIN е запазен само за пробни профили
+    (с него не може да се направи профил през регистрацията).
+    """
+    return bool(getattr(user, "is_authenticated", False)) and is_demo_email(user.email)
+
+
+def looks_like_demo(user) -> bool:
+    """Пробен ли е профилът: без парола за вход и не от екипа."""
+    return not (user.has_usable_password() or user.is_staff or user.is_superuser)
+
+
+def _foreign(email: str) -> DemoError:
+    return DemoError(
+        _(
+            "The account %(email)s exists but is not a demo account (it has a password or "
+            "belongs to the team). It was left as it is; nothing was changed."
+        )
+        % {"email": email}
+    )
+
+
+def _ensure_account(email: str, fields: dict, counts: Counts) -> User:
+    user = User.objects.filter(email=email).first()
+    if user is not None and is_unclaimed_registration(user):
+        # Чужда регистрация, която никой не е потвърдил (писмо до този
+        # домейн не стига до никого): не е ничий профил, маха се.
+        user.delete()
+        user = None
+    if user is None:
+        user = User(email=email, email_verified_at=timezone.now(), **fields)
+        user.set_unusable_password()
+        user.save()
+        counts.created += 1
+        return user
+    if not looks_like_demo(user):
+        raise _foreign(email)
+    changed = [name for name, value in fields.items() if getattr(user, name) != value]
+    for name in changed:
+        setattr(user, name, fields[name])
+    if user.email_verified_at is None:
+        user.email_verified_at = timezone.now()
+        changed.append("email_verified_at")
+    if changed:
+        # Паролата не се пипа: нова „неизползваема“ парола би спряла входовете
+        # на всички, които в момента разглеждат с пробния профил.
+        user.save(update_fields=changed)
+        counts.updated += 1
+    else:
+        counts.unchanged += 1
+    return user
+
+
+def demo_couple() -> User | None:
+    """Пробната двойка, ако я има и е пробна; иначе None."""
+    user = User.objects.filter(
+        email=DEMO_COUPLE_EMAIL,
+        is_active=True,
+        is_staff=False,
+        is_superuser=False,
+        account_kind=AccountKind.PERSONAL,
+        email_verified_at__isnull=False,
+    ).first()
+    if user is None or user.has_usable_password():
+        return None
+    return user
+
+
+# --- Фирмите ---------------------------------------------------------------------------
+
+
+def _firm_values(plan: FirmPlan, city: City) -> dict:
+    return {
+        "category": plan.category,
+        "description": plan.description,
+        "city": city,
+        "address": plan.address,
+        "latitude": plan.latitude,
+        "longitude": plan.longitude,
+        "currency": "EUR",
+        "price_from": plan.price_from,
+        "price_to": plan.price_to,
+        "phone": "",
+        "website": "",
+        "is_approved": True,
+        "is_demo": True,
+    }
+
+
+def _sync_packages(business: Business, plan: FirmPlan) -> bool:
+    """Услугите на фирмата стават точно тези от плана. Връща дали е сменено нещо."""
+    changed = False
+    wanted = {name: (price, unit) for name, price, unit in plan.packages}
+    for package in list(business.packages.all()):
+        if package.name not in wanted:
+            package.delete()
+            changed = True
+            continue
+        price, unit = wanted.pop(package.name)
+        values = {
+            "price": price,
+            "unit": unit,
+            "description": PACKAGE_DESCRIPTION,
+            "is_active": True,
+        }
+        different = [name for name, value in values.items() if getattr(package, name) != value]
+        if different:
+            for name in different:
+                setattr(package, name, values[name])
+            package.save(update_fields=[*different, "updated_at"])
+            changed = True
+    for name, (price, unit) in wanted.items():
+        ServicePackage.objects.create(
+            business=business,
+            name=name,
+            description=PACKAGE_DESCRIPTION,
+            price=price,
+            unit=unit,
+            is_active=True,
+        )
+        changed = True
+    return changed
+
+
+def _sync_firms(owner: User, cities: dict[str, City], counts: Counts) -> None:
+    plans = firm_plans(cities)
+    ours = Business.objects.filter(owner=owner, is_demo=True)
+    existing = {(firm.name, firm.city_id): firm for firm in ours}
+    for plan in plans:
+        city = cities[plan.city_slug]
+        values = _firm_values(plan, city)
+        firm = existing.pop((plan.name, city.pk), None)
+        if firm is None:
+            firm = Business.objects.create(owner=owner, name=plan.name, **values)
+            _sync_packages(firm, plan)
+            counts.created += 1
+            continue
+        different = [name for name, value in values.items() if getattr(firm, name) != value]
+        for name in different:
+            setattr(firm, name, values[name])
+        if different:
+            firm.save(update_fields=[*different, "updated_at"])
+        packages_changed = _sync_packages(firm, plan)
+        if different or packages_changed:
+            counts.updated += 1
+        else:
+            counts.unchanged += 1
+    # Примерни фирми от по-стара редакция на списъка, които вече ги няма в него.
+    for firm in existing.values():
+        _delete_firm(firm)
+        counts.removed += 1
+
+
+def _delete_firm(firm: Business) -> None:
+    try:
+        firm.delete()
+    except ProtectedError as error:
+        raise DemoError(
+            _(
+                "The demo business “%(name)s” cannot be deleted: something else still "
+                "points to it (for example a paid plan switched on by the team)."
+            )
+            % {"name": firm.name}
+        ) from error
+
+
+# --- Сватбата --------------------------------------------------------------------------
+
+
+def _ensure_wedding(couple: User, today) -> tuple[bool, bool]:
+    """Пробната сватба — само ако двойката няма никаква.
+
+    Връща (направена ли е, преместена ли е датата). Щом пробната сватба
+    (WEDDING_TITLE) остане на по-малко от WEDDING_DAYS_MIN_AHEAD дни или е
+    без дата, датата ѝ отива пак WEDDING_DAYS_AHEAD дни напред — иначе след
+    девет месеца пробният профил би показвал минала сватба.
+    """
+    wanted = today + timedelta(days=WEDDING_DAYS_AHEAD)
+    if not couple.weddings.exists():
+        Wedding.objects.create(
+            owner=couple,
+            title=WEDDING_TITLE,
+            date=wanted,
+            country="BG",
+            city=City.objects.filter(slug=WEDDING_CITY).first(),
+            expected_guests=WEDDING_GUESTS,
+            currency="EUR",
+            budget_total=WEDDING_BUDGET,
+            reserve_percent=WEDDING_RESERVE_PERCENT,
+        )
+        return True, False
+    wedding = couple.weddings.filter(title=WEDDING_TITLE).order_by("pk").first()
+    if wedding is None:
+        return False, False
+    if wedding.date is not None and wedding.date >= today + timedelta(days=WEDDING_DAYS_MIN_AHEAD):
+        return False, False
+    wedding.date = wanted
+    wedding.save(update_fields=["date", "updated_at"])
+    return False, True
+
+
+# --- Двете действия --------------------------------------------------------------------
+
+
+def seed(today=None) -> SeedReport:
+    """Прави пробните данни или ги връща към описаното тук. Второ пускане не сменя нищо."""
+    if today is None:
+        today = timezone.now().astimezone(country_time_zone("BG")).date()
+    accounts, firms = Counts(), Counts()
+    wanted_slugs = {slug for slug, *_ in CATALOGUE}
+    with transaction.atomic():
+        cities = {city.slug: city for city in City.objects.filter(slug__in=wanted_slugs)}
+        owner = _ensure_account(DEMO_FIRMS_EMAIL, FIRMS_FIELDS, accounts)
+        couple = _ensure_account(DEMO_COUPLE_EMAIL, COUPLE_FIELDS, accounts)
+        _sync_firms(owner, cities, firms)
+        wedding_created, wedding_moved = _ensure_wedding(couple, today)
+    return SeedReport(
+        accounts=accounts,
+        firms=firms,
+        wedding_created=wedding_created,
+        wedding_moved=wedding_moved,
+        skipped_cities=tuple(sorted(wanted_slugs - set(cities))),
+    )
+
+
+def remove() -> RemoveReport:
+    """Трие точно това, което прави seed(), и нищо друго."""
+    firms = accounts = weddings = 0
+    kept_owner = False
+    with transaction.atomic():
+        found = []
+        for email in (DEMO_FIRMS_EMAIL, DEMO_COUPLE_EMAIL):
+            user = User.objects.filter(email=email).first()
+            if user is not None and is_unclaimed_registration(user):
+                # Непотвърдена чужда регистрация на пробния имейл: не е ничий
+                # профил и няма нищо към нея (виж seed) — маха се и тя.
+                _delete_account(user)
+                accounts += 1
+                user = None
+            if user is not None and not looks_like_demo(user):
+                raise _foreign(email)
+            found.append(user)
+        owner, couple = found
+        if owner is not None:
+            for firm in Business.objects.filter(owner=owner, is_demo=True):
+                _delete_firm(firm)
+                firms += 1
+            if owner.businesses.exists():
+                # Някой е дал на профила и истинска фирма: профилът остава.
+                kept_owner = True
+            else:
+                _delete_account(owner)
+                accounts += 1
+        if couple is not None:
+            weddings = couple.weddings.count()
+            _delete_account(couple)
+            accounts += 1
+    return RemoveReport(
+        firms=firms, accounts=accounts, weddings=weddings, kept_firms_account=kept_owner
+    )
+
+
+def _delete_account(user: User) -> None:
+    try:
+        user.delete()
+    except ProtectedError as error:
+        raise DemoError(
+            _("The demo account %(email)s cannot be deleted: something else still points to it.")
+            % {"email": user.email}
+        ) from error

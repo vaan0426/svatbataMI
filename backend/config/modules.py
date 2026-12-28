@@ -116,7 +116,7 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                 name="Фронтенд — дизайн и визия на всичко",
                 # Лицевата част не внася код от сървъра: говори с него само
                 # през адресите му (API). Затова не зависи от никой модул тук.
-                planned_folders=("frontend",),
+                folders=("frontend",),
                 note=(
                     "frontend/ (Next.js), по една папка на модул: "
                     "frontend/src/modules/<съкращението с малки букви>/"
@@ -141,11 +141,13 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                     # inquiries/models.py и plans/models.py сочат към Wedding;
                     # core/permissions.py, core/viewsets.py и accounts/me.py
                     # питат weddings/rights.py; plans/services.py брои Guest,
-                    # Invitation и WeddingMember.
+                    # Invitation и WeddingMember; accounts/demo.py (пробните
+                    # данни, seed_demo) прави сватбата на пробната двойка.
                     "MG": (
                         "Запитването и платеният пакет са за конкретна сватба; проверките "
                         "на достъпа и „кой съм аз“ питат сватбата кой какво може; "
-                        "платеното брои гостите и поканите ѝ."
+                        "платеното брои гостите и поканите ѝ; пробните данни правят "
+                        "примерна сватба."
                     ),
                 },
             ),

@@ -17,6 +17,8 @@ from apps.plans.services import access_for, usage_for_many
 from apps.weddings.models import Wedding
 from apps.weddings.rights import rights_for
 
+from .demo import is_demo_account
+
 # Фирмите още нямат екип: който управлява фирмата, е собственикът ѝ.
 BUSINESS_OWNER = "owner"
 # Засега фирмата има само „одобрена“ или „чака“; състоянията идват в етап 3.
@@ -50,6 +52,15 @@ def _user(user) -> dict:
         "names": {"first_name": user.first_name, "last_name": user.last_name},
         "is_staff": user.is_staff,
         "email_verified": user.email_verified,
+        # По вида на профила сайтът решава кой е първият екран след входа.
+        "account_kind": user.account_kind,
+        "role": user.role,
+        "phone": user.phone,
+        "country": user.country,
+        "language": user.language,
+        # Пробният профил само гледа: сайтът не показва форми и бутони, които
+        # променят нещо (сървърът ги отказва с demo_read_only).
+        "is_demo": is_demo_account(user),
     }
 
 

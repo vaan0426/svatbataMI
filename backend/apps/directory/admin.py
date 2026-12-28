@@ -53,15 +53,16 @@ class BusinessAdmin(admin.ModelAdmin):
     """
 
     form = BusinessForm
-    list_display = ("name", "category", "city", "is_approved", "owner")
-    list_filter = ("is_approved", "category", "city")
+    list_display = ("name", "category", "city", "is_approved", "is_demo", "owner")
+    list_filter = ("is_approved", "is_demo", "category", "city")
     search_fields = ("name", "address", "owner__email")
     # Най-новите най-отгоре — и в списъка, и при търсене от друга страница.
     ordering = ("-id",)
     autocomplete_fields = ("owner", "city")
     # Одобрението не е отметка във формата: минава само през двете действия
-    # долу — с писмена причина и със запис кой и защо.
-    readonly_fields = ("is_approved",)
+    # долу — с писмена причина и със запис кой и защо. „Примерна“ слага и
+    # маха само командата seed_demo — в таблото е само за гледане и за филтър.
+    readonly_fields = ("is_approved", "is_demo")
     inlines = [BusinessPhotoInline, ServicePackageInline, BusyDateInline]
     actions = ["approve", "hide"]
 

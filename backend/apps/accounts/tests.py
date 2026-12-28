@@ -1367,6 +1367,23 @@ class ThrottleTests(AuthTestCase):
 # --- „Кой съм аз“ ----------------------------------------------------------------
 
 
+# Полетата на човека в „кой съм аз“.
+USER_FIELDS = {
+    "id",
+    "email",
+    "names",
+    "is_staff",
+    "email_verified",
+    "account_kind",
+    "role",
+    "phone",
+    "country",
+    "language",
+    # Договорът със сайта (C2): пробният профил само гледа.
+    "is_demo",
+}
+
+
 class MeTestCase(AuthTestCase):
     @classmethod
     def setUpTestData(cls):
@@ -1421,6 +1438,12 @@ class MeTests(MeTestCase):
                     "names": {"first_name": "Мария", "last_name": "Петрова"},
                     "is_staff": False,
                     "email_verified": True,
+                    "account_kind": "personal",
+                    "role": "couple",
+                    "phone": "",
+                    "country": "",
+                    "language": "",
+                    "is_demo": False,
                 },
                 "weddings": [],
                 "businesses": [],
@@ -1438,11 +1461,18 @@ class MeTests(MeTestCase):
                 "names": {"first_name": "", "last_name": ""},
                 "is_staff": False,
                 "email_verified": False,
+                "account_kind": "personal",
+                "role": "couple",
+                "phone": "",
+                "country": "",
+                "language": "",
+                "is_demo": False,
             },
         )
         shown = self.me(boss)["user"]
         self.assertIs(shown["is_staff"], True)
-        self.assertEqual(set(shown), {"id", "email", "names", "is_staff", "email_verified"})
+        self.assertEqual(set(shown), USER_FIELDS)
+        self.assertEqual(shown["role"], "admin")
 
     def test_personal_account_with_a_free_wedding(self):
         wedding = self.wedding_ahead()
@@ -1726,7 +1756,7 @@ class MeTests(MeTestCase):
         wedding = self.wedding_ahead()
         shown = self.me(self.couple)
         self.assertEqual(set(shown), {"user", "weddings", "businesses"})
-        self.assertEqual(set(shown["user"]), {"id", "email", "names", "is_staff", "email_verified"})
+        self.assertEqual(set(shown["user"]), USER_FIELDS)
         self.assertEqual(
             set(shown["weddings"][0]),
             {"id", "title", "date", "my_role", "rights", "plan", "features"},

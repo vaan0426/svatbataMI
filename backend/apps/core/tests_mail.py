@@ -1,13 +1,16 @@
 """Проби за писмата: apps/core/mail.py и дневникът core.EmailLog."""
 
+import re
+from io import StringIO
 from unittest import mock
 
 from django.conf import settings
 from django.core import mail as django_mail
+from django.core.management import call_command
 from django.db import DatabaseError, transaction
 from django.template import TemplateDoesNotExist
 from django.template.loader import get_template
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import translation
 
 from apps.accounts.models import User
@@ -35,14 +38,16 @@ class BrokenBackend:
 
 class SendTests(TestCase):
     def test_letter_is_rendered_sent_and_logged(self):
+        # Без език на получателя писмото е на езика на сайта — български.
+        # (Тази проба по-рано чакаше английски: писмата нямаха превод.)
         self.assertIs(mail.send("verify_email", TO, CONTEXT), True)
 
         self.assertEqual(len(django_mail.outbox), 1)
         letter = django_mail.outbox[0]
         self.assertEqual(letter.to, [TO])
         self.assertEqual(letter.from_email, settings.DEFAULT_FROM_EMAIL)
-        self.assertEqual(letter.subject, "Confirm your e-mail address for svatbataMI")
-        self.assertIn("The link works for 48 hours.", letter.body)
+        self.assertEqual(letter.subject, "Потвърдете имейла си в svatbataMI")
+        self.assertIn("Връзката важи 48 часа.", letter.body)
 
         log = EmailLog.objects.get()
         self.assertEqual(
@@ -73,8 +78,10 @@ class SendTests(TestCase):
             self.assertTrue(subject)
 
     def test_one_hour_is_written_in_the_singular(self):
-        mail.send("reset_password", TO, {"url": URL, "hours": 1})
+        mail.send("reset_password", TO, {"url": URL, "hours": 1}, language="en")
         self.assertIn("The link works for 1 hour and only once.", django_mail.outbox[0].body)
+        mail.send("reset_password", TO, {"url": URL, "hours": 1}, language="bg")
+        self.assertIn("Връзката важи 1 час и само веднъж.", django_mail.outbox[1].body)
 
     def test_log_keeps_neither_the_body_nor_the_link(self):
         mail.send("reset_password", TO, CONTEXT)
@@ -212,21 +219,26 @@ class SendLaterTests(TestCase):
         threads.assert_not_called()
         self.assertEqual(django_mail.outbox, [])
 
-    def test_language_of_the_request_is_taken_before_the_thread_starts(self):
+    def test_language_of_the_recipient_is_decided_before_the_thread_starts(self):
+        # Решава езикът на получателя, не този на заявката: без език на
+        # получателя писмото е на български, дори заявката да е на английски.
+        # (По-рано тази проба чакаше езика на заявката — „en“.)
         self.background()
         threads = self.catch_threads()
         with self.captureOnCommitCallbacks(execute=True):
             with translation.override("en"):
                 mail.send_later("verify_email", TO, CONTEXT)
             mail.send_later("verify_email", TO, CONTEXT, language="bg")
+            with translation.override("bg"):
+                mail.send_later("verify_email", TO, CONTEXT, language="en")
         languages = [call.kwargs["args"][3] for call in threads.call_args_list]
-        self.assertEqual(languages, ["en", "bg"])
+        self.assertEqual(languages, ["bg", "bg", "en"])
         # Каквото е подадено за писмото, е копирано: по-късна промяна не го пипа.
         context = dict(CONTEXT)
         with self.captureOnCommitCallbacks(execute=True):
             mail.send_later("verify_email", TO, context)
         context["url"] = "https://drugo.example/"
-        self.assertEqual(threads.call_args_list[2].kwargs["args"][2], CONTEXT)
+        self.assertEqual(threads.call_args_list[3].kwargs["args"][2], CONTEXT)
 
     def test_thread_closes_its_database_connection_and_never_dies_loudly(self):
         with mock.patch.object(mail.connections, "close_all") as close_all:
@@ -282,3 +294,197 @@ class EmailLogAdminTests(TestCase):
         self.assertEqual(deleted.status_code, 403)
         self.log.refresh_from_db()
         self.assertEqual((self.log.template_key, self.log.recipient), ("verify_email", TO))
+
+
+# --- Езикът на писмата ------------------------------------------------------------------
+
+# Изреченията на писмата на английски (изворът на превода).
+ENGLISH = {
+    "verify_email": (
+        "Confirm your e-mail address for svatbataMI",
+        "Hello,",
+        "Please confirm your e-mail address for svatbataMI by opening this link:",
+        "The link works for 48 hours.",
+        "Until you confirm the address, you can only look around the site.",
+        "If you did not create an account at svatbataMI, you can ignore this letter.",
+    ),
+    "reset_password": (
+        "A new password for svatbataMI",
+        "Hello,",
+        "Someone asked for a new password for your svatbataMI account.",
+        "The link works for 48 hours and only once.",
+        "If it was not you, ignore this letter: your password stays the same.",
+    ),
+    "paid_part_on": (
+        "The paid part of svatbataMI is switched on",
+        "Hello,",
+        "The paid part of svatbataMI is now switched on for you.",
+        "Thank you!",
+    ),
+}
+BULGARIAN = {
+    "verify_email": (
+        "Потвърдете имейла си в svatbataMI",
+        "Здравейте,",
+        "Моля, потвърдете имейла си в svatbataMI, като отворите тази връзка:",
+        "Връзката важи 48 часа.",
+        "Докато не потвърдите имейла, можете само да разглеждате сайта.",
+        "Ако не сте правили профил в svatbataMI, просто не обръщайте внимание на това писмо.",
+    ),
+    "reset_password": (
+        "Нова парола за svatbataMI",
+        "Здравейте,",
+        "Някой поиска нова парола за Вашия профил в svatbataMI.",
+        "Връзката важи 48 часа и само веднъж.",
+        "паролата Ви остава същата.",
+    ),
+    "paid_part_on": (
+        "Платената част на svatbataMI е включена",
+        "Здравейте,",
+        "Платената част на svatbataMI вече е включена за Вас.",
+        "Благодарим Ви!",
+    ),
+}
+# Две латински думи една до друга — английско изречение (името svatbataMI е само).
+LATIN_WORDS = re.compile(r"[A-Za-z]+[ ,.:!']+[A-Za-z]+")
+
+
+class LetterLanguageTests(TestCase):
+    def letter(self, key, language):
+        django_mail.outbox.clear()
+        self.assertIs(mail.send(key, TO, CONTEXT, language=language), True)
+        (letter,) = django_mail.outbox
+        return letter
+
+    def test_bulgarian_for_bg_and_for_no_language(self):
+        for key in mail.TEMPLATES:
+            for language in ("bg", "", "xx"):
+                with self.subTest(key=key, language=language):
+                    letter = self.letter(key, language)
+                    whole = " ".join(f"{letter.subject}\n{letter.body}".split())
+                    for sentence in BULGARIAN[key]:
+                        self.assertIn(sentence, whole)
+                    self.assertIn(f"\n{URL}\n", letter.body)
+                    without_link = whole.replace(URL, "")
+                    self.assertIsNone(LATIN_WORDS.search(without_link), without_link)
+                    for sentence in ENGLISH[key]:
+                        self.assertNotIn(sentence, whole)
+
+    def test_english_only_for_en(self):
+        for key in mail.TEMPLATES:
+            with self.subTest(key=key):
+                letter = self.letter(key, "en")
+                whole = " ".join(f"{letter.subject}\n{letter.body}".split())
+                for sentence in ENGLISH[key]:
+                    self.assertIn(sentence, whole)
+                self.assertIn(f"\n{URL}\n", letter.body)
+                self.assertNotRegex(whole, r"[а-яА-Я]")
+
+    def test_the_language_of_the_request_does_not_decide(self):
+        with translation.override("en"):
+            letter = self.letter("verify_email", "")
+        self.assertEqual(letter.subject, BULGARIAN["verify_email"][0])
+        with translation.override("bg"):
+            letter = self.letter("verify_email", "en")
+        self.assertEqual(letter.subject, ENGLISH["verify_email"][0])
+
+    def test_registration_letter_reaches_a_bulgarian_couple_in_bulgarian(self):
+        response = self.client.post(
+            "/api/auth/register/",
+            {
+                "email": "nova@example.com",
+                "password": "Dulga-Parola-2026!",
+                "account_kind": "personal",
+                "language": "bg",
+                "accept_terms": True,
+            },
+            content_type="application/json",
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+        self.assertEqual(response.status_code, 201)
+        (letter,) = django_mail.outbox
+        self.assertEqual(letter.subject, BULGARIAN["verify_email"][0])
+
+    def test_translations_are_set_up(self):
+        self.assertEqual(
+            [str(path) for path in settings.LOCALE_PATHS], [str(settings.BASE_DIR / "locale")]
+        )
+        po = settings.BASE_DIR / "locale" / "bg" / "LC_MESSAGES" / "django.po"
+        mo = po.with_suffix(".mo")
+        self.assertTrue(po.exists())
+        self.assertTrue(mo.exists())
+
+    def test_the_compiled_file_matches_the_translations(self):
+        # django.mo се качва в GitHub; след промяна в django.po —
+        # „manage.py compile_translations“. Без това писмата биха били стари.
+        from .management.commands import compile_translations
+
+        po = settings.BASE_DIR / "locale" / "bg" / "LC_MESSAGES" / "django.po"
+        catalog = compile_translations.parse_po(po.read_text(encoding="utf-8"))
+        self.assertEqual(
+            po.with_suffix(".mo").read_bytes(), compile_translations.build_mo(catalog)
+        )
+        call_command("compile_translations", "--check", stdout=StringIO())
+
+    def test_every_sentence_of_the_letters_has_a_translation(self):
+        from .management.commands import compile_translations
+
+        po = settings.BASE_DIR / "locale" / "bg" / "LC_MESSAGES" / "django.po"
+        catalog = compile_translations.parse_po(po.read_text(encoding="utf-8"))
+        folder = settings.BASE_DIR / "apps" / "core" / "templates" / "mail"
+        found = set()
+        for path in folder.glob("*.txt"):
+            text = path.read_text(encoding="utf-8")
+            found.update(re.findall(r'{% translate "([^"]+)" %}', text))
+            for single, plural in re.findall(
+                r"{% blocktranslate count hours=hours %}(.*?){% plural %}(.*?){% endblocktranslate %}",
+                text,
+            ):
+                found.add(f"{single}\0{plural}".replace("{{ hours }}", "%(hours)s"))
+        self.assertTrue(found)
+        self.assertEqual(found - set(catalog), set())
+
+
+class CanSendTests(SimpleTestCase):
+    def test_in_tests_letters_stay_in_memory_and_count_as_sent(self):
+        self.assertIs(mail.can_send(), True)
+
+    def test_a_service_that_sends_to_no_one_does_not_count(self):
+        for backend in (
+            "django.core.mail.backends.console.EmailBackend",
+            "django.core.mail.backends.filebased.EmailBackend",
+            "django.core.mail.backends.dummy.EmailBackend",
+        ):
+            with self.subTest(backend=backend), override_settings(EMAIL_BACKEND=backend):
+                self.assertIs(mail.can_send(), False)
+
+    def test_smtp_needs_the_address_the_sign_in_and_a_real_sender(self):
+        smtp = "django.core.mail.backends.smtp.EmailBackend"
+        ready = {
+            "EMAIL_BACKEND": smtp,
+            "EMAIL_HOST": "smtp.example.com",
+            "EMAIL_HOST_USER": "login@example.com",
+            "EMAIL_HOST_PASSWORD": "a-long-test-key",
+            "DEFAULT_FROM_EMAIL": "svatbataMI <hello@example.com>",
+        }
+        with override_settings(**ready):
+            self.assertIs(mail.can_send(), True)
+        # Липсва ли едно от нужните — сайтът не обещава писма.
+        for name in ("EMAIL_HOST", "EMAIL_HOST_USER", "EMAIL_HOST_PASSWORD"):
+            for empty in ("", "   "):
+                with self.subTest(name=name, empty=empty), override_settings(**{**ready, name: empty}):
+                    self.assertIs(mail.can_send(), False)
+        # Резервният подател на „localhost“ не стига до никого.
+        for sender in ("", "svatbataMI <no-reply@localhost>", "no-reply@localhost"):
+            with self.subTest(sender=sender), override_settings(**{**ready, "DEFAULT_FROM_EMAIL": sender}):
+                self.assertIs(mail.can_send(), False)
+
+    def test_the_address_alone_can_be_set_ahead_without_promising_letters(self):
+        smtp = "django.core.mail.backends.smtp.EmailBackend"
+        with override_settings(
+            EMAIL_BACKEND=smtp,
+            EMAIL_HOST="smtp.example.com",
+            EMAIL_HOST_USER="",
+            EMAIL_HOST_PASSWORD="",
+        ):
+            self.assertIs(mail.can_send(), False)

@@ -162,15 +162,32 @@ def _replace_registration(user, password: str, profile: dict) -> None:
     )
 
 
+def _is_demo_email(email: str) -> bool:
+    # demo.py внася този файл, затова тук внасянето е в самата функция.
+    from .demo import is_demo_email
+
+    return is_demo_email(email)
+
+
 def resend_verification(email: str) -> None:
-    """Праща пак писмото за потвърждаване — ако има профил, който го чака."""
+    """Праща пак писмото за потвърждаване — ако има профил, който го чака.
+
+    До пробните имейли не тръгва нищо (отговорът към човека е същият).
+    """
+    if _is_demo_email(email):
+        return
     user = User.objects.filter(email=clean_email(email), is_active=True).first()
     if user is not None and not user.email_verified:
         send_verification(user)
 
 
 def request_password_reset(email: str) -> None:
-    """Праща писмо за нова парола — ако има такъв действащ профил с парола."""
+    """Праща писмо за нова парола — ако има такъв действащ профил с парола.
+
+    До пробните имейли не тръгва нищо (отговорът към човека е същият).
+    """
+    if _is_demo_email(email):
+        return
     user = User.objects.filter(email=clean_email(email), is_active=True).first()
     if user is not None and user.has_usable_password():
         send_password_reset(user)

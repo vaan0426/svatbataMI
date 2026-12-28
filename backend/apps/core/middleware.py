@@ -1,7 +1,8 @@
 from django.http import HttpResponse
 from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext as _
-from rest_framework.throttling import SimpleRateThrottle
+
+from .throttling import SimpleRateThrottle
 
 
 class HealthCheckMiddleware:

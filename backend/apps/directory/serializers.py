@@ -65,7 +65,10 @@ class BusinessSerializer(serializers.ModelSerializer):
             "website",
             "cover_photo",
             "distance_km",
+            # Примерна фирма от пробните данни: сайтът я показва със знак.
+            "is_demo",
         ]
+        read_only_fields = fields
 
     def get_cover_photo(self, business):
         photos = list(business.photos.all())
