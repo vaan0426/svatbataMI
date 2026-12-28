@@ -182,6 +182,11 @@ class ServicePackage(TimeStamped):
     unit = models.CharField(max_length=8, choices=PriceUnit.choices, default=PriceUnit.EVENT)
     is_active = models.BooleanField(default=True)
 
+    class Meta:
+        # В реда, в който са добавени. Без ред PostgreSQL мести променената
+        # услуга накрая на списъка.
+        ordering = ["id"]
+
     def __str__(self):
         return f"{self.business}: {self.name}"
 

@@ -1,5 +1,10 @@
-# Starts the server part on this computer: http://127.0.0.1:8000
+﻿# Starts the server part on this computer: http://127.0.0.1:8000
 # Admin panel: http://127.0.0.1:8000/admin/
+. (Join-Path $PSScriptRoot "common.ps1")
+
+# Само местната база: със зададена DATABASE_URL скриптът спира, преди да пипне нещо.
+Stop-IfRemoteDatabase "Този скрипт обновява базата и пуска сървъра срещу нея, а това не бива да става с истинската база."
+
 $root = Split-Path -Parent $PSScriptRoot
 $py = Join-Path $root ".venv\Scripts\python.exe"
 

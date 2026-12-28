@@ -20,29 +20,9 @@ if ((Test-PortBusy 8000) -or (Test-PortBusy 3000)) {
         "Затворете старите им прозорци и пуснете скрипта пак.")
 }
 
-# Стойността на DATABASE_URL от backend\.env (или от средата на прозореца);
-# празно, ако я няма. Самата стойност не се показва никъде.
-function Get-DatabaseUrl {
-    $value = [string]$env:DATABASE_URL
-    $beFile = Join-Path $Backend ".env"
-    if (-not $value.Trim() -and (Test-Path $beFile)) {
-        $m = [regex]::Match((Read-TextFile $beFile), "(?m)^[ \t]*(?:export[ \t]+)?DATABASE_URL[ \t]*=(.*)$")
-        if ($m.Success) {
-            $value = $m.Groups[1].Value
-            # Бележка след стойността („ # ...“) и кавички около нея не са част от нея.
-            $value = ($value -replace "[ \t]+#.*$", "").Trim().Trim('"').Trim("'")
-        }
-    }
-    return $value.Trim()
-}
-
-if (Get-DatabaseUrl) {
-    Stop-WithError ("В backend\.env (или в настройките на Windows) е зададена DATABASE_URL — връзка към база извън този компютър " +
-        "(например истинската база в Neon). Този скрипт обновява базата и зарежда в нея " +
-        "примерните фирми и пробния профил, а това не бива да става в истинската база. " +
-        "Спирам, без да съм пипнал нищо. За работа на компютъра изтрийте стойността след " +
-        "DATABASE_URL= в backend\.env (редът да остане празен) и пуснете скрипта пак.")
-}
+# Само местната база: със зададена DATABASE_URL скриптът спира, преди да пипне нещо.
+Stop-IfRemoteDatabase ("Този скрипт обновява базата и зарежда в нея примерните фирми и пробния " +
+    "профил, а това не бива да става в истинската база.")
 
 Initialize-Python
 Initialize-EnvFiles

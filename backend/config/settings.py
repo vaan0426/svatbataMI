@@ -34,6 +34,42 @@ def env_int(name: str, default: int) -> int:
     return int(value) if value.isdigit() else default
 
 
+def without_quotes(value: str) -> str:
+    """Стойността без празното място около нея и без кавичките, в които е сложена."""
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        value = value[1:-1].strip()
+    return value
+
+
+def env_text(name: str, default: str = "") -> str:
+    """Текст от средата, както човек го е имал предвид. Стойност, поставена на
+    ръка в настройките на Render, често идва с празно място или нов ред накрая
+    или в кавички — тук те се махат, за да не се чудим защо един верен ключ не
+    работи."""
+    return without_quotes(os.environ.get(name, "")) or default
+
+
+def env_database_url(name: str = "DATABASE_URL") -> str:
+    """Връзката към базата. Neon я показва и като команда — psql 'postgresql://…';
+    поставена така, от нея се взема само връзката. Нещо, което не е връзка към
+    PostgreSQL, спира качването с ясно обяснение (без самата стойност — в нея е
+    паролата) и на живо остава предишната версия."""
+    value = env_text(name)
+    if not value:
+        return ""
+    if value.lower().split()[0] == "psql":
+        value = without_quotes(value[4:])
+    looks_right = value.lower().startswith(("postgresql://", "postgres://"))
+    if not looks_right or any(sign.isspace() for sign in value):
+        raise ImproperlyConfigured(
+            f"{name} не е връзка към база. Трябва да започва с postgresql:// и да е на един "
+            "ред, без празни места — в Neon: Connect -> Connection string -> Copy. "
+            "Стойността не се показва тук, защото в нея е паролата."
+        )
+    return value
+
+
 def env_path(name: str, default: str) -> str:
     """Част от адрес във вида „нещо/“ — без наклонена черта отпред и с една отзад."""
     value = os.environ.get(name, "").strip().strip("/")
@@ -128,7 +164,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 # База данни: Neon (PostgreSQL) на сървъра; без DATABASE_URL — малка местна
 # база за проби на компютъра.
-DATABASE_URL = os.environ.get("DATABASE_URL", "")
+DATABASE_URL = env_database_url()
 if DATABASE_URL:
     DATABASES = {
         "default": dj_database_url.parse(DATABASE_URL, conn_max_age=600, conn_health_checks=True)
@@ -257,10 +293,12 @@ elif DEBUG:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 else:
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
-EMAIL_PORT = int(os.environ.get("EMAIL_PORT") or 587)
-EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
-EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+# С env_text: празно място, нов ред или кавички около поставена стойност не
+# стигат до пощенската услуга (иначе тя отказва входа с верен ключ).
+EMAIL_HOST = env_text("EMAIL_HOST")
+EMAIL_PORT = int(env_text("EMAIL_PORT") or 587)
+EMAIL_HOST_USER = env_text("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = env_text("EMAIL_HOST_PASSWORD")
 EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", not EMAIL_USE_SSL)
 # Пощенска услуга, която не отговаря, не бива да държи човека да чака.
@@ -269,13 +307,25 @@ EMAIL_TIMEOUT = 10
 # така времето за отговор не издава дали е пратено писмо, тоест дали има
 # такъв профил. При пробите тръгват веднага, за да се виждат на място.
 MAIL_IN_BACKGROUND = not TESTING
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL") or "svatbataMI <no-reply@localhost>"
+# Подателят на писмата. Само адрес (hello@example.com) получава отпред името
+# на сайта, за да не идва писмото от гол адрес.
+DEFAULT_FROM_EMAIL = env_text("DEFAULT_FROM_EMAIL") or "svatbataMI <no-reply@localhost>"
+if "<" not in DEFAULT_FROM_EMAIL and "@" in DEFAULT_FROM_EMAIL:
+    DEFAULT_FROM_EMAIL = f"svatbataMI <{DEFAULT_FROM_EMAIL}>"
 
 # Адресът на сайта, към който водят връзките в писмата. Ако не е зададен —
 # първият от адресите на лицевата част.
 FRONTEND_URL = (
-    os.environ.get("FRONTEND_URL") or (FRONTEND_ORIGINS or ["http://localhost:3000"])[0]
+    env_text("FRONTEND_URL") or (FRONTEND_ORIGINS or ["http://localhost:3000"])[0]
 ).rstrip("/")
+if not FRONTEND_URL.lower().startswith(("https://", "http://")) or any(
+    sign.isspace() for sign in FRONTEND_URL
+):
+    # Иначе връзките в писмата (потвърждение, нова парола) излизат счупени.
+    raise ImproperlyConfigured(
+        "FRONTEND_URL не е адрес на сайт. Трябва да започва с https:// и да е без "
+        "празни места, например https://svatbatami.example"
+    )
 
 # Коя редакция на условията и на правилата за личните данни приема човек при
 # регистрация. Сменя се тук заедно със самия текст.

@@ -30,7 +30,10 @@ import logging
 import threading
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.mail import EmailMessage
+from django.core.mail.message import sanitize_address
+from django.core.validators import validate_email
 from django.db import connections, transaction
 from django.template.loader import render_to_string
 from django.utils import translation
@@ -51,8 +54,8 @@ NOT_SENDING_BACKENDS = frozenset(
     }
 )
 SMTP_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-# Резервният подател от настройките: от него писмо не стига до никого.
-NO_SENDER_DOMAIN = "@localhost"
+# Домейнът на резервния подател от настройките: от него писмо не стига до никого.
+NO_SENDER_DOMAIN = "localhost"
 
 ERROR_MAX_LENGTH = 500
 # По-късите стойности (език, брой часове) не са тайна и не се търсят в грешките.
@@ -66,10 +69,9 @@ def can_send() -> bool:
     показват в прозореца), и при SMTP, на който липсва нещо от нужното:
     адресът на пощенската услуга (EMAIL_HOST), името и ключът за вход в нея
     (EMAIL_HOST_USER, EMAIL_HOST_PASSWORD) и истински подател
-    (DEFAULT_FROM_EMAIL — не резервният на „localhost“). Така адресът на
-    услугата може да се въведе предварително, без сайтът да обещава писма,
-    които няма да тръгнат. При пробите писмата остават в паметта — там се
-    броят за пратени.
+    (DEFAULT_FROM_EMAIL — виж has_real_sender). Така адресът на услугата може
+    да се въведе предварително, без сайтът да обещава писма, които няма да
+    тръгнат. При пробите писмата остават в паметта — там се броят за пратени.
     """
     backend = settings.EMAIL_BACKEND
     if backend in NOT_SENDING_BACKENDS:
@@ -78,9 +80,34 @@ def can_send() -> bool:
         needed = (settings.EMAIL_HOST, settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)
         if not all((value or "").strip() for value in needed):
             return False
-        sender = (settings.DEFAULT_FROM_EMAIL or "").strip().rstrip(">").strip()
-        return bool(sender) and not sender.endswith(NO_SENDER_DOMAIN)
+        return has_real_sender()
     return True
+
+
+def has_real_sender() -> bool:
+    """Истински адрес ли е подателят (DEFAULT_FROM_EMAIL): „име@домейн.нещо“,
+    сам или като „Име <адрес>“, на един ред. Резервният подател на „localhost“
+    и стойност без адрес не са — с тях писмата не тръгват или не стигат."""
+    sender = (settings.DEFAULT_FROM_EMAIL or "").strip()
+    if "\n" in sender or "\r" in sender:
+        return False
+    try:
+        # Както го чете самата поща при пращане: име със запетая или двоеточие
+        # извън кавички например проваля всяко писмо.
+        sanitize_address(sender, settings.DEFAULT_CHARSET)
+    except Exception:
+        # Каквато и да е грешката — с този подател писмо няма да тръгне.
+        return False
+    if "<" in sender or ">" in sender:
+        # „Име <адрес>“: точно една двойка скоби и нищо след тях.
+        if sender.count("<") != 1 or sender.count(">") != 1 or not sender.endswith(">"):
+            return False
+        sender = sender[sender.index("<") + 1 : -1]
+    try:
+        validate_email(sender)
+    except ValidationError:
+        return False
+    return sender.rpartition("@")[2].lower() != NO_SENDER_DOMAIN
 
 
 def letter_language(language: str) -> str:

@@ -479,6 +479,47 @@ class CanSendTests(SimpleTestCase):
             with self.subTest(sender=sender), override_settings(**{**ready, "DEFAULT_FROM_EMAIL": sender}):
                 self.assertIs(mail.can_send(), False)
 
+    def test_the_sender_has_to_be_a_real_address(self):
+        good = (
+            "hello@example.com",
+            " hello@example.com ",
+            "svatbataMI <hello@example.com>",
+            "Сватбата ми <hello@mail.example.com>",
+            '"Сватбата ми" <hello@example.com>',
+            '"Иванови, сватби" <hello+site@example.com>',
+        )
+        # Сгрешено поставен подател: с него всяко писмо би се провалило, а
+        # сайтът би казвал „проверете пощата си“.
+        bad = (
+            "",
+            "   ",
+            "svatbataMI",
+            "hello@",
+            "@example.com",
+            "hello@example",
+            "hello@localhost",
+            "svatbataMI <no-reply@LOCALHOST>",
+            "hello@example.com\nhello@example.com",
+            '"svatbataMI <hello@example.com>"',
+            "'hello@example.com'",
+            "svatbataMI <hello @example.com>",
+            "hello@exa mple.com",
+            "svatbataMI <>",
+            "<hello@example.com",
+            "svatbataMI <hello@example.com> x",
+            "a <b@example.com> <c@example.com>",
+            # Име, с което самата поща не може да сглоби писмото.
+            "Иванови, сватби <hello@example.com>",
+            "Сватби: Иванови <hello@example.com>",
+            "hello@example.com <hello@example.com>",
+        )
+        for sender in good:
+            with self.subTest(good=sender), override_settings(DEFAULT_FROM_EMAIL=sender):
+                self.assertIs(mail.has_real_sender(), True)
+        for sender in bad:
+            with self.subTest(bad=sender), override_settings(DEFAULT_FROM_EMAIL=sender):
+                self.assertIs(mail.has_real_sender(), False)
+
     def test_the_address_alone_can_be_set_ahead_without_promising_letters(self):
         smtp = "django.core.mail.backends.smtp.EmailBackend"
         with override_settings(

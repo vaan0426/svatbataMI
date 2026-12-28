@@ -683,6 +683,29 @@ class EnsureAdminTests(TestCase):
         self.assertNotIn(weak, str(raised.exception))
         self.assertFalse(User.objects.exists())
 
+    def test_a_password_pasted_with_spaces_or_quotes_around_it_is_refused(self):
+        # С такава парола администраторът би се направил, но с „истинската“
+        # никой не би влязъл — а готов администратор после не се пипа.
+        for pasted in (
+            f"{ADMIN_PASSWORD}\n",
+            f" {ADMIN_PASSWORD}",
+            f"{ADMIN_PASSWORD} ",
+            f'"{ADMIN_PASSWORD}"',
+            f"'{ADMIN_PASSWORD}'",
+        ):
+            with self.subTest(pasted=pasted.replace(ADMIN_PASSWORD, "<password>")):
+                with self.assertRaises(CommandError) as raised:
+                    self.run_with(ADMIN_EMAIL="boss@example.com", ADMIN_PASSWORD=pasted)
+                self.assertPasswordNowhere(raised.exception)
+                self.assertIn("ADMIN_PASSWORD", str(raised.exception))
+                self.assertFalse(User.objects.exists())
+
+    def test_an_existing_administrator_is_left_alone_whatever_the_password_setting(self):
+        self.run_with(ADMIN_EMAIL="boss@example.com", ADMIN_PASSWORD=ADMIN_PASSWORD)
+        out, _, _ = self.run_with(ADMIN_EMAIL="boss@example.com", ADMIN_PASSWORD=f"{ADMIN_PASSWORD} ")
+        self.assertIn("already exists", out)
+        self.assertTrue(User.objects.get().check_password(ADMIN_PASSWORD))
+
     def test_bad_e_mail_is_refused(self):
         with self.assertRaises(CommandError) as raised:
             self.run_with(ADMIN_EMAIL="ne-e-imeyl", ADMIN_PASSWORD=ADMIN_PASSWORD)
@@ -708,6 +731,11 @@ class DeployStepsTests(TestCase):
         self.assertTrue(lines[migrate + 1].startswith("python manage.py ensure_admin || echo "))
         self.assertTrue(lines[migrate + 2].startswith("python manage.py seed_demo --sync || echo "))
         self.assertEqual(len(lines), migrate + 3)
+
+    def test_build_says_which_database_is_used_before_it_touches_it(self):
+        lines = self.build_lines()
+        migrate = lines.index("python manage.py migrate --no-input")
+        self.assertEqual(lines[migrate - 1], "python manage.py show_database")
 
     def test_the_optional_steps_never_stop_the_deploy(self):
         # С „|| echo …“ грешка в стъпката оставя ред в дневника, а качването

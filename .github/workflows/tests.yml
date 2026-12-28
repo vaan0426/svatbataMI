@@ -25,6 +25,46 @@ jobs:
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py test
 
+  # Всички проби още веднъж, върху PostgreSQL — базата на сървъра (Neon).
+  # Малката база на компютъра (SQLite) прощава неща, които PostgreSQL не
+  # прощава: ред на списък без изричен ред, твърде дълъг текст, грешка по
+  # средата на операция. Каквото мине тук, ще работи и с истинската база.
+  # Подредбата на буквите е като в Neon (C.UTF-8). Паролата по-долу е само на
+  # временната база за тази проба — не е тайна и не пази нищо.
+  backend-postgres:
+    name: backend (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_INITDB_ARGS: --locale=C.UTF-8
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DEBUG: "true"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: python manage.py show_database
+      - run: python manage.py migrate --no-input
+      - run: python manage.py test
+
   # Същите проби, но разделени по модули: GitHub показва отделна отметка за
   # всеки модул, който има код в backend/apps. Заедно с пробите на модула
   # тръгват и проверките на границите между модулите. Кое на кой модул е, пише

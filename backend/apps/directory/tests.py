@@ -53,6 +53,21 @@ class SearchTests(APITestCase):
     def test_search_by_part_of_the_name(self):
         self.assertEqual(self.names(q="Тракия"), ["Ресторант Тракия"])
 
+    def test_search_by_name_ignores_capital_letters(self):
+        # Телефонът пише първата буква главна, а името в базата може да е
+        # всякакво — и в двете бази (SQLite и PostgreSQL) трябва да се намира.
+        for q in ("тракия", "ТРАКИЯ", "тРАКИЯ", "ресторант тракия", "Ресторант ТРАКИЯ"):
+            with self.subTest(q=q):
+                self.assertEqual(self.names(q=q), ["Ресторант Тракия"])
+        self.assertEqual(self.names(q="dj иван"), ["DJ Иван"])
+        self.assertEqual(self.names(q="ФОТО"), ["Фото студио"])
+
+    def test_percent_and_underscore_in_the_search_are_plain_signs(self):
+        make_business(self.owner, "Зала 100% любов")
+        self.assertEqual(self.names(q="100%"), ["Зала 100% любов"])
+        self.assertEqual(self.names(q="%"), ["Зала 100% любов"])
+        self.assertEqual(self.names(q="_"), [])
+
     def test_result_carries_address_city_and_cover_photo(self):
         BusinessPhoto.objects.create(
             business=self.boyana, image_url="https://example.com/2.jpg", order=2
@@ -113,6 +128,29 @@ class SearchTests(APITestCase):
         self.assertEqual(counts["sofia"], 3)
         self.assertEqual(counts["plovdiv"], 1)
         self.assertEqual(counts["burgas"], 0)
+
+    def test_cities_come_in_the_order_they_were_added(self):
+        # Големите градове са първи. Без изричен ред PostgreSQL ги връща
+        # разбъркани (SQLite случайно ги пази наредени).
+        response = self.client.get("/api/cities/")
+        slugs = [row["slug"] for row in response.data]
+        in_order = City.objects.filter(is_active=True).order_by("id")
+        self.assertEqual(slugs, list(in_order.values_list("slug", flat=True)))
+        self.assertEqual(slugs[:4], ["sofia", "plovdiv", "varna", "burgas"])
+
+    def test_packages_stay_in_the_order_they_were_added_after_an_edit(self):
+        names = ["Първа", "Втора", "Трета", "Четвърта"]
+        for name in names:
+            ServicePackage.objects.create(business=self.photo, name=name, price=Decimal("100"))
+        # Промяната на по-стара услуга не я мести накрая (PostgreSQL го прави,
+        # ако редът не е казан).
+        for name in ("Първа", "Втора"):
+            package = ServicePackage.objects.get(business=self.photo, name=name)
+            package.description = "Променена"
+            package.save()
+        response = self.client.get(f"/api/businesses/{self.photo.pk}/")
+        self.assertEqual([p["name"] for p in response.data["packages"]], names)
+        self.assertTrue(ServicePackage.objects.all().ordered)
 
     def test_categories_are_public(self):
         response = self.client.get("/api/categories/")

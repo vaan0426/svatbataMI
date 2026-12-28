@@ -143,6 +143,34 @@ function Initialize-EnvFiles {
     Write-TextFile $feFile $fe
 }
 
+# Стойността на DATABASE_URL от backend\.env (или от средата на прозореца);
+# празно, ако я няма. Самата стойност не се показва никъде.
+function Get-DatabaseUrl {
+    $value = [string]$env:DATABASE_URL
+    $beFile = Join-Path $Backend ".env"
+    if (-not $value.Trim() -and (Test-Path $beFile)) {
+        $m = [regex]::Match((Read-TextFile $beFile), "(?m)^[ \t]*(?:export[ \t]+)?DATABASE_URL[ \t]*=(.*)$")
+        if ($m.Success) {
+            $value = $m.Groups[1].Value
+            # Бележка след стойността („ # ...“) и кавички около нея не са част от нея.
+            $value = ($value -replace "[ \t]+#.*$", "").Trim().Trim('"').Trim("'")
+        }
+    }
+    return $value.Trim()
+}
+
+# Спира скрипта, ако е зададена връзка към база извън този компютър. $what казва
+# какво би направил скриптът с нея. Скриптовете тук са за работа на компютъра, с
+# малката местна база (файл backend\db.sqlite3).
+function Stop-IfRemoteDatabase([string]$what) {
+    if (Get-DatabaseUrl) {
+        Stop-WithError ("В backend\.env (или в настройките на Windows) е зададена DATABASE_URL — връзка към база извън този компютър " +
+            "(например истинската база в Neon). $what " +
+            "Спирам, без да съм пипнал нищо. За работа на компютъра изтрийте стойността след " +
+            "DATABASE_URL= в backend\.env (редът да остане празен) и пуснете скрипта пак.")
+    }
+}
+
 # Дали някоя програма вече слуша на този порт (например пуснат по-рано сайт).
 function Test-PortBusy([int]$port) {
     return [bool](Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)

@@ -36,7 +36,11 @@ class CityListView(PublicMixin, generics.ListAPIView):
 
     def get_queryset(self):
         approved = Count("businesses", filter=Q(businesses__is_approved=True))
-        return City.objects.filter(is_active=True).annotate(business_count=approved)
+        # Редът е казан изрично: при броене Django не слага реда от модела, а
+        # без ред PostgreSQL връща градовете разбъркани. Наредени са, както са
+        # пуснати — големите градове са първи.
+        cities = City.objects.filter(is_active=True).annotate(business_count=approved)
+        return cities.order_by("id")
 
 
 class BusinessListView(PublicMixin, generics.ListAPIView):

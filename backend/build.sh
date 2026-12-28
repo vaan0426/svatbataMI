@@ -4,6 +4,9 @@ set -o errexit
 
 pip install -r requirements.txt
 python manage.py collectstatic --no-input
+# Един ред в дневника: истинската база (DATABASE_URL) ли се ползва, или малкият
+# временен файл, в който нищо не се пази. Показва само вида на базата.
+python manage.py show_database
 python manage.py migrate --no-input
 # Двете стъпки по-долу не са нужни, за да тръгне сървърът. Ако някоя не успее
 # (например сгрешен ADMIN_EMAIL или слаба ADMIN_PASSWORD), в дневника на Render

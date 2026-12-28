@@ -15,6 +15,9 @@
 - Иначе прави профил с потвърден имейл, достъп до таблото и всички права.
 Паролата не се показва и не се записва никъде: нито в отговора, нито в
 дневниците. Парола, която не минава правилата за пароли, не се приема.
+Не се приема и парола с празно място, нов ред или кавички около нея — така
+идва, когато е поставена невнимателно, а после с „истинската“ не се влиза и
+поправката в настройките не помага (готов администратор не се пипа).
 """
 
 import os
@@ -72,6 +75,13 @@ class Command(BaseCommand):
                 % {"email": email}
             )
 
+        if password != password.strip() or (password[0] == password[-1] and password[0] in "\"'"):
+            raise CommandError(
+                _(
+                    "ADMIN_PASSWORD starts or ends with a space, a new line or a quotation "
+                    "mark: no administrator was created. Enter it again without them."
+                )
+            )
         candidate = User(email=email)
         try:
             validate_password(password, user=candidate)
