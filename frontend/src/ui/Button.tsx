@@ -8,13 +8,12 @@ import { Spinner } from "./Spinner";
 
 // Бутоните на сайта. Вариантите:
 // - primary — златен, главното действие („Търси“, „Изпрати“); текстът е тъмен;
-// - main — лилав („Вход“);
-// - quiet — бял с лилав контур (второстепенно действие);
+// - quiet — бял с тънък контур в цвета на акцента (второстепенно действие, „Вход“);
 // - danger — червен контур (изтриване, изход от всички устройства);
 // - link — изглежда като връзка, но е бутон.
 // Най-малко 44 px висок. loading показва въртящ се кръг и спира натискането.
 
-export type ButtonVariant = "primary" | "main" | "quiet" | "danger" | "link";
+export type ButtonVariant = "primary" | "quiet" | "danger" | "link";
 export type ButtonSize = "md" | "lg";
 
 const base =
@@ -23,9 +22,8 @@ const base =
 const variants: Record<ButtonVariant, string> = {
   primary:
     "bg-gold text-ink font-extrabold hover:brightness-95 hover:text-ink disabled:opacity-60 aria-disabled:opacity-60",
-  main: "rounded-full bg-main text-white hover:bg-main-dark hover:text-white disabled:opacity-60 aria-disabled:opacity-60",
   quiet:
-    "border-[1.5px] border-main bg-surface text-main hover:bg-tint hover:text-main-dark disabled:opacity-60 aria-disabled:opacity-60",
+    "border border-main bg-surface text-main hover:bg-tint hover:text-main-dark disabled:opacity-60 aria-disabled:opacity-60",
   danger:
     "border-[1.5px] border-error bg-surface text-error hover:bg-error-bg hover:text-error disabled:opacity-60 aria-disabled:opacity-60",
   link: "text-link underline hover:text-link-hover disabled:opacity-60",
@@ -42,7 +40,7 @@ export function buttonClasses(
   fullWidth = false,
   className?: string,
 ): string {
-  const shape = variant === "main" ? "" : variant === "link" ? "min-h-11 px-1" : "rounded-control";
+  const shape = variant === "link" ? "min-h-11 px-1" : "rounded-control";
   return cx(base, variants[variant], variant === "link" ? "text-16" : sizes[size], shape, fullWidth && "w-full", className);
 }
 

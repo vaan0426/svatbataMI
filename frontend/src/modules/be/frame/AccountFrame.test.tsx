@@ -98,6 +98,43 @@ describe("рамката след вход", () => {
   });
 });
 
+describe("темата по роли в рамката след вход", () => {
+  const themeArea = () => document.querySelector<HTMLElement>("[data-theme-area]");
+
+  it("двойката остава в основната тема — без атрибути", async () => {
+    session.requireUserState.mockResolvedValue({ status: "signed-in", session: makeSession() });
+    render(await AccountBody({ children: <p>страницата</p> }));
+    expect(document.querySelector("[data-theme], [data-theme-area]")).toBeNull();
+  });
+
+  it("фирмата: менюто и страницата са в темата на нейния вид, върху нейния фон", async () => {
+    session.requireUserState.mockResolvedValue({
+      status: "signed-in",
+      session: {
+        ...makeSession({ account_kind: "business", role: "vendor" }),
+        businesses: [{ category: "catering" }],
+        kind: "business",
+      },
+    });
+    render(await AccountBody({ children: <p>страницата</p> }));
+    const area = themeArea() as HTMLElement;
+    expect(area).toHaveAttribute("data-theme", "ket");
+    expect(area.className).toContain("bg-page");
+    expect(area).toContainElement(screen.getByRole("main"));
+    expect(area).toContainElement(screen.getByRole("navigation", { name: t("nav.account.menu") }));
+  });
+
+  it("избраното в менюто: светла подложка и лента вляво, не запълване с акцента", async () => {
+    session.requireUserState.mockResolvedValue({ status: "signed-in", session: makeSession() });
+    render(await AccountBody({ children: <p>страницата</p> }));
+    const current = screen.getByRole("link", { name: t("nav.account.profile") });
+    expect(current).toHaveAttribute("aria-current", "page");
+    expect(current.className.split(" ")).toEqual(expect.arrayContaining(["bg-tint", "text-main", "before:w-[3px]"]));
+    expect(current.className.split(" ")).not.toContain("text-ink");
+    expect(screen.getByRole("link", { name: t("nav.account.myWedding") }).className.split(" ")).toContain("text-ink");
+  });
+});
+
 describe("„Профил“ в пробния профил", () => {
   it("данните се виждат, но няма форма, „нова парола“ и „изход от всички устройства“; обикновеният изход остава", async () => {
     session.requireUser.mockResolvedValue(makeSession({ email: "demo@svatbatami.example" }, true));

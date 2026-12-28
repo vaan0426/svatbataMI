@@ -4,6 +4,7 @@ import { t, type MessageKey } from "@/i18n";
 import { openCategories } from "@/lib/categories";
 import { MODULE_CODES, MODULES, moduleColorName, moduleInternalName, moduleName } from "@/lib/modules";
 import { routes } from "@/lib/routes";
+import { THEME_KEYS } from "@/lib/themes";
 import {
   Badge,
   Button,
@@ -35,16 +36,19 @@ import {
   cx,
 } from "@/ui";
 
+import { MENU_ITEM_ACTIVE_CLASSES, MENU_ITEM_CLASSES } from "../frame/AccountMenu";
+
 import { BRAND_COLORS, CONTROL_COLORS, isLight, RADII, STATE_COLORS, TYPE_SCALE, type Swatch } from "./palette";
 
 // /vizia — цялата визия на една страница, за „да“ или „сменете“ от собственика (модул FE;
 // екранът е в be/look, защото FE няма папка). Тук И САМО ТУК се виждат съкращенията на модулите.
 // „Предложение“ носи всичко, което го няма в образеца на екраните (design_map.json): цветовете
 // за състояния, рамката на полетата, грешка и спряно поле, бележките, празно/грешка/зареждане,
-// страниците, фокусът, имената на модулите на сайта и широчините.
+// страниците, фокусът, имената на модулите на сайта, темите по роли и широчините.
 
 const SECTIONS: Array<{ id: string; title: MessageKey }> = [
   { id: "cvetove", title: "look.sections.colors" },
+  { id: "temi", title: "look.sections.themes" },
   { id: "sastoyaniya", title: "look.sections.states" },
   { id: "bukvi", title: "look.sections.type" },
   { id: "forma", title: "look.sections.shapes" },
@@ -159,6 +163,30 @@ export function LookScreen({ page = 1 }: { page?: number }) {
         <SwatchList swatches={CONTROL_COLORS} />
       </Section>
 
+      <Section id="temi" title="look.sections.themes" lead={t("look.themes.lead")} proposal>
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {THEME_KEYS.map((key) => (
+            // data-theme оцветява само мострата: без data-theme-area страницата не се променя.
+            <li key={key} data-theme={key} className="flex flex-col items-start gap-3 rounded-panel border border-line bg-page p-5">
+              <div className="flex flex-col gap-1">
+                <h3 className="text-18 font-bold">{t(`look.themes.roles.${key}.name`)}</h3>
+                <p className="text-13 text-muted">{t(`look.themes.roles.${key}.who`)}</p>
+              </div>
+              <p className="font-display text-21 font-bold text-main">{t("look.themes.sample.heading")}</p>
+              <a href="#temi" className="inline-flex min-h-11 items-center font-bold underline">
+                {t("look.themes.sample.link")}
+              </a>
+              <span className={cx(MENU_ITEM_CLASSES, MENU_ITEM_ACTIVE_CLASSES, "w-full")}>{t("look.themes.sample.menuItem")}</span>
+              <Chip selected>{t("look.chips.selected")}</Chip>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="quiet">{t("look.themes.sample.outline")}</Button>
+                <Button>{t("look.themes.sample.gold")}</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
       <Section id="sastoyaniya" title="look.sections.states" lead={t("look.statesLead")} proposal>
         <SwatchList swatches={STATE_COLORS} />
       </Section>
@@ -229,12 +257,6 @@ export function LookScreen({ page = 1 }: { page?: number }) {
             <Button size="lg">{t("look.buttons.large")}</Button>
             <Button loading>{t("look.buttons.loading")}</Button>
             <Button disabled>{t("look.buttons.disabled")}</Button>
-          </Example>
-          <Example label={t("look.buttons.main")} use={t("look.buttons.mainUse")}>
-            <Button variant="main">{t("nav.signIn")}</Button>
-            <Button variant="main" size="lg">{t("look.buttons.large")}</Button>
-            <Button variant="main" loading>{t("look.buttons.loading")}</Button>
-            <Button variant="main" disabled>{t("look.buttons.disabled")}</Button>
           </Example>
           <Example label={t("look.buttons.quiet")} use={t("look.buttons.quietUse")}>
             <Button variant="quiet">{t("common.cancel")}</Button>
@@ -321,7 +343,7 @@ export function LookScreen({ page = 1 }: { page?: number }) {
       </Section>
 
       <Section id="karti" title="look.sections.cards" lead={t("look.cardsLead")}>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-3">
           <Card>
             <h3 className="text-18 font-bold">{t("look.cards.default")}</h3>
             <p className="text-14 text-muted">{t("look.cards.defaultUse")}</p>
@@ -336,10 +358,6 @@ export function LookScreen({ page = 1 }: { page?: number }) {
           <Card tone="tint">
             <h3 className="text-18 font-bold">{t("look.cards.tint")}</h3>
             <p className="text-14 text-muted">{t("look.cards.tintUse")}</p>
-          </Card>
-          <Card tone="dark">
-            <h3 className="text-18 font-bold">{t("look.cards.dark")}</h3>
-            <p className="text-14 text-on-dark">{t("look.cards.darkUse")}</p>
           </Card>
         </div>
       </Section>
@@ -360,7 +378,6 @@ export function LookScreen({ page = 1 }: { page?: number }) {
         <h3 className="text-16 font-bold">{t("look.chips.badges")}</h3>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="gold">{t("look.chips.badgeGold")}</Badge>
-          <Badge tone="dark">{t("look.chips.badgeDark")}</Badge>
           <Badge tone="outline">{t("look.chips.badgeOutline")}</Badge>
           <Badge tone="tint">{t("look.chips.badgeTint")}</Badge>
           <Badge tone="tint" shape="box">
@@ -460,19 +477,11 @@ export function LookScreen({ page = 1 }: { page?: number }) {
       </Section>
 
       <Section id="fokus" title="look.sections.focus" lead={t("look.focusLead")} proposal>
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="flex flex-col gap-3 rounded-panel border border-line bg-surface p-5">
-            <p className="text-14 font-bold">{t("look.focus.light")}</p>
-            <span className="inline-flex min-h-11 w-fit items-center rounded-control border-[1.5px] border-main px-[18px] text-14 font-bold text-main outline-3 outline-offset-2 outline-main">
-              {t("look.focus.sample")}
-            </span>
-          </div>
-          <div className="flex flex-col gap-3 rounded-panel bg-night p-5 text-white">
-            <p className="text-14 font-bold">{t("look.focus.dark")}</p>
-            <span className="inline-flex min-h-11 w-fit items-center rounded-control bg-gold px-[18px] text-14 font-extrabold text-ink outline-3 outline-offset-2 outline-gold">
-              {t("look.focus.sample")}
-            </span>
-          </div>
+        <div className="flex flex-col gap-3 rounded-panel border border-line bg-surface p-5">
+          <p className="text-14 font-bold">{t("look.focus.frame")}</p>
+          <span className="inline-flex min-h-11 w-fit items-center rounded-control border border-main px-[18px] text-14 font-bold text-main outline-3 outline-offset-2 outline-main">
+            {t("look.focus.sample")}
+          </span>
         </div>
         <p className="text-14 text-muted">{t("look.focus.tryIt")}</p>
       </Section>
@@ -480,12 +489,12 @@ export function LookScreen({ page = 1 }: { page?: number }) {
       <Section id="logo" title="look.sections.logo" lead={t("look.logoLead")}>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="flex flex-col gap-3 rounded-panel border border-line bg-surface p-5">
-            <p className="text-13 font-bold text-muted">{t("look.logo.light")}</p>
+            <p className="text-13 font-bold text-muted">{t("look.logo.white")}</p>
             <Logo href={null} />
           </div>
-          <div data-surface="dark" className="flex flex-col gap-3 rounded-panel bg-night p-5">
-            <p className="text-13 font-bold text-on-dark">{t("look.logo.dark")}</p>
-            <Logo tone="dark" href={null} />
+          <div className="flex flex-col gap-3 rounded-panel border border-line bg-tint p-5">
+            <p className="text-13 font-bold text-muted">{t("look.logo.tint")}</p>
+            <Logo href={null} />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">

@@ -88,7 +88,7 @@ export function CityList({ cities }: { cities: readonly City[] | null }) {
                   {inner}
                 </Link>
               ) : (
-                <div className={`${box} bg-tint text-ink`}>{inner}</div>
+                <div className={`${box} border border-line bg-tint text-ink`}>{inner}</div>
               )}
             </li>
           );
@@ -143,9 +143,9 @@ export function HomePlans() {
 export function FirmsInvite() {
   return (
     <Container className="pb-12">
-      <Card tone="dark" className="items-start gap-4 sm:p-8">
-        <h2 className="text-26 text-white sm:text-34">{t("home.invite.title")}</h2>
-        <p className="max-w-lead text-16 text-on-dark">{t("home.invite.text")}</p>
+      <Card tone="tint" className="items-start gap-4 sm:p-8">
+        <h2 className="text-26 sm:text-34">{t("home.invite.title")}</h2>
+        <p className="max-w-lead text-16 text-muted">{t("home.invite.text")}</p>
         <ButtonLink href={routes.forFirms} size="lg">
           {t("home.invite.action")}
         </ButtonLink>

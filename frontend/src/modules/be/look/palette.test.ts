@@ -1,5 +1,6 @@
 // @vitest-environment node
-// Цветовете на /vizia трябва да са точно тези от src/app/globals.css.
+// Цветовете на /vizia трябва да са точно тези от основната тема в src/app/globals.css
+// (темите по роли ги пази src/test/rules/themes.test.ts).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -28,8 +29,10 @@ function contrast(a: string, b: string): number {
 
 function cssColors(): Map<string, string> {
   const css = readFileSync(join(SRC, "app", "globals.css"), "utf8");
+  // Само @theme: блоковете на темите по-долу сменят същите имена.
+  const base = /@theme\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
   const out = new Map<string, string>();
-  for (const match of css.matchAll(/--color-([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) {
+  for (const match of base.matchAll(/--color-([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) {
     out.set(match[1] ?? "", (match[2] ?? "").toUpperCase());
   }
   return out;
@@ -68,12 +71,12 @@ describe("мострите на /vizia", () => {
     // Старата светла рамка не стига — затова е само за карти и неизбрани филтри.
     expect(contrast(css.get("line-strong") ?? "", css.get("surface") ?? "")).toBeLessThan(3);
     expect(contrast(control, "#FFFFFF").toFixed(2)).toBe("4.31");
-    expect(contrast(control, css.get("page") ?? "").toFixed(2)).toBe("4.11");
+    expect(contrast(control, css.get("page") ?? "").toFixed(2)).toBe("4.31");
   });
 
   it("светлите мостри получават рамка", () => {
     expect(isLight("#FFFFFF")).toBe(true);
-    expect(isLight("#FBF9FC")).toBe(true);
+    expect(isLight("#F4EEF7")).toBe(true);
     expect(isLight("#2A1B33")).toBe(false);
   });
 });

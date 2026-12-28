@@ -60,7 +60,7 @@ export function RadioCards({
       ) : null}
       <div
         className={cx(
-          segmented ? "flex flex-wrap gap-1 rounded-full bg-tint p-1" : "grid gap-3 sm:grid-cols-2",
+          segmented ? "flex flex-wrap gap-1 rounded-full border border-line bg-surface p-1" : "grid gap-3 sm:grid-cols-2",
         )}
       >
         {options.map((option) => {
@@ -73,8 +73,8 @@ export function RadioCards({
               className={cx(
                 "relative flex cursor-pointer has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60",
                 segmented
-                  ? "min-h-11 flex-1 items-center justify-center rounded-full px-4 text-14 font-bold text-ink has-[:checked]:bg-main-dark has-[:checked]:text-white"
-                  : "min-h-11 flex-col gap-1 rounded-card border border-line-control bg-surface p-4 has-[:checked]:border-2 has-[:checked]:border-main-dark has-[:checked]:bg-tint",
+                  ? "min-h-11 flex-1 items-center justify-center rounded-full border-2 border-transparent px-4 text-14 font-semibold text-ink has-[:checked]:border-main has-[:checked]:bg-tint has-[:checked]:text-main"
+                  : "min-h-11 flex-col gap-1 rounded-card border border-line-control bg-surface p-4 has-[:checked]:border-2 has-[:checked]:border-main has-[:checked]:bg-tint has-[:checked]:text-main",
                 "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-main",
               )}
             >
@@ -94,7 +94,7 @@ export function RadioCards({
                   ? { checked: value === option.value, onChange: () => onChange?.(option.value) }
                   : { defaultChecked: defaultValue === option.value })}
               />
-              <span className={segmented ? undefined : "text-16 font-bold"}>{option.label}</span>
+              <span className={segmented ? undefined : "text-16 font-semibold"}>{option.label}</span>
               {!segmented && option.description ? (
                 <span className="text-14 text-muted">{option.description}</span>
               ) : null}

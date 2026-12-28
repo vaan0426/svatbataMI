@@ -6,6 +6,13 @@ import { ActiveLink } from "./ActiveLink";
 
 // Менюто след вход — според вида на профила.
 // Личен (двойка): Моята сватба, Търсене на фирми, Профил. Фирма: Моята фирма, Профил.
+// Избраното: светла подложка, букви в акцента и лента от 3 px вляво — не само цвят.
+
+/** Видът на връзка в менюто — и мострата на /vizia ползва същите класове. */
+export const MENU_ITEM_CLASSES = "flex min-h-11 items-center rounded-control px-3.5 font-semibold no-underline";
+export const MENU_ITEM_ACTIVE_CLASSES =
+  "relative bg-tint text-main before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-main hover:bg-tint hover:text-main";
+const MENU_ITEM_IDLE_CLASSES = "text-ink hover:bg-tint hover:text-ink";
 
 export function accountMenuItems(kind: Session["kind"]): Array<{ href: string; label: string }> {
   if (kind === "business") {
@@ -35,8 +42,9 @@ export function AccountMenu({ session }: { session: Session }) {
           <li key={item.href}>
             <ActiveLink
               href={item.href}
-              className="flex min-h-11 items-center rounded-control px-3.5 font-semibold text-ink no-underline hover:bg-tint hover:text-ink"
-              activeClassName="bg-main font-bold text-white hover:bg-main hover:text-white"
+              className={MENU_ITEM_CLASSES}
+              activeClassName={MENU_ITEM_ACTIVE_CLASSES}
+              inactiveClassName={MENU_ITEM_IDLE_CLASSES}
             >
               {item.label}
             </ActiveLink>

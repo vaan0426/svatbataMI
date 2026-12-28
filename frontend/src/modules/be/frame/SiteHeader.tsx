@@ -42,7 +42,7 @@ async function AccountLinks({ vertical = false }: { vertical?: boolean }) {
   if (state.status === "signed-out") {
     return (
       <div className={box}>
-        <ButtonLink href={routes.signIn} variant="main" className="px-[22px]">
+        <ButtonLink href={routes.signIn} variant="quiet" className="px-[22px]">
           {t("nav.signIn")}
         </ButtonLink>
         <ButtonLink href={routes.register} variant="quiet">

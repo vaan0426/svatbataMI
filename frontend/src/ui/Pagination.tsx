@@ -41,7 +41,7 @@ export function Pagination({
 }) {
   if (totalPages <= 1) return null;
   const current = Math.min(Math.max(1, page), totalPages);
-  const cell = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-control text-14 font-bold no-underline";
+  const cell = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-control text-14 no-underline";
   return (
     <nav aria-label={t("nav.pagination.label")} className={cx("flex flex-wrap items-center justify-center gap-2", className)}>
       {current > 1 ? (
@@ -58,12 +58,12 @@ export function Pagination({
           ) : (
             <li key={p}>
               {p === current ? (
-                <span aria-current="page" className={cx(cell, "bg-main-dark text-white")}>
+                <span aria-current="page" className={cx(cell, "border-2 border-main bg-tint font-semibold text-main")}>
                   <span className="sr-only">{t("nav.pagination.current", { page: p, total: totalPages })}</span>
                   <span aria-hidden="true">{p}</span>
                 </span>
               ) : (
-                <Link href={hrefFor(p)} className={cx(cell, "border border-line-control bg-surface text-ink hover:border-main")}>
+                <Link href={hrefFor(p)} className={cx(cell, "border border-line-control bg-surface font-semibold text-ink hover:border-main")}>
                   <span className="sr-only">{t("nav.pagination.page", { page: p })}</span>
                   <span aria-hidden="true">{p}</span>
                 </Link>

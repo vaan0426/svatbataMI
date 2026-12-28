@@ -153,7 +153,7 @@ function PlanningParts({ me }: { me: MeWedding | null }) {
           noAccess={!canBudget}
           action={
             canBudget ? (
-              <a href="#budget-title" className="inline-flex min-h-11 items-center font-bold">
+              <a href="#budget-title" className="inline-flex min-h-11 items-center font-bold underline">
                 {t("wedding.parts.budget.action")}
               </a>
             ) : null

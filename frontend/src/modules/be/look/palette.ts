@@ -15,10 +15,11 @@ function swatch(token: string, hex: string, key: string): Swatch {
   return { token, hex, name: `${key}.name` as MessageKey, use: `${key}.use` as MessageKey };
 }
 
-/** Цветовете от образеца на екраните. */
+/** Основната тема (младоженци, гости и публичните страници). */
 export const BRAND_COLORS: readonly Swatch[] = [
-  swatch("page", "#FBF9FC", "look.colors.page"),
+  swatch("page", "#FFFFFF", "look.colors.page"),
   swatch("surface", "#FFFFFF", "look.colors.surface"),
+  swatch("brand", "#5B2A6E", "look.colors.brand"),
   swatch("ink", "#2A1B33", "look.colors.ink"),
   swatch("muted", "#5E5266", "look.colors.muted"),
   swatch("muted-strong", "#4A3D52", "look.colors.mutedStrong"),
@@ -26,8 +27,6 @@ export const BRAND_COLORS: readonly Swatch[] = [
   swatch("link-hover", "#3A1B47", "look.colors.linkHover"),
   swatch("main", "#5B2A6E", "look.colors.main"),
   swatch("main-dark", "#3A1B47", "look.colors.mainDark"),
-  swatch("night", "#2A1B33", "look.colors.night"),
-  swatch("on-dark", "#EADFF0", "look.colors.onDark"),
   swatch("tint", "#F4EEF7", "look.colors.tint"),
   swatch("tint-strong", "#EFE6F4", "look.colors.tintStrong"),
   swatch("line", "#E6DCEC", "look.colors.line"),

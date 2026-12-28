@@ -5,18 +5,21 @@ import { cx, ModuleSign } from "@/ui";
 import { safeHttpUrl } from "./helpers";
 
 // Снимка на фирма в съотношение 4:3. Без снимка (или с неправилен адрес) —
-// светлолилаво поле с иконата на модула на вида и „Още няма снимки“.
+// много светло поле с тънка рамка, иконата на модула на вида и „Още няма снимки“.
 
 export function FirmPhoto({
   src,
   alt,
   kind,
+  compact = false,
   className,
 }: {
   src: string | null | undefined;
   alt: string;
   /** Видът на фирмата — за иконата на празното поле. */
   kind: string;
+  /** В списък: на тесен екран празното поле е по-ниско (2:1). Истинската снимка остава 4:3. */
+  compact?: boolean;
   className?: string;
 }) {
   const url = safeHttpUrl(src);
@@ -35,7 +38,8 @@ export function FirmPhoto({
   return (
     <div
       className={cx(
-        "flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 rounded-control bg-tint-strong p-3 text-center text-13 text-muted",
+        "flex w-full flex-col items-center justify-center gap-2 rounded-control border border-line bg-tint p-3 text-center text-13 text-muted",
+        compact ? "aspect-[2/1] sm:aspect-[4/3]" : "aspect-[4/3]",
         className,
       )}
     >

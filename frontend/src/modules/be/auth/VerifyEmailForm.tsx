@@ -39,11 +39,11 @@ export function VerifyEmailForm({
         </Notice>
         <div>
           {signedInHref ? (
-            <ButtonLink href={signedInHref} variant="main">
+            <ButtonLink href={signedInHref}>
               {t("auth.verify.toFirstPage")}
             </ButtonLink>
           ) : (
-            <ButtonLink href={signInHref} variant="main">
+            <ButtonLink href={signInHref}>
               {t("auth.verify.toSignIn")}
             </ButtonLink>
           )}

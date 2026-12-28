@@ -12,7 +12,8 @@ import { CityList, FirmsInvite, HomePlans, HomeSection, HowItWorks, KindCards } 
 
 // Началната страница. Горният блок и текстовете излизат веднага; търсачката,
 // видовете и градовете идват от сървъра и се показват, щом той отговори
-// (безплатният сървър понякога се събужда до минута).
+// (безплатният сървър понякога се събужда до минута). Страницата е бяла; разделът със
+// стъпките е светла лента, за да има ритъм.
 
 async function LoadedPlate() {
   const { cities, kinds } = await loadSearchLists();
@@ -67,12 +68,12 @@ export function HomeScreen() {
           <LoadedKinds />
         </Suspense>
       </HomeSection>
-      <HomeSection id="home-cities" title={t("home.cities.title")} lead={t("home.cities.lead")} className="bg-surface">
+      <HomeSection id="home-cities" title={t("home.cities.title")} lead={t("home.cities.lead")}>
         <Suspense fallback={<GridSkeleton count={6} />}>
           <LoadedCities />
         </Suspense>
       </HomeSection>
-      <HomeSection id="home-steps" title={t("home.steps.title")}>
+      <HomeSection id="home-steps" title={t("home.steps.title")} className="border-y border-line bg-tint">
         <HowItWorks />
       </HomeSection>
       <HomeSection id="home-plans" title={t("home.plans.title")} lead={t("home.plans.lead")}>

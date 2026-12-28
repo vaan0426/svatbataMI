@@ -20,7 +20,7 @@ export function MobileMenu({ children }: { children: ReactNode }) {
         <span className="group-open:hidden">{t("nav.menu")}</span>
         <span className="hidden group-open:inline">{t("nav.closeMenu")}</span>
       </summary>
-      <div className="absolute inset-x-0 top-full z-20 border-b border-line bg-surface px-4 py-3 shadow-float">{children}</div>
+      <div className="absolute inset-x-0 top-full z-20 border-b-2 border-line-strong bg-surface px-4 py-3">{children}</div>
     </details>
   );
 }

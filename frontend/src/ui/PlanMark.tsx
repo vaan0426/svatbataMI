@@ -6,7 +6,7 @@ import { cx } from "./cx";
 import { LockIcon } from "./LockIcon";
 
 // Безплатно / платено / заключено — както в образеца:
-// free — бяла пилюла с тъмнолилав контур „Безплатно“;
+// free — бяла пилюла с контур в цвета на акцента „Безплатно“;
 // paid — златна пилюла „Платено“;
 // locked — блок с ключалка „Отключва се с платения план“ (по желание с действие вдясно).
 // Цени на платеното не се пишат: още не са решени.
@@ -32,7 +32,7 @@ export function PlanMark({
         className={cx("flex flex-wrap items-center justify-between gap-3 rounded-control bg-locked p-3.5 text-on-locked", className)}
       >
         <span className="flex items-center gap-2 text-14 font-bold">
-          <LockIcon />
+          <LockIcon className="size-[18px] shrink-0" />
           {label ?? t("plan.locked")}
         </span>
         {action}
@@ -43,7 +43,7 @@ export function PlanMark({
     <span
       className={cx(
         "inline-flex items-center rounded-full px-3 py-[3px] text-12 font-extrabold",
-        kind === "paid" ? "bg-gold text-ink" : "border-[1.5px] border-main-dark bg-surface text-main-dark",
+        kind === "paid" ? "bg-gold text-ink" : "border border-main bg-surface text-main",
         className,
       )}
     >
