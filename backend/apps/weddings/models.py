@@ -1,4 +1,4 @@
-"""Сватбата: профилът ѝ, хората с достъп до нея и списъкът със задачи."""
+"""Сватбата: профилът ѝ, хората с достъп, списъкът със задачи и програмата на деня."""
 
 from calendar import monthrange
 from decimal import Decimal
@@ -556,3 +556,118 @@ class RemovedTaskKey(models.Model):
 
     def __str__(self):
         return f"{self.template_key} @ {self.wedding_id}"
+
+
+class EventKind(models.TextChoices):
+    """Каква част от деня е."""
+
+    PICKUP = "pickup", pgettext_lazy("programme", "Picking up the bride")
+    CIVIL = "civil", pgettext_lazy("programme", "Civil ceremony")
+    CHURCH = "church", pgettext_lazy("programme", "Church ceremony")
+    OFFSITE = "offsite", pgettext_lazy("programme", "Ceremony away from the registry office")
+    PHOTOS = "photos", pgettext_lazy("programme", "Photos")
+    VENUE = "venue", pgettext_lazy("programme", "Restaurant")
+    OTHER = "other", pgettext_lazy("programme", "Other")
+
+
+class WeddingEvent(TimeStamped):
+    """Голяма точка на деня (ритуал, църква, ресторант) — с ден, час и място."""
+
+    wedding = models.ForeignKey(Wedding, on_delete=models.CASCADE, related_name="events")
+    kind = models.CharField(max_length=8, choices=EventKind.choices)
+    # Празен — в деня на сватбата, и при смяна на датата ѝ остава в него.
+    event_date = models.DateField(null=True, blank=True)
+    event_time = models.TimeField(null=True, blank=True)
+    place_name = models.CharField(max_length=160, blank=True)
+    address = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        # Грубият ред; денят на празната дата и часовете след полунощ ги
+        # нарежда programme.ordered_events.
+        ordering = [
+            F("event_date").asc(nulls_last=True),
+            F("event_time").asc(nulls_last=True),
+            "id",
+        ]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} @ {self.wedding_id}"
+
+
+class HiddenFrom(models.TextChoices):
+    """От кого от двамата е скрит ред от програмата („изненада“)."""
+
+    BRIDE = "bride", pgettext_lazy("task", "Bride")
+    GROOM = "groom", pgettext_lazy("task", "Groom")
+
+
+# Най-дългият ред от програмата: едно денонощие.
+MAX_BLOCK_MINUTES = 24 * 60
+
+
+class ScenarioBlock(TimeStamped):
+    """Един ред от програмата в една част на деня.
+
+    Водещият е най-много един от трите: свободен текст (`lead_name`), фирма от
+    платформата (`lead_business`) или вписана на ръка (`lead_outside_firm`).
+    Кой какво вижда от скрит ред, решава privacy.surprise_hidden.
+    """
+
+    wedding = models.ForeignKey(Wedding, on_delete=models.CASCADE, related_name="scenario_blocks")
+    event = models.ForeignKey(WeddingEvent, on_delete=models.CASCADE, related_name="blocks")
+    title = models.CharField(max_length=200)
+    planned_start = models.TimeField()
+    duration_min = models.PositiveSmallIntegerField(
+        default=0, validators=[MaxValueValidator(MAX_BLOCK_MINUTES)]
+    )
+    # Подрежда редовете с един и същ начален час.
+    order = models.PositiveIntegerField(default=0)
+    # Закован час: местенето (programme.move_block) не го пипа.
+    is_fixed_time = models.BooleanField(default=False)
+    place_note = models.CharField(max_length=200, blank=True)
+    lead_name = models.CharField(max_length=160, blank=True)
+    lead_business = models.ForeignKey(
+        Business, null=True, blank=True, on_delete=models.SET_NULL, related_name="scenario_blocks"
+    )
+    lead_outside_firm = models.ForeignKey(
+        OutsideFirm,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="scenario_blocks",
+    )
+    # Ще се показва на гостите (днес — в листа за печат за гости).
+    for_guests = models.BooleanField(default=False)
+    # Празно — не е скрит от никого.
+    hidden_from = models.CharField(max_length=8, choices=HiddenFrom.choices, blank=True)
+
+    class Meta:
+        # Часовете след полунощ ги мести накрая programme.block_order.
+        ordering = ["planned_start", "order", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(hidden_from__in=["", *HiddenFrom.values]),
+                name="block_hidden_from_a_partner",
+            ),
+            models.CheckConstraint(
+                condition=Q(duration_min__lte=MAX_BLOCK_MINUTES), name="block_within_a_day"
+            ),
+            models.CheckConstraint(
+                condition=(Q(lead_name="") & Q(lead_business__isnull=True))
+                | (Q(lead_name="") & Q(lead_outside_firm__isnull=True))
+                | (Q(lead_business__isnull=True) & Q(lead_outside_firm__isnull=True)),
+                name="block_has_one_lead",
+                violation_error_message=_("Choose only one who leads this."),
+            ),
+        ]
+
+    def clean(self):
+        if self.event_id and self.event.wedding_id != self.wedding_id:
+            raise ValidationError({"event": _("This part of the day is not from the wedding.")})
+        if self.lead_outside_firm_id and self.lead_outside_firm.wedding_id != self.wedding_id:
+            raise ValidationError(
+                {"lead_outside_firm": _("This business is not part of the wedding.")}
+            )
+
+    def __str__(self):
+        return self.title

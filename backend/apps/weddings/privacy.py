@@ -3,6 +3,7 @@
     visible_to(user, obj)               # вижда ли човекът този ред
     filter_visible(user, queryset)      # същото за списък и за бройки
     notice_title(user, obj)             # заглавието за известие или писмо
+    surprise_hidden(hidden_from, …)     # скрит ли е ред от програмата на деня
 
 Булката и младоженецът имат по един личен списък („bride“, „groom“) до общия.
 Чий е списъкът казва редът на човека в списъка с хора (guests.Guest с
@@ -113,3 +114,16 @@ def notice_title(user, obj) -> str:
     „Скрита задача“, на езика, който е включен в момента.
     """
     return obj.title if visible_to(user, obj) else gettext("A private task")
+
+
+def surprise_hidden(hidden_from: str, *, is_couple: bool, side: str | None) -> bool:
+    """Скрит ли е ред от програмата на деня („изненада“) от този човек.
+
+    `hidden_from` е „bride“, „groom“ или празно; `is_couple` идва от правата, а
+    `side` — от track_of. Скрит ред вижда само този от двамата, за когото се
+    знае, че не е онзи, от когото е скрит. Помощниците и този, за когото не се
+    знае кой от двамата е, получават само часа и колко трае.
+    """
+    if not hidden_from:
+        return False
+    return not (is_couple and side is not None and side != hidden_from)

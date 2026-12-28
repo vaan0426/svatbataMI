@@ -417,3 +417,86 @@ msgstr "Напишете името на фирмата."
 #: apps/weddings/agreement_serializers.py
 msgid "Type the city of the business."
 msgstr "Напишете града на фирмата."
+
+#: apps/weddings/models.py
+msgctxt "programme"
+msgid "Picking up the bride"
+msgstr "Вземане на булката"
+
+#: apps/weddings/models.py
+msgctxt "programme"
+msgid "Civil ceremony"
+msgstr "Граждански ритуал"
+
+#: apps/weddings/models.py
+msgctxt "programme"
+msgid "Church ceremony"
+msgstr "Църковен ритуал"
+
+#: apps/weddings/models.py
+msgctxt "programme"
+msgid "Ceremony away from the registry office"
+msgstr "Изнесен ритуал"
+
+#: apps/weddings/models.py
+msgctxt "programme"
+msgid "Photos"
+msgstr "Снимки"
+
+#: apps/weddings/models.py
+msgctxt "programme"
+msgid "Restaurant"
+msgstr "Ресторант"
+
+#: apps/weddings/models.py
+msgctxt "programme"
+msgid "Other"
+msgstr "Друго"
+
+#: apps/weddings/models.py
+msgid "Choose only one who leads this."
+msgstr "Посочете само един водещ."
+
+#: apps/weddings/models.py
+msgid "This part of the day is not from the wedding."
+msgstr "Тази част от деня не е от сватбата."
+
+#: apps/weddings/programme.py
+msgid "Surprise"
+msgstr "Изненада"
+
+#: apps/weddings/programme_serializers.py
+msgid "Start your personal list first: only then you can hide a surprise."
+msgstr "Първо подредете своя личен списък: едва тогава можете да скриете изненада."
+
+#: apps/weddings/programme_serializers.py
+msgid "You cannot hide something from yourself."
+msgstr "Не можете да скриете нещо от себе си."
+
+#: apps/weddings/programme_serializers.py
+msgid "Give only one of: a new start, after or before."
+msgstr "Посочете само едно: нов час, „след“ или „преди“."
+
+#: apps/weddings/programme_serializers.py
+msgid "Say where to move it."
+msgstr "Посочете къде да се премести."
+
+#: apps/weddings/programme_serializers.py
+msgid "The other block is in another part of the day."
+msgstr "Другият ред е в друга част от деня."
+
+#: apps/weddings/programme_views.py
+msgid "Only the couple can change the programme."
+msgstr "Програмата променят само булката и младоженецът."
+
+#: apps/weddings/programme_views.py
+msgid "This is a surprise: you cannot open or change it."
+msgstr "Това е изненада: не можете да я отворите или промените."
+
+#: apps/weddings/programme_views.py
+msgid "This block has a fixed time and is not moved."
+msgstr "Този ред е със закован час и не се мести."
+
+#: apps/weddings/programme_views.py
+msgid "There is no room for it there: the day runs from 05:00 to 05:00."
+msgstr "Там няма място за него: денят е от 05:00 до 05:00 ч."
