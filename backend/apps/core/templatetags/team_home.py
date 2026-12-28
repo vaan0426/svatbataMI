@@ -8,9 +8,11 @@ from django import template
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
+from apps.core.admin_pages import may_see_suggested_firms
 from apps.core.models import Report
 from apps.directory.models import Business, BusinessStatus
 from apps.inquiries.models import Inquiry
+from apps.weddings.outside_firms import suggested
 
 register = template.Library()
 
@@ -57,8 +59,12 @@ def waiting_for(user) -> list[dict]:
                 query="state=overdue",
             ),
         },
-        # Списъкът с вписаните на ръка фирми чака записите на MG.
-        {"label": _("Suggested firms"), "number": None, "url": ""},
+        # Вписаните на ръка фирми: не са записи на BE, затова броят идва от MG.
+        {
+            "label": _("Suggested firms"),
+            "number": len(suggested()),
+            "url": reverse("suggested-firms") if may_see_suggested_firms(user) else "",
+        },
         # Запитванията са лични данни: списъка отваря само главният администратор.
         _count(
             _("Inquiries without an answer"),

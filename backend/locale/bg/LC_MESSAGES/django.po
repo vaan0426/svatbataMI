@@ -847,7 +847,7 @@ msgstr "Сигнали без решение"
 msgid "Overdue reports"
 msgstr "Просрочени сигнали"
 
-#: apps/core/templatetags/team_home.py
+#: apps/core/templatetags/team_home.py apps/core/admin_pages.py
 msgid "Suggested firms"
 msgstr "Предложени фирми"
 
@@ -1596,3 +1596,67 @@ msgstr "Отбелязана сума чака потвърждение от в�
 #: apps/core/templates/mail/deal_mark_firm.body.txt
 msgid "The couple marked a sum on the deal with your firm “%(firm)s”."
 msgstr "Младоженците отбелязаха сума по сделката с вашата фирма „%(firm)s“."
+
+#: apps/core/templates/admin/suggested_firms.html
+msgid "These firms are not on the site — couples typed them in by hand — and nothing is sent to them."
+msgstr "Тези фирми не са в сайта — младоженците са ги вписали на ръка — и нищо не им се изпраща."
+
+#: apps/core/templates/admin/suggested_firms.html
+msgid "Name of the firm"
+msgstr "Име на фирмата"
+
+#: apps/core/templates/admin/suggested_firms.html
+msgid "Kind of firm"
+msgstr "Вид фирма"
+
+#: apps/core/templates/admin/suggested_firms.html
+msgid "Town or village"
+msgstr "Град или село"
+
+#: apps/core/templates/admin/suggested_firms.html
+msgid "Weddings that typed it in"
+msgstr "Сватби, които са я вписали"
+
+#: apps/core/templates/admin/suggested_firms.html
+msgid "No firms have been typed in yet."
+msgstr "Още няма вписани фирми."
+
+#: apps/directory/models.py
+msgid "Restaurant / venue"
+msgstr "Ресторант / зала"
+
+#: apps/directory/models.py
+msgid "Decoration"
+msgstr "Украса"
+
+#: apps/directory/models.py
+msgid "Wedding dress"
+msgstr "Сватбена рокля"
+
+#: apps/directory/models.py
+msgid "Suit"
+msgstr "Костюм"
+
+#: apps/directory/models.py
+msgid "Photographer"
+msgstr "Фотограф"
+
+#: apps/directory/models.py
+msgid "Video"
+msgstr "Видео"
+
+#: apps/directory/models.py
+msgid "Gifts"
+msgstr "Подаръци"
+
+#: apps/directory/models.py
+msgid "Invitations"
+msgstr "Покани"
+
+#: apps/directory/models.py
+msgid "Wedding agency"
+msgstr "Сватбена агенция"
+
+#: apps/directory/models.py
+msgid "Other"
+msgstr "Друго"
