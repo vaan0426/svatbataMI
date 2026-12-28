@@ -25,6 +25,7 @@ from apps.plans.testing import switch_on
 from apps.venues.models import Hall, HallLayout, Menu
 
 from .models import MemberPreset, MemberRole, Side, Task, Wedding, WeddingMember
+from .ready_sets import apply_ready_set
 from .rights import NO_RIGHTS, Section, rights_for
 from .serializers import BUDGET_FIELDS
 
@@ -628,6 +629,15 @@ class PaidWeddingProfileTests(APITestCase):
         self.assertEqual(self.move(7).status_code, 200)
         new_day = self.day + timedelta(days=7)
         self.assertEqual(self.stored(package), (new_day, new_day, 1))
+
+    def test_tasks_of_a_paid_wedding_follow_the_new_date(self):
+        self.pay()
+        apply_ready_set(self.wedding, "both")
+        task = self.wedding.tasks.get(template_key="common.venue")
+        before = task.due_date
+        self.assertEqual(self.move(7).status_code, 200)
+        task.refresh_from_db()
+        self.assertEqual(task.due_date, before + timedelta(days=7))
 
     # --- Името ---
 

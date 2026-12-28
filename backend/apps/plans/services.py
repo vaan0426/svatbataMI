@@ -520,7 +520,10 @@ def change_covered_date(
         locked.covered_date = new_date
         locked.date_changes += 1
         locked.save(update_fields=["covered_date", "date_changes", "updated_at"])
-    Wedding.objects.filter(pk=locked.wedding_id).update(date=new_date, updated_at=timezone.now())
+    # През модела, не с update(): записът на сватбата мести и сроковете на задачите ѝ.
+    wedding = Wedding.objects.select_for_update().get(pk=locked.wedding_id)
+    wedding.date = new_date
+    wedding.save(update_fields=["date", "updated_at"])
     entitlement.covered_date = locked.covered_date
     entitlement.date_changes = locked.date_changes
     return locked
