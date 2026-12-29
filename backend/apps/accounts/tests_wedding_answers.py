@@ -430,9 +430,80 @@ class ConfirmingTests(AnswersTestCase):
         # Чужд човек „подхвърля“ сватба, а екипът дава на собственика нова парола.
         self.register(wedding=self.wedding())
         new = self.set_password_in_the_admin(User.objects.get())
+        # Само отметка: човекът чува, че ги няма, вместо да изчезнат мълчаливо.
+        self.assertEqual(self.stored(), EXPIRED)
+        self.assertEqual(self.confirm(password=new).json()["wedding"], "expired")
+        self.assertIsNone(self.stored())
+        self.assertFalse(Wedding.objects.exists())
+
+    def test_a_second_password_set_by_the_team_still_says_the_answers_are_gone(self):
+        self.register(wedding=self.wedding())
+        User.objects.update(wedding_answers=EXPIRED)
+        new = self.set_password_in_the_admin(User.objects.get())
+        self.assertEqual(self.confirm(password=new).json()["wedding"], "expired")
+
+    def test_a_password_set_by_the_team_says_nothing_when_there_were_no_answers(self):
+        self.register()
+        new = self.set_password_in_the_admin(User.objects.get())
         self.assertIsNone(self.stored())
         self.assertEqual(set(self.confirm(password=new).json()), {"detail"})
-        self.assertFalse(Wedding.objects.exists())
+
+    def test_a_password_set_by_the_team_says_nothing_about_foreign_answers(self):
+        # Стар код е заменил регистрацията, без да махне отговорите от предишната.
+        self.register(wedding=self.wedding())
+        User.objects.update(terms_accepted_at=timezone.now() + timedelta(minutes=1))
+        self.set_password_in_the_admin(User.objects.get())
+        self.assertIsNone(self.stored())
+
+    def save_in_the_admin(self, user, **changes):
+        """Записва формата на профила в таблото, както е показана, с тези промени."""
+        boss = User.objects.create_superuser(email="glaven@example.com", password=PASSWORD)
+        self.client.force_login(boss)
+        address = f"/admin/accounts/user/{user.pk}/change/"
+        form = self.client.get(address).context["adminform"].form
+        data = {}
+        for name in form.fields:
+            shown = form[name].value()
+            if shown is None or shown is False or name == "password":
+                continue
+            if name in {"email_verified_at", "last_login", "date_joined"}:
+                shown = timezone.localtime(shown)
+                data[f"{name}_0"] = shown.strftime("%Y-%m-%d")
+                data[f"{name}_1"] = shown.strftime("%H:%M:%S")
+            else:
+                data[name] = shown
+        page = self.client.post(address, {**data, **changes})
+        self.assertEqual(page.status_code, 302)
+        self.client.logout()
+
+    def test_an_email_confirmed_by_hand_throws_waiting_answers_away(self):
+        # Екипът първо потвърждава имейла на ръка, после дава парола: „подхвърлените“
+        # отговори не остават за собственика на пощата.
+        self.register(wedding=self.wedding(title="Подхвърлена"))
+        now = timezone.localtime()
+        self.save_in_the_admin(
+            User.objects.get(),
+            email_verified_at_0=now.strftime("%Y-%m-%d"),
+            email_verified_at_1=now.strftime("%H:%M:%S"),
+        )
+        user = User.objects.get(email=self.EMAIL)
+        self.assertTrue(user.email_verified)
+        self.assertIsNone(user.wedding_answers)
+        self.set_password_in_the_admin(user)
+        self.signed_in(User.objects.get(email=self.EMAIL))
+        self.assertEqual(self.client.get(ME).json()["user"]["wedding_answers"], "")
+        self.assertEqual(self.client.get(ANSWERS).json(), {"wedding": None, "problems": {}})
+
+    def test_another_change_by_the_team_keeps_the_answers(self):
+        self.register(wedding=self.wedding())
+        self.save_in_the_admin(User.objects.get(), first_name="Калина")
+        user = User.objects.get(email=self.EMAIL)
+        self.assertEqual(user.first_name, "Калина")
+        self.assertIn("wedding", user.wedding_answers)
+        confirmed = self.waiting_user()
+        User.objects.filter(email="glaven@example.com").delete()
+        self.save_in_the_admin(confirmed, first_name="Стоян")
+        self.assertIn("wedding", self.stored(confirmed.email))
 
     def test_a_password_set_by_the_team_keeps_the_answers_of_a_confirmed_profile(self):
         user = self.waiting_user()

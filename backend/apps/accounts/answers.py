@@ -10,7 +10,7 @@
 (sweep_wedding_answers) и с purge_unverified_accounts. На мястото на изтрити
 чакащи отговори в непотвърден профил остава само {"expired": true} — без лични
 данни, за да чуе човекът при потвърждаването, че вече не се пазят. Същата
-отметка се записва и когато срокът е 0.
+отметка се записва и когато срокът е 0 или екипът даде нова парола (discarded).
 
 До отговорите стои „agreed“ — съгласието (terms_accepted_at) на регистрацията,
 която ги е пратила. Друга регистрация го сменя, затова отговори с чуждо „agreed“
@@ -106,6 +106,18 @@ def _store(user, value) -> None:
 def clear(user) -> None:
     if user.wedding_answers is not None:
         _store(user, None)
+
+
+def discarded(user) -> dict | None:
+    """Стойността за колоната, когато отговорите на непотвърден профил се изхвърлят.
+
+    Остава само отметката: „Проверете пощата“ е обещала на човека, че ще чуе, ако
+    вече ги няма. Отговори от чужда регистрация не са негови — за тях нищо не се казва.
+    """
+    stored = user.wedding_answers or {}
+    if "expired" in stored or ("wedding" in stored and not _is_foreign(user)):
+        return {"expired": True}
+    return None
 
 
 def make_wedding(user) -> str | None:

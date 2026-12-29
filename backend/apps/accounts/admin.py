@@ -19,6 +19,7 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 
 from apps.core.admin_tools import SuperuserOnly
 
+from . import answers
 from .models import User
 
 # Полетата, с които се дават права. Вижда ги и ги сменя само главният администратор.
@@ -50,12 +51,12 @@ class UserPasswordForm(AdminPasswordChangeForm):
 
     На непотвърден профил маха чакащите отговори за сватба, както „нова парола“
     (services.set_new_password): може да ги е пратил друг, със своята парола, а
-    новата ще потвърди имейла.
+    новата ще потвърди имейла. Остава отметката, че ги няма: потвърждаването го казва.
     """
 
     def save(self, commit=True):
         if not self.user.email_verified:
-            self.user.wedding_answers = None
+            self.user.wedding_answers = answers.discarded(self.user)
         return super().save(commit=commit)
 
 
@@ -157,6 +158,14 @@ class UserAdmin(DjangoUserAdmin):
             return readonly
         # Достъп до таблото също дава само главният администратор.
         return (*readonly, "is_staff")
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        # Имейл, потвърден на ръка: паролата от регистрацията не е питана, затова
+        # чакащите отговори може да ги е пратил друг. Махат се веднага, за да не
+        # зависи от реда — после „нова парола“ вече не ги пипа.
+        if change and form.initial.get("email_verified_at") is None and obj.email_verified:
+            answers.clear(obj)
 
     def _is_a_colleague(self, request, obj) -> bool:
         """Профил на друг човек от екипа, отворен от някого, който не е главен администратор.
