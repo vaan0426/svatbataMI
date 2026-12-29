@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useRef, useState, type FormEvent } from "react";
+import { Suspense, use, useActionState, useRef, useState, type FormEvent } from "react";
 
 import { t } from "@/i18n";
 import { categoryOf, isCategoryKey } from "@/lib/categories";
@@ -14,6 +14,7 @@ import { registerAction } from "./actions";
 import { richText } from "./richText";
 
 type Kind = "personal" | "business";
+type FirmKinds = Promise<readonly string[] | null>;
 
 /** Връзка към условията или поверителността — отваря се в нов раздел, за да не се загуби формата. */
 function LegalLink({ href, children }: { href: string; children: string }) {
@@ -49,24 +50,65 @@ function kindTiles(kinds: readonly string[]): RadioOption[] {
 }
 
 /**
+ * „Какво предлагате“. Чака списъка с видовете сам (в свой <Suspense>), за да не чака цялата
+ * форма заспалия сървър. Без списък пита с трите общи групи.
+ */
+function FirmChoice({
+  firmKinds,
+  values,
+  fieldErrors,
+}: {
+  firmKinds: FirmKinds | null;
+  values: Record<string, string>;
+  fieldErrors?: Record<string, string>;
+}) {
+  const tiles = kindTiles((firmKinds ? use(firmKinds) : null) ?? []);
+  const firmError = fieldErrors?.firm_kind;
+
+  if (tiles.length > 0) {
+    return (
+      <RadioCards
+        name="firm_kind"
+        variant="tiles"
+        legend={t("auth.register.roleLegend")}
+        defaultValue={values.firm_kind || undefined}
+        error={firmError ?? fieldErrors?.role}
+        options={tiles}
+      />
+    );
+  }
+  return (
+    <RadioCards
+      name="role"
+      legend={t("auth.register.roleLegend")}
+      defaultValue={values.role || undefined}
+      error={fieldErrors?.role ?? firmError}
+      options={[
+        { value: "venue", label: t("auth.register.roleVenue") },
+        { value: "vendor", label: t("auth.register.roleVendor"), description: t("auth.register.roleVendorText") },
+        { value: "agency", label: t("auth.register.roleAgency") },
+      ]}
+    />
+  );
+}
+
+/**
  * Регистрация: вид профил (за сватба / за фирма), при фирма — какво предлага,
  * имейл, парола, имена по желание и задължителното съгласие.
  * defaultKind: кой вид е избран в началото (от адреса, например от „Регистрация за фирма“).
- * firmKinds: отворените видове фирми; null или празно — списъкът не се е заредил и
- * формата пита с трите общи групи, за да не спре регистрацията.
+ * firmKinds: обещание за отворените видове фирми; null или празен списък — не се е заредил
+ * и формата пита с трите общи групи, за да не спре регистрацията.
  */
 export function RegisterForm({
   defaultKind = "personal",
   firmKinds = null,
-}: { defaultKind?: Kind; firmKinds?: readonly string[] | null } = {}) {
+}: { defaultKind?: Kind; firmKinds?: FirmKinds | null } = {}) {
   const [state, action] = useActionState(registerAction, initialFormState);
   const formRef = useRef<HTMLFormElement>(null);
   useFocusOnError(formRef, state);
   const values = state.values ?? {};
   const startKind: Kind = (values.account_kind || defaultKind) === "business" ? "business" : "personal";
   const [kind, setKind] = useState<Kind>(startKind);
-  const tiles = kindTiles(firmKinds ?? []);
-  const firmError = state.fieldErrors?.firm_kind;
 
   // Изборът на вид се следи на цялата форма — така RadioCards остава обикновено поле.
   const onChange = (event: FormEvent<HTMLFormElement>) => {
@@ -91,28 +133,16 @@ export function RegisterForm({
         ]}
       />
 
-      {kind === "business" && tiles.length > 0 ? (
-        <RadioCards
-          name="firm_kind"
-          variant="tiles"
-          legend={t("auth.register.roleLegend")}
-          defaultValue={values.firm_kind || undefined}
-          error={firmError ?? state.fieldErrors?.role}
-          options={tiles}
-        />
-      ) : null}
-      {kind === "business" && tiles.length === 0 ? (
-        <RadioCards
-          name="role"
-          legend={t("auth.register.roleLegend")}
-          defaultValue={values.role || undefined}
-          error={state.fieldErrors?.role ?? firmError}
-          options={[
-            { value: "venue", label: t("auth.register.roleVenue") },
-            { value: "vendor", label: t("auth.register.roleVendor"), description: t("auth.register.roleVendorText") },
-            { value: "agency", label: t("auth.register.roleAgency") },
-          ]}
-        />
+      {kind === "business" ? (
+        <Suspense
+          fallback={
+            <p role="status" className="text-14 text-muted">
+              {t("common.loading")}
+            </p>
+          }
+        >
+          <FirmChoice firmKinds={firmKinds} values={values} fieldErrors={state.fieldErrors} />
+        </Suspense>
       ) : null}
 
       <Field label={t("auth.email")} error={state.fieldErrors?.email} required>
