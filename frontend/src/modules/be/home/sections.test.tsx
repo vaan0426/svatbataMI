@@ -113,7 +113,7 @@ describe("HowItWorks и поканата към фирмите", () => {
 
   it("поканата води към „За фирми“, а снимките ѝ имат описание", () => {
     render(<FirmsInvite />);
-    expect(screen.getByRole("link", { name: "Вижте какво предстои за фирмите" })).toHaveAttribute("href", "/za-firmi");
+    expect(screen.getByRole("link", { name: "Вижте какво получават фирмите" })).toHaveAttribute("href", "/za-firmi");
     for (const photo of screen.getAllByRole("img")) expect(photo.getAttribute("alt")).toMatch(/[а-я]{4}/);
   });
 });

@@ -276,3 +276,33 @@ export async function missingInquiryPath(
   }
   return NOT_FOUND_PATH;
 }
+
+// ——— Страницата на фирмата (/moyata-firma/<фирма>/stapki, …/stranitsa, …/uslugi и …/zaeti-dni) ———
+// За всеки вид фирма и във всяко състояние: чужда и липсваща фирма и боклук вместо номер дават
+// „Няма такава страница“ с 404 и целия HTML. „/moyata-firma/nova“ не е номер на фирма.
+
+const OWN_PAGE_PATH = new RegExp(`^${routes.myFirm}/([^/]+)/(?:stapki|stranitsa|uslugi|zaeti-dni)/?$`);
+
+/** Адресът за „Няма такава страница“, ако фирмата не е на този човек; иначе null. */
+export async function missingFirmPagePath(
+  pathname: string,
+  access: string,
+  headers: Pick<Headers, "get">,
+  lookup: FirmLookup = lookupFirm,
+): Promise<string | null> {
+  const raw = OWN_PAGE_PATH.exec(pathname)?.[1];
+  if (!raw) return null;
+  const firm = idOf(raw);
+  if (firm === null) return NOT_FOUND_PATH;
+
+  const me = await lookup({
+    path: "/api/auth/me/",
+    token: access,
+    cache: "none",
+    clientIp: visitorIpFrom(headers, getEnv().clientIpHeader),
+    timeoutMs: FIRM_CHECK_TIMEOUT_MS,
+  });
+  // Сървърът не отговаря → страницата решава сама.
+  if (!me.ok) return null;
+  return (me.data as MeResponse).businesses.some((item) => item.id === firm) ? null : NOT_FOUND_PATH;
+}

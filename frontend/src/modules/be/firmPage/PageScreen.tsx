@@ -1,0 +1,152 @@
+import { t } from "@/i18n";
+import { getCities, getOwnerPage } from "@/lib/api";
+import type { OwnerPage } from "@/lib/api/firmPage";
+import { categoryOf } from "@/lib/categories";
+import { formatMoney, formatPriceRange } from "@/lib/format";
+import { firmHref, firmPageHref, firmStepsHref } from "@/lib/routes";
+import { Card, ComingSoon, Notice } from "@/ui";
+
+import { requireOwnFirm } from "../deals/firm/access";
+import { FirmPhoto } from "../firm/FirmPhoto";
+
+import { detailsValues, placeValues } from "./form";
+import { LoadFailed } from "./load";
+import { DetailsForm, PlaceForm } from "./PageForms";
+import { Facts, ScreenHead, ScreenNotes, StatusBadge, TextLink } from "./parts";
+import { DETAILS_ANCHOR, PLACE_ANCHOR } from "./StepsScreen";
+
+// „Страница на фирмата“ (модул BE): „Име и място“ (смяната им на одобрена страница я връща за
+// проверка), „Описание, връзка и цени“ (веднага) и снимките. Пробният профил вижда същото без форми.
+
+function venueHint(page: OwnerPage): string | null {
+  if (page.category !== "venue") return null;
+  const price = formatMoney(page.menu_price_from, page.currency);
+  return price
+    ? t("firmPage.page.details.venuePriceNow", { price })
+    : t("firmPage.page.details.venuePriceHint");
+}
+
+function priceText(page: OwnerPage): string {
+  const range = formatPriceRange(page.price_from, page.price_to, page.currency);
+  if (range) return range;
+  const menu = formatMoney(page.menu_price_from, page.currency);
+  return menu ? t("firm.menuPrice", { price: menu }) : "";
+}
+
+function Photos({ page }: { page: OwnerPage }) {
+  return (
+    <Card>
+      <h2 className="text-21">{t("firmPage.page.photos.title")}</h2>
+      {page.photos.length > 0 ? (
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {page.photos.map((photo, index) => (
+            <li key={photo.id}>
+              <figure className="flex flex-col gap-1">
+                <FirmPhoto
+                  src={photo.image_url}
+                  alt={photo.caption.trim() || t("firmPage.page.photos.alt", { number: index + 1, name: page.name })}
+                  kind={page.category}
+                />
+                {photo.caption.trim() ? <figcaption className="text-13 text-muted">{photo.caption.trim()}</figcaption> : null}
+              </figure>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-16 text-muted">{t("firmPage.page.photos.none")}</p>
+      )}
+      <ComingSoon module="BE" sign="photos" title={t("firmPage.page.photos.soonTitle")} headingLevel={3}>
+        {t("firmPage.page.photos.soonText")}
+      </ComingSoon>
+    </Card>
+  );
+}
+
+export async function PageScreen({ rawFirm }: { rawFirm: string }) {
+  const { session, firm, token, canWrite, unverified } = await requireOwnFirm(rawFirm);
+  const [result, cities] = await Promise.all([getOwnerPage(token, firm.id), getCities()]);
+  if (!result.ok) {
+    return (
+      <LoadFailed failure={result} title={t("firmPage.pages.page")} eyebrow={firm.name} retryHref={firmPageHref(firm.id)} />
+    );
+  }
+  const page = result.data;
+  const writes = canWrite && !unverified;
+  const venue = page.category === "venue";
+  const kind = categoryOf(page.category).label;
+
+  // Градът на фирмата стои в списъка и когато вече е изключен или списъкът не се е заредил.
+  const cityOptions = (cities.ok ? cities.data : []).map((city) => ({ value: city.slug, label: city.name }));
+  if (!cityOptions.some((option) => option.value === page.city.slug)) {
+    cityOptions.unshift({ value: page.city.slug, label: page.city.name });
+  }
+
+  return (
+    <div className="flex flex-col gap-6 pb-8">
+      <ScreenHead eyebrow={page.name} title={t("firmPage.pages.page")} lead={t("firmPage.page.lead")} demo={session.isDemo} />
+      <ScreenNotes unverified={unverified} />
+
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <p className="flex items-center gap-2 text-14 font-bold text-muted">
+          {t("firmPage.page.stateLabel")}: <StatusBadge status={page.status} />
+        </p>
+        <TextLink href={firmStepsHref(page.id)}>{t("firmPage.page.toSteps")}</TextLink>
+        {page.is_listed ? <TextLink href={firmHref(page.id)}>{t("firmPage.page.view")}</TextLink> : null}
+      </div>
+      {page.status === "returned" && writes ? <Notice tone="warning">{t("firmPage.page.returnedNote")}</Notice> : null}
+
+      <section id={PLACE_ANCHOR} aria-labelledby="place-title" className="flex scroll-mt-4 flex-col gap-3">
+        <h2 id="place-title" className="text-26">
+          {t("firmPage.page.place.title")}
+        </h2>
+        <Card className="max-w-3xl">
+          <p className="text-14 text-muted">
+            <span className="font-bold">{t("firmPage.page.place.kind")}:</span> {kind}. {t("firmPage.page.place.kindHint")}
+          </p>
+          {writes ? (
+            <PlaceForm
+              firm={page.id}
+              initial={placeValues(page)}
+              cities={cityOptions}
+              venue={venue}
+              approved={page.status === "approved"}
+            />
+          ) : (
+            <Facts
+              rows={[
+                [t("firmPage.page.place.name"), page.name],
+                [t("firmPage.page.place.city"), page.city.name],
+                [t("firmPage.page.place.address"), page.address],
+              ]}
+            />
+          )}
+        </Card>
+      </section>
+
+      <section id={DETAILS_ANCHOR} aria-labelledby="details-title" className="flex scroll-mt-4 flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id="details-title" className="text-26">
+            {t("firmPage.page.details.title")}
+          </h2>
+          {writes ? <p className="text-14 text-muted">{t("firmPage.page.details.lead")}</p> : null}
+        </div>
+        <Card className="max-w-3xl">
+          {writes ? (
+            <DetailsForm firm={page.id} initial={detailsValues(page)} currency={page.currency} venueHint={venueHint(page)} />
+          ) : (
+            <Facts
+              rows={[
+                [t("firmPage.page.details.description"), page.description],
+                [t("firmPage.page.details.phone"), page.phone],
+                [t("firmPage.page.details.website"), page.website],
+                [t("firmPage.page.details.prices"), priceText(page)],
+              ]}
+            />
+          )}
+        </Card>
+      </section>
+
+      <Photos page={page} />
+    </div>
+  );
+}

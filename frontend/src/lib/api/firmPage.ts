@@ -1,0 +1,179 @@
+import "server-only";
+
+import { api } from "./client";
+import type { ApiResult } from "./core";
+import type { BusinessPackage, BusinessPhoto, IsoDate, IsoDateTime, MeBusiness, Money, PackageUnit } from "./types";
+
+// Страницата на фирмата, както я държи собственикът (backend/apps/directory/owner_views.py):
+// нова фирма, самата страница, изпращането за одобрение, услугите и заетите дни. Всичко под
+// /api/businesses/<номер>/… иска ключа на човека, който управлява фирмата; чужда и липсваща
+// фирма са едно и също 404. Нищо тук не се пази (заявките с ключ никога не се пазят) — бележките
+// към заетите дни не стигат до никого друг.
+
+export type FirmStatus = MeBusiness["status"];
+
+/** Какво още липсва, за да се изпрати страницата (кодове на сървъра). */
+export type MissingCode = "description" | "phone" | "address" | "price";
+
+export interface OwnerPage {
+  id: number;
+  name: string;
+  category: string;
+  city: { slug: string; name: string };
+  address: string;
+  description: string;
+  phone: string;
+  website: string;
+  currency: string;
+  price_from: Money | null;
+  price_to: Money | null;
+  has_location: boolean;
+  status: FirmStatus;
+  /** Виждат ли двойките страницата сега. */
+  is_listed: boolean;
+  submitted_at: IsoDateTime | null;
+  /** Причината на екипа — само докато страницата е върната или скрита. */
+  decision: { reason: string; decided_at: IsoDateTime } | null;
+  missing: string[];
+  can_submit: boolean;
+  can_delete: boolean;
+  photos: BusinessPhoto[];
+  menu_price_from: Money | null;
+  is_demo: boolean;
+  /** true само в отговора на запис, който е върнал одобрена страница за нова проверка. */
+  sent_for_check: boolean;
+}
+
+export interface NewFirmInput {
+  name: string;
+  category: string;
+  city: string;
+}
+
+/** Полетата, които собственикът сменя; праща се само сменяното. */
+export type OwnerPageInput = Partial<{
+  name: string;
+  city: string;
+  address: string;
+  description: string;
+  phone: string;
+  website: string;
+  price_from: Money | null;
+  price_to: Money | null;
+}>;
+
+export interface OwnerPackage extends BusinessPackage {
+  is_active: boolean;
+}
+
+export interface PackageInput {
+  name: string;
+  description: string;
+  price: Money;
+  unit: PackageUnit;
+  is_active: boolean;
+}
+
+export interface BusyDay {
+  date: IsoDate;
+  note: string;
+}
+
+export interface BusyDays {
+  /** Днешният ден и последният, който може да се отбележи — по часовника на фирмата. */
+  today: IsoDate;
+  last_day: IsoDate;
+  dates: BusyDay[];
+}
+
+const firmPath = (firm: number) => `/api/businesses/${encodeURIComponent(String(firm))}`;
+
+/** POST /api/my/businesses/ — нова фирма като чернова. */
+export function createMyBusiness(token: string, input: NewFirmInput): Promise<ApiResult<OwnerPage>> {
+  return api<OwnerPage>({ method: "POST", path: "/api/my/businesses/", token, body: input });
+}
+
+/** GET …/page/ */
+export function getOwnerPage(token: string, firm: number): Promise<ApiResult<OwnerPage>> {
+  return api<OwnerPage>({ path: `${firmPath(firm)}/page/`, token });
+}
+
+/** PATCH …/page/ — сменя само изпратените полета. */
+export function updateOwnerPage(token: string, firm: number, input: OwnerPageInput): Promise<ApiResult<OwnerPage>> {
+  return api<OwnerPage>({ method: "PATCH", path: `${firmPath(firm)}/page/`, token, body: input });
+}
+
+/** DELETE …/page/ — само чернова, която не е пращана. */
+export function deleteDraftFirm(token: string, firm: number): Promise<ApiResult<null>> {
+  return api<null>({ method: "DELETE", path: `${firmPath(firm)}/page/`, token });
+}
+
+/** POST …/submit/ — изпраща страницата за одобрение. */
+export function submitFirm(token: string, firm: number): Promise<ApiResult<OwnerPage>> {
+  return api<OwnerPage>({ method: "POST", path: `${firmPath(firm)}/submit/`, token });
+}
+
+/** GET …/packages/ — всички услуги, и скритите, по реда на фирмата. */
+export function listOwnerPackages(token: string, firm: number): Promise<ApiResult<OwnerPackage[]>> {
+  return api<OwnerPackage[]>({ path: `${firmPath(firm)}/packages/`, token });
+}
+
+export function createOwnerPackage(token: string, firm: number, input: PackageInput): Promise<ApiResult<OwnerPackage>> {
+  return api<OwnerPackage>({ method: "POST", path: `${firmPath(firm)}/packages/`, token, body: input });
+}
+
+export function updateOwnerPackage(
+  token: string,
+  firm: number,
+  id: number,
+  input: Partial<PackageInput>,
+): Promise<ApiResult<OwnerPackage>> {
+  return api<OwnerPackage>({ method: "PATCH", path: `${firmPath(firm)}/packages/${id}/`, token, body: input });
+}
+
+export function deleteOwnerPackage(token: string, firm: number, id: number): Promise<ApiResult<null>> {
+  return api<null>({ method: "DELETE", path: `${firmPath(firm)}/packages/${id}/`, token });
+}
+
+/** POST …/packages/<id>/move/ — разменя услугата със съседа. */
+export function moveOwnerPackage(
+  token: string,
+  firm: number,
+  id: number,
+  direction: "earlier" | "later",
+): Promise<ApiResult<OwnerPackage[]>> {
+  return api<OwnerPackage[]>({ method: "POST", path: `${firmPath(firm)}/packages/${id}/move/`, token, body: { direction } });
+}
+
+/** GET …/busy-dates/ — без `from` и `to`: текущият месец; с `from` — до края на месеца му. */
+export function listBusyDays(
+  token: string,
+  firm: number,
+  window: { from?: IsoDate; to?: IsoDate } = {},
+): Promise<ApiResult<BusyDays>> {
+  return api<BusyDays>({ path: `${firmPath(firm)}/busy-dates/`, token, query: { from: window.from, to: window.to } });
+}
+
+/** POST …/busy-dates/ — ден или период; вече заетите дни остават каквито са. */
+export function markBusyRange(
+  token: string,
+  firm: number,
+  input: { date_from: IsoDate; date_to?: IsoDate; note?: string },
+): Promise<ApiResult<{ added: number; already: number }>> {
+  return api<{ added: number; already: number }>({ method: "POST", path: `${firmPath(firm)}/busy-dates/`, token, body: input });
+}
+
+/** PUT …/busy-dates/<ден>/ — прави деня зает; без `note` бележката остава каквато е. */
+export function markBusyDay(token: string, firm: number, day: IsoDate, note?: string): Promise<ApiResult<BusyDay>> {
+  return api<BusyDay>({
+    method: "PUT",
+    path: `${firmPath(firm)}/busy-dates/${encodeURIComponent(day)}/`,
+    token,
+    body: note === undefined ? {} : { note },
+  });
+}
+
+/** DELETE …/busy-dates/<ден>/ — освобождава деня. */
+export function freeBusyDay(token: string, firm: number, day: IsoDate): Promise<ApiResult<null>> {
+  return api<null>({ method: "DELETE", path: `${firmPath(firm)}/busy-dates/${encodeURIComponent(day)}/`, token });
+}

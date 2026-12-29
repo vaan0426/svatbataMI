@@ -24,7 +24,10 @@ export type ErrorContext =
   | "dish"
   | "terms"
   | "search"
-  | "demo";
+  | "demo"
+  | "firmPage"
+  | "firmPackage"
+  | "busyDates";
 
 export interface ErrorTexts {
   /** Общото изречение над формата. */
@@ -50,6 +53,14 @@ const CODE_KEYS: Record<string, MessageKey> = {
   offer_incomplete: "errors.offerIncomplete",
   firm_not_available: "errors.firmNotAvailable",
   deal_cancelled: "errors.dealCancelled",
+  // Страницата на фирмата, услугите и заетите дни.
+  business_account_required: "errors.businessAccountRequired",
+  firm_limit_reached: "errors.firmLimitReached",
+  page_not_deletable: "errors.pageNotDeletable",
+  page_not_sendable: "errors.pageNotSendable",
+  page_hidden: "errors.pageHidden",
+  page_incomplete: "errors.pageIncomplete",
+  package_limit_reached: "errors.packageLimitReached",
 };
 
 /** Полетата, чиито грешки не са за едно поле, а за цялата форма. */
