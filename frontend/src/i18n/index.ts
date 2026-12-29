@@ -16,6 +16,7 @@ import { modules } from "./bg/modules";
 import { nav } from "./bg/nav";
 import { plan } from "./bg/plan";
 import { profile } from "./bg/profile";
+import { programme } from "./bg/programme";
 import { res } from "./bg/res";
 import { search } from "./bg/search";
 import { states } from "./bg/states";
@@ -43,6 +44,7 @@ export const dictionary = {
   profile,
   res,
   look,
+  programme,
 } as const;
 
 export type Dictionary = typeof dictionary;

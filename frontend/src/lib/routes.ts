@@ -67,6 +67,15 @@ export function firmTermsHref(firm: number): string {
   return `${routes.myFirm}/${firm}/uslovia`;
 }
 
+/** „Програма на деня“ на сватбата: /moyata-svatba/programa (защитена е — пътят е под myWedding). */
+export const programmeHref = `${routes.myWedding}/programa`;
+
+/** Листът за печат на програмата: за двойката, а с ?za=gosti — за гостите. */
+export const programmePrintHref = `${programmeHref}/pechat`;
+export const PRINT_FOR_PARAM = "za";
+export const PRINT_FOR_GUESTS = "gosti";
+export const programmeGuestPrintHref = `${programmePrintHref}?${PRINT_FOR_PARAM}=${PRINT_FOR_GUESTS}`;
+
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";
 export const DELETE_STEP_PARAM = "iztrivane";
