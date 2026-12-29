@@ -10,6 +10,7 @@ describe("настройките от средата", () => {
       siteUrl: "http://localhost:3000",
       siteIndexable: false,
       clientIpHeader: "",
+      mapStyleUrl: "https://tiles.openfreemap.org/styles/positron",
     });
   });
 
@@ -32,6 +33,15 @@ describe("настройките от средата", () => {
   it("маха наклонената черта накрая и отказва странни адреси", () => {
     expect(getEnv({ API_ORIGIN: "https://api.example.org/" }).apiOrigin).toBe("https://api.example.org");
     expect(getEnv({ API_ORIGIN: "javascript:alert(1)" }).apiOrigin).toBe("http://127.0.0.1:8000");
+  });
+
+  it("адресът на картата: свой (с ключа след „?“) се пази, странен се отказва", () => {
+    const own = "https://maps.example.org/styles/light/style.json?key=abc123";
+    expect(getEnv({ MAP_STYLE_URL: ` ${own} ` }).mapStyleUrl).toBe(own);
+    expect(getEnv({ MAP_STYLE_URL: "http://localhost:8080/style.json" }).mapStyleUrl).toBe("http://localhost:8080/style.json");
+    for (const bad of ["http://maps.example.org/style.json", "javascript:alert(1)", "/style.json", "https://a:b@example.org/s"]) {
+      expect(getEnv({ MAP_STYLE_URL: bad }).mapStyleUrl, bad).toBe("https://tiles.openfreemap.org/styles/positron");
+    }
   });
 
   it("само \"true\" позволява търсачките", () => {

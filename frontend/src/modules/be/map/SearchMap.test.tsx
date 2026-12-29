@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,8 +13,11 @@ vi.mock("next/link", () => ({
 const navigation = vi.hoisted(() => ({ params: new URLSearchParams() }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => navigation.params }));
 
+vi.mock("./maplibre", () => import("@/test/streetMap"));
+
 import type { MapData } from "@/lib/api/map";
 import { firm, SAMPLE } from "@/test/mapData";
+import { fake } from "@/test/streetMap";
 
 import type { SearchQuery } from "../search/filters";
 
@@ -29,7 +32,18 @@ const VARNA: MapData = {
   firms: [firm(9, { name: "Море", city: "varna", latitude: 43.21, longitude: 27.92 })],
 };
 
+const stage = () => screen.getByRole("group", { name: "Карта на България" });
+/** Изчаква библиотеката и стила на картата. */
+const settle = () => act(() => vi.dynamicImportSettled());
+
+async function show(props: React.ComponentProps<typeof SearchMap>) {
+  const view = render(<SearchMap {...props} />);
+  await settle();
+  return view;
+}
+
 beforeEach(() => {
+  fake.reset();
   navigation.params = new URLSearchParams();
   window.history.replaceState(null, "", "/");
   fetchMock.mockReset().mockImplementation(
@@ -52,7 +66,7 @@ beforeEach(() => {
 describe("картата в търсенето", () => {
   it("без избран град: цялата страна с кръгчета, без реда с видовете, полето за град и връзката към списъка", async () => {
     const user = userEvent.setup();
-    render(<SearchMap filters={QUERY} total={4} points={ok(SAMPLE)} />);
+    await show({ filters: QUERY, total: 4, points: ok(SAMPLE) });
     expect(screen.getByText("Намерени са 4 фирми")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Видове фирми на картата" })).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
@@ -61,12 +75,15 @@ describe("картата в търсенето", () => {
     await user.click(screen.getByRole("button", { name: "София: 3 фирми. Приближете града" }));
     expect(screen.getByRole("button", { name: "Ресторант Липите, София" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Цяла България" }));
-    expect(screen.getByRole("button", { name: "София: 3 фирми. Приближете града" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "София: 3 фирми" })).toHaveFocus();
   });
 
   it("с град от филтрите: отворена е край него, без „Цяла България“; „във“ пред Варна", async () => {
     const user = userEvent.setup();
-    render(<SearchMap filters={{ ...QUERY, city: "varna", category: "venue" }} total={1} points={ok(VARNA)} />);
+    await show({ filters: { ...QUERY, city: "varna", category: "venue" }, total: 1, points: ok(VARNA) });
+    expect(fake.map.center[0]).toBeCloseTo(27.92, 6);
+    expect(fake.map.center[1]).toBeCloseTo(43.21, 6);
+    expect(fake.map.zoom).toBe(15);
     expect(screen.getByRole("heading", { name: "Варна" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Цяла България" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Посочете град/)).not.toBeInTheDocument();
@@ -76,46 +93,43 @@ describe("картата в търсенето", () => {
     expect(await within(bubble).findByText("до 120 места · куверт от 45 €")).toBeInTheDocument();
     expect(within(bubble).getByText("Градина")).toBeInTheDocument();
     expect(within(bubble).queryByText("Паркинг")).not.toBeInTheDocument();
+    // Човек мести картата: градът от филтрите си остава.
+    act(() => fake.map.drag([23.32, 42.7], 12));
+    expect(screen.getByRole("heading", { name: "Варна" })).toBeInTheDocument();
   });
 
-  it("град от филтрите и нито една фирма с точно място: вместо празна рамка — ред с обяснение", async () => {
+  it("град от филтрите и нито една фирма с точно място: редът го казва, а картата на града стои", async () => {
     const user = userEvent.setup();
     const unplaced: MapData = {
       ...VARNA,
       firms: [firm(9, { name: "Море", city: "varna", latitude: null, longitude: null })],
     };
-    const { container } = render(<SearchMap filters={{ ...QUERY, city: "varna" }} total={1} points={ok(unplaced)} />);
-    expect(container.querySelector('[aria-label="Карта на България"]')).toHaveClass("hidden");
+    await show({ filters: { ...QUERY, city: "varna" }, total: 1, points: ok(unplaced) });
+    expect(stage()).not.toHaveClass("hidden");
+    expect(fake.map.center).toEqual([27.9147, 43.2141]);
+    expect(fake.map.zoom).toBe(12);
     expect(
-      screen.getByText("Намерената фирма още няма отбелязано точно място на картата. Изберете я по име отдолу."),
+      screen.getByText("Фирмата тук още няма отбелязано точно място на картата. Изберете я по име отдолу."),
     ).toBeInTheDocument();
-    // Бележката под картата говори за рисунката — без рисунка я няма.
-    expect(screen.queryByText(/наша рисунка на България/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Ресторант Море, без точно място на картата" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  it("приближен от картата град без точни места: същият ред; „Цяла България“ връща рисунката", async () => {
+  it("приближен от картата град без точни места: същият ред; „Цяла България“ го маха", async () => {
     const user = userEvent.setup();
     const unplaced: MapData = {
       ...SAMPLE,
       firms: [1, 2].map((id) => firm(id, { latitude: null, longitude: null })),
     };
-    const { container } = render(<SearchMap filters={QUERY} total={2} points={ok(unplaced)} />);
-    const stage = container.querySelector('[aria-label="Карта на България"]');
-    expect(stage).not.toHaveClass("hidden");
+    await show({ filters: QUERY, total: 2, points: ok(unplaced) });
     await user.click(screen.getByRole("button", { name: "София: 2 фирми. Приближете града" }));
-    expect(stage).toHaveClass("hidden");
-    expect(screen.getByText(/Намерените фирми още нямат отбелязано точно място/)).toBeInTheDocument();
+    expect(screen.getByText(/Фирмите тук още нямат отбелязано точно място/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Цяла България" }));
-    expect(stage).not.toHaveClass("hidden");
-    expect(screen.queryByText(/още нямат отбелязано точно място/)).not.toBeInTheDocument();
-    expect(screen.getByText(/наша рисунка на България/)).toBeInTheDocument();
+    expect(screen.queryByText(/още нямат отбелязано точно място на картата\. Изберете/)).not.toBeInTheDocument();
   });
 
-  it("поне една фирма с точно място: картата стои и ред за липсващи места няма", () => {
-    const { container } = render(<SearchMap filters={{ ...QUERY, city: "sofia" }} total={3} points={ok(SAMPLE)} />);
-    expect(container.querySelector('[aria-label="Карта на България"]')).not.toHaveClass("hidden");
+  it("поне една фирма с точно място: ред за липсващи места няма", async () => {
+    await show({ filters: { ...QUERY, city: "sofia" }, total: 3, points: ok(SAMPLE) });
     expect(screen.queryByText(/отбелязано точно място на картата\. Изберете/)).not.toBeInTheDocument();
   });
 
@@ -144,7 +158,7 @@ describe("картата в търсенето", () => {
 describe("choosing firms from the map", () => {
   const openSea = async (choiceMax?: number) => {
     const user = userEvent.setup();
-    render(<SearchMap filters={{ ...QUERY, city: "varna" }} total={1} points={ok(VARNA)} choiceMax={choiceMax} />);
+    await show({ filters: { ...QUERY, city: "varna" }, total: 1, points: ok(VARNA), choiceMax });
     await user.click(screen.getByRole("button", { name: "Ресторант Море, Варна" }));
     return { user, bubble: within(screen.getByRole("dialog")) };
   };

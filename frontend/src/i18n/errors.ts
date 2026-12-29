@@ -24,7 +24,10 @@ export type ErrorContext =
   | "dish"
   | "terms"
   | "search"
-  | "demo";
+  | "demo"
+  | "firmPage"
+  | "firmPackage"
+  | "busyDates";
 
 export interface ErrorTexts {
   /** Общото изречение над формата. */
@@ -50,6 +53,21 @@ const CODE_KEYS: Record<string, MessageKey> = {
   offer_incomplete: "errors.offerIncomplete",
   firm_not_available: "errors.firmNotAvailable",
   deal_cancelled: "errors.dealCancelled",
+  // Страницата на фирмата, услугите и заетите дни.
+  business_account_required: "errors.businessAccountRequired",
+  firm_limit_reached: "errors.firmLimitReached",
+  page_not_deletable: "errors.pageNotDeletable",
+  page_not_sendable: "errors.pageNotSendable",
+  page_hidden: "errors.pageHidden",
+  page_incomplete: "errors.pageIncomplete",
+  package_limit_reached: "errors.packageLimitReached",
+};
+
+/** Отказ, който стои на самото поле като код, а не като изречение: точката на фирмата. */
+const FIELD_CODE_KEYS: Record<string, MessageKey> = {
+  place_incomplete: "errors.placeIncomplete",
+  place_outside_country: "errors.placeOutsideCountry",
+  place_too_far: "errors.placeTooFar",
 };
 
 /** Полетата, чиито грешки не са за едно поле, а за цялата форма. */
@@ -95,9 +113,10 @@ function messageFor(failure: ApiFailure, context: ErrorContext): string {
 export function describeError(failure: ApiFailure, context: ErrorContext = "general"): ErrorTexts {
   const fields: Record<string, string> = {};
   let formLevel = false;
-  for (const field of Object.keys(failure.fieldErrors ?? {})) {
+  for (const [field, problems] of Object.entries(failure.fieldErrors ?? {})) {
+    const code = problems.find((problem) => problem in FIELD_CODE_KEYS);
     if (FORM_LEVEL_FIELDS.has(field)) formLevel = true;
-    else fields[field] = fieldErrorText(field, context);
+    else fields[field] = code ? t(FIELD_CODE_KEYS[code]!) : fieldErrorText(field, context);
   }
   let message = messageFor(failure, context);
   // Само обща грешка без полета (например lat/lon заедно) — общ текст, не „проверете полетата“.

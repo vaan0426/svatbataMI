@@ -88,6 +88,18 @@ class BusinessStatus(models.TextChoices):
     HIDDEN = "hidden", _("Hidden")
 
 
+class PlaceSource(models.TextChoices):
+    """Откъде е мястото на фирмата на картата. Празно — точно място няма.
+
+    Решава го правилото в apps/directory/places.py при всеки запис; не се
+    приема от човек и не влиза в публичните отговори.
+    """
+
+    ADDRESS = "address", _("Looked up from the address")
+    MANUAL = "manual", _("Pin placed by hand")
+    SAMPLE = "sample", _("Made-up place of a sample firm")
+
+
 class BusinessQuerySet(models.QuerySet):
     def approved(self):
         """Само това, което младоженците могат да виждат.
@@ -212,6 +224,18 @@ class Business(TimeStamped):
     # Точното място на картата. Без него фирмата се намира само по град.
     latitude = models.FloatField(null=True, blank=True, validators=LATITUDE_RANGE)
     longitude = models.FloatField(null=True, blank=True, validators=LONGITUDE_RANGE)
+    # Откъде са двете числа (PlaceSource). Пише се само от правилото в save() и
+    # от търсенето по адрес; стойността в базата (db_default) е за старата
+    # версия, която още прави фирми, докато новата се качва.
+    place_source = models.CharField(
+        _("where the place comes from"),
+        max_length=8,
+        choices=PlaceSource.choices,
+        blank=True,
+        default="",
+        db_default="",
+        editable=False,
+    )
 
     currency = models.CharField(
         max_length=3, validators=[validate_currency], default=default_currency
@@ -238,6 +262,11 @@ class Business(TimeStamped):
         help_text=_("A sample business for showing the platform, not a real one."),
     )
 
+    # Кога собственикът за последен път я е пратил за проверка — с „Изпрати“
+    # или със смяна на име, град или адрес на одобрена страница. Пише се само
+    # от apps/directory/approval.py (submit и recheck).
+    submitted_at = models.DateTimeField(_("sent for approval on"), null=True, blank=True)
+
     objects = BusinessQuerySet.as_manager()
 
     class Meta:
@@ -262,6 +291,24 @@ class Business(TimeStamped):
     def is_approved(self) -> bool:
         """Само за четене: одобрена ли е. Дали младоженците я виждат — approved()."""
         return self.status == BusinessStatus.APPROVED
+
+    def save(self, *args, **kwargs):
+        """Записва фирмата и държи мястото ѝ на картата в крак с адреса.
+
+        Правилото е в apps/directory/places.py. Ако трябва да се търси по
+        адреса, търсенето тръгва чак след успешния край на операцията към
+        базата и записът не го чака. Затова адресът, градът и мястото се
+        сменят само през save(), не с queryset.update().
+        """
+        # places внася моделите от този файл — затова се внася тук.
+        from . import places
+
+        update_fields, look_up = places.settle_place(self, kwargs.get("update_fields"))
+        if update_fields is not None:
+            kwargs["update_fields"] = update_fields
+        super().save(*args, **kwargs)
+        if look_up:
+            places.ask_after_commit(self.pk)
 
 
 class VenueFacts(models.Model):
@@ -323,11 +370,15 @@ class ServicePackage(TimeStamped):
     price = money_field()
     unit = models.CharField(max_length=8, choices=PriceUnit.choices, default=PriceUnit.EVENT)
     is_active = models.BooleanField(default=True)
+    # Мястото в списъка — фирмата го мести с „По-напред“ и „По-назад“. Старите
+    # редове са с 0 и пазят реда си по номер. Има стойност и в самата база
+    # (db_default): докато се качва нова версия, старата още добавя услуги.
+    order = models.PositiveSmallIntegerField(_("place in the list"), default=0, db_default=0)
 
     class Meta:
-        # В реда, в който са добавени. Без ред PostgreSQL мести променената
-        # услуга накрая на списъка.
-        ordering = ["id"]
+        # По мястото, а при равни — в реда, в който са добавени. Без ред
+        # PostgreSQL мести променената услуга накрая на списъка.
+        ordering = ["order", "id"]
 
     def __str__(self):
         return f"{self.business}: {self.name}"
@@ -348,3 +399,50 @@ class BusyDate(models.Model):
 
     def __str__(self):
         return f"{self.business}: {self.date}"
+
+
+class LookupOutcome(models.TextChoices):
+    """Как е свършило едно търсене на място по адрес."""
+
+    WAITING = "waiting", _("No answer yet")
+    FOUND = "found", _("Place found")
+    NOT_FOUND = "not_found", _("Address not found")
+    REFUSED = "refused", _("Answer too rough or too far from the town")
+    FAILED = "failed", _("The look-up did not succeed")
+
+
+class PlaceLookup(models.Model):
+    """Търсене на място по адрес — дневникът на apps/directory/places.py.
+
+    Служи за три неща: пазените отговори (един и същ адрес не се пита втори
+    път), дневната граница за една фирма и реда на чакане — `slot` е номерът на
+    прозореца от време, в който тръгва заявката, и е уникален, за да не тръгнат
+    две наведнъж и от различни процеси на сървъра.
+    """
+
+    business = models.ForeignKey(
+        Business, on_delete=models.CASCADE, related_name="place_lookups"
+    )
+    # Градът, за който е питано: фирмата може да се премести, а имената на
+    # градовете не са уникални — пазеният отговор важи само за този град.
+    city = models.ForeignKey(City, on_delete=models.CASCADE, related_name="+")
+    # Точно каквото е питано: адресът и градът.
+    query = models.CharField(max_length=400)
+    # Празно — заявка не е тръгнала.
+    slot = models.BigIntegerField(null=True, blank=True, unique=True)
+    outcome = models.CharField(
+        max_length=9, choices=LookupOutcome.choices, default=LookupOutcome.WAITING
+    )
+    latitude = models.FloatField(null=True, blank=True)
+    longitude = models.FloatField(null=True, blank=True)
+    asked_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
+        indexes = [
+            models.Index(fields=["query"]),
+            models.Index(fields=["business", "asked_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.business_id}: {self.outcome}"

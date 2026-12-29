@@ -4,6 +4,7 @@ import {
   missingCoupleDealPath,
   missingFirmDealsPath,
   missingFirmInquiryPath,
+  missingFirmPagePath,
   missingFirmPath,
   missingInquiryPath,
   missingOwnVenuePath,
@@ -17,6 +18,7 @@ const SIGNED_IN_CHECKS: readonly SignedInGate[] = [
   missingFirmDealsPath,
   missingFirmInquiryPath,
   missingInquiryPath,
+  missingFirmPagePath,
 ];
 
 const signedInGate: SignedInGate = async (pathname, access, headers) => {

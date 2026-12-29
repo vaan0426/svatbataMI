@@ -9,6 +9,7 @@ import os
 import sys
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import quote, urlsplit
 
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
@@ -74,6 +75,64 @@ def env_path(name: str, default: str) -> str:
     """Част от адрес във вида „нещо/“ — без наклонена черта отпред и с една отзад."""
     value = os.environ.get(name, "").strip().strip("/")
     return f"{value}/" if value else default
+
+
+def env_geocoder(debug: bool) -> str:
+    """Коя услуга намира мястото на фирма по адреса ѝ: „nominatim“ или „off“.
+
+    Без настройка е включена на сървъра и изключена на компютъра (DEBUG).
+    Непозната стойност спира качването с обяснение, вместо мълчаливо да
+    изключи или включи търсенето.
+    """
+    value = env_text("GEOCODER", "off" if debug else "nominatim").lower()
+    if value not in {"nominatim", "off"}:
+        raise ImproperlyConfigured(
+            f"GEOCODER трябва да е nominatim или off, а е „{value}“. Празно = nominatim на "
+            "сървъра и off на компютъра (DEBUG=true)."
+        )
+    return value
+
+
+def env_geocoder_url() -> str:
+    """Адресът на услугата за адреси; само https, защото по него пътуват адреси на фирми."""
+    value = env_text("GEOCODER_URL", "https://nominatim.openstreetmap.org").rstrip("/")
+    if not value.lower().startswith("https://") or any(sign.isspace() for sign in value):
+        raise ImproperlyConfigured(
+            "GEOCODER_URL не е адрес на услуга. Трябва да започва с https:// и да е без "
+            "празни места, например https://nominatim.openstreetmap.org"
+        )
+    return value
+
+
+def ascii_address(url: str) -> str:
+    """Адрес на сайт с кирилица („сватбатами.бг“) в латинския му вид (punycode)."""
+    if url.isascii():
+        return url
+    parts = urlsplit(url)
+    host, colon, port = parts.netloc.partition(":")
+    try:
+        host = host.encode("idna").decode("ascii")
+    except UnicodeError:
+        return url
+    return parts._replace(
+        netloc=f"{host}{colon}{port}", path=quote(parts.path, safe="/%")
+    ).geturl()
+
+
+def env_geocoder_user_agent(site_url: str) -> str:
+    """Как сървърът се представя пред услугата за адреси.
+
+    Отива в заглавка на заявка, а тя носи само латински знаци на един ред.
+    Друго би проваляло всяко търсене, затова спира качването с обяснение.
+    """
+    value = env_text("GEOCODER_USER_AGENT", f"svatbataMI/1.0 (+{ascii_address(site_url)})")
+    if not all(" " <= sign <= "~" for sign in value):
+        raise ImproperlyConfigured(
+            "GEOCODER_USER_AGENT може да съдържа само латински букви, цифри и знаци на "
+            "един ред, без кирилица, например svatbataMI/1.0 (+https://svatbatami.example). "
+            "Ако не е зададен, се сглобява от FRONTEND_URL."
+        )
+    return value
 
 
 DEBUG = env_bool("DEBUG", False)
@@ -176,6 +235,11 @@ else:
     DATABASES = {
         "default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}
     }
+    # Всяка операция (atomic) заключва за запис още в началото си и чуждият
+    # запис я изчаква. Иначе SQLite отказва веднага с „database is locked“ на
+    # операция, която е чела и тръгва да пише, докато друга връзка пише —
+    # например нишката, търсеща мястото на фирма (apps/directory/places.py).
+    DATABASES["default"]["OPTIONS"] = {"transaction_mode": "IMMEDIATE"}
 
 AUTH_USER_MODEL = "accounts.User"
 
@@ -330,6 +394,18 @@ if not FRONTEND_URL.lower().startswith(("https://", "http://")) or any(
         "FRONTEND_URL не е адрес на сайт. Трябва да започва с https:// и да е без "
         "празни места, например https://svatbatami.example"
     )
+
+# Мястото на фирма на картата се намира по адреса ѝ (apps/directory/places.py) —
+# навън тръгват само адресът и градът на фирмата. При пробите е винаги
+# изключено, а и истинската заявка отказва (apps/directory/geocoder.py).
+GEOCODER = "off" if TESTING else env_geocoder(DEBUG)
+GEOCODER_URL = env_geocoder_url()
+# Как се представяме пред услугата (правилата ѝ го искат): името на продукта и
+# адресът на сайта — без имейл и без човек.
+GEOCODER_USER_AGENT = env_geocoder_user_agent(FRONTEND_URL)
+# Търсенето е в отделна нишка след записа, за да не чака никой; при пробите е
+# на място, за да се вижда.
+PLACES_IN_BACKGROUND = not TESTING
 
 # Коя редакция на условията и на правилата за личните данни приема човек при
 # регистрация. Сменя се тук заедно със самия текст.

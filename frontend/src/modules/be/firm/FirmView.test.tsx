@@ -7,6 +7,8 @@ import { FirmView } from "./FirmView";
 
 const navigation = vi.hoisted(() => ({ params: new URLSearchParams() }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => navigation.params }));
+// Малката карта на адреса: тук без WebGL (виж src/test/streetMap.ts).
+vi.mock("../map/maplibre", () => import("@/test/streetMap"));
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -214,5 +216,32 @@ describe("пакетите, когато под страницата има ме
     render(<FirmView firm={detail({ packages: [] })} menusBelow={menusBelow} />);
     expect(heading()).not.toBeNull();
     expect(screen.getByText("Фирмата още няма пакети.")).toBeInTheDocument();
+  });
+});
+
+describe("FirmView: картата до адреса", () => {
+  const STYLE = "https://tiles.example.org/styles/test";
+  const map = () => screen.queryByRole("group", { name: "Карта с мястото на фирмата" });
+
+  it("фирма с точно място има малка карта до адреса си; адресът остава", () => {
+    render(<FirmView firm={detail({ latitude: 42.69, longitude: 23.31 })} mapStyleUrl={STYLE} />);
+    const aside = screen.getByRole("complementary", { name: "Накратко" });
+    expect(within(aside).getByText("ул. „Примерна“ 5, София")).toBeInTheDocument();
+    expect(within(aside).getByRole("heading", { name: "Къде е фирмата" })).toBeInTheDocument();
+    expect(map()).toBeInTheDocument();
+    // Примерна фирма: мястото ѝ е измислено и това пише.
+    expect(within(aside).getByText(/Мястото на тази примерна фирма е измислено/)).toBeInTheDocument();
+  });
+
+  it("без точно място — само адресът, както досега", () => {
+    render(<FirmView firm={detail()} mapStyleUrl={STYLE} />);
+    expect(screen.getByText("ул. „Примерна“ 5, София")).toBeInTheDocument();
+    expect(screen.queryByText("Къде е фирмата")).not.toBeInTheDocument();
+    expect(map()).not.toBeInTheDocument();
+  });
+
+  it("без адрес на стила карта няма", () => {
+    render(<FirmView firm={detail({ latitude: 42.69, longitude: 23.31 })} />);
+    expect(map()).not.toBeInTheDocument();
   });
 });

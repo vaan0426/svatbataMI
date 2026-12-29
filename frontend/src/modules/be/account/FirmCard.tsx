@@ -5,8 +5,11 @@ import type { MeBusiness } from "@/lib/api/types";
 import { firmDealsPath, firmHallsHref, firmHref, firmInquiriesHref, firmMenusHref, firmTermsHref } from "@/lib/routes";
 import { Badge, Card, KindChip } from "@/ui";
 
-// Една фирма на профила: име, вид, състояние (чернова, чака одобрение,
-// одобрена, върната за поправка, скрита) и — само за фирма, която двойките виждат — връзка към публичната ѝ страница
+import { FirmPageLinks } from "../firmPage/FirmPageLinks";
+
+// Една фирма на профила: име, вид, състояние (чернова, чака одобрение, одобрена, върната за
+// поправка, скрита), връзките, с които фирмата държи сама страницата, услугите и заетите си дни,
+// и — само за фирма, която двойките виждат — връзка към публичната ѝ страница
 // (за неодобрена и за непоказвана страницата дава 404). Ресторантът има и връзки към своите
 // екрани (модул RES) — още преди одобрението, за да си въведе залите.
 
@@ -57,6 +60,7 @@ export function FirmCard({ firm }: { firm: MeBusiness }) {
           {t("firmHome.list.view")}
         </Link>
       ) : null}
+      <FirmPageLinks firm={firm} />
       <div className="flex flex-wrap items-center gap-x-6 border-t border-line pt-1">
         <Link
           href={firmInquiriesHref(firm.id)}

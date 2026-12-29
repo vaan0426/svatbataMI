@@ -7,6 +7,7 @@ import { searchHref } from "@/lib/routes";
 import { Card, Container, DemoMark, DemoNotice, Icon, KindChip, PageHeader } from "@/ui";
 
 import { CarryingLink } from "../inquiries/CarriedLinks";
+import { FirmPlaceMap } from "../map/FirmPlaceMap";
 
 import { FirmPhoto } from "./FirmPhoto";
 import {
@@ -28,10 +29,13 @@ export function FirmView({
   firm,
   menusBelow = null,
   inquiry,
+  mapStyleUrl,
 }: {
   firm: BusinessDetail;
   menusBelow?: MenusBelow | null;
   inquiry?: ReactNode;
+  /** Адресът на стила на картата; без него на страницата няма карта. */
+  mapStyleUrl?: string;
 }) {
   const place = firmPlace(firm);
   const price = formatPriceRange(firm.price_from, firm.price_to, firm.currency);
@@ -172,6 +176,17 @@ export function FirmView({
               ) : null}
             </dl>
           </Card>
+          {mapStyleUrl ? (
+            <FirmPlaceMap
+              styleUrl={mapStyleUrl}
+              name={firm.name}
+              category={firm.category}
+              town={firm.city.name}
+              latitude={firm.latitude}
+              longitude={firm.longitude}
+              isDemo={firm.is_demo}
+            />
+          ) : null}
         </aside>
       </div>
     </Container>

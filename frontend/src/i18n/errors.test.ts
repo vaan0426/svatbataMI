@@ -50,6 +50,21 @@ describe("грешките на сървъра → български текст
     expect(texts.fields).toEqual({ email: t("errors.fields.email"), password: t("errors.fields.password") });
   });
 
+  it.each([
+    ["place_incomplete", "errors.placeIncomplete"],
+    ["place_outside_country", "errors.placeOutsideCountry"],
+    ["place_too_far", "errors.placeTooFar"],
+  ] as const)("точката на фирмата: кодът на полето %s става наш текст", (code, key) => {
+    const failure = toFailure(400, { latitude: [code] });
+    expect(describeError(failure, "firmPage")).toEqual({ message: t("errors.checkFields"), fields: { latitude: t(key) } });
+    expect(t(key)).not.toMatch(/[a-z_]/i);
+  });
+
+  it("друг отказ за точката не показва думите на сървъра", () => {
+    const failure = toFailure(400, { latitude: ["A valid number is required."] });
+    expect(describeError(failure, "firmPage").fields.latitude).toBe(t("errors.byContext.firmPage.latitude"));
+  });
+
   it("едно и също поле според мястото", () => {
     expect(fieldErrorText("token", "verifyEmail")).toBe(
       "Връзката от писмото вече не важи. Поискайте нова.",

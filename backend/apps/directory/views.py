@@ -139,7 +139,7 @@ class BusinessDetailView(PublicMixin, generics.RetrieveAPIView):
     )
 
 
-# Картата на сайта е на България (рисунката ѝ е в frontend/src/modules/be/map).
+# Картата на сайта (истинска, с улици — frontend/src/modules/be/map) е на България.
 MAP_COUNTRY = "BG"
 
 

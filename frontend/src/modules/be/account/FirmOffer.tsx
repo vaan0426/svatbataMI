@@ -5,7 +5,8 @@ import { Card, ComingHint, LockIcon, PlanMark } from "@/ui";
 // there yet carries the "coming" mark.
 
 const FREE: { key: MessageKey; coming: boolean }[] = [
-  { key: "firmHome.offer.free.showcase", coming: true },
+  // The firm keeps its own page: description, address, prices and services.
+  { key: "firmHome.offer.free.showcase", coming: false },
   { key: "firmHome.offer.free.photos", coming: true },
   // The firm's inquiries screen exists.
   { key: "firmHome.offer.free.chat", coming: false },

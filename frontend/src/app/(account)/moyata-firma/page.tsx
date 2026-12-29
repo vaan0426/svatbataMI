@@ -8,6 +8,6 @@ export const metadata: Metadata = {
   title: t("nav.pages.myFirm"),
 };
 
-export default async function MyFirmPage() {
-  return <MyFirmScreen />;
+export default async function MyFirmPage(props: PageProps<"/moyata-firma">) {
+  return <MyFirmScreen query={await props.searchParams} />;
 }

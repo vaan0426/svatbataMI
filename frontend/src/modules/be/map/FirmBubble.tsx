@@ -13,7 +13,7 @@ import { placeBubble, type Placement } from "./bubble";
 import type { MapFirmDetails } from "./details";
 import { PIN_HEIGHT } from "./marks";
 import type { PlacedFirm } from "./points";
-import type { Point } from "./project";
+import type { Point } from "./mercator";
 
 // Балончето на избраната фирма. Видът, името и връзката излизат веднага; снимката, описанието,
 // адресът и цената идват от адреса /karta/firma/<номер> на сайта, чак след като човек посочи
@@ -34,6 +34,7 @@ export function FirmBubble({
   town,
   anchor,
   farKm,
+  settled,
   stageRef,
   cardRef,
   choiceMax,
@@ -45,6 +46,8 @@ export function FirmBubble({
   anchor: Point | null;
   /** Колко км от центъра на града е фирмата; null — в града е. */
   farKm: number | null;
+  /** Расте, щом картата спре там, накъдето е пратена: тогава балончето се показва в прозореца. */
+  settled: number;
   stageRef: RefObject<HTMLDivElement | null>;
   cardRef: RefObject<HTMLDivElement | null>;
   /** In the search only: the firm can be chosen for an inquiry from here. */
@@ -97,6 +100,7 @@ export function FirmBubble({
   }, [x, y, stageRef, cardRef]);
 
   // Мястото се смята наново, щом балончето порасне (дойдоха подробностите) или картата се преоразмери.
+  // Подробностите се смятат веднага, преди превъртането по-долу: наблюдателят на размера идва след него.
   useLayoutEffect(() => {
     place();
     if (typeof ResizeObserver === "undefined") return;
@@ -104,23 +108,24 @@ export function FirmBubble({
     if (ref.current) observer.observe(ref.current);
     if (cardRef.current) observer.observe(cardRef.current);
     return () => observer.disconnect();
-  }, [place, cardRef]);
+  }, [place, cardRef, loaded.status]);
 
   const ready = anchor === null || placement !== null;
   useEffect(() => {
     if (ready) ref.current?.focus({ preventScroll: true });
   }, [ready]);
 
-  // Балончето да се вижда в прозореца — и след като порасне с подробностите и се премести.
+  // Балончето да се вижда в прозореца — и след като порасне с подробностите или картата спре.
   useEffect(() => {
     if (!ready) return;
     const timer = setTimeout(() => ref.current?.scrollIntoView?.({ block: "nearest" }), 0);
     return () => clearTimeout(timer);
-  }, [ready, loaded.status, placement?.top]);
+  }, [ready, loaded.status, settled]);
 
   const details = loaded.status === "ready" ? loaded.details : null;
   const located = firm.at !== null;
   const floating = anchor !== null;
+  const sample = firm.is_demo || details?.is_demo;
   const style =
     floating && placement
       ? ({ "--bubble-left": `${placement.left}px`, "--bubble-top": `${placement.top}px` } as CSSProperties)
@@ -167,10 +172,13 @@ export function FirmBubble({
         <h3 id={titleId} className="font-sans text-18 font-bold [overflow-wrap:anywhere]">
           {details?.name ?? firm.name}
         </h3>
-        {firm.is_demo || details?.is_demo ? <DemoMark /> : null}
+        {sample ? <DemoMark /> : null}
       </div>
       <p className="text-14 text-muted [overflow-wrap:anywhere]">{details?.address ?? town}</p>
       {located ? null : <p className="rounded-control bg-tint px-3 py-2 text-13 font-semibold">{t("map.bubble.noPlace")}</p>}
+      {located && sample ? (
+        <p className="rounded-control bg-warning-bg px-3 py-2 text-13 font-semibold text-warning">{t("map.bubble.demoPlace")}</p>
+      ) : null}
       {farKm === null ? null : (
         <p className="rounded-control bg-tint px-3 py-2 text-13 font-semibold">{t("map.bubble.far", { km: farKm, town })}</p>
       )}
@@ -229,26 +237,10 @@ export function FirmBubble({
           <CarryingLink href={firmHref(firm.id)} className={buttonClasses("primary")}>
             {t("map.bubble.open")}
           </CarryingLink>
-          {located ? (
-            <a
-              href={streetUrl(firm.latitude!, firm.longitude!)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center text-13 font-semibold underline"
-            >
-              {t("map.bubble.street")}
-              <span className="sr-only"> {t("map.bubble.newTab")}</span>
-            </a>
-          ) : null}
         </div>
       )}
     </div>
   );
-}
-
-/** Връзката към улицата — единственото външно нещо тук; отваря я само човекът. */
-export function streetUrl(latitude: number, longitude: number): string {
-  return `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=17/${latitude}/${longitude}`;
 }
 
 /** Първата снимка на фирмата; без снимка — рисунката на вида в плочка, никога чужда снимка. */
