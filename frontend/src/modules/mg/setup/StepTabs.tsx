@@ -13,8 +13,8 @@ import { GOTO_FIELD, STEP_FORM_ID, stepName } from "./steps";
 // бутони за изпращане на неговата форма (атрибутът form): натиснатата стъпка тръгва в полето
 // „goto“, saveStepAction записва написаното както при „Напред“ и отваря нея, а при грешка човекът
 // остава. Така е и без JavaScript. На прегледа няма форма и стъпките са обикновени връзки.
-// На телефон от 380 px шестте се събират на един ред; на по-тесен (и когато станат повече) редът се
-// плъзга в своята рамка, а краят му се вижда наполовина, за да личи, че има още.
+// На телефон от 375 px шестте се събират на един ред; на по-тесен (и когато станат повече) редът се
+// плъзга в своята рамка и част от следващата стъпка се подава, за да личи, че има още.
 // Отделни адреси са, затова е навигация със списък, а не role="tablist".
 
 const icons: Record<SetupStep, SignName> = {
@@ -57,7 +57,7 @@ export function StepTabs({ open, answered }: { open: SetupStep; answered: readon
               pressed.current = step;
             },
             className: cx(
-              "flex w-full flex-col items-center gap-1.5 rounded-t-control px-0.5 pt-2.5 pb-2 text-12 no-underline focus-visible:-outline-offset-3 sm:pt-3 sm:text-14",
+              "flex w-full flex-col items-center gap-1.5 rounded-t-control px-0 pt-2.5 pb-2 text-12 no-underline focus-visible:-outline-offset-3 sm:pt-3 sm:text-14",
               current
                 ? "bg-surface font-extrabold text-main hover:text-main"
                 : "font-semibold text-muted-strong hover:text-main",
@@ -78,7 +78,7 @@ export function StepTabs({ open, answered }: { open: SetupStep; answered: readon
             </>
           );
           return (
-            <li key={step} className="min-w-[62px] flex-1 min-[380px]:min-w-[58px]">
+            <li key={step} className="min-w-[62px] flex-1 min-[340px]:min-w-[58px] min-[375px]:min-w-[56px]">
               {open === "pregled" ? (
                 <Link href={setupHref({ step })} prefetch={false} {...shared}>
                   {content}
