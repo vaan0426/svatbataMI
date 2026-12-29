@@ -40,6 +40,15 @@ def changed_fields(business: Business, change: PageChange) -> list[str]:
     return fields
 
 
+def moves_place(business: Business, change: PageChange) -> bool:
+    """Чакат ли още нов град или адрес — тогава точката на реда е за тях.
+
+    Не — когато екипът вече е вписал същите от таблото.
+    """
+    fields = changed_fields(business, change)
+    return "city" in fields or "address" in fields
+
+
 def row_of(business: Business) -> PageChange | None:
     return PageChange.objects.select_related("city").filter(business_id=business.pk).first()
 
@@ -88,14 +97,15 @@ def wanted(business: Business, change: PageChange | None) -> Wanted:
             False,
         )
     # Точката за нов адрес или град е тази от реда (може и да няма).
-    pin = change if change.moves_place else business
+    moves = moves_place(business, change)
+    pin = change if moves else business
     return Wanted(
         business.name if change.name is None else change.name,
         business.city if change.city_id is None else change.city,
         business.address if change.address is None else change.address,
         pin.latitude,
         pin.longitude,
-        change.moves_place,
+        moves,
     )
 
 
@@ -162,14 +172,20 @@ def plan(business: Business, waiting: PageChange | None, changes: dict) -> Plan:
     return Plan(direct, values, pin)
 
 
-def same_change(change: PageChange, values: dict, pin) -> bool:
-    """Точно това ли вече чака."""
-    held = {name: getattr(change, name) for name in CHECKED if getattr(change, name) is not None}
+def same_change(business: Business, change: PageChange, values: dict, pin) -> bool:
+    """Точно това ли вече чака.
+
+    Гледа се само каквото още се различава от страницата: вписаното междувременно
+    от екипа не прави следващия запис на собственика нова промяна.
+    """
+    held = {name: getattr(change, name) for name in changed_fields(business, change)}
     if held.keys() != values.keys():
         return False
     if any(_differs(held[name], values[name]) for name in held):
         return False
-    held_pin = None if change.latitude is None else (change.latitude, change.longitude)
+    held_pin = None
+    if moves_place(business, change) and change.latitude is not None:
+        held_pin = (change.latitude, change.longitude)
     return held_pin == pin
 
 
@@ -211,8 +227,8 @@ def log_details(business: Business, change: PageChange) -> str:
 
 def place_reason(business: Business, change: PageChange) -> str:
     """Ще даде ли новият адрес точно място: "no_number" или празно."""
-    if not change.moves_place:
-        return ""
     now = wanted(business, change)
+    if not now.moves_place:
+        return ""
     unsaved = Business(city=now.city, address=now.address, is_demo=business.is_demo)
     return places.place_state(unsaved)["reason"]

@@ -142,6 +142,36 @@ class WaitingTests(ChangeData):
         answer = self.patch(description="Друго описание")
         self.assertEqual((self.row().pk, answer["sent_for_check"]), (third.pk, False))
 
+    def test_what_the_team_has_already_typed_does_not_make_a_new_change(self):
+        for field, value in (("name", "Зала Рози"), ("address", "ул. Друга 5")):
+            with self.subTest(typed=field):
+                Business.objects.filter(pk=self.firm.pk).update(
+                    name="Зала Липа", address="ул. Липа 1"
+                )
+                PageChange.objects.all().delete()
+                self.patch(name="Зала Рози", address="ул. Друга 5")
+                first = self.row()
+                firm = Business.objects.get(pk=self.firm.pk)
+                setattr(firm, field, value)
+                firm.save()
+                answer = self.patch(description=f"Ново описание след {field}.")
+                self.assertFalse(answer["sent_for_check"])
+                self.assertEqual((self.row().pk, self.row().replaced), (first.pk, 0))
+
+    def test_a_pin_of_a_typed_address_does_not_replace_the_one_on_the_page(self):
+        self.patch(name="Зала Рози", address="ул. Друга 5", latitude=HERE[0], longitude=HERE[1])
+        firm = Business.objects.get(pk=self.firm.pk)
+        firm.address, firm.latitude, firm.longitude = "ул. Друга 5", *THERE
+        firm.save()
+        answer = self.patch(description="Ново описание.")
+        self.assertFalse(answer["sent_for_check"])
+        self.assertEqual(
+            (answer["change"]["moves_place"], answer["change"]["latitude"]), (False, None)
+        )
+        self.team(approve=True)
+        live = self.live()
+        self.assertEqual((live["name"], live["latitude"], live["longitude"]), ("Зала Рози", *THERE))
+
     def test_every_other_state_saves_directly(self):
         for status in ("draft", "pending", "returned", "hidden"):
             with self.subTest(status=status):

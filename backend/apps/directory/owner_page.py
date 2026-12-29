@@ -152,7 +152,7 @@ def save_page(user, business_id, changes: dict) -> Saved:
             if waiting is not None:
                 approval.withdraw_change(business)
             return Saved(withdrawn=held)
-        if waiting and page_changes.same_change(waiting, plan.values, plan.pin):
+        if waiting and page_changes.same_change(business, waiting, plan.values, plan.pin):
             return Saved()
         approval.ask_for_change(business, plan.values, plan.pin)
     return Saved(sent=True)

@@ -193,14 +193,19 @@ def decide_change(change_id: int, *, approve: bool, actor, reason: str) -> str:
 def _apply(business: Business, change: PageChange) -> None:
     """Новото става страницата. Записват се само полетата от реда: каквото
     екипът е поправил междувременно в друго поле, остава."""
+    # Точката на реда е за нов град или адрес: когато екипът вече ги е вписал,
+    # тя не измества неговата.
+    moves = page_changes.moves_place(business, change)
     fields = [
         name for name in page_changes.CHECKED if getattr(change, name) is not None
     ]
     for name in fields:
         setattr(business, name, getattr(change, name))
     # Границата около града може да е свалена, откакто точката е изпратена.
-    pin_fits = change.latitude is not None and not places.check_pin(
-        business.city, change.latitude, change.longitude
+    pin_fits = (
+        moves
+        and change.latitude is not None
+        and not places.check_pin(business.city, change.latitude, change.longitude)
     )
     if pin_fits:
         business.latitude, business.longitude = change.latitude, change.longitude

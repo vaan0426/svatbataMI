@@ -246,9 +246,9 @@ class OwnerPageSerializer(serializers.ModelSerializer):
             "address": now.address,
             "city": OwnerCitySerializer(now.city).data,
             # Само точка за новия адрес или град.
-            "latitude": change.latitude,
-            "longitude": change.longitude,
-            "moves_place": change.moves_place,
+            "latitude": change.latitude if now.moves_place else None,
+            "longitude": change.longitude if now.moves_place else None,
+            "moves_place": now.moves_place,
             "place_reason": page_changes.place_reason(business, change),
             "sent_at": _moment(change.sent_at),
             "decision": decision,
