@@ -1,12 +1,15 @@
 from django.contrib import admin, messages
 from django.db import transaction
+from django.utils import formats, timezone
+from django.utils.html import format_html, format_html_join
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
 from apps.core.admin_tools import ReasonedForm, ask_reason, is_superuser
 from apps.core.models import AdminAction
 
-from . import approval
+from . import approval, places
 from .models import (
     Business,
     BusinessPhoto,
@@ -14,6 +17,7 @@ from .models import (
     BusyDate,
     CategoryPolicy,
     City,
+    PlaceSource,
     ServicePackage,
 )
 from .modules import module_of
@@ -42,14 +46,65 @@ class BusyDateInline(admin.TabularInline):
     extra = 0
 
 
+# Кодовете на places.check_pin с думи за екипа.
+PIN_ERRORS = {
+    "place_incomplete": _("Give both numbers or leave both empty."),
+    "place_outside_country": _(
+        "The point is outside the country of the town. Check that the two numbers are "
+        "not swapped."
+    ),
+    "place_too_far": _("The point is more than %(km)s km from the centre of the town."),
+}
+
+
 class BusinessForm(ReasonedForm):
-    """Смяната на собственика на фирма иска писмена причина."""
+    """Смяната на собственика на фирма иска писмена причина.
+
+    Точка, поставена или сменена тук, минава през същата проверка като тази на
+    самата фирма (places.check_pin).
+    """
 
     watched = ("owner",)
 
     def reason_needed(self) -> bool:
         # Нова фирма получава първия си собственик: няма какво да се обяснява.
         return self.instance.pk is not None and super().reason_needed()
+
+    def clean(self):
+        cleaned = super().clean()
+        town = cleaned.get("city")
+        numbers = ("latitude", "longitude")
+        # Само пипнатите числа: стара точка не пречи да се смени друго поле.
+        # Числата на примерна фирма са измислени и не се проверяват.
+        if (
+            town is not None
+            and not self.instance.is_demo
+            and set(numbers) & set(self.changed_data)
+            and all(name in cleaned for name in numbers)
+        ):
+            code = places.check_pin(town, cleaned["latitude"], cleaned["longitude"])
+            if code:
+                self.add_error("latitude", PIN_ERRORS[code] % {"km": places.max_km()})
+        return cleaned
+
+
+class PlaceSourceFilter(admin.SimpleListFilter):
+    """Отсяване по това откъде е мястото на картата — и „няма точно място“."""
+
+    title = _("where the place comes from")
+    parameter_name = "place"
+    NONE = "none"
+
+    def lookups(self, request, model_admin):
+        return [*PlaceSource.choices, (self.NONE, _("No exact place"))]
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if value == self.NONE:
+            return queryset.filter(place_source="")
+        if value in PlaceSource.values:
+            return queryset.filter(place_source=value)
+        return queryset
 
 
 # Състоянието -> (името на действието, надписът му, бележката в историята).
@@ -92,11 +147,14 @@ class BusinessAdmin(admin.ModelAdmin):
 
     Състоянието се сменя само с трите действия (одобряване, връщане, скриване):
     с писмена причина, която отива и при собственика с писмо.
+
+    Мястото на картата: двете числа се пишат и на ръка; откъде са и какво е
+    търсено по адреса се вижда само за четене (apps/directory/places.py).
     """
 
     form = BusinessForm
     list_display = ("name", "category", "city", "status", "is_demo", "owner")
-    list_filter = ("status", "is_demo", "category", "city")
+    list_filter = ("status", "is_demo", "category", "city", PlaceSourceFilter)
     search_fields = ("name", "address", "owner__email")
     # Най-новите най-отгоре — и в списъка, и при търсене от друга страница.
     ordering = ("-id",)
@@ -113,7 +171,67 @@ class BusinessAdmin(admin.ModelAdmin):
         if obj is not None:
             # Какво се проверява преди одобряване — за вида на тази фирма.
             readonly = (*readonly, "checklist")
+        # Откъде е мястото на картата; за записана фирма — и последните търсения.
+        readonly = (*readonly, "place_from", *(("place_lookups_made",) if obj else ()))
         return readonly if is_superuser(request) else (*readonly, "owner")
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        kwargs.setdefault("help_texts", {})["latitude"] = _(
+            "Change the two numbers to place the pin by hand. Empty both to take the "
+            "place from the address again."
+        )
+        return super().get_form(request, obj, change=change, **kwargs)
+
+    @admin.display(description=_("where the place comes from"))
+    def place_from(self, obj):
+        return obj.get_place_source_display() or _("No exact place")
+
+    @admin.display(description=_("last look-ups of the address"))
+    def place_lookups_made(self, obj):
+        rows = list(obj.place_lookups.order_by("-id")[:5])
+        searches = [
+            format_html(
+                "{} — {} — {}",
+                formats.localize(timezone.localtime(row.asked_at)),
+                row.query,
+                row.get_outcome_display(),
+            )
+            for row in rows
+        ]
+        lines = [*self._place_notes(obj, rows), *searches]
+        return format_html_join(mark_safe("<br>"), "{}", ((line,) for line in lines))
+
+    def _place_notes(self, obj, rows) -> list[str]:
+        """Какво да знае екипът освен търсенията: защо няма ново и какво следва."""
+        if obj.is_demo:
+            return [_("Sample firms are never looked up.")]
+        notes = []
+        limit = places.stopped_by_the_day_limit(obj)
+        if limit is not None:
+            notes.append(
+                _(
+                    "The limit of look-ups for one day (%(limit)s) is reached. Place the "
+                    "pin by hand or save the firm again after 24 hours."
+                )
+                % {"limit": limit}
+            )
+        # Сегашният адрес не е сред показаните: може да е отговорен по-рано.
+        query = places.place_query(obj.address, obj.city.name)
+        listed = {(row.city_id, row.query) for row in rows}
+        earlier = None
+        if query and (obj.city_id, query) not in listed and obj.place_source != "manual":
+            earlier = places.saved_answer(obj.city_id, query)
+        if earlier is not None:
+            notes.append(
+                _(
+                    "This address was not sent again: an earlier look-up of the same "
+                    "address answered “%(outcome)s”."
+                )
+                % {"outcome": earlier.get_outcome_display()}
+            )
+        elif not rows:
+            notes.append(_("The address has not been looked up."))
+        return notes
 
     @admin.display(description=_("what to check before approving"))
     def checklist(self, obj):
