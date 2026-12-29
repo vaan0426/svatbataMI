@@ -92,17 +92,23 @@ _LANDMARK = re.compile(r"(?<!\w)(?:до|срещу|зад)\s*$", re.IGNORECASE)
 _PARTS = re.compile(r"[,;(]")
 # Латинските букви, които изглеждат като кирилски — в номера „15A“ и „15А“ са едно.
 _LOOK_ALIKE = str.maketrans("ABEKMHOPCTX", "АВЕКМНОРСТХ")
+# Телефон, написан в полето за адреса: не е номер на къща и не напуска сървъра.
+_PHONES = tuple(
+    re.compile(pattern, re.IGNORECASE)
+    for pattern in (
+        # С надпис или започващ с 0 или +359.
+        r"(?<!\w)(?:тел(?:ефон)?|моб|gsm|phone|факс)(?!\w)\.?\s*:?\s*[+(]*\d[\d\s()./-]*",
+        r"(?:\+\s*359|(?<![\w.])0)(?:[\s()./-]*\d){6,}",
+        # Без водеща нула: „888 123 456“, „987 65 43“, „888123456“.
+        r"(?<![\w№])(?:\d{3}(?:[\s.-]\d{2,3}){2,}|\d{2}(?:[\s.-]\d{2}){2,}|\d{7,})(?!\d)",
+    )
+)
 # Какво се маха от адреса, преди да се потърси номерът: числата в тези части не
 # са номер на къща. Редът има значение.
 _LETTER = r"[^\W\d_]"
-_NOT_A_NUMBER = tuple(
+_NOT_A_NUMBER = _PHONES + tuple(
     re.compile(pattern, re.IGNORECASE)
     for pattern in (
-        # Телефон: с надпис или започващ с 0 или +359.
-        r"(?<!\w)(?:тел(?:ефон)?|моб|gsm|phone|факс)(?!\w)\.?\s*:?\s*\+?\d[\d\s()./-]*",
-        r"(?:\+\s*359|(?<![\w.])0)(?:[\s()./-]*\d){6,}",
-        # Телефон без водеща нула: „888 123 456“, „987 65 43“.
-        r"(?<![\w№])(?:\d{3}(?:[\s.-]\d{2,3}){2,}|\d{2}(?:[\s.-]\d{2}){2,})(?!\d)",
         # „3 етаж“, „2-ри ет.“ (но не „15 ет. 3“).
         r"\d+\s*(?:-?\s*(?:ви|ри|ти|ми))?\s*(?:етаж|ет\.)(?!\s*\d)",
         # „, 2 ет“, „5, 1 вход“ — само след запетая или друго число: в
@@ -486,11 +492,12 @@ def without_street_word(query: str) -> str:
 
 
 def place_query(address: str, city_name: str) -> str:
-    """Какво се пита: адресът без кавички и „№“, после градът. Празно — няма какво.
+    """Какво се пита: адресът без кавички, „№“ и телефони, после градът.
 
-    Градът, изписан и накрая на адреса („…, гр. София“), не се повтаря.
+    Празно — няма какво. Градът, изписан и накрая на адреса („…, гр. София“), не се повтаря.
     """
-    text = _clean(re.sub(r"[\"'„“”‟«»‘’‚‛№]", " ", address or ""))
+    text = _without_phones(address or "")
+    text = _clean(re.sub(r"[\"'„“”‟«»‘’‚‛№]", " ", text))
     city = _clean(city_name)
     town_at_end = (
         r"(?:(?:^|,)\s*(?:(?:гр\.|град\s)\s*)?|\s(?:гр\.|град\s)\s*)"
@@ -499,6 +506,18 @@ def place_query(address: str, city_name: str) -> str:
     )
     text = re.sub(town_at_end, "", text, flags=re.IGNORECASE).strip(" ,.")
     return f"{text}, {city}" if text else ""
+
+
+def _without_phones(address: str) -> str:
+    """Адресът без телефоните и без празните скоби и запетаи след тях."""
+    text = address
+    for pattern in _PHONES:
+        text = pattern.sub(" ", text)
+    if text == address:
+        return address
+    text = re.sub(r"\(\s*\)?", lambda match: " " if ")" in match[0] else match[0], text)
+    text = re.sub(r"\(\s*(?=,|$)", " ", text)
+    return re.sub(r"(?:\s*,)+", ",", _clean(text))
 
 
 def _day_limit() -> int:

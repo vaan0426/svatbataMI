@@ -675,6 +675,16 @@ class RequestTests(LookUpTestCase):
             with self.subTest(secret=secret):
                 self.assertNotIn(secret, sent)
 
+    def test_a_phone_written_in_the_address_stays_on_the_server(self):
+        self.fetch.return_value = b"[]"
+        self.new_firm(address="ул. Шипка 6, 0888 123 456, тел. 02/987-65-43, 877 000 111")
+        self.assertEqual(self.queries(), ["ул. Шипка 6, София", "Шипка 6, София"])
+        for call in self.fetch.call_args_list:
+            sent = unquote_plus(call.args[0])
+            for digits in ("888", "123", "456", "987", "877", "000", "111"):
+                with self.subTest(digits=digits):
+                    self.assertNotIn(digits, sent.split("q=")[1].split("&")[0])
+
     def test_the_default_name_of_the_server_has_no_person_in_it(self):
         self.assertEqual(
             settings.GEOCODER_USER_AGENT, f"svatbataMI/1.0 (+{settings.FRONTEND_URL})"
@@ -800,6 +810,15 @@ class PlaceQueryTests(SimpleTestCase):
             # Името на града като име на улица остава.
             "ул. София": "ул. София, София",
             "ул. Стара София 4": "ул. Стара София 4, София",
+            # Телефонът не се праща.
+            "ул. Шипка 6, 0888 123 456": "ул. Шипка 6, София",
+            "ул. Шипка 6 (0888/12-34-56)": "ул. Шипка 6, София",
+            "ул. Шипка 6, +359 88 812 3456, ет. 2": "ул. Шипка 6, ет. 2, София",
+            "ул. Шипка 6, GSM: 888123456": "ул. Шипка 6, София",
+            "ул. Шипка 6 987 65 43": "ул. Шипка 6, София",
+            "0888 123 456": "",
+            "ул. Шипка 6 тел.: (02) 987 65 43": "ул. Шипка 6, София",
+            "ул. Шипка 15-17, 1000": "ул. Шипка 15-17, 1000, София",
             # Само градът не е адрес.
             "София": "",
             "гр. София": "",
