@@ -231,10 +231,28 @@ class TrialCoupleTests(PlanningCase):
         self.assertEqual(Decimal(price), menu.price_per_person * demo.WEDDING_GUESTS)
         self.assertEqual(data["food"], price)
         self.assertEqual(
-            {line["category"]: line["agreed"] for line in data["lines"]},
+            {line["category"]: line["agreed"] for line in data["lines"] if line["task"]},
             {"dj": "850.00", "host": "600.00", "other": "620.00"},
         )
+        # Вписаните на ръка: само планувани, едната — изненада на булката.
+        typed = {line["category"]: line for line in data["lines"] if not line["task"]}
+        self.assertEqual(
+            {kind: (line["planned"], line["agreed"], line["is_private"]) for kind, line in typed.items()},
+            {
+                "flowers": ("900.00", "0.00", False),
+                "gifts": ("250.00", "0.00", True),
+                "transport": ("300.00", "0.00", False),
+            },
+        )
+        self.assertEqual(data["services_agreed"], "2070.00")
+        self.assertEqual(data["services_planned"], "1450.00")
+        self.assertEqual(data["services"], "3520.00")
+        self.assertEqual(
+            [group["category"] for group in data["groups"]],
+            ["dj", "host", "gifts", "flowers", "transport", "other"],
+        )
         self.assertFalse(data["over_budget"] or data["hall_on_request"])
+        self.assertGreater(Decimal(data["budget_left"]), 0)
         self.assertEqual(data["deals"]["agreed"], "8290.00")
         self.assertEqual(data["deals"]["marked_by_both"], "200.00")
 
@@ -383,7 +401,7 @@ class WhenItIsMadeTests(TestCase):
         for deal in Deal.objects.all():
             terms = deal.versions.get().snapshot["offer"]
             self.assertEqual(terms["performance_date"], wedding.date.isoformat())
-        self.assertEqual(wedding.budget_lines.count(), 3)
+        self.assertEqual(wedding.budget_lines.count(), 6)
         # Добавеното от екипа не е от подготовката.
         self.assertTrue(Guest.objects.filter(pk=guest.pk).exists())
         self.assertNoLetters()

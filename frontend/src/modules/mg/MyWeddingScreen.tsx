@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { t } from "@/i18n";
@@ -5,7 +6,7 @@ import { errorMessage } from "@/i18n/errors";
 import { getCities, getWeddingBudget, listWeddings } from "@/lib/api";
 import type { MeWedding, WeddingBudget } from "@/lib/api/types";
 import { todayIso } from "@/lib/format";
-import { coupleDealsPath, inquiriesPath, programmeHref, routes, signInHref, TASKS_PATH } from "@/lib/routes";
+import { BUDGET_PATH, coupleDealsPath, inquiriesPath, programmeHref, routes, signInHref, TASKS_PATH } from "@/lib/routes";
 import { getAccessToken, requireUser } from "@/lib/session";
 import { ButtonLink, Card, ErrorState, IconPad, KindIcon, Notice, PageHeader, type SelectOption } from "@/ui";
 
@@ -156,15 +157,16 @@ function PlanningParts({ me }: { me: MeWedding | null }) {
           icon={<IconPad name="budget" />}
           title={t("wedding.parts.budget.title")}
           text={t("wedding.parts.budget.text")}
+          ready
           free
           allowance={featureAllowance("budget_detailed", features.budget_detailed)}
           allowanceLabel={t("wedding.allowance.detailedBudget")}
           noAccess={!canBudget}
           action={
             canBudget ? (
-              <a href="#budget-title" className="inline-flex min-h-11 items-center font-bold underline">
+              <ButtonLink href={BUDGET_PATH} prefetch={false} variant="quiet">
                 {t("wedding.parts.budget.action")}
-              </a>
+              </ButtonLink>
             ) : null
           }
         />
@@ -273,7 +275,12 @@ export async function MyWeddingScreen() {
         <section aria-labelledby="budget-title" className="flex scroll-mt-4 flex-col gap-4">
           <SectionTitle id="budget-title">{t("wedding.budget.title")}</SectionTitle>
           {budget.ok ? (
-            <BudgetSummary budget={budget.data} />
+            <>
+              <BudgetSummary budget={budget.data} />
+              <Link href={BUDGET_PATH} prefetch={false} className="inline-flex min-h-11 items-center self-start font-bold underline">
+                {t("budget.allLink")}
+              </Link>
+            </>
           ) : (
             <ErrorState title={t("wedding.budget.failed")} retryHref={routes.myWedding}>
               {budget.message}

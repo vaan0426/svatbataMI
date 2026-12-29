@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
 import type { MeWedding, Wedding } from "@/lib/api/types";
+import { BUDGET_PATH } from "@/lib/routes";
 import type { Session } from "@/lib/session";
 
 vi.mock("next/link", () => ({
@@ -115,6 +116,40 @@ describe("„Моята сватба“", () => {
     session.requireUser.mockResolvedValue(makeSession("helper", false));
     render(await MyWeddingScreen());
     expect(screen.queryByRole("link", { name: t("wedding.parts.inquiries.action") })).toBeNull();
+  });
+
+  it("плочката „Разходи“ и краткият сбор водят към екрана — само за двамата", async () => {
+    const owner = makeSession("owner", true);
+    owner.weddings[0]!.rights = ["profile:read", "budget:read"];
+    session.requireUser.mockResolvedValue(owner);
+    api.getWeddingBudget.mockResolvedValue({
+      ok: true,
+      data: {
+        currency: "EUR",
+        guest_count: 100,
+        food: "0.00",
+        hall: "0.00",
+        services: "900.00",
+        reserve: "0.00",
+        total: "900.00",
+        paid: "0.00",
+        remaining: "900.00",
+        budget_total: null,
+        over_budget: false,
+        hall_on_request: false,
+      },
+    });
+    const view = render(await MyWeddingScreen());
+    for (const name of [t("wedding.parts.budget.action"), t("budget.allLink")]) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", BUDGET_PATH);
+    }
+    const tile = screen.getByRole("heading", { name: t("wedding.parts.budget.title"), level: 3 }).closest("article")!;
+    expect(tile).not.toHaveTextContent(t("states.coming"));
+    view.unmount();
+    session.requireUser.mockResolvedValue(makeSession("helper", false));
+    render(await MyWeddingScreen());
+    expect(screen.queryByRole("link", { name: t("wedding.parts.budget.action") })).toBeNull();
+    expect(screen.queryByRole("link", { name: t("budget.allLink") })).toBeNull();
   });
 
   it("собственик (не пробен) — формата за промяна е там", async () => {

@@ -46,7 +46,6 @@ vi.mock("./actions", () => ({
   typeFirmAction: vi.fn(),
 }));
 
-import { BudgetSummary } from "../wedding/BudgetSummary";
 import { SummaryBlock } from "./SummaryBlock";
 import { TasksScreen } from "./TasksScreen";
 import type { Query } from "./view";
@@ -598,22 +597,5 @@ describe("„Нищо не е забравено“", () => {
     await block();
     expect(screen.getByText(t("tasks.summary.failed"))).toBeInTheDocument();
     expect(screen.getByText(t("errors.unreachable"))).toBeInTheDocument();
-  });
-});
-
-describe("редовете в разходите", () => {
-  it("под „Услуги“ стои по един ред за всяка избрана фирма", () => {
-    render(
-      <BudgetSummary
-        budget={budget([line(1), line(2, { agreed: "0.00", paid: "0.00", due_date: null, is_private: true })])}
-      />,
-    );
-    const rows = screen.getAllByRole("row").map((row) => row.textContent?.replace(/\s/g, " "));
-    const services = rows.findIndex((text) => text?.startsWith(t("wedding.budget.services")));
-    expect(rows[services + 1]).toContain("Ред 1");
-    expect(rows[services + 1]).toContain("1 200 €");
-    expect(rows[services + 2]).toContain(t("tasks.costs.noPrice"));
-    expect(rows[services + 2]).toContain(t("tasks.costs.hidden"));
-    expect(rows[services + 3]).toContain(t("wedding.budget.reserve"));
   });
 });
