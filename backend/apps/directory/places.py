@@ -15,7 +15,8 @@
 номер не се праща никъде: фирмата остава в града си. Приема се само отговор със
 същия номер, и то улица или сграда близо до града. Въпросите за едно търсене са
 най-много два: адресът, както е записан, и — ако по него няма приет отговор —
-същият без „ул.“, „бул.“ или „пл.“ пред името на улицата.
+краткият (short_query): само улицата с номера ѝ, без „ул.“, „бул.“ или „пл.“ и
+без блок, вход, етаж и другите подробности, после градът.
 
 Търсенето (look_up) тръгва след края на операцията към базата, в отделна
 нишка, и никой не го чака. Заявките навън са най-много една на две секунди за
@@ -66,16 +67,6 @@ SAME_PLACE_DEGREES = 0.000002
 COUNTRY_BOUNDS = {"BG": (41.2, 44.25, 22.3, 28.75)}
 # Само в тази държава се търси по адрес (geocoder.search пита само за нея).
 LOOK_UP_COUNTRY = "BG"
-# Думата за вид улица, без която се пита втори път: много улици в OpenStreetMap
-# са записани само с името. Маха се в началото на част от адреса, а по средата
-# („гр. София ул. Шипка“) — само ако след нея идва име, а не само число.
-_WORD = r"(?:(?:улица|булевард|площад)(?!\w)|(?:ул|бул|пл)(?:\.|(?!\w)))"
-_NAME_FOLLOWS = (
-    r"(?=\s*(?:[^\W\d_]|\d+\s*-?\s*(?:ви|ри|ти|ми|ва|та)(?!\w)|\d+\s+[^\W\d_]{2}))"
-)
-_STREET_WORD = re.compile(
-    rf"(?:(^|,)\s*{_WORD}|(?<=\s){_WORD}{_NAME_FOLLOWS})\s*", re.IGNORECASE
-)
 # Думата за вид улица, където и да е, и на латиница: от нея започва улицата.
 _ANY_WORD = (
     r"(?<!\w)(?:(?:улица|булевард|площад)(?!\w)|(?:ул|бул|пл|ul|bul|pl)(?:\.|(?!\w)))"
@@ -86,6 +77,9 @@ _ANY_STREET_WORD = re.compile(_ANY_WORD, re.IGNORECASE)
 _STREET_NAMED_BY_NUMBER = re.compile(
     rf"({_ANY_WORD})\s*\d{{1,3}}(?=\s*(?:$|[,;(№]|[^\W\d_]{{2,}}))", re.IGNORECASE
 )
+# Веднага след думата стои само число, а не име („ул. 202 № 5“): числото е името
+# на улицата и без думата въпросът („202 5“) не значи нищо.
+_ONLY_A_NUMBER_AS_NAME = re.compile(r"\s*\d{1,3}(?!\d|\s*-?\s*[^\W\d_])")
 # „до пл. Славейков“ е ориентир, а не улицата на фирмата.
 _LANDMARK = re.compile(r"(?<!\w)(?:до|срещу|зад)\s*$", re.IGNORECASE)
 # Частите на адреса: улицата с номера ѝ е в една от тях.
@@ -420,7 +414,7 @@ def _look_up(business_id: int) -> None:
         return
 
     outcome, place = _ask(firm, query, number)
-    second = without_street_word(query)
+    second = short_query(firm.address, firm.city.name)
     # Втори въпрос — само когато услугата е отговорила, но не с тази къща.
     if second and place is None and outcome != LookupOutcome.FAILED:
         first = outcome
@@ -451,25 +445,51 @@ def house_number(address: str) -> str:
     Връща го изравнен: „15“, „15А“, „15-17“ (важи всеки от двата), „15/2“.
     Адрес с блок и без улица и „№“ няма номер: „Младост 1, бл. 5“.
     """
+    return _read_address(address)[0]
+
+
+def _read_address(address: str) -> tuple[str, str]:
+    """(номерът на къщата, парчето от адреса с улицата и номера) или ("", "").
+
+    Общо за house_number и short_query, за да не се разминат. Парчето е без
+    подробностите и кавичките: от думата за улица до края на частта с номера, а
+    без такава дума — целият текст.
+    """
     text = _clean(re.sub(r"[\"'„“”‟«»‘’‚‛]", " ", address or ""))
     if _BLOCK.search(text) and "№" not in text and not _ANY_STREET_WORD.search(text):
-        return ""
+        return "", ""
     for pattern in _NOT_A_NUMBER:
         text = pattern.sub(" ", text)
-    for pattern in _NAME_NUMBERS:
-        text = pattern.sub(" ¤ ", text)
-    text = _STREET_NAMED_BY_NUMBER.sub(r"\1 ¤ ", text)
-    for word in _ANY_STREET_WORD.finditer(text):
-        if not _LANDMARK.search(text[: word.start()]):
-            parts = _PARTS.split(text[word.start() :])
-            break
+    # Числото се търси в прикрития текст, а думите се взимат от неприкрития.
+    # Прикриването не добавя и не маха разделители: частите им съвпадат по ред.
+    masked = _mask_name_numbers(text)
+    word = _street_word(masked)
+    if word is None:
+        tail, parts, ends = text, [masked], [len(text)]
     else:
-        parts = [text]
-    for part in parts:
+        tail = text[_street_word(text).start() :]
+        parts = _PARTS.split(masked[word.start() :])
+        ends = [mark.start() for mark in _PARTS.finditer(tail)] + [len(tail)]
+    for part, end in zip(parts, ends):
         found = _HOUSE_NUMBER.findall(part)
         if found:
-            return _fold(found[-1])
-    return ""
+            return _fold(found[-1]), tail[:end]
+    return "", ""
+
+
+def _mask_name_numbers(text: str) -> str:
+    """Числата от името на улицата стават „¤“, за да не минат за номер на къща."""
+    for pattern in _NAME_NUMBERS:
+        text = pattern.sub(" ¤ ", text)
+    return _STREET_NAMED_BY_NUMBER.sub(r"\1 ¤ ", text)
+
+
+def _street_word(text: str) -> re.Match | None:
+    """Първата дума за улица, която не е ориентир („до пл. …“)."""
+    for word in _ANY_STREET_WORD.finditer(text):
+        if not _LANDMARK.search(text[: word.start()]):
+            return word
+    return None
 
 
 def _fold(number: str) -> str:
@@ -482,13 +502,6 @@ def _fold(number: str) -> str:
 def _numbers(number: str) -> set[str]:
     """Номерата, които един запис назовава: „15-17“ и „15;17“ са два."""
     return {part for part in re.split(r"[-;,]", _fold(number)) if part}
-
-
-def without_street_word(query: str) -> str:
-    """Същият въпрос без „ул.“, „бул.“ или „пл.“; празно — няма такава дума."""
-    text = _STREET_WORD.sub(lambda match: f"{match[1] or ''} ", query, count=1)
-    text = _clean(text).strip(" ,")
-    return "" if text == query else text
 
 
 def place_query(address: str, city_name: str) -> str:
@@ -506,6 +519,33 @@ def place_query(address: str, city_name: str) -> str:
     )
     text = re.sub(town_at_end, "", text, flags=re.IGNORECASE).strip(" ,.")
     return f"{text}, {city}" if text else ""
+
+
+def short_query(address: str, city_name: str) -> str:
+    """Краткият, втори въпрос: улицата с номера ѝ без думата за улица, после градът.
+
+    Отпадат блокът, входът, етажът и другите подробности, телефонът, „гр. …“ в
+    началото и всичко преди думата за улица и след частта с номера. Улица, чието
+    име е само число, остава с думата си. Празно — адресът е без номер или
+    въпросът е същият като първия.
+    """
+    number, piece = _read_address(address)
+    if not number:
+        return ""
+    while word := _ANY_STREET_WORD.match(piece):
+        if _ONLY_A_NUMBER_AS_NAME.match(piece, word.end()):
+            break
+        piece = piece[word.end() :].lstrip()
+    # Скоби и части, останали празни след махнатото.
+    piece = re.sub(r"\(\s*\)?", lambda match: " " if ")" in match[0] else match[0], piece)
+    piece = re.sub(r"\(\s*(?=[,;]|$)", " ", piece)
+    pieces = (_clean(part).strip(" .-–—/") for part in re.split(r"[,;]", piece))
+    piece = ", ".join(part for part in pieces if re.search(r"\w", part))
+    # „гр. София Шипка 6“: с града отпред услугата не намира нищо.
+    town_at_start = rf"^(?:гр\.|град\s)\s*{re.escape(_clean(city_name))}(?!\w)[\s,.]*"
+    piece = re.sub(town_at_start, "", piece, flags=re.IGNORECASE)
+    query = place_query(piece, city_name)
+    return "" if query == place_query(address, city_name) else query
 
 
 def _without_phones(address: str) -> str:

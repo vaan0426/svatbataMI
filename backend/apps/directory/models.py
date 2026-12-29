@@ -436,7 +436,7 @@ class PlaceLookup(models.Model):
     latitude = models.FloatField(null=True, blank=True)
     longitude = models.FloatField(null=True, blank=True)
     asked_at = models.DateTimeField(auto_now_add=True)
-    # Вторият въпрос на едно търсене (без „ул.“): държи само своя прозорец — не се
+    # Вторият въпрос на едно търсене (краткият, places.short_query): държи само своя прозорец — не се
     # брои в дневната граница и не е пазен отговор.
     # db_default: старата версия прави редове, докато новата се качва, и не познава полето.
     repeat = models.BooleanField(default=False, db_default=False)
