@@ -7,6 +7,7 @@ from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 
 from apps.core.models import validate_country
+from apps.directory.views import shown_kinds
 
 from .demo import is_demo_email
 from .models import AccountKind, Role, User, clean_email, hint_fits_kind
@@ -15,6 +16,13 @@ from .tokens import RESET_PASSWORD, VERIFY_EMAIL, BadToken, read_token
 # Подсказките, които човек може да даде при регистрация. Администратор не се
 # става с регистрация — прави го само екипът.
 HINT_ROLES = [choice for choice in Role.choices if choice[0] != Role.ADMIN]
+
+# Подсказка според точния вид фирма; всеки друг вид е доставчик.
+HINT_OF_FIRM_KIND = {"venue": Role.VENUE, "agency": Role.AGENCY}
+
+# Кодове, не изречения: думите са в сайта (FIELD_CODE_KEYS в src/i18n/errors.ts).
+FIRM_KIND_BUSINESS_ONLY = "firm_kind_business_only"
+FIRM_KIND_NOT_OFFERED = "firm_kind_not_offered"
 
 BAD_LINK = _("This link is not valid any more. Ask for a new one.")
 WRONG_PASSWORD = _(
@@ -54,6 +62,8 @@ class RegisterSerializer(serializers.Serializer):
     account_kind = serializers.ChoiceField(choices=AccountKind.choices)
     # Само подсказка за първия екран; не решава нищо.
     role = serializers.ChoiceField(choices=HINT_ROLES, required=False)
+    # Точният вид фирма — също само подсказка, само за профил за фирма.
+    firm_kind = serializers.CharField(required=False, allow_blank=True)
     first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     phone = serializers.CharField(max_length=32, required=False, allow_blank=True)
@@ -101,6 +111,16 @@ class RegisterSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 {"role": _("This does not match the kind of account you chose.")}
             )
+        firm_kind = attrs.get("firm_kind", "")
+        if firm_kind:
+            if kind != AccountKind.BUSINESS:
+                raise serializers.ValidationError({"firm_kind": [FIRM_KIND_BUSINESS_ONLY]})
+            # Същото правило, по което „Нова фирма“ приема вид (NewFirmSerializer).
+            if firm_kind not in shown_kinds():
+                raise serializers.ValidationError({"firm_kind": [FIRM_KIND_NOT_OFFERED]})
+            # Казаният вид тежи повече от общата подсказка.
+            role = HINT_OF_FIRM_KIND.get(firm_kind, Role.VENDOR)
+        attrs["firm_kind"] = firm_kind
         if role is None:
             role = Role.COUPLE if kind == AccountKind.PERSONAL else ""
         attrs["role"] = role
@@ -123,13 +143,14 @@ class ProfileSerializer(serializers.ModelSerializer):
             "email",
             "account_kind",
             "role",
+            "firm_kind",
             "first_name",
             "last_name",
             "phone",
             "country",
             "language",
         ]
-        read_only_fields = ["id", "email", "account_kind", "role"]
+        read_only_fields = ["id", "email", "account_kind", "role", "firm_kind"]
 
     def update(self, instance, validated_data):
         # Записват се само подадените полета: промяна на името не връща

@@ -164,7 +164,12 @@ class OwnerPinAndLookUpTests(PinData):
 
     def setUp(self):
         super().setUp()
-        row = {"lat": str(THERE[0]), "lon": str(THERE[1]), "place_rank": 30}
+        row = {
+            "lat": str(THERE[0]),
+            "lon": str(THERE[1]),
+            "place_rank": 30,
+            "address": {"road": "Шипка", "house_number": "6"},
+        }
         for target, extra in (
             ("apps.directory.geocoder._fetch", {"return_value": json.dumps([row]).encode()}),
             ("apps.directory.places.time.sleep", {}),
@@ -191,7 +196,7 @@ class OwnerPinAndLookUpTests(PinData):
         self.assertEqual(self._fetch.call_count, 1)
 
     def test_a_removed_pin_takes_the_place_from_the_address_again(self):
-        self.save(latitude=HERE[0], longitude=HERE[1])
+        self.save(address="ул. Шипка 6", latitude=HERE[0], longitude=HERE[1])
         page = self.save(latitude=None, longitude=None)
         self.assertEqual((page["latitude"], page["place_source"]), (THERE[0], "address"))
         self.assertEqual(self._fetch.call_count, 1)

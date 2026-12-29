@@ -226,7 +226,7 @@ class BusinessAdmin(SentForApprovalMixin, BusyDaysLinkMixin, admin.ModelAdmin):
 
     @admin.display(description=_("last look-ups of the address"))
     def place_lookups_made(self, obj):
-        rows = list(obj.place_lookups.order_by("-id")[:5])
+        rows = list(obj.place_lookups.filter(repeat=False).order_by("-id")[:5])
         searches = [
             format_html(
                 "{} — {} — {}",
@@ -243,6 +243,9 @@ class BusinessAdmin(SentForApprovalMixin, BusyDaysLinkMixin, admin.ModelAdmin):
         """Какво да знае екипът освен търсенията: защо няма ново и какво следва."""
         if obj.is_demo:
             return [_("Sample firms are never looked up.")]
+        state = places.place_state(obj)
+        if not state["has_place"] and state["reason"] == places.NO_NUMBER:
+            return [_("The address has no house number, so it is not sent anywhere.")]
         notes = []
         limit = places.stopped_by_the_day_limit(obj)
         if limit is not None:

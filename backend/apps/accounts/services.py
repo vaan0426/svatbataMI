@@ -64,6 +64,7 @@ def send_password_reset(user) -> None:
 PROFILE_DEFAULTS = {
     "account_kind": AccountKind.PERSONAL,
     "role": "",
+    "firm_kind": "",
     "first_name": "",
     "last_name": "",
     "phone": "",

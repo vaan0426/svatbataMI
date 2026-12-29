@@ -72,6 +72,7 @@ const PAGE: OwnerPage = {
   longitude: null,
   place_source: "",
   place_by_address: true,
+  place_reason: "",
   status: "draft",
   is_listed: false,
   submitted_at: null,
@@ -87,6 +88,7 @@ const PAGE: OwnerPage = {
 const FILLED: Partial<OwnerPage> = { description: "Снимаме сватби.", phone: "0888 123 456", price_from: "800.00", missing: [] };
 
 let role = "vendor";
+let firmKind = "";
 
 function signedIn(over: { isDemo?: boolean; verified?: boolean; kind?: "business" | "personal"; category?: string } = {}) {
   const firm: MeBusiness = {
@@ -104,7 +106,7 @@ function signedIn(over: { isDemo?: boolean; verified?: boolean; kind?: "business
     kind: over.kind ?? "business",
     isDemo: over.isDemo ?? false,
     businesses: [firm],
-    user: { email_verified: over.verified ?? true, role },
+    user: { email_verified: over.verified ?? true, role, firm_kind: firmKind },
   });
 }
 
@@ -118,6 +120,7 @@ const steps = async (query: Record<string, string> = {}) => render(await StepsSc
 beforeEach(() => {
   vi.clearAllMocks();
   role = "vendor";
+  firmKind = "";
   signedIn();
   session.getAccessToken.mockResolvedValue("at");
   page();
@@ -149,6 +152,19 @@ describe("Нова фирма", () => {
     expect([...kind.options].map((option) => option.value)).toEqual(["", "venue", "photo"]);
     expect(kind.value).toBe("venue");
     expect(screen.getByRole("button", { name: t("firmPage.create.submit") })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["казаният при регистрацията вид е избран", "photo", "vendor", "photo"],
+    ["затворен вид не се избира", "winery", "vendor", ""],
+    ["непознат вид не се избира", "spaceship", "vendor", ""],
+    ["казаният вид тежи повече от общата подсказка", "photo", "venue", "photo"],
+  ])("%s", async (_name, said, hint, expected) => {
+    firmKind = said;
+    role = hint;
+    signedIn();
+    await show();
+    expect((screen.getByLabelText(new RegExp(t("firmPage.create.kind"))) as HTMLSelectElement).value).toBe(expected);
   });
 
   it.each([

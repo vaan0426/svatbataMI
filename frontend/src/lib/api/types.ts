@@ -56,6 +56,8 @@ export interface RegisterInput {
   accept_terms: boolean;
   /** Подсказка за първия екран: "couple" за личен; "venue" | "vendor" | "agency" за фирма. */
   role?: Exclude<AccountRole, "admin" | "">;
+  /** Точният вид фирма (ключ на вид), само за фирма. Когато е даден, сървърът сам прави от него role. */
+  firm_kind?: string;
   first_name?: string;
   last_name?: string;
   phone?: string;
@@ -174,6 +176,8 @@ export interface MeUser {
   // Сървърът ги праща винаги (backend/apps/accounts/me.py, _user).
   account_kind: AccountKind;
   role: AccountRole;
+  /** Видът фирма, казан при регистрацията; "" — не е казан. Само подсказка. */
+  firm_kind: string;
   phone: string;
   country: string;
   language: string;
@@ -206,6 +210,7 @@ export interface ProfileResponse {
   email: string;
   account_kind: AccountKind;
   role: AccountRole;
+  firm_kind: string;
   first_name: string;
   last_name: string;
   phone: string;

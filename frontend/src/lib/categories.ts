@@ -1,4 +1,5 @@
 import { t } from "@/i18n";
+import type { CategoryOption } from "@/lib/api/types";
 
 import type { ModuleCode } from "./modules";
 
@@ -90,6 +91,15 @@ export function categoryLabel(key: string | null | undefined): string {
 /** Всички видове по реда на сървъра, и затворените — не е списък за посетители. */
 export function allCategories(): Category[] {
   return CATEGORY_KEYS.map((key) => categoryOf(key));
+}
+
+/**
+ * Видовете, които една фирма може да избере днес — отворените от отговора на сървъра. Един
+ * списък за регистрацията и за „Нова фирма“; тук няма резервен: кой вид е отворен, знае само
+ * сървърът.
+ */
+export function offeredKinds(options: readonly CategoryOption[]): string[] {
+  return options.filter((option) => option.is_open).map((option) => option.key);
 }
 
 /** Видовете за посетители, когато няма отговор от сървъра: без затворените по начало. */

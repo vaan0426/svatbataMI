@@ -142,8 +142,8 @@ export async function getCouplesOfTheDay(): Promise<CoupleOfTheDay[]> {
 // ——— Търсачката (BE) ———
 
 /** GET /api/categories/ — ключовете на видовете фирми (етикетите на сайта са в src/lib/categories.ts). */
-export function getCategories(): Promise<ApiResult<CategoryOption[]>> {
-  return api<CategoryOption[]>({ path: "/api/categories/", cache: "static" });
+export function getCategories(options: { timeoutMs?: number } = {}): Promise<ApiResult<CategoryOption[]>> {
+  return api<CategoryOption[]>({ path: "/api/categories/", cache: "static", timeoutMs: options.timeoutMs });
 }
 
 /** GET /api/cities/ — включените градове с броя одобрени фирми. */

@@ -21,9 +21,6 @@ vi.mock("next/headers", () => ({
   headers: async () => ({ get: () => null }),
 }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
-vi.mock("next/form", () => ({
-  default: ({ children, ...rest }: React.ComponentProps<"form">) => <form {...rest}>{children}</form>,
-}));
 vi.mock("next/link", () => ({
   default: ({ children, ...rest }: React.ComponentProps<"a">) => <a {...rest}>{children}</a>,
 }));
@@ -64,45 +61,34 @@ describe("HomeScreen", () => {
     expect(page.match(/<h1/g)).toHaveLength(1);
   });
 
-  it("на мястото на търсачката е картата за началото: градове от сървъра, кога, гости и бюджет", async () => {
+  it("горе е само поканата: връзка към въпросите и към търсенето, без нито едно поле", async () => {
     const page = await html();
-    expect(page).toContain("Започнете със своята сватба");
-    expect(page).toContain('<option value="plovdiv">Пловдив</option>');
-    for (const name of ["when", "guests_from", "guests_to", "budget_from", "budget_to"]) {
-      expect(page).toContain(`name="${name}"`);
-    }
-    // Имената не се питат на началната страница.
-    expect(page).not.toMatch(/name="(bride|groom)"/);
-    // Без JavaScript остава краткият вариант към търсенето.
-    expect(page).toMatch(/<noscript><form[^>]*action="\/tarsene"/);
-    expect(page).toContain('name="free_on"');
-    expect(page).toContain('name="seats"');
-    expect(page).toContain('<input type="hidden" name="category" value="venue"/>');
-    // Изборът на вид фирма вече не е горе — остава на картата и в търсенето.
-    expect(page).not.toMatch(/<select[^>]*name="category"/);
-    expect(page).not.toContain("Търсене на фирми</");
+    const top = page.slice(0, page.indexOf("Фирмите на картата на България"));
+    expect(top).toContain("Започнете да планирате своята сватба");
+    expect(top).toContain('href="/zapochnete"');
+    expect(top).toContain('href="/tarsene"');
+    expect(top).not.toMatch(/<(form|input|select|textarea)\b/);
+    expect(page).not.toMatch(/name="(city|when|guests_from|budget_from|free_on|seats|bride|groom)"/);
     expect(page).toContain('href="/za-firmi"');
   });
 
-  it("заглавието и снимките излизат, без да чакат картата за началото", async () => {
-    // Сървърът още не е отговорил с градовете: страницата вече тече, картата е сива.
-    server.getCities.mockReturnValue(new Promise(() => {}));
+  it("заглавието, снимките и поканата излизат, без да чакат сървъра", async () => {
+    // Django не отговаря нищо: градовете, видовете и точките на картата още се чакат.
+    for (const call of [server.getCities, server.getCategories, server.getMapPoints]) call.mockReturnValue(new Promise(() => {}));
     const stream = await renderToReadableStream(<HomeScreen />);
     const reader = stream.getReader();
     const decoder = new TextDecoder();
-    // Обвивката идва на парчета: чете се, докато стигне до „Как работи“ под картата.
+    // Обвивката идва на парчета: чете се, докато дойдат „Как работи“ и поканата.
     let first = "";
-    while (!first.includes("Как работи</h2>")) {
+    while (!first.includes("Как работи</h2>") || !first.includes('id="home-start"')) {
       const { value, done } = await reader.read();
       if (done) break;
       first += decoder.decode(value, { stream: true }).replaceAll("<!-- -->", "");
     }
     await reader.cancel();
     expect(first).toContain("Ръцете на двойка с халки");
-    expect(first).toContain("Започнете със своята сватба");
-    expect(first).not.toContain('name="city"');
-    // Без JavaScript тази сива карта остава: в нея има обикновена форма към търсенето.
-    expect(first).toMatch(/<noscript><form[^>]*action="\/tarsene"/);
+    expect(first).toContain('id="home-start"');
+    expect(first).toContain("Започнете планирането");
     expect(first.match(/<h1/g)).toHaveLength(1);
   });
 
@@ -136,7 +122,7 @@ describe("HomeScreen", () => {
     expect(first).not.toContain("secret-access-token");
   });
 
-  it("влязла двойка: на мястото на формата е сватбата ѝ, пак над картата на България", async () => {
+  it("влязла двойка: на мястото на поканата е сватбата ѝ, пак над картата на България", async () => {
     jar.values = { sm_at: "secret-access-token" };
     server.getMe.mockResolvedValue({
       ok: true,
@@ -152,10 +138,8 @@ describe("HomeScreen", () => {
     });
     const page = await html();
     expect(page).toContain("Продължете подготовката");
-    // Сивата карта (с формата си за без JavaScript) остава в потока; истинската форма има и град.
-    expect(page).not.toContain('name="city"');
     expect(page).not.toContain("secret-access-token");
-    expect(page.indexOf("Фирмите на картата на България")).toBeGreaterThan(page.indexOf('id="home-search"'));
+    expect(page.indexOf("Фирмите на картата на България")).toBeGreaterThan(page.indexOf('id="home-start"'));
     expect(page.match(/<h1/g)).toHaveLength(1);
   });
 
@@ -169,7 +153,7 @@ describe("HomeScreen", () => {
   it("картата стои под горната част и над „Как работи“", async () => {
     const page = await html();
     const map = page.indexOf("Фирмите на картата на България");
-    expect(map).toBeGreaterThan(page.indexOf("home-search"));
+    expect(map).toBeGreaterThan(page.indexOf("home-start"));
     expect(map).toBeLessThan(page.indexOf("Как работи</h2>"));
   });
 

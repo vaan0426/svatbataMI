@@ -1,18 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useRef, useState, type FormEvent } from "react";
+import { Suspense, use, useActionState, useRef, useState, type FormEvent } from "react";
 
 import { t } from "@/i18n";
+import { categoryOf, isCategoryKey } from "@/lib/categories";
 import { initialFormState } from "@/lib/forms";
+import { FIRM_MODULES } from "@/lib/modules";
 import { registerHref, routes } from "@/lib/routes";
-import { Checkbox, Field, Input, Notice, PasswordInput, RadioCards, SubmitButton, useFocusOnError } from "@/ui";
+import { Checkbox, Field, Input, KindIcon, Notice, PasswordInput, RadioCards, SubmitButton, useFocusOnError, type RadioOption } from "@/ui";
 
 import { registerAction } from "./actions";
 import { AnswersChoice } from "./AnswersChoice";
 import { richText } from "./richText";
 
 type Kind = "personal" | "business";
+type FirmKinds = Promise<readonly string[] | null>;
 
 /** Връзка към условията или поверителността — отваря се в нов раздел, за да не се загуби формата. */
 function LegalLink({ href, children }: { href: string; children: string }) {
@@ -25,14 +28,93 @@ function LegalLink({ href, children }: { href: string; children: string }) {
 }
 
 /**
+ * Видовете за плочките: сродните (от един модул) един до друг, в реда на модулите; общите
+ * („Превоз“, „Други“) накрая. Непознат за сайта вид не се показва.
+ */
+function kindTiles(kinds: readonly string[]): RadioOption[] {
+  const place = (kind: string) => {
+    const at = FIRM_MODULES.indexOf(categoryOf(kind).module);
+    return at < 0 ? FIRM_MODULES.length : at;
+  };
+  return kinds
+    .filter(isCategoryKey)
+    .sort((one, other) => place(one) - place(other))
+    .map((kind) => ({
+      value: kind,
+      label: (
+        <>
+          <KindIcon kind={kind} size="xs" />
+          <span className="min-w-0">{categoryOf(kind).label}</span>
+        </>
+      ),
+    }));
+}
+
+/**
+ * Трите общи групи — питат вместо точните видове, когато списъкът им го няма. Стоят и в
+ * <noscript> до „Зареждане…“: без скриптове браузърът не сменя чакащата част с готовата и
+ * човекът би останал без избор.
+ */
+function GeneralGroups({ role, error }: { role?: string; error?: string }) {
+  return (
+    <RadioCards
+      name="role"
+      legend={t("auth.register.roleLegend")}
+      defaultValue={role || undefined}
+      error={error}
+      options={[
+        { value: "venue", label: t("auth.register.roleVenue") },
+        { value: "vendor", label: t("auth.register.roleVendor"), description: t("auth.register.roleVendorText") },
+        { value: "agency", label: t("auth.register.roleAgency") },
+      ]}
+    />
+  );
+}
+
+/**
+ * „Какво предлагате“. Чака списъка с видовете сам (в свой <Suspense>), за да не чака цялата
+ * форма заспалия сървър. Без списък пита с трите общи групи.
+ */
+function FirmChoice({
+  firmKinds,
+  values,
+  fieldErrors,
+}: {
+  firmKinds: FirmKinds | null;
+  values: Record<string, string>;
+  fieldErrors?: Record<string, string>;
+}) {
+  const tiles = kindTiles((firmKinds ? use(firmKinds) : null) ?? []);
+  const firmError = fieldErrors?.firm_kind;
+
+  if (tiles.length > 0) {
+    return (
+      <RadioCards
+        name="firm_kind"
+        variant="tiles"
+        legend={t("auth.register.roleLegend")}
+        defaultValue={values.firm_kind || undefined}
+        error={firmError ?? fieldErrors?.role}
+        options={tiles}
+      />
+    );
+  }
+  return <GeneralGroups role={values.role} error={fieldErrors?.role ?? firmError} />;
+}
+
+/**
  * Регистрация: вид профил (за сватба / за фирма), при фирма — какво предлага,
  * имейл, парола, имена по желание и задължителното съгласие.
  * defaultKind: кой вид е избран в началото (от адреса, например от „Регистрация за фирма“).
+ * firmKinds: обещание за отворените видове фирми; null или празен списък — не се е заредил
+ * и формата пита с трите общи групи, за да не спре регистрацията.
+ * withAnswers: идва с отговорите за сватбата — само личен профил и отметка да влязат в него.
  */
 export function RegisterForm({
   defaultKind = "personal",
+  firmKinds = null,
   withAnswers = false,
-}: { defaultKind?: Kind; withAnswers?: boolean } = {}) {
+}: { defaultKind?: Kind; firmKinds?: FirmKinds | null; withAnswers?: boolean } = {}) {
   const [state, action] = useActionState(registerAction, initialFormState);
   const formRef = useRef<HTMLFormElement>(null);
   useFocusOnError(formRef, state);
@@ -66,30 +148,33 @@ export function RegisterForm({
         </>
       ) : (
         <>
-        <RadioCards
-          name="account_kind"
-          legend={t("auth.register.kindLegend")}
-          defaultValue={startKind}
-          error={state.fieldErrors?.account_kind}
-          options={[
-            { value: "personal", label: t("auth.register.kindPersonal"), description: t("auth.register.kindPersonalText") },
-            { value: "business", label: t("auth.register.kindBusiness"), description: t("auth.register.kindBusinessText") },
-          ]}
-        />
-
-        {kind === "business" ? (
           <RadioCards
-            name="role"
-            legend={t("auth.register.roleLegend")}
-            defaultValue={values.role || undefined}
-            error={state.fieldErrors?.role}
+            name="account_kind"
+            legend={t("auth.register.kindLegend")}
+            defaultValue={startKind}
+            error={state.fieldErrors?.account_kind}
             options={[
-              { value: "venue", label: t("auth.register.roleVenue") },
-              { value: "vendor", label: t("auth.register.roleVendor"), description: t("auth.register.roleVendorText") },
-              { value: "agency", label: t("auth.register.roleAgency") },
+              { value: "personal", label: t("auth.register.kindPersonal"), description: t("auth.register.kindPersonalText") },
+              { value: "business", label: t("auth.register.kindBusiness"), description: t("auth.register.kindBusinessText") },
             ]}
           />
-        ) : null}
+
+          {kind === "business" ? (
+            <Suspense
+              fallback={
+                <>
+                  <p role="status" className="text-14 text-muted">
+                    {t("common.loading")}
+                  </p>
+                  <noscript>
+                    <GeneralGroups role={values.role} error={state.fieldErrors?.role ?? state.fieldErrors?.firm_kind} />
+                  </noscript>
+                </>
+              }
+            >
+              <FirmChoice firmKinds={firmKinds} values={values} fieldErrors={state.fieldErrors} />
+            </Suspense>
+          ) : null}
         </>
       )}
 

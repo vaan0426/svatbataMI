@@ -114,6 +114,7 @@ class OwnerPageSerializer(serializers.ModelSerializer):
 
     city = OwnerCitySerializer(read_only=True)
     place_by_address = serializers.SerializerMethodField()
+    place_reason = serializers.SerializerMethodField()
     has_location = serializers.SerializerMethodField()
     is_listed = serializers.SerializerMethodField()
     decision = serializers.SerializerMethodField()
@@ -144,6 +145,7 @@ class OwnerPageSerializer(serializers.ModelSerializer):
             "longitude",
             "place_source",
             "place_by_address",
+            "place_reason",
             "status",
             "is_listed",
             "submitted_at",
@@ -163,6 +165,10 @@ class OwnerPageSerializer(serializers.ModelSerializer):
 
     def get_place_by_address(self, business):
         return places.looks_up(business)
+
+    def get_place_reason(self, business):
+        """Защо адресът не е дал място: "no_number" или празно."""
+        return places.place_state(business)["reason"]
 
     def get_is_listed(self, business):
         return Business.objects.approved().filter(pk=business.pk).exists()

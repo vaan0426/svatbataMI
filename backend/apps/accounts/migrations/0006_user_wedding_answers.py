@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('accounts', '0004_staff_groups'),
+        ('accounts', '0005_user_firm_kind'),
     ]
 
     operations = [

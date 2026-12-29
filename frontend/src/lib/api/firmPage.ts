@@ -17,6 +17,7 @@ export type MissingCode = "description" | "phone" | "address" | "price";
 
 /** Откъде е точката: "" — още няма, по адреса, поставена на ръка, измислена (примерна фирма). */
 export type PlaceSource = "" | "address" | "manual" | "sample";
+export type PlaceReason = "" | "no_number";
 
 export interface OwnerPage {
   id: number;
@@ -38,6 +39,8 @@ export interface OwnerPage {
   place_source: PlaceSource;
   /** Търси ли сървърът мястото по адреса — от това зависи какво пише под полето за адреса. */
   place_by_address: boolean;
+  /** Защо адресът не е дал място: "no_number" — в него няма номер и не се търси; иначе "". */
+  place_reason: PlaceReason;
   status: FirmStatus;
   /** Виждат ли двойките страницата сега. */
   is_listed: boolean;

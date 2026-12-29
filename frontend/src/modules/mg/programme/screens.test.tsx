@@ -88,6 +88,7 @@ function signedIn(role: WeddingRole, extra: { isDemo?: boolean; verified?: boole
       email_verified: extra.verified ?? true,
       account_kind: kind,
       role: "couple",
+      firm_kind: "",
       phone: "",
       country: "",
       language: "",

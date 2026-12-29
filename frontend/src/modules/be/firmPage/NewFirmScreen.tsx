@@ -1,7 +1,7 @@
 import { t } from "@/i18n";
 import { errorMessage } from "@/i18n/errors";
 import { getCategories, getCities } from "@/lib/api";
-import { categoryOf } from "@/lib/categories";
+import { categoryOf, offeredKinds } from "@/lib/categories";
 import { newFirmPath, routes } from "@/lib/routes";
 import { requireUser } from "@/lib/session";
 import { ButtonLink, Card, ErrorState, Notice } from "@/ui";
@@ -61,12 +61,13 @@ export async function NewFirmScreen() {
     );
   }
 
-  const kindOptions = kinds.data
-    .filter((item) => item.is_open)
-    .map((item) => ({ value: item.key, label: categoryOf(item.key).label }));
-  // Видът на профила подсказва само залите и агенциите; останалите избират сами.
-  const role = session.user.role;
-  const preselected = (role === "venue" || role === "agency") && kindOptions.some((item) => item.value === role) ? role : "";
+  const offered = offeredKinds(kinds.data);
+  const kindOptions = offered.map((key) => ({ value: key, label: categoryOf(key).label }));
+  // Казаният при регистрацията вид; без него общата подсказка познава само залите и агенциите.
+  // Вид, който вече не се предлага, не се избира.
+  const { role, firm_kind: said } = session.user;
+  const hint = said || (role === "venue" || role === "agency" ? role : "");
+  const preselected = offered.includes(hint) ? hint : "";
 
   return (
     <div className="flex flex-col gap-6 pb-8">

@@ -68,7 +68,7 @@ beforeEach(() => {
 describe("/zapochnete: въпросите", () => {
   it("без отговори: първият въпрос с града, подсказката за село и пътят напред", async () => {
     const source = await html();
-    expect(source).toContain("Въпрос 1 от 5");
+    expect(source).toContain("Стъпка 1 от 6: Къде");
     expect(source).toContain("Къде ще е сватбата?");
     expect(source).toContain("За село или хижа изберете най-близкия град.");
     expect(source).toContain('<option value="plovdiv">Пловдив</option>');
@@ -79,13 +79,22 @@ describe("/zapochnete: въпросите", () => {
   });
 
   it.each([
-    ["byudzhet", "Въпрос 2 от 5", ['name="budget_from"', 'name="budget_to"', "Фирмите не виждат бюджета"]],
-    ["gosti", "Въпрос 3 от 5", ['name="guests_from"', "Гости, без вас двамата"]],
-    ["koga", "Въпрос 4 от 5", ['value="unknown"', 'value="seasons"', 'value="date"', 'value="dates"', 'value="period"', 'value="month"']],
-    ["imena", "Въпрос 5 от 5", ['name="bride"', 'name="groom"', "Имената остават само на това устройство"]],
+    ["byudzhet", "Стъпка 2 от 6: Бюджет", ['name="budget_from"', 'name="budget_to"', "Фирмите не виждат бюджета"]],
+    ["gosti", "Стъпка 3 от 6: Гости", ['name="guests_from"', "Гости, без вас двамата"]],
+    ["koga", "Стъпка 4 от 6: Кога", ['value="unknown"', 'value="seasons"', 'value="date"', 'value="dates"', 'value="period"', 'value="month"']],
+    ["imena", "Стъпка 5 от 6: Имена", ['name="bride"', 'name="groom"', "Имената остават само на това устройство"]],
   ])("стъпка %s", async (step, progress, parts) => {
     const source = await html({ step });
     for (const part of [progress, ...parts]) expect(source).toContain(part);
+  });
+
+  it("поверителността: на въпрос е в изречението за пазенето, на прегледа е отделна връзка", async () => {
+    const question = await html({ step: "gosti" });
+    expect(question.match(/href="\/poveritelnost"/g)).toHaveLength(1);
+    expect(question).toMatch(/докато не ги запазите в профил\. <a [^>]*href="\/poveritelnost"/);
+    const review = await html({ step: "pregled" });
+    expect(review.match(/href="\/poveritelnost"/g)).toHaveLength(1);
+    expect(review).not.toContain(t("setup.keptLong"));
   });
 
   it("„Гости“: казва кой брой се търси и не обещава място за двамата отгоре", async () => {
@@ -115,7 +124,62 @@ describe("/zapochnete: въпросите", () => {
   });
 
   it("непозната стъпка: първият въпрос, а не грешка", async () => {
-    expect(await html({ step: "nyama" })).toContain("Въпрос 1 от 5");
+    expect(await html({ step: "nyama" })).toContain("Стъпка 1 от 6: Къде");
+  });
+});
+
+describe("/zapochnete: редът със стъпките", () => {
+  const STEPS = ["kade", "byudzhet", "gosti", "koga", "imena", "pregled"];
+  const NAMES = ["Къде", "Бюджет", "Гости", "Кога", "Имена", "Преглед"];
+  /** Само редът: списъкът вътре в навигацията, стъпка по стъпка. */
+  const tabs = (source: string) => {
+    const nav = /<nav aria-label="Въпросите стъпка по стъпка"[\s\S]*?<\/nav>/.exec(source)?.[0] ?? "";
+    return [...nav.matchAll(/<li[\s\S]*?<\/li>/g)].map((match) => match[0]);
+  };
+  const words = (tab: string) => tab.replace(/<[^>]+>/g, "").replace("(има отговор)", "");
+
+  it.each(STEPS)("%s: шест стъпки по реда си и само отворената е отбелязана", async (step) => {
+    const row = tabs(await html({ step }));
+    expect(row.map(words)).toEqual(NAMES);
+    expect(row.map((tab) => tab.includes('aria-current="step"'))).toEqual(STEPS.map((item) => item === step));
+  });
+
+  it("на въпрос стъпките изпращат неговата форма и носят коя да се отвори", async () => {
+    const source = await html({ step: "gosti" });
+    expect(source).toContain('<form id="setup-step"');
+    tabs(source).forEach((tab, index) => {
+      expect(tab).toMatch(/<button type="submit" form="setup-step"[^>]* name="goto"/);
+      expect(tab).toContain(`value="${STEPS[index]}"`);
+      expect(tab).not.toContain("<a ");
+    });
+  });
+
+  it("Enter в поле значи „Напред“: първият бутон на формата не носи стъпка", async () => {
+    const first = /<button[^>]*type="submit"[^>]*>/.exec(await html({ step: "gosti" }))?.[0];
+    expect(first).toContain('form="setup-step"');
+    expect(first).not.toMatch(/name=|value=/);
+  });
+
+  it("на прегледа стъпките са връзки към адресите си", async () => {
+    const row = tabs(await html({ step: "pregled" }));
+    row.forEach((tab, index) => {
+      expect(tab).toContain(`href="/zapochnete?stapka=${STEPS[index]}"`);
+      expect(tab).not.toContain("<button");
+    });
+  });
+
+  it("отговорената стъпка има знак, празната — нищо; прегледът никога", async () => {
+    const marked = async (step: string) => tabs(await html({ step })).map((tab) => tab.includes("(има отговор)"));
+    expect(await marked("kade")).toEqual([false, false, false, false, false, false]);
+    saved({ ...EMPTY_ANSWERS, budgetTo: 15000, bride: "Елена" });
+    expect(await marked("kade")).toEqual([false, true, false, false, true, false]);
+    saved();
+    expect(await marked("pregled")).toEqual([true, true, true, true, true, false]);
+  });
+
+  it("редът не издава сумата и имената", async () => {
+    saved();
+    expect(tabs(await html({ step: "kade" })).map(words)).toEqual(NAMES);
   });
 });
 
@@ -168,16 +232,38 @@ describe("/zapochnete: прегледът", () => {
   it("след изтриване казва, че отговорите ги няма", async () => {
     const source = await html({ done: "iztrito" });
     expect(source).toContain(t("setup.review.cleared"));
-    expect(source).toContain("Въпрос 1 от 5");
+    expect(source).toContain("Стъпка 1 от 6: Къде");
     saved();
     expect(await html({ done: "iztrito" })).not.toContain(t("setup.review.cleared"));
   });
 
   it("развалена бисквитка: първият въпрос, не страница с грешка", async () => {
     jar.values.sm_su = "{";
-    expect(await html()).toContain("Въпрос 1 от 5");
+    expect(await html()).toContain("Стъпка 1 от 6: Къде");
     jar.values.sm_su = encodeDraft(EMPTY_ANSWERS);
-    expect(await html()).toContain("Въпрос 1 от 5");
+    expect(await html()).toContain("Стъпка 1 от 6: Къде");
+  });
+});
+
+describe("/zapochnete: името", () => {
+  it("над прегледа пише „Вашата сватба дотук“ — дошлият с „Продължете планирането“ не се кани да започне", async () => {
+    saved();
+    const source = await html({ step: "pregled" });
+    expect(source).toContain(t("setup.returning.title"));
+    // „Започнете отначало“ е бутонът за изтриване и остава.
+    expect(source).not.toContain(t("setup.metaTitle"));
+  });
+
+  it.each(["kade", "byudzhet", "gosti", "koga", "imena"])("над въпроса %s пише името от поканата на началната", async (step) => {
+    saved();
+    const source = await html({ step });
+    expect(source).toContain(`>${t("setup.metaTitle")}</p>`);
+    expect(source).not.toContain(t("setup.returning.title"));
+  });
+
+  it("без сървър страницата носи името от поканата на началната", async () => {
+    session.getSessionState.mockResolvedValue({ status: "unavailable", failure: { ok: false, status: 0, code: "unreachable" } });
+    expect(await html()).toContain("Започнете да планирате своята сватба");
   });
 });
 

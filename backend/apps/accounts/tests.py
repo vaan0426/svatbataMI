@@ -26,7 +26,7 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 from apps.core import mail as core_mail
 from apps.core.models import EmailLog, EmailStatus, Setting
 from apps.core.services import country_time_zone
-from apps.directory.models import City
+from apps.directory.models import CategoryPolicy, City
 from apps.directory.testing import make_business
 from apps.guests.models import Guest, Invitation
 from apps.plans.models import EntitlementStatus, Feature, Plan, PlanFeature
@@ -224,9 +224,7 @@ class AccountKindMigrationTests(TransactionTestCase):
             for role in expected
         }
 
-        self.migrate(self.AFTER)
-
-        # Моделът от същото състояние на базата: днешният има и по-нови колони.
+        # Моделът е този от самата стъпка: по-късните полета още ги няма в базата.
         NewUser = self.migrate(self.AFTER).get_model("accounts", "User")
         for role, kind in expected.items():
             with self.subTest(role=role):
@@ -1370,6 +1368,92 @@ class ThrottleTests(AuthTestCase):
 # --- „Кой съм аз“ ----------------------------------------------------------------
 
 
+class FirmKindTests(AuthTestCase):
+    """Точният вид фирма от регистрацията: само подсказка."""
+
+    def firm(self, number: int, **sent):
+        email = f"f{number}@example.com"
+        return email, self.register(email=email, account_kind="business", **sent)
+
+    def test_the_kind_is_stored_and_gives_the_general_hint(self):
+        cases = [
+            ("venue", "venue"),
+            ("agency", "agency"),
+            ("dj", "vendor"),
+            ("singer", "vendor"),
+            ("orchestra", "vendor"),
+            ("photo", "vendor"),
+            ("other", "vendor"),
+        ]
+        for number, (firm_kind, role) in enumerate(cases):
+            with self.subTest(firm_kind=firm_kind):
+                email, response = self.firm(number, firm_kind=firm_kind)
+                self.assertEqual(response.status_code, 201, response.data)
+                user = User.objects.get(email=email)
+                self.assertEqual((user.firm_kind, user.role), (firm_kind, role))
+
+    def test_the_kind_wins_over_the_general_hint(self):
+        email, response = self.firm(1, firm_kind="dj", role="venue")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(User.objects.get(email=email).role, "vendor")
+
+    def test_only_the_general_hint_still_works(self):
+        for number, sent in enumerate(({"role": "vendor"}, {"role": "venue", "firm_kind": ""})):
+            email, response = self.firm(number, **sent)
+            self.assertEqual(response.status_code, 201, response.data)
+            user = User.objects.get(email=email)
+            self.assertEqual((user.firm_kind, user.role), ("", sent["role"]))
+
+    def test_a_kind_that_is_not_offered_is_refused(self):
+        CategoryPolicy.objects.filter(category="photo").update(is_open=False)
+        # Отворен вид на изключен модул също не се предлага.
+        set_number("module_on_muz", 0)
+        for firm_kind in ("photo", "dj", "winery", "spaceship", "x" * 300):
+            with self.subTest(firm_kind=firm_kind[:20]):
+                _email, response = self.firm(1, firm_kind=firm_kind)
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.data, {"firm_kind": ["firm_kind_not_offered"]})
+        self.assertFalse(User.objects.exists())
+        self.assertEqual(django_mail.outbox, [])
+
+    def test_a_personal_account_has_no_kind_of_firm(self):
+        response = self.register(firm_kind="dj")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data, {"firm_kind": ["firm_kind_business_only"]})
+        self.assertFalse(User.objects.exists())
+
+    def test_a_taken_email_gets_the_same_answer(self):
+        make_user(self.EMAIL)
+        free = self.register(email="free@example.com", account_kind="business", firm_kind="dj")
+        taken = self.register(account_kind="business", firm_kind="dj")
+        self.assertEqual(taken.status_code, free.status_code)
+        self.assertEqual(taken.data, {**free.data, "email": self.EMAIL})
+        self.assertEqual(User.objects.get(email=self.EMAIL).firm_kind, "")
+
+    def test_a_new_registration_replaces_the_kind_of_an_unconfirmed_one(self):
+        self.register(account_kind="business", firm_kind="dj")
+        self.register(account_kind="personal")
+        self.assertEqual(User.objects.get(email=self.EMAIL).firm_kind, "")
+
+    def test_me_returns_the_hint_and_it_gives_no_rights(self):
+        user = make_user(
+            self.EMAIL, account_kind=AccountKind.PERSONAL, firm_kind="venue", verified=True
+        )
+        self.client.force_authenticate(user)
+        shown = self.client.get(ME).data
+        self.assertEqual(shown["user"]["firm_kind"], "venue")
+        self.assertEqual(shown["businesses"], [])
+        # Личен профил не вписва фирма, каквото и да пише в подсказката.
+        city = City.objects.filter(is_active=True).first()
+        data = {"name": "Зала", "category": "venue", "city": city.slug}
+        response = self.client.post("/api/my/businesses/", data, format="json")
+        self.assertEqual(response.status_code, 403, response.data)
+        # И не се сменя през профила.
+        self.client.patch(ME, {"firm_kind": "dj"}, format="json")
+        user.refresh_from_db()
+        self.assertEqual(user.firm_kind, "venue")
+
+
 # Полетата на човека в „кой съм аз“.
 USER_FIELDS = {
     "wedding_answers",
@@ -1380,6 +1464,7 @@ USER_FIELDS = {
     "email_verified",
     "account_kind",
     "role",
+    "firm_kind",
     "phone",
     "country",
     "language",
@@ -1444,6 +1529,7 @@ class MeTests(MeTestCase):
                     "email_verified": True,
                     "account_kind": "personal",
                     "role": "couple",
+                    "firm_kind": "",
                     "phone": "",
                     "country": "",
                     "language": "",
@@ -1468,6 +1554,7 @@ class MeTests(MeTestCase):
                 "email_verified": False,
                 "account_kind": "personal",
                 "role": "couple",
+                "firm_kind": "",
                 "phone": "",
                 "country": "",
                 "language": "",
@@ -1893,6 +1980,7 @@ class ProfileEditTests(MeTestCase):
                 "email": "maria@example.com",
                 "account_kind": "personal",
                 "role": "couple",
+                "firm_kind": "",
                 "first_name": "Мария",
                 "last_name": "Иванова",
                 "phone": "+359 88 123 4567",

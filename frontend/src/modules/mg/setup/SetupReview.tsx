@@ -11,7 +11,7 @@ import { searchFromSetup } from "../../be/search/setupSearch";
 import { isEmptyAnswers, type SetupAnswers } from "./answers";
 import { clearSetupAction } from "./actions";
 import type { QuestionStep } from "./StepForm";
-import { budgetText, cityText, guestsText, namesText, whenText } from "./summary";
+import { answerTexts } from "./summary";
 
 // Прегледът: всички отговори с „Променете“ до всеки, какво отсява ресторантите (казано направо),
 // златният бутон към тях и „Започнете отначало“. С sample (мострата на /vizia) не води никъде.
@@ -34,19 +34,15 @@ export function SetupReview({
   /** Блокът „Запазете отговорите в профил“ (SaveBlock) — под отговорите. */
   save?: ReactNode;
 }) {
-  const values: Record<QuestionStep, string | null> = {
-    kade: cityText(answers, cities),
-    byudzhet: budgetText(answers),
-    gosti: guestsText(answers),
-    koga: whenText(answers, today),
-    imena: namesText(answers),
-  };
+  const values = answerTexts(answers, cities, today);
+  // На страницата картата е около целия преглед (SetupScreen); мострата си носи своя.
+  const Rows = sample ? Card : "div";
   const steps = SETUP_STEPS.filter((step): step is QuestionStep => step !== "pregled");
   const seeLabel = t(withVenues ? "setup.actions.see" : "setup.actions.seeAll");
 
   return (
     <div className="flex flex-col gap-5">
-      <Card>
+      <Rows>
         <dl className="flex flex-col divide-y divide-line">
           {steps.map((step) => (
             <div key={step} className="flex items-center justify-between gap-4 py-2">
@@ -69,7 +65,7 @@ export function SetupReview({
             </div>
           ))}
         </dl>
-      </Card>
+      </Rows>
 
       {save}
 
