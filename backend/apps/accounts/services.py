@@ -136,9 +136,22 @@ def register(*, email: str, password: str, wedding: dict | None = None, **profil
         send_verification(user)
         return
     if is_unclaimed_registration(existing):
-        _replace_registration(existing, password, {**profile, "wedding_answers": waiting})
-        send_verification(existing)
-        return
+        # Между прочитането и записа собственикът може да е потвърдил имейла:
+        # редът се заключва и се проверява пак, за да не пипаме потвърден профил.
+        with transaction.atomic():
+            locked = User.objects.select_for_update().filter(pk=existing.pk).first()
+            replaced = locked is not None and is_unclaimed_registration(locked)
+            if replaced:
+                _replace_registration(
+                    locked, password, {**profile, "wedding_answers": waiting}
+                )
+        if replaced:
+            send_verification(locked)
+            return
+        if locked is None:
+            make_password(password)
+            return
+        existing = locked
     # Същата работа, както при нов профил: по времето на отговора да не личи,
     # че имейлът е зает.
     make_password(password)

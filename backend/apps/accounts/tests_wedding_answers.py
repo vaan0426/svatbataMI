@@ -20,7 +20,7 @@ from apps.core.models import EmailLog
 from apps.directory.models import City
 from apps.weddings.models import Wedding
 
-from . import answers
+from . import answers, services
 from .models import User
 from .testing import make_staff, make_user
 from .tests import (
@@ -365,6 +365,30 @@ class OwnAnswersTests(AnswersTestCase):
         response = self.client.post("/api/weddings/", {"title": "Ръчна"}, format="json")
         self.assertEqual(response.status_code, 201)
         self.assertIsNone(self.stored(owner.email))
+
+
+class ConfirmedWhileRegisteringTests(AnswersTestCase):
+    def test_a_confirmation_between_the_read_and_the_write_is_not_overwritten(self):
+        self.register(wedding=self.wedding())
+        stranger = self.wedding(title="Чужд и Чужда")
+        real = services.is_unclaimed_registration
+        confirmed = []
+
+        def confirmed_meanwhile(user):
+            answer = real(user)
+            if not confirmed:
+                confirmed.append(self.confirm().json()["wedding"])
+            return answer
+
+        with mock.patch.object(services, "is_unclaimed_registration", confirmed_meanwhile):
+            response = self.register(password="druga-parola-99", wedding=stranger)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(confirmed, ["saved"])
+        user = User.objects.get()
+        self.assertTrue(user.email_verified)
+        self.assertTrue(user.check_password(PASSWORD))
+        self.assertEqual(self.stored(), {"saved": True})
+        self.assertEqual(Wedding.objects.get().title, "Калина и Стоян")
 
 
 class KeepingTests(AnswersTestCase):
