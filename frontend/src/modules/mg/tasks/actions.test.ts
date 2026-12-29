@@ -5,7 +5,14 @@ import { toFailure } from "@/lib/api/core";
 import type { FormState } from "@/lib/forms";
 import { TASKS_PATH } from "@/lib/routes";
 
-const api = vi.hoisted(() => ({ createTask: vi.fn(), updateTask: vi.fn(), deleteTask: vi.fn(), startTrack: vi.fn() }));
+const api = vi.hoisted(() => ({
+  createTask: vi.fn(),
+  updateTask: vi.fn(),
+  deleteTask: vi.fn(),
+  startTrack: vi.fn(),
+  agreeWithFirm: vi.fn(),
+  agreeWithOutsideFirm: vi.fn(),
+}));
 vi.mock("@/lib/api", () => api);
 const session = vi.hoisted(() => ({ getSession: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("@/lib/session", () => session);
@@ -19,11 +26,13 @@ const navigation = vi.hoisted(() => ({
 vi.mock("next/navigation", () => navigation);
 
 import {
+  chooseFirmAction,
   createTaskAction,
   deleteTaskAction,
   setTaskStateAction,
   setVisibilityAction,
   startPlanAction,
+  typeFirmAction,
   updateTaskAction,
 } from "./actions";
 
@@ -39,6 +48,8 @@ const WRITES: Array<[string, Action, Record<string, string>]> = [
   ["триене", deleteTaskAction, IDS],
   ["ключът „само аз / двамата“", setVisibilityAction, { ...IDS, hidden: "1" }],
   ["пускане на личен списък", startPlanAction, { wedding: "7", track: "bride", default_private: "0" }],
+  ["„Избрахме тази“", chooseFirmAction, { ...IDS, business: "31", agreed: "1200" }],
+  ["„Впишете фирма“", typeFirmAction, { ...IDS, name: "Чичо Петър", city: "Враца" }],
 ];
 
 function form(entries: Record<string, string>): FormData {
@@ -270,5 +281,97 @@ describe("пускане на личен списък", () => {
   ] as const)("отказ %s → текст на български", async (code, key) => {
     api.startTrack.mockResolvedValue(toFailure(403, { code, detail: "Refused." }));
     expect(await startPlanAction({}, form(BRIDE))).toMatchObject({ ok: false, message: t(key) });
+  });
+});
+
+describe("избраната фирма", () => {
+  const chosen = { ...IDS, business: "31" };
+  const typed = { ...IDS, name: "Чичо Петър", city: "Враца", phone: "", website: "", note: "" };
+  const line = { ok: true, data: { budget: { line: { id: 3 }, reason: null } } };
+  const noLine = { ok: true, data: { budget: { line: null, reason: "venue_not_a_row" } } };
+  const to = (code: string) => `redirect:${TASKS_PATH}?pokazhi=gotovi&gotovo=${code}&hod=`;
+
+  beforeEach(() => {
+    api.agreeWithFirm.mockResolvedValue(line);
+    api.agreeWithOutsideFirm.mockResolvedValue(line);
+  });
+
+  it("праща фирмата и само казаните суми; връща към същия изглед", async () => {
+    await expect(
+      chooseFirmAction({}, form({ ...chosen, agreed: "1 200,50", paid: "", due_date: "", pokazhi: "gotovi" })),
+    ).rejects.toThrow(to("izbrana"));
+    expect(api.agreeWithFirm).toHaveBeenCalledWith("at", 7, 21, 31, { agreed: "1200.50" });
+  });
+
+  it("залата и храната: бележката не обещава ред в разходите", async () => {
+    api.agreeWithFirm.mockResolvedValue(noLine);
+    await expect(chooseFirmAction({}, form({ ...chosen, pokazhi: "gotovi" }))).rejects.toThrow(to("izbrana-zala"));
+    api.agreeWithOutsideFirm.mockResolvedValue(noLine);
+    await expect(typeFirmAction({}, form({ ...typed, pokazhi: "gotovi" }))).rejects.toThrow(to("vpisana-zala"));
+  });
+
+  it("вписаната фирма: празните контакти не се пращат, за да не изтрият записаните по-рано", async () => {
+    await expect(
+      typeFirmAction({}, form({ ...typed, website: "www.primer.bg", paid: "200", pokazhi: "gotovi" })),
+    ).rejects.toThrow(to("vpisana"));
+    expect(api.agreeWithOutsideFirm).toHaveBeenCalledWith("at", 7, 21, {
+      name: "Чичо Петър",
+      city: "Враца",
+      website: "https://www.primer.bg",
+      paid: "200",
+    });
+  });
+
+  it("вписаната фирма: изтритият попълнен телефон и бележка се пращат празни", async () => {
+    const had = { had_phone: "1", had_note: "1", was_name: "Чичо Петър", was_city: "Враца" };
+    await expect(typeFirmAction({}, form({ ...typed, ...had, pokazhi: "gotovi" }))).rejects.toThrow(to("vpisana"));
+    expect(api.agreeWithOutsideFirm).toHaveBeenCalledWith("at", 7, 21, {
+      name: "Чичо Петър",
+      city: "Враца",
+      phone: "",
+      note: "",
+    });
+  });
+
+  it("грешна сума или празно име — без заявка, стойностите остават", async () => {
+    expect(await chooseFirmAction({}, form({ ...chosen, agreed: "много" }))).toMatchObject({
+      ok: false,
+      fieldErrors: { agreed: t("tasks.firm.errors.amount") },
+      values: { agreed: "много" },
+    });
+    expect(await typeFirmAction({}, form({ ...typed, name: "" }))).toMatchObject({
+      ok: false,
+      fieldErrors: { name: t("tasks.firm.errors.name") },
+    });
+    expect(api.agreeWithFirm).not.toHaveBeenCalled();
+    expect(api.agreeWithOutsideFirm).not.toHaveBeenCalled();
+  });
+
+  it("без номер на фирма — без заявка", async () => {
+    expect((await chooseFirmAction({}, form({ ...IDS }))).ok).toBe(false);
+    expect(api.agreeWithFirm).not.toHaveBeenCalled();
+  });
+
+  it("задачата я няма или е скрита (404) → към списъка с бележка", async () => {
+    api.agreeWithFirm.mockResolvedValue(toFailure(404, {}));
+    await expect(chooseFirmAction({}, form({ ...chosen, pokazhi: "gotovi" }))).rejects.toThrow(to("lipsva"));
+    api.agreeWithOutsideFirm.mockResolvedValue(toFailure(404, {}));
+    await expect(typeFirmAction({}, form({ ...typed, pokazhi: "gotovi" }))).rejects.toThrow(to("lipsva"));
+  });
+
+  it("помощник (403 couple_only) и свалена фирма — с български текст", async () => {
+    api.agreeWithFirm.mockResolvedValue(toFailure(403, { code: "couple_only", detail: "Only the couple" }));
+    expect(await chooseFirmAction({}, form(chosen))).toMatchObject({ message: t("tasks.refusals.coupleOnly") });
+    api.agreeWithFirm.mockResolvedValue(toFailure(400, { business: ['Invalid pk "31" - object does not exist.'] }));
+    const gone = await chooseFirmAction({}, form(chosen));
+    expect(gone).toMatchObject({ ok: false, message: t("tasks.firm.errors.business") });
+    expect(gone.fieldErrors).toEqual({});
+  });
+
+  it("грешките на сървъра по полета отиват при полетата", async () => {
+    api.agreeWithOutsideFirm.mockResolvedValue(toFailure(400, { website: ["Enter a valid URL."], city: ["x"] }));
+    expect(await typeFirmAction({}, form(typed))).toMatchObject({
+      fieldErrors: { website: t("tasks.firm.errors.website"), city: t("tasks.firm.errors.city") },
+    });
   });
 });

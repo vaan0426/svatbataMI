@@ -35,6 +35,7 @@ export function TaskRow({
   view,
   canWrite,
   plan,
+  firm,
 }: {
   task: Task;
   wedding: number;
@@ -42,6 +43,8 @@ export function TaskRow({
   canWrite: boolean;
   /** Ред в „Моят план“: ключът „само аз / двамата“. Списъкът и „скрита“ тогава не се повтарят. */
   plan?: ReactNode;
+  /** Фирмата на задачата и стъпките към нея (FirmPart). */
+  firm?: ReactNode;
 }) {
   const titleId = `task-${task.id}-title`;
   const own = task.origin === ORIGIN_COUPLE;
@@ -77,6 +80,7 @@ export function TaskRow({
         </p>
         {task.notes ? <p className="whitespace-pre-line text-14 text-muted [overflow-wrap:anywhere]">{task.notes}</p> : null}
       </div>
+      {firm}
       {plan}
       {canWrite ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

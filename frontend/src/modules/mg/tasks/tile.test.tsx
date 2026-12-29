@@ -13,7 +13,12 @@ vi.mock("next/link", () => ({
   ),
 }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
-const api = vi.hoisted(() => ({ listWeddings: vi.fn(), getCities: vi.fn(), getWeddingBudget: vi.fn() }));
+const api = vi.hoisted(() => ({
+  listWeddings: vi.fn(),
+  getCities: vi.fn(),
+  getWeddingBudget: vi.fn(),
+  getTaskSummary: vi.fn(),
+}));
 vi.mock("@/lib/api", () => api);
 const session = vi.hoisted(() => ({ requireUser: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("@/lib/session", () => session);
@@ -34,6 +39,7 @@ async function tile(rights: WeddingRight[]) {
   session.getAccessToken.mockResolvedValue("at");
   api.listWeddings.mockResolvedValue({ ok: true, data: { results: [{ id: 7, title: "Е и Г", date: null, city: null }] } });
   api.getCities.mockResolvedValue({ ok: true, data: [] });
+  api.getTaskSummary.mockResolvedValue({ ok: false, status: 0, code: "unreachable" });
   render(await MyWeddingScreen());
   const heading = screen.getByRole("heading", { level: 3, name: t("wedding.parts.tasks.title") });
   return within(heading.closest("article") as HTMLElement);

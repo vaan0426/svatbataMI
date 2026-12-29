@@ -75,6 +75,11 @@ export const TASKS_LIST_PARAM = "spisak";
 export const TASKS_TURN_PARAM = "hod";
 /** „Моят план“: ?plan=moy — моят списък; ?plan=bulka и ?plan=mladozhenets — началните въпроси. */
 export const TASKS_PLAN_PARAM = "plan";
+/** Фирмата за задача: ?izbor=<задача> („Избрахме тази“, с &ime= и &firma=) и ?vpisvane=<задача>. */
+export const TASKS_CHOOSE_PARAM = "izbor";
+export const TASKS_TYPE_PARAM = "vpisvane";
+export const TASKS_FIRM_PARAM = "firma";
+export const TASKS_NAME_PARAM = "ime";
 
 export interface TasksHrefOptions {
   /** Кое се показва: "sedmitsa", "prosrocheni", "gotovi"; нищо — всички. */
@@ -92,10 +97,18 @@ export interface TasksHrefOptions {
   turn?: string;
   /** Частта „Моят план“: "moy" или списъкът, за който са началните въпроси. */
   plan?: string;
+  /** Номерът на задачата за стъпката „Избрахме тази“. */
+  choose?: number;
+  /** Номерът на задачата за стъпката „Впиши фирма“. */
+  typeIn?: number;
+  /** Избраната фирма от сайта, преди да е записана. */
+  firm?: number;
+  /** Търсеното име в „Избрахме тази“. */
+  name?: string;
 }
 
 /** Адрес на екрана „Задачи“: tasksHref({ show: "gotovi" }) → "/moyata-svatba/zadachi?pokazhi=gotovi" */
-export function tasksHref({ show, list, page, edit, remove, done, turn, plan }: TasksHrefOptions = {}): string {
+export function tasksHref({ show, list, page, edit, remove, done, turn, plan, choose, typeIn, firm, name }: TasksHrefOptions = {}): string {
   const params = new URLSearchParams();
   if (plan) params.set(TASKS_PLAN_PARAM, plan);
   if (show) params.set(TASKS_SHOW_PARAM, show);
@@ -105,6 +118,10 @@ export function tasksHref({ show, list, page, edit, remove, done, turn, plan }: 
   if (remove) params.set(DELETE_STEP_PARAM, String(remove));
   if (done) params.set(DONE_PARAM, done);
   if (turn) params.set(TASKS_TURN_PARAM, turn);
+  if (choose) params.set(TASKS_CHOOSE_PARAM, String(choose));
+  if (typeIn) params.set(TASKS_TYPE_PARAM, String(typeIn));
+  if (firm) params.set(TASKS_FIRM_PARAM, String(firm));
+  if (name) params.set(TASKS_NAME_PARAM, name);
   const query = params.toString();
   return query ? `${TASKS_PATH}?${query}` : TASKS_PATH;
 }

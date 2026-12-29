@@ -1,7 +1,11 @@
+import { Fragment } from "react";
+
 import { t, tn } from "@/i18n";
 import type { WeddingBudget } from "@/lib/api/types";
 import { formatMoney } from "@/lib/format";
 import { Card, Notice } from "@/ui";
+
+import { BudgetLineRows } from "../tasks/BudgetLines";
 
 // Сборът на сметката от GET /api/weddings/<id>/budget/ — само за четене.
 // Таблица с две колони: побира се и на телефон (360 px).
@@ -43,12 +47,15 @@ export function BudgetSummary({ budget }: { budget: WeddingBudget }) {
         </thead>
         <tbody>
           {rows.map(([label, value]) => (
-            <tr key={label}>
-              <th scope="row" className={`${cell} text-left font-bold`}>
-                {label}
-              </th>
-              <td className={`${cell} text-right font-bold`}>{value}</td>
-            </tr>
+            <Fragment key={label}>
+              <tr>
+                <th scope="row" className={`${cell} text-left font-bold`}>
+                  {label}
+                </th>
+                <td className={`${cell} text-right font-bold`}>{value}</td>
+              </tr>
+              {label === t("wedding.budget.services") ? <BudgetLineRows budget={budget} /> : null}
+            </Fragment>
           ))}
         </tbody>
         <tfoot>

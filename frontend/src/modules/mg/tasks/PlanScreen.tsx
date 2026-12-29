@@ -9,6 +9,8 @@ import { ButtonLink, Card, EmptyState, ErrorState, Notice, PAGE_SIZE, Pagination
 
 import { ActionNote } from "./ActionNote";
 import { kindOptions } from "./context";
+import { loadFirmData, type FirmData } from "./firmData";
+import { FirmPart } from "./FirmPart";
 import { Head, ScreenHead } from "./Head";
 import { commonSentence, startedTrack } from "./plan";
 import { PlanTabs } from "./PlanTabs";
@@ -32,6 +34,7 @@ interface PlanProps {
   canWrite: boolean;
   unverified: boolean;
   isDemo: boolean;
+  canSeeCosts: boolean;
 }
 
 /** Другият още не влиза. Който само гледа, не чува какво „можете“ да правите. */
@@ -86,7 +89,7 @@ function Intro({ state, canWrite, isDemo }: { state: TrackState; canWrite: boole
   );
 }
 
-export async function PlanScreen({ view, step, token, wedding, canWrite, unverified, isDemo }: PlanProps) {
+export async function PlanScreen({ view, step, token, wedding, canWrite, unverified, isDemo, canSeeCosts }: PlanProps) {
   const here = viewHref(view);
   const failed = (message: string) => (
     <div className="flex flex-col gap-6 pb-8">
@@ -124,6 +127,7 @@ export async function PlanScreen({ view, step, token, wedding, canWrite, unverif
     return failed(errorMessage(list));
   }
   const form = mine && canWrite ? { kinds: await kindOptions(), track: mine } : null;
+  const firms = await loadFirmData(token, wedding.id, list?.data.results ?? [], canSeeCosts);
 
   return (
     <div className="flex flex-col gap-8 pb-8">
@@ -162,7 +166,15 @@ export async function PlanScreen({ view, step, token, wedding, canWrite, unverif
                 {t("tasks.plan.addLink")}
               </a>
             ) : null}
-            <Rows view={view} state={state} mine={mine} tasks={list.data.results} wedding={wedding.id} canWrite={canWrite} />
+            <Rows
+              view={view}
+              state={state}
+              mine={mine}
+              tasks={list.data.results}
+              wedding={wedding.id}
+              canWrite={canWrite}
+              firms={firms}
+            />
             <Pagination page={view.page} totalPages={pageCount(list.data.count, PAGE_SIZE)} hrefFor={(page) => viewHref({ ...view, page })} />
           </>
         ) : (
@@ -203,6 +215,7 @@ function Rows({
   tasks,
   wedding,
   canWrite,
+  firms,
 }: {
   view: TaskView;
   state: TrackState;
@@ -210,6 +223,7 @@ function Rows({
   tasks: Task[];
   wedding: number;
   canWrite: boolean;
+  firms: FirmData;
 }) {
   if (tasks.length === 0) {
     return (
@@ -229,6 +243,8 @@ function Rows({
           wedding={wedding}
           view={view}
           canWrite={canWrite}
+          // „Моят план“ имат само двамата.
+          firm={<FirmPart task={task} view={view} data={firms} isCouple canWrite={canWrite} />}
           plan={
             canWrite ? (
               <PrivacySwitch

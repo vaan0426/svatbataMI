@@ -9,6 +9,7 @@ import { routes, signInHref, TASKS_PATH } from "@/lib/routes";
 import { getAccessToken, requireUser } from "@/lib/session";
 import { ButtonLink, Card, ErrorState, IconPad, KindIcon, Notice, PageHeader, type SelectOption } from "@/ui";
 
+import { SummaryBlock } from "./tasks/SummaryBlock";
 import { BudgetSummary } from "./wedding/BudgetSummary";
 import { weddingFormValues } from "./wedding/form";
 import { PlanBlock } from "./wedding/PlanBlock";
@@ -225,6 +226,8 @@ export async function MyWeddingScreen() {
   return (
     <div className="flex flex-col gap-8 pb-8">
       <WeddingHero wedding={wedding} me={me} cityName={cityName} />
+
+      {hasRight(me, "tasks:read") ? await SummaryBlock({ token, wedding: wedding.id }) : null}
 
       <PlanningParts me={me} />
 

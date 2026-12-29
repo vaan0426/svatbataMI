@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const client = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("./client", () => client);
 
-import { getTrackState, startTrack } from "./tasks";
+import { agreeWithFirm, agreeWithOutsideFirm, getTaskSummary, getTrackState, startTrack } from "./tasks";
 
 // Отговор на сървър отпреди `can_start` и `common_opens_at`.
 const OLD = {
@@ -35,5 +35,20 @@ describe("личните списъци и по-стар сървър", () => {
   it("отказът минава непроменен", async () => {
     client.api.mockResolvedValue({ ok: false, status: 404, code: "not_found" });
     expect(await getTrackState("at", 7)).toEqual({ ok: false, status: 404, code: "not_found" });
+  });
+});
+
+describe("фирмата за задача и обобщението", () => {
+  it("адресите и телата, винаги с ключа на човека и без пазене", async () => {
+    client.api.mockResolvedValue({ ok: true, data: {} });
+    await agreeWithFirm("at", 7, 21, 31, { agreed: "1200" });
+    const outside = { name: "Чичо Петър", city: "Враца", phone: "", website: "", note: "" };
+    await agreeWithOutsideFirm("at", 7, 21, outside);
+    await getTaskSummary("at", 7);
+    expect(client.api.mock.calls.map(([request]) => request)).toEqual([
+      { method: "POST", path: "/api/weddings/7/tasks/21/agreed/", token: "at", body: { business: 31, agreed: "1200" } },
+      { method: "POST", path: "/api/weddings/7/tasks/21/outside-firm/", token: "at", body: outside },
+      { path: "/api/weddings/7/home/", token: "at" },
+    ]);
   });
 });

@@ -5,10 +5,14 @@ import {
   DELETE_STEP_PARAM,
   DONE_PARAM,
   EDIT_STEP_PARAM,
+  TASKS_CHOOSE_PARAM,
+  TASKS_FIRM_PARAM,
   TASKS_LIST_PARAM,
+  TASKS_NAME_PARAM,
   TASKS_PLAN_PARAM,
   TASKS_SHOW_PARAM,
   TASKS_TURN_PARAM,
+  TASKS_TYPE_PARAM,
   tasksHref,
   type TasksHrefOptions,
 } from "@/lib/routes";
@@ -102,7 +106,9 @@ export function viewFields(view: TaskView): Record<string, string> {
   return fields;
 }
 
-export function viewHref(view: TaskView, extra: Pick<TasksHrefOptions, "edit" | "remove" | "done" | "turn"> = {}): string {
+type StepExtra = Pick<TasksHrefOptions, "edit" | "remove" | "done" | "turn" | "choose" | "typeIn" | "firm" | "name">;
+
+export function viewHref(view: TaskView, extra: StepExtra = {}): string {
   const plan = view.mine ? PLAN_VIEW : undefined;
   return tasksHref({ show: SHOW_SLUGS[view.show], list: LIST_SLUGS[view.list], page: view.page, plan, ...extra });
 }
@@ -128,6 +134,10 @@ export const DONE = {
   deleted: "iztrita",
   missing: "lipsva",
   started: "zapochnat",
+  chosen: "izbrana",
+  chosenVenue: "izbrana-zala",
+  typed: "vpisana",
+  typedVenue: "vpisana-zala",
 } as const;
 
 const DONE_TEXTS: Record<string, MessageKey> = {
@@ -139,12 +149,18 @@ const DONE_TEXTS: Record<string, MessageKey> = {
   [DONE.deleted]: "tasks.done.deleted",
   [DONE.missing]: "tasks.done.missing",
   [DONE.started]: "tasks.plan.done.started",
+  [DONE.chosen]: "tasks.firm.done.chosen",
+  [DONE.chosenVenue]: "tasks.firm.done.chosenVenue",
+  [DONE.typed]: "tasks.firm.done.typed",
+  [DONE.typedVenue]: "tasks.firm.done.typedVenue",
 };
 
 /** В „Моят план“ няма филтър „Готови“, затова тези бележки казват друго. */
 const PLAN_DONE_TEXTS: Record<string, MessageKey> = {
   [DONE.done]: "tasks.plan.done.done",
   [DONE.skipped]: "tasks.plan.done.skipped",
+  [DONE.chosen]: "tasks.firm.done.chosenPlan",
+  [DONE.typed]: "tasks.firm.done.typedPlan",
 };
 
 export interface Step {
@@ -162,7 +178,17 @@ export interface Step {
   missing: boolean;
   /** За кой личен списък са началните въпроси; null — не са поискани. */
   start: PersonalTrack | null;
+  /** За коя задача е „Избрахме тази“; null — никоя. */
+  choose: number | null;
+  /** За коя задача е „Впиши фирма“; null — никоя. */
+  typeIn: number | null;
+  /** Фирмата от сайта, избрана в „Избрахме тази“, преди да е записана. */
+  firm: number | null;
+  /** Търсеното име (до 80 знака, колкото приема търсачката). */
+  name: string;
 }
+
+const NAME_QUERY_MAX = 80;
 
 const taskId = (raw: string): number | null => (/^\d{1,12}$/.test(raw) && Number(raw) > 0 ? Number(raw) : null);
 
@@ -179,6 +205,10 @@ export function readStep(query: Query): Step {
     turn: key && /^[0-9a-z]{1,16}$/.test(turn) ? turn : undefined,
     missing: code === DONE.missing,
     start: startOf(first(query[TASKS_PLAN_PARAM])),
+    choose: taskId(first(query[TASKS_CHOOSE_PARAM])),
+    typeIn: taskId(first(query[TASKS_TYPE_PARAM])),
+    firm: taskId(first(query[TASKS_FIRM_PARAM])),
+    name: first(query[TASKS_NAME_PARAM]).trim().slice(0, NAME_QUERY_MAX),
   };
 }
 

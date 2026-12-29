@@ -22,6 +22,13 @@ const FIELDS: Record<string, [string, MessageKey]> = {
   category: ["category", "tasks.errors.category"],
   notes: ["notes", "tasks.errors.notes"],
   default_private: ["default_private", "tasks.plan.start.choose"],
+  agreed: ["agreed", "tasks.firm.errors.amount"],
+  paid: ["paid", "tasks.firm.errors.amount"],
+  name: ["name", "tasks.firm.errors.name"],
+  city: ["city", "tasks.firm.errors.city"],
+  phone: ["phone", "tasks.firm.errors.phone"],
+  website: ["website", "tasks.firm.errors.website"],
+  note: ["note", "tasks.firm.errors.note"],
 };
 
 export function taskFailureState(failure: ApiFailure, values?: Record<string, string>): FormState {
@@ -36,6 +43,15 @@ export function taskFailureState(failure: ApiFailure, values?: Record<string, st
   const refusal = failure.code ? REFUSALS[failure.code] : undefined;
   // 403 без код: помощник без право да променя задачите.
   const forbidden = failure.status === 403 && !failure.code;
-  const message = refusal ? t(refusal) : forbidden ? t("tasks.refusals.forbidden") : state.message;
+  // Избраната фирма не е поле, което човек пише: отказът ѝ е изречението над формата.
+  const gone = failure.fieldErrors?.business !== undefined;
+  if (gone) delete fieldErrors.business;
+  const message = refusal
+    ? t(refusal)
+    : forbidden
+      ? t("tasks.refusals.forbidden")
+      : gone
+        ? t("tasks.firm.errors.business")
+        : state.message;
   return { ...state, message, fieldErrors };
 }

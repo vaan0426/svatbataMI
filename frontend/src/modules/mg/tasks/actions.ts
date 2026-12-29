@@ -4,12 +4,13 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { t } from "@/i18n";
-import { createTask, deleteTask, startTrack, updateTask } from "@/lib/api";
+import { agreeWithFirm, agreeWithOutsideFirm, createTask, deleteTask, startTrack, updateTask } from "@/lib/api";
 import type { TaskStatus } from "@/lib/api/tasks";
 import { formText, type FormState } from "@/lib/forms";
 import { getAccessToken, getSession } from "@/lib/session";
 
 import { taskFailureState } from "./failure";
+import { parseChosenForm, parseTypedForm } from "./firmForm";
 import { parseStartForm, parseTaskForm } from "./form";
 import { DONE, isFiltered, viewFromForm, viewHref, type TaskView } from "./view";
 
@@ -137,6 +138,45 @@ export async function setVisibilityAction(_prev: FormState, formData: FormData):
   }
   refresh();
   return { ok: true };
+}
+
+/** „Избрахме тази“ — фирма от сайта, по желание с цена, дадено и срок. */
+export async function chooseFirmAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseChosenForm(formData);
+  const auth = await writer();
+  if (auth.refusal !== undefined) return { ok: false, message: auth.refusal, values: parsed.values };
+  if (!parsed.ok) return parsed.state;
+  const wedding = formId(formData, "wedding");
+  const task = formId(formData, "task");
+  const business = formId(formData, "business");
+  if (wedding === null || task === null || business === null) return broken(parsed.values);
+  const view = viewFromForm(formData);
+
+  const result = await agreeWithFirm(auth.token, wedding, task, business, parsed.input);
+  if (!result.ok) {
+    if (result.status === 404) back(view, DONE.missing);
+    return taskFailureState(result, parsed.values);
+  }
+  back(view, result.data.budget.line ? DONE.chosen : DONE.chosenVenue);
+}
+
+/** „Впиши фирма“ — фирма извън сайта; към нея не се праща нищо. */
+export async function typeFirmAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseTypedForm(formData);
+  const auth = await writer();
+  if (auth.refusal !== undefined) return { ok: false, message: auth.refusal, values: parsed.values };
+  if (!parsed.ok) return parsed.state;
+  const wedding = formId(formData, "wedding");
+  const task = formId(formData, "task");
+  if (wedding === null || task === null) return broken(parsed.values);
+  const view = viewFromForm(formData);
+
+  const result = await agreeWithOutsideFirm(auth.token, wedding, task, parsed.input);
+  if (!result.ok) {
+    if (result.status === 404) back(view, DONE.missing);
+    return taskFailureState(result, parsed.values);
+  }
+  back(view, result.data.budget.line ? DONE.typed : DONE.typedVenue);
 }
 
 export async function deleteTaskAction(_prev: FormState, formData: FormData): Promise<FormState> {

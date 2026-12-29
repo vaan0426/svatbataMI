@@ -2,7 +2,7 @@ import "server-only";
 
 import { api } from "./client";
 import type { ApiResult } from "./core";
-import type { IsoDate, IsoDateTime, Paginated } from "./types";
+import type { IsoDate, IsoDateTime, Money, Paginated, WeddingBudget } from "./types";
 
 // Задачите на сватбата (модул MG; backend/apps/weddings/task_views.py). Един списък за сватбата;
 // скрит ред на единия от двамата е 404 за всеки друг и не влиза в бройките. Всичко тук е лично и
@@ -32,6 +32,24 @@ export interface Task {
   completed_at: IsoDateTime | null;
   /** Само в отговора на промяна, с която задачата е отворена наново: разходът ѝ остава. */
   budget_row_kept?: boolean;
+  /** Избраната фирма от сайта (номерът ѝ); цената ѝ не е тук, а в реда на разходите. */
+  business?: number | null;
+  /** Избраната фирма, вписана на ръка. */
+  outside_firm?: OutsideFirm | null;
+  /** С какво да се търси фирма за задачата; null — задачата не води към търсачката. */
+  search?: { city: string | null; category: string; date: IsoDate | null } | null;
+  search_unavailable?: "no_kind" | "kind_closed" | null;
+}
+
+/** Фирма, вписана от двойката: към нея сайтът не праща нищо. */
+export interface OutsideFirm {
+  id: number;
+  name: string;
+  category: string;
+  city: string;
+  phone: string;
+  website: string;
+  note: string;
 }
 
 /** Отсяването на сървъра; непозната стойност е грешка, затова се пращат само тези. */
@@ -136,4 +154,88 @@ export async function startTrack(
   answers: StartAnswers,
 ): Promise<ApiResult<TrackState>> {
   return trackState(await api<TrackState>({ method: "POST", path: `${base(wedding)}/tracks/${track}/start/`, token, body: answers }));
+}
+
+// ——— Избраната фирма ———
+
+/** Уговореното, по желание. Неказаното не пипа реда в разходите; due_date: null маха срока. */
+export interface FirmAmounts {
+  agreed?: string;
+  paid?: string;
+  due_date?: IsoDate | null;
+}
+
+export interface OutsideFirmInput extends FirmAmounts {
+  name: string;
+  city: string;
+  /** Изпратеният контакт презаписва записания за същата фирма; неказаният остава. */
+  phone?: string;
+  website?: string;
+  note?: string;
+}
+
+/** Ред в разходите (GET …/budget/ → lines). Сървърът дава само редовете, които човекът вижда. */
+export interface BudgetLine {
+  id: number;
+  category: string;
+  title: string;
+  planned: Money;
+  agreed: Money;
+  paid: Money;
+  due_date: IsoDate | null;
+  task: number | null;
+  /** Редът е от скрита задача на този, който гледа. */
+  is_private: boolean;
+}
+
+export type WeddingBudgetWithLines = WeddingBudget & { lines?: BudgetLine[] };
+
+export interface AgreementResult {
+  task: Task;
+  /** line: null и reason "venue_not_a_row" — залата и храната не са ред в разходите. */
+  budget: { line: BudgetLine | null; reason: string | null };
+}
+
+/** POST …/tasks/<id>/agreed/ — избраната фирма от сайта; задачата става готова. */
+export function agreeWithFirm(
+  token: string,
+  wedding: number,
+  task: number,
+  business: number,
+  amounts: FirmAmounts,
+): Promise<ApiResult<AgreementResult>> {
+  return api<AgreementResult>({ method: "POST", path: `${one(wedding, task)}agreed/`, token, body: { business, ...amounts } });
+}
+
+/** POST …/tasks/<id>/outside-firm/ — фирма, вписана на ръка; задачата става готова. */
+export function agreeWithOutsideFirm(
+  token: string,
+  wedding: number,
+  task: number,
+  input: OutsideFirmInput,
+): Promise<ApiResult<AgreementResult>> {
+  return api<AgreementResult>({ method: "POST", path: `${one(wedding, task)}outside-firm/`, token, body: input });
+}
+
+// ——— „Нищо не е забравено“ ———
+
+export interface KindSummary {
+  category: string;
+  status: TaskStatus;
+  done: number;
+  total: number;
+}
+
+export interface TaskSummary {
+  total: number;
+  done: number;
+  overdue: number;
+  this_week: number;
+  without_person: number;
+  kinds: KindSummary[];
+}
+
+/** GET …/home/ — сборът за задачите, които този човек вижда. */
+export function getTaskSummary(token: string, wedding: number): Promise<ApiResult<TaskSummary>> {
+  return api<TaskSummary>({ path: `${base(wedding)}/home/`, token });
 }
