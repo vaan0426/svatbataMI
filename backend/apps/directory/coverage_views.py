@@ -40,9 +40,12 @@ def answer(business_id) -> Response:
 
 
 class CoverageViewSet(BusinessScopedViewSet):
-    # Нужен е и на OPTIONS: без него заявката за описанието на адреса пада.
     serializer_class = CoverageSerializer
     permission_classes = [IsAuthenticated, IsVerifiedEmail]
+
+    def get_object(self):
+        # Адресът няма списък с редове: OPTIONS пита за обекта заради PUT и без това пада.
+        return self.business
 
     def retrieve(self, request, **kwargs):
         return answer(self.business.pk)

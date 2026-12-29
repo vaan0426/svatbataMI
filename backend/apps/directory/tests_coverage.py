@@ -172,6 +172,14 @@ class AccessTests(CoverageData):
         self.assertEqual(self.save("country", business=firm).status_code, 403)
         self.assertFalse(BusinessCoverage.objects.exists())
 
+    def test_options_describes_the_address(self):
+        self.login(self.photo_owner)
+        response = self.client.options(self.address())
+        self.assertEqual(response.status_code, 200, response.content)
+        self.login(self.owner)
+        self.assertEqual(self.client.options(self.address(self.firm)).status_code, 200)
+        self.assertFalse(BusinessCoverage.objects.exists())
+
     def test_no_other_method_is_offered(self):
         self.login(self.photo_owner)
         for method in ("post", "patch", "delete"):
