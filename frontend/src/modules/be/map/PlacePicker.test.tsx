@@ -330,7 +330,7 @@ describe("полето за точката: какво се казва", () => {
 
   it("какво напуска сайта и чия е картата", async () => {
     await show();
-    expect(screen.getByText("За да намерим мястото, изпращаме адреса на фирмата до OpenStreetMap.")).toBeInTheDocument();
+    expect(screen.getByText("Адрес с улица и номер изпращаме до OpenStreetMap, за да намерим мястото.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /OpenStreetMap/ })).toBeInTheDocument();
     expect(screen.getByText(/зарежда от tiles\.example\.org/)).toBeInTheDocument();
   });
