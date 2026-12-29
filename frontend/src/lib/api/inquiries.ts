@@ -101,6 +101,8 @@ export interface InquiryOffer {
   decided_at: IsoDateTime | null;
   /** Чака отговор, а срокът ѝ е минал. */
   is_expired: boolean;
+  /** A cancelled deal stops it: accepting would be refused. An older server does not send this. */
+  deal_over?: boolean;
 }
 
 /** Една фирма по запитването — в списъка. `id` е на получателя, не на фирмата. */

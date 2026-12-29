@@ -11,7 +11,7 @@ import type { FirmFacts } from "./firms";
  * open — може да се приеме и откаже; unavailable, passed, incomplete — чака отговор, но не може
  * да се приеме (само да се откаже); останалите са затворени. Of the accepted ones: accepted — in
  * force, cancelled — its deal is cancelled, replaced — a newer accepted offer is in force instead.
- * dealOver: waits for an answer in a conversation whose deal is cancelled, so only a decline is left.
+ * dealOver: waits for an answer, but the deal was cancelled after it, so only a decline is left.
  */
 export type OfferState =
   | "accepted"
@@ -75,7 +75,8 @@ export function offerState(offer: InquiryOffer, conversation: Conversation, gone
   if (offer.status === "accepted") return acceptedState(offer, conversation);
   if (offer.status !== "sent") return offer.status;
   if (offer.is_expired) return "expired";
-  if (conversation.deal_cancelled) return "dealOver";
+  // The server says it for each offer: it stays so after the deal is agreed again elsewhere.
+  if (offer.deal_over ?? conversation.deal_cancelled) return "dealOver";
   if (gone) return "unavailable";
   // Датите са "ГГГГ-ММ-ДД" — сравняват се като низове.
   if (offer.performance_date !== null && offer.performance_date < today) return "passed";

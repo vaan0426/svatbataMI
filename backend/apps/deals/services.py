@@ -42,7 +42,7 @@ from .models import (
 )
 from .totals import current_instalments, left_of
 from .tracks import on_track, track_of
-from .visibility import can_see
+from .visibility import can_see, visible_deals
 
 # Коя версия на общите условия важи за нова версия на сделка (core.Setting).
 TERMS_VERSION_KEY, TERMS_VERSION = "deal_terms_version", 1
@@ -246,6 +246,47 @@ def _refuse_cancelled(deal: Deal, detail: str, *, by) -> NoReturn:
     )
 
 
+def _deals_between(wedding, recipient, inquiry):
+    """The deals of this couple with this firm for this kind of work, from every list."""
+    return Deal.objects.filter(
+        wedding=wedding, business=recipient.business, category=inquiry.category
+    ).order_by("id")
+
+
+def _stopped_by(offer, own: Deal | None, same_track: list[Deal]) -> Deal | None:
+    """The deal whose cancelling does not let this offer be accepted.
+
+    `own` is the deal of the conversation, `same_track` are those from the list of the inquiry.
+    """
+    if own is not None and own.stage == DealStage.CANCELLED:
+        return own
+    # A cancelling is not undone by an offer from before it, even once agreed again. A
+    # conversation with its own deal in force answers only for the cancelling of that one.
+    for deal in [deal for deal in same_track if deal == own] or same_track:
+        if deal.cancelled_at and (offer.sent_at is None or offer.sent_at <= deal.cancelled_at):
+            return deal
+    return None
+
+
+def stopped_by_cancel(offer, user) -> bool:
+    """Whether accepting this offer would be refused because of a cancelled deal.
+
+    The same rule as in _deal_to_continue, only over the deals this person sees: about a
+    hidden one the answer is as if it did not exist.
+    """
+    recipient = offer.recipient
+    inquiry = recipient.inquiry
+    deals = list(
+        visible_deals(user, inquiry.wedding, _deals_between(inquiry.wedding, recipient, inquiry))
+    )
+    if not any(deal.cancelled_at for deal in deals):
+        return False
+    own = _deal_of(recipient)
+    track = track_of(inquiry)
+    same_track = [deal for deal in deals if on_track(deal, track)]
+    return _stopped_by(offer, own if own in deals else None, same_track) is not None
+
+
 def _deal_to_continue(offer, inquiry, wedding, *, by) -> Deal | None:
     """Коя сделка получава приетата оферта за своя версия; None — прави се нова.
 
@@ -257,35 +298,23 @@ def _deal_to_continue(offer, inquiry, wedding, *, by) -> Deal | None:
     """
     recipient, task = offer.recipient, inquiry.task
     # Заключени в един и същи ред: докато се избира, никоя не може да бъде отменена.
-    deals = list(
-        Deal.objects.select_for_update()
-        .filter(wedding=wedding, business=recipient.business, category=inquiry.category)
-        .order_by("id")
-    )
+    deals = list(_deals_between(wedding, recipient, inquiry).select_for_update())
     own = _deal_of(recipient)
-    if own is not None and own.stage == DealStage.CANCELLED:
-        _refuse_cancelled(
-            own,
-            _(
-                "The deal from this conversation was cancelled, so this offer "
-                "cannot be accepted."
-            ),
-            by=by,
-        )
     track = track_of(inquiry)
     same_track = [deal for deal in deals if on_track(deal, track)]
-    # Отмяна не се връща с оферта отпреди нея — и след нова уговорка. Разговор със
-    # своя действаща сделка отговаря само за нейната отмяна.
-    for deal in [deal for deal in same_track if deal == own] or same_track:
-        if deal.cancelled_at and (offer.sent_at is None or offer.sent_at <= deal.cancelled_at):
-            _refuse_cancelled(
-                deal,
-                _(
-                    "This offer was sent before the deal was cancelled, so it cannot "
-                    "be accepted. Ask the firm to send a new one."
-                ),
-                by=by,
+    stopped_by = _stopped_by(offer, own, same_track)
+    if stopped_by is not None:
+        if stopped_by == own and own.stage == DealStage.CANCELLED:
+            detail = _(
+                "The deal from this conversation was cancelled, so this offer "
+                "cannot be accepted."
             )
+        else:
+            detail = _(
+                "This offer was sent before the deal was cancelled, so it cannot "
+                "be accepted. Ask the firm to send a new one."
+            )
+        _refuse_cancelled(stopped_by, detail, by=by)
     of_the_task = set()
     if task is not None:
         of_the_task = set(

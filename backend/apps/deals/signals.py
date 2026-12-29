@@ -8,7 +8,7 @@ from django.db.models.signals import pre_delete
 from django.dispatch import receiver
 
 from apps.budget.services import private_of_task
-from apps.inquiries.models import Offer
+from apps.inquiries.models import InquiryRecipient, Offer
 from apps.weddings.models import Task
 
 from .models import Deal, DealVersion
@@ -33,6 +33,15 @@ def keep_hidden_without_the_offer(sender, instance, **kwargs):
     private_of = track_of(instance.recipient.inquiry)
     if private_of:
         Deal.objects.filter(versions__offer=instance).update(private_of=private_of)
+
+
+@receiver(pre_delete, sender=InquiryRecipient, dispatch_uid="deals_keep_hidden_without_recipient")
+def keep_hidden_without_the_conversation(sender, instance, **kwargs):
+    # When the offer was deleted earlier, only the conversation the deal points to says
+    # that it is hidden (visibility.py).
+    private_of = track_of(instance.inquiry)
+    if private_of:
+        Deal.objects.filter(recipient=instance).update(private_of=private_of)
 
 
 @receiver(pre_delete, sender=Task, dispatch_uid="deals_remember_price_row")

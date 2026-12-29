@@ -12,6 +12,7 @@ from rest_framework import serializers
 
 from apps.core.serializers import LARGEST_ID
 from apps.deals.models import DealStage
+from apps.deals.services import stopped_by_cancel
 from apps.directory.models import Business, City, ServiceCategory
 from apps.weddings.privacy import filter_visible
 
@@ -153,6 +154,20 @@ class OfferSerializer(serializers.ModelSerializer):
         )
 
 
+class CoupleOfferSerializer(OfferSerializer):
+    """An offer that has reached the couple, with whether a cancelled deal stops it."""
+
+    deal_over = serializers.SerializerMethodField()
+
+    class Meta(OfferSerializer.Meta):
+        fields = [*OfferSerializer.Meta.fields, "deal_over"]
+
+    def get_deal_over(self, offer) -> bool:
+        """Only a waiting offer can be stopped, and only by a deal this person sees."""
+        waiting = offer.status == OfferStatus.SENT and not self.get_is_expired(offer)
+        return waiting and stopped_by_cancel(offer, self.context["request"].user)
+
+
 class MessageSerializer(serializers.ModelSerializer):
     """Репликата без името и профила на писалия: само от чия страна е."""
 
@@ -214,7 +229,7 @@ class RecipientSerializer(RecipientSummarySerializer):
 
     def get_offers(self, recipient):
         seen = [offer for offer in recipient.offers.all() if offer.sent_at is not None]
-        return OfferSerializer(seen, many=True, context=self.context).data
+        return CoupleOfferSerializer(seen, many=True, context=self.context).data
 
 
 class InquiryListSerializer(serializers.ModelSerializer):

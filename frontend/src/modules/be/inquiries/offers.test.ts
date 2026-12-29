@@ -107,6 +107,17 @@ describe("какво е станало със сделката по приета
     expect([canAccept("dealOver"), canDecline("dealOver")]).toEqual([false, true]);
   });
 
+  it("какво спира отмяната, казва сървърът за всяка оферта — и след нова уговорка", () => {
+    expect(states([offer(2, { deal_over: true }), accepted], { deal_replaced: true })).toEqual([
+      [2, "dealOver"],
+      [1, "replaced"],
+    ]);
+    expect(stateOf({ deal_over: true })).toBe("dealOver");
+    expect(stateOf({ deal_over: false })).toBe("open");
+    expect(states([offer(2, { deal_over: false })], { deal_cancelled: true })).toEqual([[2, "open"]]);
+    expect(stateOf({ deal_over: true, is_expired: true })).toBe("expired");
+  });
+
   it("от две приети в един разговор в сила е по-новата", () => {
     const newer = offer(2, { status: "accepted" });
     const conversation = { offers: [accepted, newer] };
