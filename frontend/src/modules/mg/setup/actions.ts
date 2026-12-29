@@ -16,6 +16,7 @@ import { searchFromSetup } from "../../be/search/setupSearch";
 import { EMPTY_ANSWERS, isEmptyAnswers, type SetupFields } from "./answers";
 import { clearSetupDraft, readSetupDraft, writeSetupDraft } from "./draft";
 import { parseSetupForm, type ParsedSetup } from "./parse";
+import { signedInStart } from "./signedIn";
 
 // Действията на настройката без регистрация. Всяко приема пратеното като непроверено и само
 // пита кой вика: бисквитката с отговорите се пише само за човек без вход. Работят и без
@@ -63,7 +64,7 @@ export async function saveStepAction(previous: SetupFormState, formData: FormDat
   if (!step || step === "pregled") redirect(setupHref());
 
   const state = await getSessionState();
-  if (state.status === "signed-in") redirect(state.session.kind === "business" ? setupHref() : routes.myWedding);
+  if (state.status === "signed-in") redirect(signedInStart(state.session));
 
   const parsed = parse(formData, await loadSearchLists());
   if (state.status === "unavailable") return failed(previous, parsed.fields, t("setup.errors.serverDown"));

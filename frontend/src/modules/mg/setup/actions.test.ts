@@ -31,7 +31,7 @@ import { decodeDraft, encodeDraft } from "./draft";
 
 const signedOut = { status: "signed-out" };
 const unavailable = { status: "unavailable", failure: { ok: false, status: 0, code: "unreachable" } };
-const signedIn = (kind: "personal" | "business", isDemo = false) => ({ status: "signed-in", session: { kind, isDemo } });
+const signedIn = (kind: "personal" | "business", isDemo = false) => ({ status: "signed-in", session: { kind, isDemo, weddings: [] } });
 
 function form(entries: Array<[string, string]>) {
   const data = new FormData();
@@ -169,8 +169,8 @@ describe("въпросите на /zapochnete", () => {
   it.each([
     ["влязла двойка", signedIn("personal"), "/moyata-svatba"],
     ["пробната двойка", signedIn("personal", true), "/moyata-svatba"],
-    ["фирма", signedIn("business"), "/zapochnete"],
-    ["пробен ресторант", signedIn("business", true), "/zapochnete"],
+    ["фирма", signedIn("business"), "/moyata-firma"],
+    ["пробен ресторант", signedIn("business", true), "/moyata-firma"],
   ])("%s не пише: отива на %s", async (_name, state, to) => {
     session.getSessionState.mockResolvedValue(state);
     expect(await target(saveStepAction({}, form([["step", "kade"], ["city", "plovdiv"]])))).toBe(to);

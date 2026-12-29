@@ -160,18 +160,23 @@ describe("/zapochnete: прегледът", () => {
 });
 
 describe("/zapochnete: влезлите", () => {
-  it.each([false, true])("двойка (пробна: %s) отива в „Моята сватба“", async (isDemo) => {
-    session.getSessionState.mockResolvedValue({ status: "signed-in", session: { kind: "personal", isDemo } });
-    await expect(SetupScreen({ step: "koga" })).rejects.toThrow("redirect:/moyata-svatba");
-  });
+  const wedding = (part: object = {}) => ({ date: "2099-06-12", my_role: "owner", rights: ["profile:write"], ...part });
+  const PATH = { basics: "/moyata-svatba/osnovni-danni", wedding: "/moyata-svatba", firm: "/moyata-firma" };
 
-  it("фирма (и пробният ресторант): обяснение, без въпроси и без отговорите от устройството", async () => {
-    session.getSessionState.mockResolvedValue({ status: "signed-in", session: { kind: "business", isDemo: true } });
+  it.each([
+    ["двойка", "personal", [wedding()], PATH.basics],
+    ["двойка без дата", "personal", [wedding({ date: null })], PATH.basics],
+    ["другият от двойката", "personal", [wedding({ my_role: "partner" })], PATH.basics],
+    ["човек без сватба", "personal", [], PATH.wedding],
+    ["човек с минала сватба", "personal", [wedding({ date: "2020-06-12" })], PATH.wedding],
+    ["помощник без право на промяна", "personal", [wedding({ my_role: "helper", rights: ["profile:read"] })], PATH.wedding],
+    ["фирма", "business", [], PATH.firm],
+  ])("%s не отговаря наново (и в пробния профил)", async (_name, kind, weddings, to) => {
     saved();
-    const source = await html();
-    expect(source).toContain("Въпросите са за двойки");
-    expect(source).toContain('href="/moyata-firma"');
-    expect(source).not.toMatch(/<form|<input|Елена/);
+    for (const isDemo of [false, true]) {
+      session.getSessionState.mockResolvedValue({ status: "signed-in", session: { kind, isDemo, weddings } });
+      await expect(SetupScreen({ step: "koga" })).rejects.toThrow(new Error(`redirect:${to}`));
+    }
   });
 
   it("сървърът не отговаря: без форми и без отговорите", async () => {

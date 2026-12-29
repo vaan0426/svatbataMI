@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 import { todayIso } from "@/lib/format";
 import { routes, SETUP_CLEARED, SETUP_STEPS, setupHref, type SetupStep } from "@/lib/routes";
 import { getSessionState } from "@/lib/session";
-import { ButtonLink, Card, Container, Notice, PageHeader } from "@/ui";
+import { Card, Container, Notice, PageHeader } from "@/ui";
 
 import { VENUE_KIND } from "../../be/search/filters";
 import { loadSearchLists } from "../../be/search/lists";
@@ -14,11 +14,13 @@ import { loadSearchLists } from "../../be/search/lists";
 import { EMPTY_ANSWERS, fieldsFromAnswers } from "./answers";
 import { readSetupDraft } from "./draft";
 import { SetupReview } from "./SetupReview";
+import { signedInStart } from "./signedIn";
 import { StepForm, type QuestionStep } from "./StepForm";
 
 // /zapochnete — въпросите за сватбата без регистрация и прегледът им. Публична страница, без
-// <Suspense>: идва цяла и работи без JavaScript. Влязлата двойка (и пробната) има своята сватба
-// и отива в „Моята сватба“; фирмата вижда обяснение; за тях нищо не се чете и не се пише.
+// <Suspense>: идва цяла и работи без JavaScript. Влезлите не отговарят на въпроси: двойката (и
+// пробната) отива в „Основни данни“ на сватбата си, фирмата — в „Моята фирма“ (signedIn.ts); за
+// тях нищо не се чете и не се пише.
 
 const quiet = "inline-flex min-h-11 items-center text-14 font-bold text-link underline hover:text-link-hover";
 
@@ -47,25 +49,7 @@ export interface SetupScreenProps {
 
 export async function SetupScreen({ step: asked, from, done }: SetupScreenProps) {
   const state = await getSessionState();
-  if (state.status === "signed-in") {
-    if (state.session.kind !== "business") redirect(routes.myWedding);
-    return (
-      <Frame>
-        <PageHeader title={t("setup.metaTitle")} />
-        <Notice
-          title={t("setup.firm.title")}
-          action={
-            <ButtonLink href={routes.myFirm} variant="quiet" prefetch={false}>
-              {t("setup.firm.toFirm")}
-            </ButtonLink>
-          }
-        >
-          {t("setup.firm.text")}
-        </Notice>
-        {direct()}
-      </Frame>
-    );
-  }
+  if (state.status === "signed-in") redirect(signedInStart(state.session));
   if (state.status === "unavailable") {
     return (
       <Frame>

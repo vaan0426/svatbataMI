@@ -175,7 +175,7 @@ describe("адресите на прозорците на „Как работи
   });
 
   it("планирането започва от регистрацията, докато няма своя страница", () => {
-    expect(planStartHref()).toBe(routes.register);
-    expect(isGuestOnlyPath(planStartHref())).toBe(true);
+    expect(planStartHref()).toBe(setupPath);
+    expect(isProtectedPath(planStartHref())).toBe(false);
   });
 });

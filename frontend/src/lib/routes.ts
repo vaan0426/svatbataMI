@@ -525,12 +525,11 @@ export function byTownHref(city?: string | null): string {
 }
 
 /**
- * Откъде започва планирането. Специалната страница за настройване на сватбата още я няма; щом
- * я има, нейният адрес идва тук (само този ред). Днес — регистрацията: влязъл човек тя сама
- * праща към първата му страница (redirectIfSignedIn → firstPageFor).
+ * Откъде започва планирането: въпросите за сватбата (/zapochnete). Влезлия човек страницата сама
+ * праща по-нататък — двойката към „Основни данни“, фирмата към „Моята фирма“ (mg/setup/signedIn.ts).
  */
 export function planStartHref(): string {
-  return routes.register;
+  return setupPath;
 }
 
 /** Адрес на входа с връщане след него: signInHref("/profil") → "/vhod?next=%2Fprofil" */
