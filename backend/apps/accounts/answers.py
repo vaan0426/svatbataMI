@@ -9,11 +9,17 @@
 не се четат и се трият при всяка регистрация, при всяко качване
 (sweep_wedding_answers) и с purge_unverified_accounts. На мястото на изтрити
 чакащи отговори остава само {"expired": true} — без лични данни, за да чуе
-човекът при потвърждаването, че вече не се пазят.
+човекът при потвърждаването, че вече не се пазят. Същата отметка се записва и
+когато срокът е 0.
+
+До отговорите стои „agreed“ — съгласието (terms_accepted_at) на регистрацията,
+която ги е пратила. Друга регистрация го сменя, затова отговори с чуждо „agreed“
+не са на този човек: не се четат и не стават сватба. Така е и когато заменилият
+код не знае за колоната (стар код по време на качване или след връщане назад).
 """
 
 import logging
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from django.db import transaction
 from django.utils import timezone
@@ -42,29 +48,43 @@ def _fresh(user) -> bool:
     return keep_days() > 0 and user.date_joined >= _cutoff()
 
 
-def packed(wedding: dict | None) -> dict | None:
-    """Стойността за колоната при регистрация; None — няма какво да се пази."""
-    if wedding is None or keep_days() == 0:
+def _stamp(agreed_at: datetime | None) -> str:
+    return agreed_at.astimezone(UTC).isoformat() if agreed_at else ""
+
+
+def packed(wedding: dict | None, agreed_at: datetime) -> dict | None:
+    """Стойността за колоната при регистрация; None — не са пратени отговори.
+
+    `agreed_at` е съгласието от същата регистрация. При срок 0 се пази само
+    отметката, че отговорите не се пазят: потвърждаването го казва на човека.
+    """
+    if wedding is None:
         return None
-    return {"wedding": wedding}
+    if keep_days() == 0:
+        return {"expired": True}
+    return {"wedding": wedding, "agreed": _stamp(agreed_at)}
+
+
+def _is_foreign(user) -> bool:
+    """Чакащи отговори, пратени от друга регистрация за същия имейл."""
+    stored = user.wedding_answers or {}
+    return "wedding" in stored and stored.get("agreed") != _stamp(user.terms_accepted_at)
 
 
 def waiting(user) -> dict | None:
-    """Чакащите отговори; None — няма, вече са станали сватба или са стари."""
+    """Чакащите отговори; None — няма, станали са сватба, стари са или са чужди."""
     stored = user.wedding_answers
-    if not stored or "wedding" not in stored or not _fresh(user):
+    if not stored or "wedding" not in stored or _is_foreign(user) or not _fresh(user):
         return None
     return stored["wedding"]
 
 
 def state(user) -> str:
     """„“, „waiting“ или „saved“ — за /api/auth/me/."""
-    stored = user.wedding_answers
-    if not stored or not _fresh(user):
-        return ""
-    if stored.get("saved"):
-        return "saved"
-    return "waiting" if "wedding" in stored else ""
+    if waiting(user) is not None:
+        return "waiting"
+    stored = user.wedding_answers or {}
+    return "saved" if stored.get("saved") and _fresh(user) else ""
 
 
 def _store(user, value) -> None:
@@ -91,9 +111,13 @@ def make_wedding(user) -> str | None:
 
     if not user.is_personal or not user.email_verified or is_demo_account(user):
         return None
+    stored = user.wedding_answers or {}
+    if _is_foreign(user):
+        # Този човек не е пращал отговори: маха ги и не му казва нищо за тях.
+        clear(user)
+        return None
     data = waiting(user)
     if data is None:
-        stored = user.wedding_answers or {}
         if "wedding" in stored or "expired" in stored:
             clear(user)
             return "expired"
@@ -103,12 +127,12 @@ def make_wedding(user) -> str | None:
             from_answers.make(user, data)
             _store(user, {"saved": True})
     except (ValidationError, Denied):
-        user.wedding_answers = {"wedding": data}
+        user.wedding_answers = stored
         return "kept"
     except Exception as error:
         # САМО името на класа: текстът на грешка от базата носи целия ред.
         logger.error("Wedding from answers was not made: %s", type(error).__name__)
-        user.wedding_answers = {"wedding": data}
+        user.wedding_answers = stored
         return "kept"
     return "saved"
 

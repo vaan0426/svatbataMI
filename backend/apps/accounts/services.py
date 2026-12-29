@@ -118,7 +118,10 @@ def register(*, email: str, password: str, wedding: dict | None = None, **profil
     # Винаги и преди да се търси имейлът: старите отговори се трият без
     # часовник, а работата е еднаква за всеки.
     answers.sweep()
-    waiting = answers.packed(wedding)
+    # Едно и също време за съгласието и за отговорите: по него се познава, че са от
+    # тази регистрация (answers.packed).
+    now = timezone.now()
+    waiting = answers.packed(wedding, now)
     existing = User.objects.filter(email=email).first()
     if existing is None:
         try:
@@ -126,7 +129,7 @@ def register(*, email: str, password: str, wedding: dict | None = None, **profil
                 user = User.objects.create_user(
                     email=email,
                     password=password,
-                    terms_accepted_at=timezone.now(),
+                    terms_accepted_at=now,
                     privacy_version=settings.PRIVACY_VERSION,
                     wedding_answers=waiting,
                     **profile,
@@ -144,7 +147,7 @@ def register(*, email: str, password: str, wedding: dict | None = None, **profil
             replaced = locked is not None and is_unclaimed_registration(locked)
             if replaced:
                 _replace_registration(
-                    locked, password, {**profile, "wedding_answers": waiting}
+                    locked, password, {**profile, "wedding_answers": waiting}, now
                 )
         if replaced:
             send_verification(locked)
@@ -162,13 +165,12 @@ def register(*, email: str, password: str, wedding: dict | None = None, **profil
         send_verification(existing)
 
 
-def _replace_registration(user, password: str, profile: dict) -> None:
+def _replace_registration(user, password: str, profile: dict, now) -> None:
     """Новата регистрация заема мястото на старата, непотвърдена.
 
     Смяната на паролата спира и всички входове, отворени със старата
-    (виж User.save).
+    (виж User.save). `now` е часът на новото съгласие.
     """
-    now = timezone.now()
     values = {**PROFILE_DEFAULTS, **profile}
     for name, value in values.items():
         setattr(user, name, value)

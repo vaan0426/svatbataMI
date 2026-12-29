@@ -73,7 +73,14 @@ class AnswersTestCase(AuthTestCase):
         return self.client.post(VERIFY, {"token": token, "password": password}, format="json")
 
     def waiting_user(self, email="chaka@example.com", **more):
-        return make_user(email, password=PASSWORD, wedding_answers={"wedding": self.wedding()}, **more)
+        now = timezone.now()
+        return make_user(
+            email,
+            password=PASSWORD,
+            terms_accepted_at=now,
+            wedding_answers=answers.packed(self.wedding(), now),
+            **more,
+        )
 
     def signed_in(self, user):
         self.client.force_authenticate(user)
@@ -285,6 +292,30 @@ class ConfirmingTests(AnswersTestCase):
         self.assertFalse(User.objects.get().email_verified)
         self.assertFalse(Wedding.objects.exists())
 
+    def replaced_by_old_code(self, password):
+        """Замяна от код, който не знае за отговорите: те остават в реда."""
+        User.objects.update(
+            password=hashers.make_password(password),
+            terms_accepted_at=timezone.now(),
+            date_joined=timezone.now(),
+        )
+
+    def test_answers_of_a_registration_replaced_by_the_old_code_are_not_the_owners(self):
+        self.register(password="parola-na-chuzhd-1", wedding=self.wedding(title="Чужда"))
+        self.replaced_by_old_code(PASSWORD)
+        self.assertIn("wedding", self.stored())
+        user = User.objects.get()
+        self.assertEqual((answers.waiting(user), answers.state(user)), (None, ""))
+        # Собственикът не е пращал отговори: не му се казва нищо за тях.
+        self.assertEqual(set(self.confirm().json()), {"detail"})
+        self.assertFalse(Wedding.objects.exists())
+        self.assertIsNone(self.stored())
+
+    def test_a_joined_date_changed_by_the_team_does_not_drop_the_answers(self):
+        self.register(wedding=self.wedding())
+        User.objects.update(date_joined=timezone.now() - timedelta(days=1))
+        self.assertEqual(self.confirm().json()["wedding"], "saved")
+
     def test_a_rehashed_password_still_confirms(self):
         self.register(wedding=self.wedding())
         user = User.objects.get()
@@ -297,11 +328,15 @@ class ConfirmingTests(AnswersTestCase):
 
     def test_a_day_that_passed_meanwhile_keeps_the_answers_and_confirms_the_email(self):
         self.register(wedding=self.wedding())
-        User.objects.update(wedding_answers={"wedding": self.wedding(date="2001-05-05")})
+        user = User.objects.get()
+        user.wedding_answers["wedding"]["date"] = "2001-05-05"
+        user.save(update_fields=["wedding_answers"])
         response = self.confirm()
         self.assertEqual(response.json()["wedding"], "kept")
-        self.assertTrue(User.objects.get().email_verified)
-        self.assertIn("wedding", self.stored())
+        user.refresh_from_db()
+        self.assertTrue(user.email_verified)
+        # Остават с белега на регистрацията си: профилът още ги чете като свои.
+        self.assertEqual(answers.state(user), "waiting")
         self.assertFalse(Wedding.objects.exists())
 
     def test_a_closed_town_keeps_the_answers(self):
@@ -433,8 +468,13 @@ class KeepingTests(AnswersTestCase):
         self.assertIsNone(answers.waiting(user))
         set_number("wedding_answers_keep_days", 0)
         self.register(wedding=self.wedding())
-        self.assertIsNone(self.stored())
+        # Само отметката, без лични данни: потвърждаването казва, че не се пазят.
+        self.assertEqual(self.stored(), EXPIRED)
         self.assertEqual(self.stored(user.email), EXPIRED)
+        self.assertEqual(answers.state(User.objects.get(email=self.EMAIL)), "")
+        self.assert_said_expired()
+        self.register(email="bez@example.com")
+        self.assertIsNone(self.stored("bez@example.com"))
 
     def late(self):
         self.register(wedding=self.wedding())
