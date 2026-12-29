@@ -5,6 +5,7 @@ from rest_framework import serializers
 
 from config.modules import all_codes
 
+from .coverage import reach_of
 from .models import (
     Business,
     BusinessPhoto,
@@ -127,9 +128,26 @@ class BusinessDetailSerializer(BusinessSerializer):
 
     photos = BusinessPhotoSerializer(many=True, read_only=True)
     packages = serializers.SerializerMethodField()
+    # Докъде работи фирмата (coverage.py); null за вид, който не пътува.
+    coverage = serializers.SerializerMethodField()
 
     class Meta(BusinessSerializer.Meta):
-        fields = BusinessSerializer.Meta.fields + ["photos", "packages"]
+        fields = BusinessSerializer.Meta.fields + ["photos", "packages", "coverage"]
+
+    def get_coverage(self, business):
+        reach = reach_of(business)
+        if reach is None:
+            return None
+        towns = [
+            {
+                "slug": town.slug,
+                "name": town.name,
+                "latitude": town.latitude,
+                "longitude": town.longitude,
+            }
+            for town in reach["towns"]
+        ]
+        return {"scope": reach["scope"], "towns": towns}
 
     def get_packages(self, business):
         active = [package for package in business.packages.all() if package.is_active]

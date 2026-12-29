@@ -11,6 +11,7 @@ from apps.core.admin_tools import ReasonedForm, ask_reason, is_superuser
 from apps.core.models import AdminAction
 
 from . import approval, places
+from .coverage import reach_of
 from .models import (
     Business,
     BusinessPhoto,
@@ -18,6 +19,7 @@ from .models import (
     BusyDate,
     CategoryPolicy,
     City,
+    CoverageScope,
     PlaceSource,
     ServicePackage,
 )
@@ -174,8 +176,27 @@ class BusyDaysLinkMixin:
         return format_html('<a href="{}?business__id__exact={}">{}</a>', url, obj.pk, text)
 
 
+class CoverageMixin:
+    """Докъде работи фирмата — само за четене: сменя го самата фирма от сайта."""
+
+    def get_readonly_fields(self, request, obj=None):
+        readonly = super().get_readonly_fields(request, obj)
+        return readonly if obj is None else (*readonly, "works_where")
+
+    @admin.display(description=_("where it works"))
+    def works_where(self, obj):
+        reach = reach_of(obj)
+        if reach is None:
+            return "—"
+        words = CoverageScope(reach["scope"]).label
+        towns = ", ".join(town.name for town in reach["towns"])
+        return f"{words}: {towns}"
+
+
 @admin.register(Business)
-class BusinessAdmin(SentForApprovalMixin, BusyDaysLinkMixin, admin.ModelAdmin):
+class BusinessAdmin(
+    SentForApprovalMixin, BusyDaysLinkMixin, CoverageMixin, admin.ModelAdmin
+):
     """Фирмите в таблото.
 
     Чия е фирмата, решава само главният администратор: за останалите от

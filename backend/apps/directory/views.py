@@ -134,7 +134,7 @@ class BusinessDetailView(PublicMixin, generics.RetrieveAPIView):
     serializer_class = BusinessDetailSerializer
     queryset = (
         Business.objects.approved()
-        .select_related("city", "venue_facts")
+        .select_related("city", "venue_facts", "coverage")
         .prefetch_related("photos", "packages")
     )
 

@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .coverage_views import CoverageViewSet
 from .owner_views import (
     MyBusinessesView,
     OwnerBusyDateViewSet,
@@ -39,6 +40,7 @@ urlpatterns += [
         {"get": "retrieve", "patch": "partial_update", "delete": "destroy"},
         "owner-page",
     ),
+    firm("coverage/", CoverageViewSet, {"get": "retrieve", "put": "replace"}, "owner-coverage"),
     firm("submit/", OwnerPageViewSet, {"post": "submit"}, "owner-page-submit"),
     firm("packages/", OwnerPackageViewSet, {"get": "list", "post": "create"}, "owner-package-list"),
     firm(

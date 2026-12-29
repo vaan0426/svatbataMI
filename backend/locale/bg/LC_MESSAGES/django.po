@@ -1997,3 +1997,28 @@ msgstr "Периодът трябва да свършва след начало�
 #: apps/weddings/serializers.py
 msgid "A month that has passed cannot be chosen."
 msgstr "Не може да изберете месец, който вече е минал."
+
+# --- coverage: докъде работи фирмата ---
+#: apps/directory/models.py
+msgid "Only its own town"
+msgstr "Само в своя град"
+
+#: apps/directory/models.py
+msgid "Chosen towns"
+msgstr "В избрани градове"
+
+#: apps/directory/models.py
+msgid "The whole country"
+msgstr "В цялата страна"
+
+#: apps/directory/models.py
+msgid "coverage"
+msgstr "обхват"
+
+#: apps/directory/admin.py
+msgid "where it works"
+msgstr "докъде работи"
+
+#: apps/directory/coverage.py
+msgid "A restaurant or venue is in one place, so there is nothing to choose."
+msgstr "Ресторантът или залата е на едно място, затова няма какво да се избира."

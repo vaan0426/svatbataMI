@@ -338,6 +338,36 @@ class VenueFacts(models.Model):
         return f"{self.business}: {self.seats_min}-{self.seats_max}"
 
 
+class CoverageScope(models.TextChoices):
+    """Докъде работи фирмата."""
+
+    TOWN = "town", _("Only its own town")
+    TOWNS = "towns", _("Chosen towns")
+    COUNTRY = "country", _("The whole country")
+
+
+class BusinessCoverage(models.Model):
+    """Докъде работи фирмата, както тя сама е казала. Без ред — само в своя град.
+
+    Чете се и се записва само през coverage.py.
+    """
+
+    business = models.OneToOneField(Business, on_delete=models.CASCADE, related_name="coverage")
+    scope = models.CharField(
+        max_length=8, choices=CoverageScope.choices, default=CoverageScope.TOWN
+    )
+    # Само при „избрани градове“; своят град не се пише.
+    towns = models.ManyToManyField(City, blank=True, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = _("coverage")
+        verbose_name_plural = _("coverage")
+
+    def __str__(self):
+        return f"{self.business}: {self.scope}"
+
+
 class BusinessPhoto(models.Model):
     """Снимка на фирмата. Самият файл стои в хранилище за снимки; тук е адресът му."""
 

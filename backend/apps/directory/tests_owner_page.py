@@ -87,6 +87,7 @@ PUBLIC_DETAIL_KEYS = {
     "venue_facts",
     "photos",
     "packages",
+    "coverage",
 }
 # Всичко задължително за одобрение.
 COMPLETE = {
@@ -263,7 +264,7 @@ class AccessTests(OwnerData):
         self.assertNotIn("place_reason", detail)
         self.assertEqual(set(detail), PUBLIC_DETAIL_KEYS)
         (row,) = self.client.get("/api/businesses/", {"q": self.firm.name}).json()["results"]
-        self.assertEqual(set(row), PUBLIC_DETAIL_KEYS - {"photos", "packages"})
+        self.assertEqual(set(row), PUBLIC_DETAIL_KEYS - {"photos", "packages", "coverage"})
         self.assertEqual(set(detail["packages"][0]), {"id", "name", "description", "price", "unit"})
 
 
