@@ -153,6 +153,39 @@ describe("отменена сделка", () => {
   });
 });
 
+describe("заменена оферта", () => {
+  it("в списъка и горе в запитването — спокойна значка вместо „Приета оферта“", async () => {
+    const replaced = { ...row(9, "accepted"), deal_replaced: true };
+    api.listFirmInquiries.mockResolvedValue(
+      page([
+        replaced,
+        { ...replaced, id: 8, status: "offer" },
+        { ...replaced, id: 7, deal_cancelled: true },
+        { ...replaced, id: 6, awaits_reply: true },
+        { ...row(5, "accepted"), deal_replaced: false },
+      ]),
+    );
+    const view = await list();
+    const [first, offered, cancelled, waits, inForce] = screen.getAllByRole("listitem");
+    expect(first).toHaveTextContent("Заменена оферта");
+    expect(first).not.toHaveTextContent("Приета оферта");
+    expect(offered).toHaveTextContent("Изпратена оферта");
+    expect(offered).not.toHaveTextContent("Заменена оферта");
+    expect(cancelled).toHaveTextContent("Сделката е отменена");
+    expect(cancelled).not.toHaveTextContent("Заменена оферта");
+    expect(waits).toHaveTextContent("Заменена оферта");
+    expect(waits).toHaveTextContent("Чака отговора ви");
+    expect(inForce).toHaveTextContent("Приета оферта");
+    view.unmount();
+    const accepted = offer({ status: "accepted" });
+    api.getFirmInquiry.mockResolvedValue({ ok: true, data: detail("accepted", { offers: [accepted], deal_replaced: true, deal: 7 }) });
+    await one();
+    const head = screen.getByRole("banner", { hidden: true });
+    expect(head).toHaveTextContent("Заменена оферта");
+    expect(head).not.toHaveTextContent("Приета оферта");
+  });
+});
+
 describe("списъкът", () => {
   it("редът е на сървъра; всяко носи дата, град, гости и състояние с думи", async () => {
     await list();

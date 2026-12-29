@@ -126,6 +126,7 @@ export async function InquiryScreen({ rawFirm, rawInquiry, query }: { rawFirm: s
           status={inquiry.status}
           coupleWrote={coupleWaits(inquiry)}
           dealCancelled={inquiry.deal_cancelled}
+          dealReplaced={inquiry.deal_replaced}
         />
         {offerInSight ? (
           <a href={`#${OFFER_ANCHOR}`} className="inline-flex min-h-11 items-center self-start font-bold underline">

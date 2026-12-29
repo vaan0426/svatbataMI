@@ -33,6 +33,8 @@ export interface FirmInquiryRow {
   awaits_reply?: boolean;
   /** Сделката от този разговор е отменена: тук нова оферта не се прави. По-стар сървър не го праща. */
   deal_cancelled?: boolean;
+  /** A newer offer from another conversation with the same couple is in force in that deal. */
+  deal_replaced?: boolean;
 }
 
 /** Реплика в разговора: само от чия страна е, без имена. */
@@ -81,8 +83,6 @@ export interface FirmInquiry extends FirmInquiryRow {
   offers: FirmOffer[];
   /** The number of the deal from this conversation, if any. An older server does not send it. */
   deal?: number | null;
-  /** A newer offer from another conversation with the same couple is in force in that deal. */
-  deal_replaced?: boolean;
 }
 
 function inquiriesPath(business: number, tail = ""): string {

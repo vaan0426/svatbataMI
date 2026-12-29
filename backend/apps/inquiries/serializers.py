@@ -11,7 +11,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from apps.core.serializers import LARGEST_ID
-from apps.deals.models import DealStage, DealVersion
+from apps.deals.models import DealStage
 from apps.directory.models import Business, City, ServiceCategory
 from apps.weddings.privacy import filter_visible
 
@@ -167,14 +167,40 @@ class BusinessNameSerializer(serializers.ModelSerializer):
         fields = ["id", "name"]
 
 
-class RecipientSummarySerializer(serializers.ModelSerializer):
+class DealStateSerializer(serializers.ModelSerializer):
+    """What became of the deal made in a conversation, in the same words for both sides.
+
+    Needs the annotations of views.with_deal, which decides whose deals count.
+    """
+
+    deal_cancelled = serializers.SerializerMethodField()
+    deal_replaced = serializers.SerializerMethodField()
+
+    def get_deal_cancelled(self, recipient) -> bool:
+        """Отменена ли е сделката от този разговор: тогава тук нова оферта не се прави."""
+        return recipient.deal_stage == DealStage.CANCELLED
+
+    def get_deal_replaced(self, recipient) -> bool:
+        """Whether an offer from another conversation is now in force in that deal."""
+        return recipient.made_deal is not None and recipient.deal_recipient != recipient.pk
+
+
+class RecipientSummarySerializer(DealStateSerializer):
     """Една фирма по запитването — за списъка на двойката."""
 
     business = BusinessNameSerializer()
 
     class Meta:
         model = InquiryRecipient
-        fields = ["id", "business", "status", "first_reply_at", "created_at"]
+        fields = [
+            "id",
+            "business",
+            "status",
+            "first_reply_at",
+            "created_at",
+            "deal_cancelled",
+            "deal_replaced",
+        ]
 
 
 class RecipientSerializer(RecipientSummarySerializer):
@@ -238,15 +264,14 @@ class ReceivedInquirySerializer(serializers.ModelSerializer):
         fields = ["category", "message", "event_date", "guests_count", "city", "details"]
 
 
-class FirmRecipientSerializer(serializers.ModelSerializer):
+class FirmRecipientSerializer(DealStateSerializer):
     """Ред в списъка на фирмата. `id` е на получателя — нейния ред.
 
-    Иска `last_side` и `deal_stage` от заявката (views.FirmInquiryViewSet).
+    Иска `last_side` от заявката (views.FirmInquiryViewSet).
     """
 
     inquiry = ReceivedInquirySerializer()
     awaits_reply = serializers.SerializerMethodField()
-    deal_cancelled = serializers.SerializerMethodField()
 
     class Meta:
         model = InquiryRecipient
@@ -258,11 +283,8 @@ class FirmRecipientSerializer(serializers.ModelSerializer):
             "inquiry",
             "awaits_reply",
             "deal_cancelled",
+            "deal_replaced",
         ]
-
-    def get_deal_cancelled(self, recipient) -> bool:
-        """Отменена ли е сделката от този разговор: тогава тук нова оферта не се прави."""
-        return recipient.deal_stage == DealStage.CANCELLED
 
     def get_awaits_reply(self, recipient) -> bool:
         """Чака ли фирмата: още без отговор или двойката е писала последна."""
@@ -277,31 +299,11 @@ class FirmRecipientDetailSerializer(FirmRecipientSerializer):
 
     messages = MessageSerializer(many=True)
     offers = serializers.SerializerMethodField()
-    deal = serializers.SerializerMethodField()
-    deal_replaced = serializers.SerializerMethodField()
+    # The deal from this conversation: the one of its latest version.
+    deal = serializers.IntegerField(source="made_deal", read_only=True)
 
     class Meta(FirmRecipientSerializer.Meta):
-        fields = [
-            *FirmRecipientSerializer.Meta.fields,
-            "messages",
-            "offers",
-            "deal",
-            "deal_replaced",
-        ]
-
-    def _last_version(self, recipient) -> DealVersion | None:
-        versions = DealVersion.objects.filter(offer__recipient=recipient)
-        return versions.select_related("deal").order_by("-id").first()
-
-    def get_deal(self, recipient) -> int | None:
-        """The deal from this conversation: the one of its latest version."""
-        version = self._last_version(recipient)
-        return version.deal_id if version else None
-
-    def get_deal_replaced(self, recipient) -> bool:
-        """Whether an offer from another conversation is now in force in that deal."""
-        version = self._last_version(recipient)
-        return version is not None and version.deal.recipient_id != recipient.pk
+        fields = [*FirmRecipientSerializer.Meta.fields, "messages", "offers", "deal"]
 
     def get_offers(self, recipient):
         context = {**self.context, "today": today_of(recipient.inquiry.wedding)}

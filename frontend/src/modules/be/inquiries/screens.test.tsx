@@ -21,6 +21,7 @@ vi.mock("next/navigation", () => ({ redirect: navigation.redirect, useSearchPara
 const api = vi.hoisted(() => ({
   getBusiness: vi.fn(),
   getInquiryTask: vi.fn(),
+  getSiteStatus: vi.fn(),
   getWedding: vi.fn(),
   loadInquiryLimits: vi.fn(),
 }));
@@ -72,6 +73,7 @@ beforeEach(() => {
   session.getSessionState.mockResolvedValue({ status: "signed-in", session: signedIn() });
   api.getWedding.mockResolvedValue({ ok: true, data: { id: 4, title: "Мария и Иван", date: "2099-09-04", expected_guests: 120 } });
   api.loadInquiryLimits.mockResolvedValue({ firms_per_inquiry: 2, firms_per_kind: 10, firms_per_day: 15 });
+  api.getSiteStatus.mockResolvedValue({ demo: true, demo_venue: false, mail: true });
   api.getBusiness.mockImplementation(async (id: number) =>
     FIRMS[id] ? { ok: true, data: FIRMS[id] } : { ok: false, status: 404 },
   );
@@ -128,7 +130,26 @@ describe("бутонът на страницата на фирма", () => {
     expect(alone.text).not.toMatch(/още \d|само до тази/);
     // Друг вид или пълен избор: само тази, и се казва.
     expect(await at("photo.20")).toMatchObject({ firms: "12", text: expect.stringMatching(only) });
-    expect(await at("venue.15.16", 2)).toMatchObject({ firms: "12", text: expect.stringMatching(only) });
+    const full = await at("venue.15.16", 2);
+    expect(full).toMatchObject({ firms: "12", text: expect.stringContaining("най-много 2 фирми") });
+    expect(full.text).not.toMatch(only);
+  });
+
+  it("при пълен избор предлага и запитването до вече избраните, със задачата", async () => {
+    navigation.params = new URLSearchParams("izbrani=venue.15.16&zadacha=7");
+    const view = await show();
+    expect(screen.getByRole("link", { name: "Към запитването до избраните фирми" })).toHaveAttribute(
+      "href",
+      "/moyata-svatba/zapitvania/novo?firmi=15.16&zadacha=7",
+    );
+    view.unmount();
+    // Друг вид или място в избора: такава връзка няма.
+    for (const izbrani of ["photo.20", "venue.15"]) {
+      navigation.params = new URLSearchParams({ izbrani });
+      const other = await show();
+      expect(screen.queryByRole("link", { name: "Към запитването до избраните фирми" })).toBeNull();
+      other.unmount();
+    }
   });
 
   it("не изпуска задачата от адреса, а посетителят се връща и с избора си", async () => {
@@ -251,6 +272,16 @@ describe("новото запитване", () => {
     // Фирма, която вече я няма: само търсенето.
     await openForm({ firmi: "99" });
     expect(screen.getByRole("link", { name: "Към търсенето" })).toHaveAttribute("href", "/tarsene");
+  });
+
+  it("сайт, който не изпраща писма, не извежда от пробния профил към регистрация", async () => {
+    session.requireUser.mockResolvedValue(signedIn({ isDemo: true }));
+    api.getSiteStatus.mockResolvedValue({ demo: true, demo_venue: false, mail: false });
+    await openForm({ firmi: "12.15" });
+    expect(screen.queryByRole("button", { name: "Създайте свой профил" })).toBeNull();
+    expect(screen.queryByText(/първо ще излезете от пробния/)).toBeNull();
+    expect(screen.getByText(/Сайтът още не изпраща писма/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Към търсенето" })).toBeInTheDocument();
   });
 
   it("задача от адреса: свързва се и казва, че е скрита; непозната не се свързва", async () => {

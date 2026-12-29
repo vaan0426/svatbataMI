@@ -57,6 +57,7 @@ export const firmInquiries = {
     answered: "Отговорихте",
     offer: "Изпратена оферта",
     accepted: "Приета оферта",
+    replaced: "Заменена оферта",
     declined: "Отказано от вас",
     closed: "Приключено",
   },

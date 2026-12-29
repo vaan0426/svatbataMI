@@ -44,7 +44,8 @@ export function FirmSendLink({
   signedIn: boolean;
 }) {
   const carried = useCarried();
-  const { ids, others, together } = withChosen(parseChoice(carried.choice), firm, kind, max);
+  const choice = parseChoice(carried.choice);
+  const { ids, others, together, full } = withChosen(choice, firm, kind, max);
   const href = signedIn ? newInquiryHref(ids, carried.task) : signInHref(withCarried(firmHref(firm), carried));
   return (
     <>
@@ -53,8 +54,21 @@ export function FirmSendLink({
       </ButtonLink>
       {signedIn && others > 0 ? (
         <p className="text-13 font-semibold">
-          {together ? tn("inquiries.firmPage.withChosen", others) : t("inquiries.firmPage.onlyThis")}
+          {together
+            ? tn("inquiries.firmPage.withChosen", others)
+            : full
+              ? tn("inquiries.firmPage.choiceFull", max)
+              : t("inquiries.firmPage.onlyThis")}
         </p>
+      ) : null}
+      {signedIn && full ? (
+        <Link
+          href={newInquiryHref(choice.ids, carried.task)}
+          prefetch={false}
+          className="inline-flex min-h-11 items-center text-14 font-bold underline"
+        >
+          {t("inquiries.firmPage.toChosen")}
+        </Link>
       ) : null}
     </>
   );

@@ -65,14 +65,16 @@ export function StatusBadges({
   status,
   coupleWrote,
   dealCancelled,
+  dealReplaced,
 }: {
   status: FirmInquiryStatus;
   coupleWrote?: boolean;
   dealCancelled?: boolean;
+  dealReplaced?: boolean;
 }) {
   return (
     <div className="flex flex-wrap gap-2">
-      {statusBadges(status, coupleWrote, dealCancelled).map((badge) => (
+      {statusBadges(status, coupleWrote, dealCancelled, dealReplaced).map((badge) => (
         <Badge key={badge.text} tone={badge.tone}>
           {badge.text}
         </Badge>

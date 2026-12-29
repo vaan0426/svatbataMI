@@ -249,6 +249,9 @@ class HiddenThenSharedTests(TrackCase):
         waiting = self.send_offer(self.recipient(task=self.task), final_price="500.00")
         self.assertEqual(self.cancel_firm(self.hidden).status_code, 200)
         response = self.accept(waiting, self.partner)
+        (firm,) = response.data["recipients"]
+        self.assertIs(firm.pop("deal_cancelled"), False)
+        self.assertIs(firm.pop("deal_replaced"), False)
         self.assertNotRegex(str(response.data).lower(), "cancel|отмен")
         shared = Deal.objects.get(versions__offer=waiting)
         card = self.card(shared, self.partner).data

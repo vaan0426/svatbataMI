@@ -250,6 +250,13 @@ describe("„Сделки“ на двойката — списъкът", () => 
     expect(page()).toContain(t("states.demoMark"));
   });
 
+  it("отменената обновявана сделка не казва коя версия е сега", async () => {
+    api.listCoupleDeals.mockResolvedValue({ ok: true, data: [{ ...ROW, version_number: 2, stage: "cancelled" }] });
+    await showList();
+    expect(page()).toContain("последната приета е версия 2.");
+    expect(page()).not.toContain("сега е версия");
+  });
+
   it("празен списък казва как се стига до сделка", async () => {
     api.listCoupleDeals.mockResolvedValue({ ok: true, data: [] });
     await showList();

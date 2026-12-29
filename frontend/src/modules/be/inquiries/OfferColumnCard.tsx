@@ -16,6 +16,9 @@ import { canAccept, canDecline, type OfferColumn, type OfferState } from "./offe
 
 const BADGES: Record<OfferState, { tone: BadgeTone; label: () => string }> = {
   accepted: { tone: "success", label: () => t("inquiries.offer.status.accepted") },
+  cancelled: { tone: "error", label: () => t("inquiries.offer.status.cancelled") },
+  replaced: { tone: "outline", label: () => t("inquiries.compare.state.replaced") },
+  dealOver: { tone: "warning", label: () => t("inquiries.compare.state.dealOver") },
   open: { tone: "tint", label: () => t("inquiries.offer.status.sent") },
   unavailable: { tone: "warning", label: () => t("inquiries.state.gone") },
   passed: { tone: "warning", label: () => t("inquiries.compare.state.passed") },
@@ -26,7 +29,8 @@ const BADGES: Record<OfferState, { tone: BadgeTone; label: () => string }> = {
 };
 
 /** Затворена: по нея вече нищо не се прави. */
-const isClosed = (state: OfferState): boolean => state === "expired" || state === "declined" || state === "withdrawn";
+const isClosed = (state: OfferState): boolean =>
+  ["cancelled", "replaced", "expired", "declined", "withdrawn"].includes(state);
 
 /** Защо офертата е затворена или не може да се приеме; null — чака отговора ви. */
 function reason({ state, offer, recipient }: OfferColumn): string | null {
@@ -34,9 +38,10 @@ function reason({ state, offer, recipient }: OfferColumn): string | null {
     case "open":
       return null;
     case "accepted":
-      return t("inquiries.compare.reason.accepted", { date: formatDateTime(offer.decided_at) ?? "" });
+    case "cancelled":
+    case "replaced":
     case "declined":
-      return t("inquiries.compare.reason.declined", { date: formatDateTime(offer.decided_at) ?? "" });
+      return t(`inquiries.compare.reason.${state}`, { date: formatDateTime(offer.decided_at) ?? "" });
     case "expired":
       return t("inquiries.compare.reason.expired", { date: formatDate(offer.valid_until) ?? "" });
     case "withdrawn":

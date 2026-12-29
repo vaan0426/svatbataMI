@@ -68,7 +68,7 @@ export function FirmPart({
             )}
           </h2>
           <div className="flex flex-wrap items-center gap-2">
-            <RecipientState status={recipient.status} gone={gone} />
+            <RecipientState recipient={recipient} gone={gone} />
             {facts?.shown ? <span className="text-14 text-muted">{facts.city}</span> : null}
             {sample ? <DemoMark /> : null}
           </div>
@@ -79,7 +79,7 @@ export function FirmPart({
         {recipient.status === "declined" ? <p className="text-14 font-semibold">{t("inquiries.detail.declined")}</p> : null}
 
         <OfferSummary
-          offers={recipient.offers}
+          recipient={recipient}
           id={`offers-${id}`}
           gone={gone}
           canAnswer={canWrite}

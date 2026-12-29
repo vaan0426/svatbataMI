@@ -297,6 +297,39 @@ describe("офертите една до друга", () => {
     expect(api.listCoupleDeals).toHaveBeenCalledWith("token", 4);
   });
 
+  it("отменена сделка и заменена оферта: казано е какво е станало, а не „по нея се направи сделка“", async () => {
+    const accepted = { ...OFFER, status: "accepted" as const, decided_at: "2026-12-20T10:00:00Z" };
+    withRecipients(
+      recipient(21, "Кадър", {
+        status: "offer",
+        offers: [{ ...OFFER, id: 10, sent_at: "2026-12-21T09:00:00Z" }, accepted],
+        deal_cancelled: true,
+      }),
+      recipient(22, "Светлина", { status: "accepted", offers: [{ ...accepted, id: 11 }], deal_replaced: true }),
+    );
+    const view = await open();
+    const [waiting, cancelled, replaced] = cards();
+    expect(waiting).toHaveTextContent(t("inquiries.compare.reason.dealOver"));
+    expect(actions(waiting!).map((link) => link.textContent)).toEqual(["Откажете офертата"]);
+    expect(cancelled).toHaveTextContent("Сделката е отменена");
+    expect(cancelled).toHaveTextContent("Приехте я на 20 декември 2026 г., но сделката после е отменена.");
+    expect(replaced).toHaveTextContent("Заменена");
+    expect(replaced).toHaveTextContent("Приехте я на 20 декември 2026 г., но по-нова приета оферта я замени.");
+    expect(document.body).not.toHaveTextContent("по нея се направи сделка");
+    for (const item of [cancelled!, replaced!]) {
+      expect(within(item).getByRole("link", { name: /^Към „Сделки“/ })).toBeInTheDocument();
+    }
+    view.unmount();
+    // Приемането не се отваря и по адрес, а при отказ не се твърди, че приетата е в сила.
+    const step = await open({ priemane: "10" });
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText(t("inquiries.compare.notAcceptable"))).toBeInTheDocument();
+    step.unmount();
+    await open({ otkaz: "10" });
+    expect(screen.getByText(t("inquiries.compare.declineStep.closed"))).toBeInTheDocument();
+    expect(screen.queryByText(t("inquiries.compare.declineStep.kept"))).toBeNull();
+  });
+
   it.each([
     ["сделките не се прочетоха", { ok: false, status: 0 }],
     ["сделката вече е от друго запитване", { ok: true, data: [{ id: 30, inquiry: 5, business: { id: 121, name: "Кадър" } }] }],

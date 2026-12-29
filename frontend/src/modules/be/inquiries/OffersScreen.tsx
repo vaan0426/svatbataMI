@@ -183,7 +183,7 @@ export async function OffersScreen({ rawInquiry, query }: { rawInquiry: string; 
               column={column}
               inquiry={inquiry.id}
               canAnswer={block === null}
-              deal={column.state === "accepted" ? deals.get(column.recipient.business.id) : undefined}
+              deal={column.offer.status === "accepted" ? deals.get(column.recipient.business.id) : undefined}
             />
           ))}
         </ul>

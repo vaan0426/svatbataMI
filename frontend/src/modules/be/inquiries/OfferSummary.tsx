@@ -1,31 +1,53 @@
 import Link from "next/link";
 
 import { t } from "@/i18n";
-import type { InquiryOffer } from "@/lib/api/inquiries";
-import { formatDate, formatDateAndTime, formatMoney, todayIso } from "@/lib/format";
+import type { InquiryOffer, InquiryRecipient } from "@/lib/api/inquiries";
+import { formatDate, formatDateAndTime, formatDateTime, formatMoney, todayIso } from "@/lib/format";
 import { inquiryOffersHref } from "@/lib/routes";
 import { Badge, type BadgeTone } from "@/ui";
 
 import { DealAnchor } from "./DealAnchor";
 import type { DealLink } from "./dealLinks";
-import { canDecline, offerState } from "./offers";
+import { canDecline, offerState, type OfferState } from "./offers";
 
 // Офертите на една фирма вътре в нейната част: главното от всяка. Подреждането една до
 // друга, приемането и отказът са на екрана „Оферти“ — връзката към него е отдолу.
 
-function offerBadge(offer: InquiryOffer, gone: boolean): { tone: BadgeTone; label: string; shape?: "box" } {
-  if (offer.status === "accepted") return { tone: "success", label: t("inquiries.offer.status.accepted") };
-  if (offer.status === "declined") return { tone: "outline", label: t("inquiries.offer.status.declined") };
-  if (offer.status === "withdrawn") return { tone: "outline", label: t("inquiries.offer.status.withdrawn") };
-  if (offer.is_expired) return { tone: "warning", label: t("inquiries.offer.status.expired") };
-  // Сървърът отказва приемане от фирма, която вече не се показва (firm_not_available).
-  return gone
-    ? { tone: "warning", label: t("inquiries.offer.status.unavailable"), shape: "box" } // дълъг: на два реда
-    : { tone: "tint", label: t("inquiries.offer.status.sent") };
+function offerBadge(state: OfferState): { tone: BadgeTone; label: string; shape?: "box" } {
+  switch (state) {
+    case "accepted":
+      return { tone: "success", label: t("inquiries.offer.status.accepted") };
+    case "cancelled":
+      return { tone: "error", label: t("inquiries.offer.status.cancelled") };
+    case "declined":
+    case "withdrawn":
+      return { tone: "outline", label: t(`inquiries.offer.status.${state}`) };
+    case "expired":
+      return { tone: "warning", label: t("inquiries.offer.status.expired") };
+    // The long ones (shape "box") may take two lines.
+    case "replaced":
+      return { tone: "outline", label: t("inquiries.offer.status.replaced"), shape: "box" };
+    // Сървърът отказва приемане от фирма, която вече не се показва (firm_not_available).
+    case "unavailable":
+    case "dealOver":
+      return { tone: "warning", label: t(`inquiries.offer.status.${state}`), shape: "box" };
+    default:
+      return { tone: "tint", label: t("inquiries.offer.status.sent") };
+  }
 }
 
-function OfferCard({ offer, gone, name, deal }: { offer: InquiryOffer; gone: boolean; name: string; deal?: DealLink }) {
-  const state = offerBadge(offer, gone);
+function OfferCard({
+  offer,
+  state,
+  name,
+  deal,
+}: {
+  offer: InquiryOffer;
+  state: OfferState;
+  name: string;
+  deal?: DealLink;
+}) {
+  const badge = offerBadge(state);
   const sent = formatDateAndTime(offer.sent_at);
   const money = (value: string | null) => formatMoney(value, offer.currency);
   const facts: Array<[string, string | null]> = [
@@ -42,11 +64,16 @@ function OfferCard({ offer, gone, name, deal }: { offer: InquiryOffer; gone: boo
   return (
     <li className="flex flex-col gap-3 rounded-control border border-line bg-lilac p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={state.tone} shape={state.shape}>
-          {state.label}
+        <Badge tone={badge.tone} shape={badge.shape}>
+          {badge.label}
         </Badge>
         {sent ? <span className="text-13 text-muted">{t("inquiries.offer.sentOn", { date: sent })}</span> : null}
       </div>
+      {state === "cancelled" || state === "replaced" ? (
+        <p className="text-14 font-semibold">
+          {t(`inquiries.compare.reason.${state}`, { date: formatDateTime(offer.decided_at) ?? "" })}
+        </p>
+      ) : null}
       <dl className="flex flex-wrap gap-x-8 gap-y-3">
         {facts.map(([name, value]) =>
           value ? (
@@ -73,7 +100,7 @@ function OfferCard({ offer, gone, name, deal }: { offer: InquiryOffer; gone: boo
 }
 
 export function OfferSummary({
-  offers,
+  recipient,
   id,
   gone,
   canAnswer,
@@ -81,7 +108,7 @@ export function OfferSummary({
   name,
   deal,
 }: {
-  offers: InquiryOffer[];
+  recipient: Pick<InquiryRecipient, "offers" | "deal_cancelled" | "deal_replaced">;
   id: string;
   gone: boolean;
   /** Whether this person may accept and decline offers. */
@@ -92,10 +119,12 @@ export function OfferSummary({
   /** The deal with this firm, when an offer is accepted. */
   deal?: DealLink;
 }) {
+  const { offers } = recipient;
   if (offers.length === 0) return null;
   // "Answer" is promised only when an offer of this firm still waits for the couple.
   const today = todayIso();
-  const answer = canAnswer && offers.some((offer) => canDecline(offerState(offer, gone, today)));
+  const shown = offers.map((offer) => ({ offer, state: offerState(offer, recipient, gone, today) }));
+  const answer = canAnswer && shown.some(({ state }) => canDecline(state));
   const label = t(answer ? "inquiries.offer.answer" : "inquiries.offer.view");
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
@@ -103,8 +132,8 @@ export function OfferSummary({
         {t(offers.length > 1 ? "inquiries.offer.titleMany" : "inquiries.offer.title")}
       </h3>
       <ul className="flex flex-col gap-3">
-        {offers.map((offer) => (
-          <OfferCard key={offer.id} offer={offer} gone={gone} name={name} deal={deal} />
+        {shown.map(({ offer, state }) => (
+          <OfferCard key={offer.id} offer={offer} state={state} name={name} deal={deal} />
         ))}
       </ul>
       <Link

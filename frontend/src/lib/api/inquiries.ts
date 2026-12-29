@@ -110,6 +110,10 @@ export interface InquiryRecipientSummary {
   status: RecipientStatus;
   first_reply_at: IsoDateTime | null;
   created_at: IsoDateTime;
+  /** The deal from this conversation is cancelled. An older server does not send these two. */
+  deal_cancelled?: boolean;
+  /** A newer offer from another conversation with this firm is in force in that deal. */
+  deal_replaced?: boolean;
 }
 
 export interface InquiryRecipient extends InquiryRecipientSummary {

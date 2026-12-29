@@ -1032,11 +1032,11 @@ class OfferTests(InquiryCase):
         (row,) = self.client.get(firm_url(self.firm_a)).data["results"]
         self.assertIs(row["deal_cancelled"], True)
         self.assertEqual(self.draft(offer_fields()).data["code"], "deal_cancelled")
-        # Разговорът с другата фирма не е засегнат, а двойката не получава нищо ново.
+        # Разговорът с другата фирма не е засегнат. The couple reads the same as the firm.
         self.login(self.owner_b)
         other = self.client.get(firm_url(self.firm_b, self.second.pk))
         self.assertIs(other.data["deal_cancelled"], False)
-        self.assertNotIn("deal_cancelled", self.couple_sees())
+        self.assertIs(self.couple_sees()["deal_cancelled"], True)
 
     def test_the_firm_learns_which_deal_came_from_the_conversation(self):
         offer = self.send_offer(self.first)
@@ -1074,7 +1074,7 @@ class OfferTests(InquiryCase):
         self.assertIs(self.client.get(url).data["deal_replaced"], True)
         newer = self.client.get(firm_url(self.firm_a, again.pk)).data
         self.assertIs(newer["deal_replaced"], False)
-        self.assertNotIn("deal_replaced", self.couple_sees())
+        self.assertIs(self.couple_sees()["deal_replaced"], True)
 
     def test_an_accepted_offer_stops_the_decline(self):
         offer = self.send_offer(self.first)

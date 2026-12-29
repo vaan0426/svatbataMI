@@ -59,7 +59,9 @@ function DealRowCard({ firm, deal }: { firm: number; deal: FirmDealRow }) {
       />
       {deal.inquiry === null ? <p className="text-13 text-muted">{t("deals.firm.goneData")}</p> : null}
       {deal.version_number > 1 ? (
-        <p className="text-13 text-muted">{t("deals.list.version", { number: deal.version_number })}</p>
+        <p className="text-13 text-muted">
+          {t(deal.stage === "cancelled" ? "deals.list.versionCancelled" : "deals.list.version", { number: deal.version_number })}
+        </p>
       ) : null}
       <div className="mt-auto pt-1">
         <ButtonLink

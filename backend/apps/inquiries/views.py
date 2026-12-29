@@ -15,7 +15,8 @@ from rest_framework.views import APIView
 from apps.accounts.demo import is_demo_account, without_real_couples
 from apps.core.permissions import IsVerifiedEmail
 from apps.core.viewsets import BusinessScopedViewSet, WeddingScopedViewSet, find_or_404
-from apps.deals.models import DealVersion
+from apps.deals.models import Deal, DealVersion
+from apps.deals.visibility import visible_deals
 from apps.weddings.rights import Section
 
 from . import services
@@ -36,6 +37,19 @@ def checked(serializer_class, data, **kwargs) -> dict:
     serializer = serializer_class(data=data, **kwargs)
     serializer.is_valid(raise_exception=True)
     return serializer.validated_data
+
+
+def with_deal(recipients, versions):
+    """Adds what each conversation led to: its deal, the stage and the conversation in force.
+
+    `versions` are the ones the reader may learn about; the latest of a conversation counts.
+    """
+    latest = versions.filter(offer__recipient=OuterRef("pk")).order_by("-id")
+    return recipients.annotate(
+        made_deal=Subquery(latest.values("deal_id")[:1]),
+        deal_stage=Subquery(latest.values("deal__stage")[:1]),
+        deal_recipient=Subquery(latest.values("deal__recipient_id")[:1]),
+    )
 
 
 class InquiryLimitsView(APIView):
@@ -65,12 +79,18 @@ class CoupleInquiryViewSet(
     permission_classes = [IsAuthenticated, IsVerifiedEmail]
 
     def get_queryset(self):
+        user, wedding = self.request.user, self.wedding
         recipients = InquiryRecipient.objects.select_related("business").order_by("id")
+        # A deal hidden from this person says nothing here either: a shared inquiry whose deal
+        # later went on from a hidden one must not tell that such a one exists.
+        deals = visible_deals(user, wedding, Deal.objects.filter(wedding=wedding))
+        versions = DealVersion.objects.filter(deal__in=deals.values("pk"))
+        recipients = with_deal(recipients, versions)
         if self.action != "list":
             recipients = recipients.prefetch_related("messages", "offers")
         # Запитването по скрита задача на другия го няма: нито в списъка и
         # бройката, нито по номер — и никое действие по него.
-        rows = visible_inquiries(self.request.user, self.wedding, super().get_queryset())
+        rows = visible_inquiries(user, wedding, super().get_queryset())
         return (
             rows.select_related("wedding", "task")
             .prefetch_related(Prefetch("recipients", queryset=recipients))
@@ -143,13 +163,8 @@ class FirmInquiryViewSet(
             rows = rows.prefetch_related("messages", "offers")
         # От чия страна е последната реплика — за `awaits_reply`.
         last = Message.objects.filter(recipient=OuterRef("pk")).order_by("-created_at", "-id")
-        # The state of the deal from this conversation, for `deal_cancelled`.
-        deals = DealVersion.objects.filter(offer__recipient=OuterRef("pk")).order_by("-id")
-        rows = rows.annotate(
-            last_side=Subquery(last.values("side")[:1]),
-            deal_stage=Subquery(deals.values("deal__stage")[:1]),
-        )
-        return rows.order_by("-created_at", "-id")
+        rows = rows.annotate(last_side=Subquery(last.values("side")[:1]))
+        return with_deal(rows, DealVersion.objects.all()).order_by("-created_at", "-id")
 
     def get_serializer_class(self):
         if self.action == "list":

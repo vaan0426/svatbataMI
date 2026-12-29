@@ -30,6 +30,7 @@ export const deals = {
     price: "Уговорена крайна цена",
     date: "Дата на изпълнение",
     version: "Обновявана: сега е версия {number}.",
+    versionCancelled: "Обновявана: последната приета е версия {number}.",
     open: "Отворете сделката",
     openName: "Отворете сделката с {name} за {price}",
     openHiddenName: "Отворете скритата сделка с {name} за {price}",

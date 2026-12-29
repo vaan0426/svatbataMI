@@ -227,6 +227,13 @@ describe("„Сделки“ на фирмата — списъкът", () => {
     for (const row of rows.slice(2)) expect(within(row).queryByText(/чака(т)? вашето потвърждение/)).toBeNull();
   });
 
+  it("отменената обновявана сделка не казва коя версия е сега", async () => {
+    api.listFirmDeals.mockResolvedValue(page_([{ ...ROW, version_number: 2, stage: "cancelled" }]));
+    await showList();
+    expect(page()).toContain("последната приета е версия 2.");
+    expect(page()).not.toContain("сега е версия");
+  });
+
   it("обновяваната сделка го казва тихо; връзките не се теглят предварително", async () => {
     api.listFirmDeals.mockResolvedValue(page_([{ ...ROW, version_number: 3 }]));
     await showList();

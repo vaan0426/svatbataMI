@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { InquiryOffer, InquiryRecipient } from "@/lib/api/inquiries";
 
 import type { FirmFacts } from "./firms";
-import { canAccept, canDecline, offerColumns } from "./offers";
+import { canAccept, canDecline, offerColumns, offerState } from "./offers";
 
 const TODAY = "2027-05-10";
 
@@ -80,6 +80,39 @@ describe("какво е всяка оферта и какво може с нея
 
   it("фирма, за която сървърът не отговори, не се обявява за скрита", () => {
     expect(columns([recipient(1, [offer(1)])], new Map())[0]).toMatchObject({ state: "open", gone: false, city: null });
+  });
+});
+
+describe("какво е станало със сделката по приета оферта", () => {
+  const accepted = offer(1, { status: "accepted" });
+  const states = (offers: InquiryOffer[], deal: Partial<InquiryRecipient>) =>
+    columns([{ ...recipient(1, offers), ...deal }]).map((column) => [column.offer.id, column.state]);
+
+  it("отменена и заменена от друг разговор — вече не е просто „приета“", () => {
+    expect(states([accepted], {})).toEqual([[1, "accepted"]]);
+    expect(states([accepted], { deal_cancelled: true })).toEqual([[1, "cancelled"]]);
+    expect(states([accepted], { deal_replaced: true })).toEqual([[1, "replaced"]]);
+    expect(states([accepted], { deal_cancelled: true, deal_replaced: true })).toEqual([[1, "cancelled"]]);
+  });
+
+  it("чакаща оферта в разговор с отменена сделка може само да се откаже, както на сървъра", () => {
+    expect(states([offer(2), accepted], { deal_cancelled: true })).toEqual([
+      [2, "dealOver"],
+      [1, "cancelled"],
+    ]);
+    expect(states([offer(2), accepted], { deal_replaced: true })).toEqual([
+      [2, "open"],
+      [1, "replaced"],
+    ]);
+    expect([canAccept("dealOver"), canDecline("dealOver")]).toEqual([false, true]);
+  });
+
+  it("от две приети в един разговор в сила е по-новата", () => {
+    const newer = offer(2, { status: "accepted" });
+    const conversation = { offers: [accepted, newer] };
+    expect(offerState(accepted, conversation, false, TODAY)).toBe("replaced");
+    expect(offerState(newer, conversation, false, TODAY)).toBe("accepted");
+    expect(offerState(newer, { ...conversation, deal_cancelled: true }, false, TODAY)).toBe("cancelled");
   });
 });
 

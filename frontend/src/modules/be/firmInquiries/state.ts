@@ -36,19 +36,24 @@ const BADGES: Record<Exclude<FirmInquiryStatus, "new" | "seen">, { tone: BadgeTo
 /**
  * Значките на едно състояние; непознато състояние не показва нищо (а не английска дума).
  * `coupleWrote` — двойката е писала последна след отговор на фирмата. `dealCancelled` — the deal
- * from this conversation is cancelled: that is said instead of „Приета оферта“.
+ * from this conversation is cancelled: that is said instead of „Приета оферта“. `dealReplaced` — a
+ * newer offer from another conversation is in force, so the one accepted here no longer is.
  */
 export function statusBadges(
   status: FirmInquiryStatus,
   coupleWrote = false,
   dealCancelled = false,
+  dealReplaced = false,
 ): Array<{ tone: BadgeTone; text: string }> {
   const waiting = { tone: "warning" as const, text: t("firmInquiries.state.waiting") };
   if (status === "new") return [{ tone: "gold", text: t("firmInquiries.state.new") }, waiting];
   if (status === "seen") return [waiting];
   const badge = Object.prototype.hasOwnProperty.call(BADGES, status) ? BADGES[status] : undefined;
   if (!badge) return [];
-  const own = { tone: badge.tone, text: t(badge.text) };
+  const own =
+    status === "accepted" && dealReplaced
+      ? { tone: "outline" as const, text: t("firmInquiries.state.replaced") }
+      : { tone: badge.tone, text: t(badge.text) };
   if (status === "declined" || status === "closed") return [own];
   if (dealCancelled) {
     const cancelled = { tone: "error" as const, text: t("firmInquiries.offer.state.cancelled") };

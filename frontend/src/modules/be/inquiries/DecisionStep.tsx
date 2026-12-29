@@ -108,7 +108,9 @@ export async function DecisionStep({
   const accept = decision === "accept";
   const { offer, recipient, sample } = column;
   const { name, id: firm } = recipient.business;
-  const hasAccepted = recipient.offers.some((item) => item.status === "accepted");
+  // An accepted offer whose deal is cancelled or went on elsewhere is not in force any more.
+  const inForce =
+    !recipient.deal_cancelled && !recipient.deal_replaced && recipient.offers.some((item) => item.status === "accepted");
   const { mail } = await getSiteStatus();
   const told = sample
     ? t("inquiries.compare.told.sample")
@@ -121,7 +123,7 @@ export async function DecisionStep({
         t("inquiries.compare.declineStep.closed"),
         told,
         column.gone ? t("inquiries.compare.goneFirm") : t("inquiries.compare.declineStep.talk"),
-        ...(hasAccepted ? [t("inquiries.compare.declineStep.kept")] : []),
+        ...(inForce ? [t("inquiries.compare.declineStep.kept")] : []),
         t("inquiries.compare.declineStep.others"),
       ];
 

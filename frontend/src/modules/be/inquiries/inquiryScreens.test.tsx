@@ -185,6 +185,28 @@ describe("списъкът със запитвания", () => {
     expect(rows[3]).not.toHaveTextContent("Вече не се показва");
   });
 
+  it("отменената сделка и заменената оферта не се водят „Приета оферта“", async () => {
+    const accepted = (id: number, over: Partial<InquiryRecipient>) =>
+      recipient(id, 101, `Фирма ${id}`, { status: "accepted", ...over });
+    const recipients = [
+      accepted(41, { deal_cancelled: true }),
+      accepted(42, { deal_replaced: true }),
+      accepted(43, { deal_cancelled: false, deal_replaced: false }),
+      accepted(44, { deal_replaced: true, status: "offer" }),
+      accepted(45, { deal_cancelled: true, status: "declined" }),
+    ];
+    api.listInquiries.mockResolvedValue({ ok: true, data: { count: 1, results: [{ ...INQUIRY, recipients }] } });
+    await list();
+    const rows = within(screen.getByRole("list", { name: t("inquiries.list.firms") })).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Фирма 41Сделката е отменена",
+      "Фирма 42Заменена оферта",
+      "Фирма 43Приета оферта",
+      "Фирма 44Получена оферта",
+      "Фирма 45Отказала",
+    ]);
+  });
+
   it("празен списък — обяснение и път към търсенето", async () => {
     api.listInquiries.mockResolvedValue({ ok: true, data: { count: 0, results: [] } });
     await list();
@@ -356,6 +378,30 @@ describe("едно запитване", () => {
     await open();
     const links = screen.getAllByRole("link", { name: `${t("inquiries.offer.toDeal")} — Светлина` });
     expect(links.map((link) => link.getAttribute("href"))).toEqual(["/moyata-svatba/sdelki/31"]);
+  });
+
+  it("приета оферта с отменена сделка или заменена от друг разговор го казва в разговора", async () => {
+    const show = async (over: Partial<InquiryRecipient>) => {
+      const offers = [{ ...OFFER, status: "accepted" as const, decided_at: "2026-12-20T10:00:00Z" }];
+      api.getInquiry.mockResolvedValue({
+        ok: true,
+        data: { ...INQUIRY, recipients: [recipient(22, 101, "Кадър", { status: "accepted", offers, ...over })] },
+      });
+      const view = await open();
+      const text = part("Кадър").textContent;
+      const link = within(part("Кадър")).queryByRole("link", { name: /^Към/ });
+      view.unmount();
+      return { text, link };
+    };
+    const cancelled = await show({ deal_cancelled: true });
+    expect(cancelled.text).toContain("Приехте я на 20 декември 2026 г., но сделката после е отменена.");
+    expect(cancelled.text).not.toContain("Приета");
+    expect(cancelled.link).not.toBeNull();
+    const replaced = await show({ deal_replaced: true });
+    expect(replaced.text).toContain("Приета по-рано — вече е заменена");
+    expect(replaced.text).toContain("Сега важат условията в сделката.");
+    expect(replaced.text).not.toContain("Приета оферта");
+    expect((await show({})).text).toContain("Приета оферта");
   });
 
   it("бройката над бутона е на фирмите с оферта — оттеглените и заменените не я надуват", async () => {

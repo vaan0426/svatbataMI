@@ -198,7 +198,7 @@ class NextDueTests(TrackCase):
 
 
 class ReplacedTests(TrackCase):
-    """`deal`, `deal_replaced`, `deal_cancelled` for the firm and `inquiry_recipient`."""
+    """`deal`, `deal_replaced`, `deal_cancelled` for both sides and `inquiry_recipient`."""
 
     def setUp(self):
         super().setUp()
@@ -210,10 +210,46 @@ class ReplacedTests(TrackCase):
         rows = self.client.get(firm_url(recipient.business)).data["results"]
         (row,) = [row for row in rows if row["id"] == recipient.pk]
         one = self.client.get(firm_url(recipient.business, recipient.pk)).data
-        self.assertEqual(row["deal_cancelled"], one["deal_cancelled"])
         self.assertNotIn("deal", row)
-        self.assertNotIn("deal_replaced", row)
-        return one["deal"], one["deal_replaced"], one["deal_cancelled"]
+        state = one["deal_replaced"], one["deal_cancelled"]
+        self.assertEqual((row["deal_replaced"], row["deal_cancelled"]), state)
+        # Nothing here is hidden, so the two of the couple read the same as the firm.
+        if recipient.inquiry.wedding == self.wedding:
+            for user in (self.couple, self.partner):
+                self.assertEqual(self.couple_reads(recipient, user), state)
+        return one["deal"], *state
+
+    def couple_reads(self, recipient, user) -> tuple:
+        """(deal_replaced, deal_cancelled), the same in the list and in the inquiry."""
+        self.login(user)
+        rows = self.client.get(couple_url(self.wedding)).data["results"]
+        one = self.client.get(couple_url(self.wedding, recipient.inquiry_id)).data
+        (listed,) = [row for row in rows if row["id"] == recipient.inquiry_id]
+        states = []
+        for inquiry in (listed, one):
+            (row,) = [row for row in inquiry["recipients"] if row["id"] == recipient.pk]
+            self.assertNotIn("deal", row)
+            states.append((row["deal_replaced"], row["deal_cancelled"]))
+        self.assertEqual(states[0], states[1])
+        return states[0]
+
+    def test_a_hidden_deal_says_nothing_in_the_shared_inquiry_it_began_from(self):
+        """The newer inquiry is hidden after the yes: the partner must not learn of it."""
+        second = self.recipient(task=self.task)
+        self.assertEqual(self.deal_from(second), self.deal)
+        self.assertEqual(self.couple_reads(self.first, self.partner), (True, False))
+        self.hide(self.task, "bride")
+        self.assert_absent(self.deal, self.partner)
+        self.assertEqual(self.couple_reads(self.first, self.couple), (True, False))
+        self.assertEqual(self.couple_reads(self.first, self.partner), (False, False))
+        self.assertEqual(self.cancel_firm(self.deal).status_code, 200)
+        self.assertEqual(self.couple_reads(self.first, self.couple), (True, True))
+        self.assertEqual(self.couple_reads(self.first, self.partner), (False, False))
+        # Still so without the task and without the whole hidden inquiry.
+        self.task.delete()
+        self.assertEqual(self.couple_reads(self.first, self.partner), (False, False))
+        second.inquiry.delete()
+        self.assertEqual(self.couple_reads(self.first, self.partner), (False, False))
 
     def test_three_versions_in_the_same_conversation_replace_nothing(self):
         self.deal_from(self.first, final_price="1300.00")

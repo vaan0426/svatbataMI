@@ -60,7 +60,7 @@ function InquiryRow({ inquiry, firms }: { inquiry: InquirySummary; firms: Map<nu
                 {facts?.shown && facts.isDemo ? <DemoMark /> : null}
               </span>
               <span className="flex flex-wrap items-center gap-2">
-                <RecipientState status={recipient.status} gone={facts?.shown === false} />
+                <RecipientState recipient={recipient} gone={facts?.shown === false} />
               </span>
             </li>
           );

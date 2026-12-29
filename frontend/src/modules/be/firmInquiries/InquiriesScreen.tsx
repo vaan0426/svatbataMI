@@ -35,6 +35,7 @@ function InquiryCard({ firm, row }: { firm: number; row: FirmInquiryRow }) {
           status={row.status}
           coupleWrote={waits && !isWaiting(row.status)}
           dealCancelled={row.deal_cancelled}
+          dealReplaced={row.deal_replaced}
         />
       </div>
       <InquiryFacts inquiry={row.inquiry} received={row.created_at} withDate={false} />

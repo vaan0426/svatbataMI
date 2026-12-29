@@ -89,7 +89,9 @@ function DealRowCard({ deal, page }: { deal: CoupleDealRow; page: FirmPage | und
         ]}
       />
       {deal.version_number > 1 ? (
-        <p className="text-13 text-muted">{t("deals.list.version", { number: deal.version_number })}</p>
+        <p className="text-13 text-muted">
+          {t(deal.stage === "cancelled" ? "deals.list.versionCancelled" : "deals.list.version", { number: deal.version_number })}
+        </p>
       ) : null}
       <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 pt-1">
         <ButtonLink
