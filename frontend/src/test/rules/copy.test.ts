@@ -43,8 +43,7 @@ const ACTIONS: MessageKey[] = [
   "auth.reset.submit",
   "auth.reset.askAgain",
   "auth.banner.resend",
-  "home.setup.submit",
-  "home.setup.submitAll",
+  "home.start.action",
   "home.invite.action",
   "search.filters.submit",
   "search.filters.clear",
@@ -69,9 +68,7 @@ const ACTIONS: MessageKey[] = [
   "setup.actions.restart",
   "setup.actions.see",
   "setup.actions.seeAll",
-  "setup.actions.allQuestions",
   "setup.returning.continue",
-  "setup.returning.change",
 ];
 
 describe("текстовете в речника", () => {

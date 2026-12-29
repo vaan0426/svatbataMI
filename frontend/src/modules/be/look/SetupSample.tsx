@@ -8,10 +8,10 @@ import { Badge } from "@/ui";
 import type { SetupAnswers } from "../../mg/setup/answers";
 import { SetupReview } from "../../mg/setup/SetupReview";
 import { DraftBrief } from "../home/DraftBrief";
-import { SetupCard } from "../home/SetupCard";
+import { StartBlock } from "../home/StartBlock";
 import { WeddingBrief } from "../home/WeddingBrief";
 
-// Мостра на /vizia: картата „Започнете със своята сватба“ в двете си широчини, картата на
+// Мостра на /vizia: поканата „Започнете да планирате своята сватба“ в двете си широчини, картата на
 // върналия се посетител, прегледът на отговорите и картата, която вижда влязла двойка. Данните
 // са примерни; мострите не изпращат нищо и нямат връзки. Така се виждат и с пробен профил,
 // а подредбата „на един ред“ иначе се вижда само в ден с двойка.
@@ -63,10 +63,10 @@ export function SetupSample() {
   return (
     <div className="flex flex-col gap-6">
       <Sample label={t("look.setupSample.column")} className="max-w-[570px]">
-        <SetupCard cities={cities} today={today} sample={{ titleId: "setup-sample-column" }} />
+        <StartBlock sample={{ titleId: "setup-sample-column" }} />
       </Sample>
       <Sample label={t("look.setupSample.row")} className="max-w-[980px]">
-        <SetupCard cities={cities} today={today} sample={{ titleId: "setup-sample-row" }} />
+        <StartBlock sample={{ titleId: "setup-sample-row" }} />
       </Sample>
       <Sample label={t("look.setupSample.returning")} className="max-w-[570px]">
         <DraftBrief answers={sampleAnswers()} cities={cities} today={today} sample={{ titleId: "setup-sample-returning" }} />

@@ -34,7 +34,7 @@ function Frame({ children }: { children: ReactNode }) {
 
 const direct = () => (
   <Link href={routes.search} className={quiet}>
-    {t("home.setup.direct")}
+    {t("home.start.direct")}
   </Link>
 );
 

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
@@ -24,12 +24,17 @@ vi.mock("next/headers", () => ({
   headers: async () => ({ get: (name: string) => request.headers[name] ?? null }),
 }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
-vi.mock("next/form", () => ({
-  default: ({ children, ...rest }: React.ComponentProps<"form">) => <form {...rest}>{children}</form>,
-}));
 vi.mock("next/link", () => ({
-  default: ({ children, prefetch, ...rest }: React.ComponentProps<"a"> & { prefetch?: boolean }) => (
-    <a data-prefetch={String(prefetch)} {...rest}>
+  default: ({ children, prefetch, onClick, ...rest }: React.ComponentProps<"a"> & { prefetch?: boolean }) => (
+    <a
+      data-prefetch={String(prefetch)}
+      {...rest}
+      onClick={(event) => {
+        onClick?.(event);
+        // jsdom не отваря страници.
+        event.preventDefault();
+      }}
+    >
       {children}
     </a>
   ),
@@ -123,7 +128,23 @@ const show = async () => render(await HomePanel());
 
 const link = (name: string) => screen.getByRole("link", { name });
 
-/** Картата на влезлия: без форма и без поле за писане. */
+const STARTING = "Започвам планирането…";
+const START = "Започнете планирането";
+const TITLE = "Започнете да планирате своята сватба";
+
+/** Какъв текст спуска завесата при натискане на връзката; null — обикновена връзка без завеса. */
+function curtainOf(name: string): string | null {
+  let text: string | null = null;
+  const heard = (event: Event) => {
+    text = (event as CustomEvent<string>).detail;
+  };
+  window.addEventListener("svatbatami:curtain", heard);
+  fireEvent.click(link(name));
+  window.removeEventListener("svatbatami:curtain", heard);
+  return text;
+}
+
+/** Горе на началната страница няма форма, поле за писане, избор или бутон на форма. */
 function expectNoForm(container: HTMLElement) {
   expect(container.querySelectorAll("form, input, select, textarea, button")).toHaveLength(0);
 }
@@ -140,11 +161,6 @@ beforeEach(() => {
   server.getCities.mockResolvedValue({ ok: true, data: [{ slug: "plovdiv", name: "Пловдив", business_count: 3 }] });
   server.getCategories.mockResolvedValue({ ok: true, data: [venue, photo] });
 });
-
-const cityNames = () =>
-  within(screen.getByLabelText("Къде ще е сватбата"))
-    .getAllByRole("option")
-    .map((option) => option.textContent);
 
 const ANSWERS: SetupAnswers = {
   ...EMPTY_ANSWERS,
@@ -163,90 +179,76 @@ const saved = (answers: SetupAnswers = ANSWERS) => {
 };
 
 describe("HomePanel: посетител", () => {
-  it("пълната карта с градовете от сървъра; не пита за имена и не търси фирми предварително", async () => {
+  it("поканата: заглавие, изречение и един златен бутон със завеса към въпросите; без нито едно поле", async () => {
     const { container } = await show();
-    expect(cityNames()).toEqual(["Още не знаем", "Пловдив"]);
-    expect(screen.getByRole("group", { name: "Гости, без вас двамата" })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Бюджет в евро" })).toBeInTheDocument();
-    expect(container.querySelector('[name="bride"], [name="groom"]')).toBeNull();
-    expect(screen.getByRole("button", { name: "Вижте ресторантите" })).toHaveAttribute("type", "submit");
-    expect(server.searchBusinesses).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { level: 2, name: TITLE })).toHaveAttribute("id", "home-start");
+    expect(screen.getByText(t("home.start.text"))).toBeInTheDocument();
+    expect(link(START)).toHaveAttribute("href", "/zapochnete");
+    expect(link(START)).toHaveAttribute("data-prefetch", "false");
+    expect(curtainOf(START)).toBe(STARTING);
+    expect(container.querySelectorAll(".bg-gold")).toHaveLength(1);
+    expect(container.querySelector(".bg-main")).toBeNull();
+    expectNoForm(container);
   });
 
-  it("без бисквитка не се прави нито една заявка за вход или сватба", async () => {
+  it("тихата връзка към търсенето е обикновена, без завеса", async () => {
     await show();
-    expect(server.getMe).not.toHaveBeenCalled();
-    expect(server.listWeddings).not.toHaveBeenCalled();
+    const direct = "Трябва ви само една фирма? Търсете направо";
+    expect(link(direct)).toHaveAttribute("href", "/tarsene");
+    expect(curtainOf(direct)).toBeNull();
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+  });
+
+  it("сървърът не се пита нищо: нито за вход, нито за градовете, нито за фирмите", async () => {
+    await show();
+    for (const call of Object.values(server)) expect(call).not.toHaveBeenCalled();
     expect(screen.queryByText(t("home.mine.unavailable"))).not.toBeInTheDocument();
   });
 
-  it("екипът е затворил „Ресторанти“: бутонът е „Търсете“", async () => {
-    server.getCategories.mockResolvedValue({ ok: true, data: [{ ...venue, is_open: false }, photo] });
-    const { container } = await show();
-    expect(screen.getByRole("button", { name: "Търсете" })).toBeInTheDocument();
-    expect(container.querySelector('[name="category"]')).toBeNull();
-  });
-
-  it("развалена бисквитка: пак празната карта, без грешка", async () => {
+  it("развалена бисквитка: пак поканата, без грешка", async () => {
     request.cookies[SETUP_COOKIE] = "{не е отговор";
     await show();
-    expect(screen.getByRole("heading", { name: t("home.setup.title") })).toBeInTheDocument();
+    expect(link(START)).toBeInTheDocument();
     expect(screen.queryByText(t("setup.returning.title"))).not.toBeInTheDocument();
-  });
-
-  it("градовете не са дошли: пак формата, само с „Още не знаем“", async () => {
-    server.getCities.mockResolvedValue({ ok: false });
-    server.getCategories.mockResolvedValue({ ok: false });
-    await show();
-    expect(cityNames()).toEqual(["Още не знаем"]);
-    expect(screen.getByRole("button", { name: "Вижте ресторантите" })).toBeInTheDocument();
   });
 });
 
 describe("HomePanel: върнал се посетител", () => {
-  it("отговорите накратко: кога, град и гости; без сумата и без имената", async () => {
+  it("отговорите накратко: кога, град и гости; без сумата, без имената и без форма", async () => {
     saved();
     const { container } = await show();
-    expect(screen.getByRole("heading", { level: 2, name: "Вашата сватба дотук" })).toHaveAttribute("id", "home-search");
+    expect(screen.getByRole("heading", { level: 2, name: "Вашата сватба дотук" })).toHaveAttribute("id", "home-start");
     expect(screen.getAllByRole("listitem").map((item) => item.textContent?.replace(/\u00a0/g, " "))).toEqual([
       "Лято 2099",
       "Пловдив",
       "80 – 120 гости",
     ]);
     expect(container.textContent).not.toMatch(/18[\s\u00a0]?000|10[\s\u00a0]?000|€|Елена|Георги/);
+    expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
     expect(server.getMe).not.toHaveBeenCalled();
+    expectNoForm(container);
   });
 
-  it("казва направо кое отсява: градът, гостите и една точна дата; останалото още не", async () => {
+  it("златният бутон спуска завесата и отваря прегледа; търсенето с отговорите е второ и без завеса", async () => {
     saved();
     const { container } = await show();
-    expect(container.textContent).toContain(
-      "„Продължете“ отваря ресторантите по града, гостите и датата, ако е точно една. " +
-        "Сезонът, периодът, месецът, няколко дати и бюджетът още не отсяват.",
-    );
-    expect(container.textContent).not.toContain("които отговарят");
+    expect(screen.getAllByRole("link").map((item) => [item.textContent, item.getAttribute("href")])).toEqual([
+      ["Продължете планирането", "/zapochnete?stapka=pregled"],
+      ["Вижте ресторантите", "/tarsene?city=plovdiv&category=venue&seats=120"],
+    ]);
+    expect(link("Продължете планирането")).toHaveClass("bg-gold");
+    expect(container.querySelectorAll(".bg-gold")).toHaveLength(1);
+    expect(curtainOf("Продължете планирането")).toBe(STARTING);
+    expect(curtainOf("Вижте ресторантите")).toBeNull();
+    expect(screen.getByText("Пазим отговорите на това устройство.")).toBeInTheDocument();
   });
 
-  it("екипът е затворил „Ресторанти“: изречението не обещава отсяване по гости", async () => {
+  it("екипът е затворил „Ресторанти“: втората връзка търси всички фирми, без гости", async () => {
     server.getCategories.mockResolvedValue({ ok: true, data: [{ ...venue, is_open: false }, photo] });
     saved();
-    const { container } = await show();
-    expect(container.textContent).toContain(
-      "„Продължете“ отваря търсенето по града и датата, ако е точно една. Останалото още не отсява.",
-    );
-  });
-
-  it("„Продължете“ отваря ресторантите с отговорите; „Променете“, „Започнете отначало“ и „Търсете направо“", async () => {
-    saved();
-    const { container } = await show();
-    expect(link("Продължете")).toHaveAttribute("href", "/tarsene?city=plovdiv&category=venue&seats=120");
-    expect(link("Променете отговорите")).toHaveAttribute("href", "/zapochnete");
-    expect(link("Трябва ви само една фирма? Търсете направо")).toHaveAttribute("href", "/tarsene");
-    const restart = screen.getByRole("button", { name: "Започнете отначало" });
-    expect(restart).toHaveAttribute("type", "submit");
-    expect(container.querySelector('form input[name="from"]')).toHaveAttribute("value", "home");
-    expect(screen.getByText("Пазим отговорите на това устройство.", { exact: false })).toBeInTheDocument();
-    expect(link("Правила за поверителност")).toHaveAttribute("href", "/poveritelnost");
+    await show();
+    expect(link("Търсете фирми")).toHaveAttribute("href", "/tarsene?city=plovdiv");
+    expect(screen.queryByText("Вижте ресторантите")).not.toBeInTheDocument();
   });
 
   it("само имена: честно казва, че датата и градът още не са избрани", async () => {
@@ -272,7 +274,7 @@ describe("HomePanel: върнал се посетител", () => {
     server.getMe.mockResolvedValue({ ok: false, status: 503, code: "unreachable" });
     await show();
     expect(screen.queryByText("Вашата сватба дотук")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Вижте ресторантите" })).toBeInTheDocument();
+    expect(link(START)).toBeInTheDocument();
   });
 });
 
@@ -281,15 +283,18 @@ describe("HomePanel: двойка", () => {
     signedIn(me({ weddings: [meWedding()] }), WEDDING);
     const { container } = await show();
 
-    expect(screen.getByRole("heading", { level: 2, name: "Елена и Георги" })).toHaveAttribute("id", "home-search");
+    expect(screen.getByRole("heading", { level: 2, name: "Елена и Георги" })).toHaveAttribute("id", "home-start");
     expect(screen.getByText(t("home.mine.eyebrow"))).toBeInTheDocument();
     const facts = screen.getAllByRole("listitem").map((item) => item.textContent);
     expect(facts[0]).toBe("24 септември 2099 г.");
     expect(facts[1]).toMatch(/^остават .+ дни$/);
     expect(facts.slice(2)).toEqual(["Пловдив", "120 гости"]);
     expect(link("Продължете подготовката")).toHaveAttribute("href", "/moyata-svatba");
+    expect(link("Продължете подготовката")).toHaveAttribute("data-prefetch", "false");
+    expect(curtainOf("Продължете подготовката")).toBe(STARTING);
     expect(link("Търсете фирми")).toHaveAttribute("href", "/tarsene?city=plovdiv");
-    expect(screen.queryByText(t("home.setup.title"))).not.toBeInTheDocument();
+    expect(curtainOf("Търсете фирми")).toBeNull();
+    expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
     expect(screen.queryByText(t("home.mine.demoMark"))).not.toBeInTheDocument();
     expectNoForm(container);
     expectNothingPrivate(container);
@@ -354,6 +359,8 @@ describe("HomePanel: двойка", () => {
     expect(screen.getByText("Сватбата вече мина.")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/остава| мина$/);
     expect(link("Към „Моята сватба“")).toHaveAttribute("href", "/moyata-svatba");
+    // Няма какво да се планира: завесата „Започвам планирането…“ не пада.
+    expect(curtainOf("Към „Моята сватба“")).toBeNull();
     expect(screen.queryByRole("link", { name: "Продължете подготовката" })).not.toBeInTheDocument();
   });
 
@@ -365,7 +372,7 @@ describe("HomePanel: двойка", () => {
     await show();
     expect(screen.getByText(eyebrow)).toBeInTheDocument();
     expect(screen.getByText(words)).toBeInTheDocument();
-    expect(link("Продължете подготовката")).toBeInTheDocument();
+    expect(curtainOf("Продължете подготовката")).toBe(STARTING);
   });
 
   it("при две сватби показва тази, която човекът води (както „Моята сватба“ и „Задачи“)", async () => {
@@ -387,6 +394,7 @@ describe("HomePanel: двойка", () => {
     expect(screen.getByText(t("home.mine.loadFailed"))).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/2099|гости|Пловдив/);
     expect(link("Продължете подготовката")).toHaveAttribute("href", "/moyata-svatba");
+    expect(curtainOf("Продължете подготовката")).toBe(STARTING);
     expectNoForm(container);
   });
 
@@ -411,6 +419,8 @@ describe("HomePanel: двойка", () => {
     const { container } = await show();
     expect(screen.getByRole("heading", { name: "Още нямате записана сватба" })).toBeInTheDocument();
     expect(link("Създайте сватбата")).toHaveAttribute("href", "/moyata-svatba");
+    expect(curtainOf("Създайте сватбата")).toBe(STARTING);
+    expect(curtainOf("Търсете направо")).toBeNull();
     expect(link("Търсете направо")).toHaveAttribute("href", "/tarsene");
     expect(server.listWeddings).not.toHaveBeenCalled();
     expectNoForm(container);
@@ -431,18 +441,19 @@ describe("HomePanel: двойка", () => {
     signedIn(me({ demo: true }));
     await show();
     expect(screen.queryByRole("link", { name: "Създайте сватбата" })).not.toBeInTheDocument();
-    expect(link("Към „Моята сватба“")).toBeInTheDocument();
+    expect(curtainOf("Към „Моята сватба“")).toBe(STARTING);
   });
 });
 
 describe("HomePanel: фирма", () => {
-  it("името на фирмата и бутон към „Моята фирма“; без въпроси за сватба", async () => {
+  it("името на фирмата и обикновен бутон към „Моята фирма“ — без завеса и без въпроси за сватба", async () => {
     signedIn(me({ kind: "business", businesses: [firm] }));
     const { container } = await show();
     expect(screen.getByText("Влезли сте с профил за фирма")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Ресторант Липите" })).toHaveAttribute("id", "home-search");
+    expect(screen.getByRole("heading", { name: "Ресторант Липите" })).toHaveAttribute("id", "home-start");
     expect(link("Към „Моята фирма“")).toHaveAttribute("href", "/moyata-firma");
     expect(link("Към „Моята фирма“")).toHaveAttribute("data-prefetch", "false");
+    expect(curtainOf("Към „Моята фирма“")).toBeNull();
     expect(link("Търсете фирми")).toHaveAttribute("href", "/tarsene");
     expect(container.textContent).not.toContain("сватба");
     expect(server.listWeddings).not.toHaveBeenCalled();
@@ -477,22 +488,20 @@ describe("HomePanel: фирма", () => {
 });
 
 describe("HomePanel: сървърът не отговаря", () => {
-  it.each([0, 429, 503])("отговор %i за влезлия: формата и „Моята сватба“, без да твърди, че е излязъл", async (status) => {
+  it.each([0, 429, 503])("отговор %i за влезлия: поканата и „Моята сватба“, без да твърди, че е излязъл", async (status) => {
     request.cookies = { [ACCESS_COOKIE]: "secret-access-token" };
     server.getMe.mockResolvedValue({ ok: false, status, code: "unreachable" });
     const { container } = await show();
-    expect(screen.getByRole("button", { name: "Вижте ресторантите" })).toBeInTheDocument();
+    expect(link(START)).toHaveAttribute("href", "/zapochnete");
+    expect(curtainOf(START)).toBe(STARTING);
     expect(screen.getByText(t("home.mine.unavailable"))).toBeInTheDocument();
     expect(link("Моята сватба")).toHaveAttribute("href", "/moyata-svatba");
-    // Обяснението и връзката са преди заглавието и формата: под тях остават извън първия екран.
-    const form = screen.getByRole("search");
+    // Обяснението и връзката са преди заглавието: под поканата остават извън първия екран.
     for (const part of [screen.getByText(t("home.mine.unavailable")), link("Моята сватба")]) {
-      expect(part.compareDocumentPosition(screen.getByRole("heading", { name: t("home.setup.title") }))).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      );
-      expect(part.compareDocumentPosition(form)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(part.compareDocumentPosition(screen.getByRole("heading", { name: TITLE }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     }
     expect(container.textContent).not.toMatch(/Вход|излязохте|Регистрация/);
+    expectNoForm(container);
     expect(server.listWeddings).not.toHaveBeenCalled();
   });
 

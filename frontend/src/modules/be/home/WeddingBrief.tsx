@@ -26,6 +26,10 @@ function RoleLine({ role }: { role: WeddingRole | undefined }) {
 
 const toWedding = () => ({ href: routes.myWedding, label: t("home.mine.toWedding") });
 
+// Планирането на двойката е „Моята сватба“: бутонът към нея спуска завесата „Започвам
+// планирането…“. При минала сватба няма какво да се планира — връзката е обикновена.
+const planning = (label: string) => ({ href: routes.myWedding, label, starting: t("home.steps.plan.starting") });
+
 export function WeddingBrief({
   wedding,
   me,
@@ -52,7 +56,7 @@ export function WeddingBrief({
     <BriefCard
       eyebrow={eyebrowFor(me?.my_role)}
       title={wedding.title}
-      action={passed ? toWedding() : { href: routes.myWedding, label: t("home.mine.continue") }}
+      action={passed ? toWedding() : planning(t("home.mine.continue"))}
       more={{ href: searchHref({ city: wedding.city }), label: t("home.mine.findFirms") }}
       isDemo={isDemo}
       sample={sample}
@@ -87,7 +91,7 @@ export function UnloadedWeddingBrief({
     <BriefCard
       eyebrow={title ? eyebrowFor(role) : undefined}
       title={title ?? eyebrowFor(role)}
-      action={{ href: routes.myWedding, label: t("home.mine.continue") }}
+      action={planning(t("home.mine.continue"))}
       more={{ href: routes.search, label: t("home.mine.findFirms") }}
       isDemo={isDemo}
     >
@@ -102,7 +106,7 @@ export function NoWeddingBrief({ isDemo }: { isDemo: boolean }) {
   return (
     <BriefCard
       title={t("home.mine.noWeddingTitle")}
-      action={isDemo ? toWedding() : { href: routes.myWedding, label: t("home.mine.create") }}
+      action={planning(t(isDemo ? "home.mine.toWedding" : "home.mine.create"))}
       more={{ href: routes.search, label: t("home.mine.searchDirect") }}
       isDemo={isDemo}
     >
