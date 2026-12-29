@@ -76,7 +76,7 @@ export function SetupSample() {
       <Sample label={t("look.setupSample.steps")} className="max-w-[720px]">
         <Card padding="none" className="gap-0! overflow-hidden">
           <StepTabs open="gosti" answered={["kade", "byudzhet"]} sample />
-          <h3 className="p-5 text-26 sm:p-8 sm:text-34">{t("setup.questions.gosti")}</h3>
+          <h3 className="p-5 font-display text-26 font-semibold text-balance text-main sm:p-8 sm:text-34">{t("setup.questions.gosti")}</h3>
         </Card>
       </Sample>
       <Sample label={t("look.setupSample.review")} className="max-w-[640px]">
