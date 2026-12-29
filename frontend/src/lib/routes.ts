@@ -67,6 +67,35 @@ export function firmTermsHref(firm: number): string {
   return `${routes.myFirm}/${firm}/uslovia`;
 }
 
+// Екраните, с които фирма от всеки вид държи сама страницата си (модул BE).
+
+/** „Впишете фирмата си“: /moyata-firma/nova */
+export const newFirmPath = `${routes.myFirm}/nova`;
+
+/** „Първи стъпки“: /moyata-firma/12/stapki */
+export function firmStepsHref(firm: number): string {
+  return `${routes.myFirm}/${firm}/stapki`;
+}
+
+/** „Страница на фирмата“: /moyata-firma/12/stranitsa */
+export function firmPageHref(firm: number): string {
+  return `${routes.myFirm}/${firm}/stranitsa`;
+}
+
+/** „Услуги и цени“: /moyata-firma/12/uslugi */
+export function firmPackagesHref(firm: number): string {
+  return `${routes.myFirm}/${firm}/uslugi`;
+}
+
+/** Месецът на календара в адреса: ?mesets=2027-06 */
+export const BUSY_MONTH_PARAM = "mesets";
+
+/** „Заети дни“: /moyata-firma/12/zaeti-dni, с месец — ?mesets=2027-06 */
+export function firmBusyDatesHref(firm: number, month?: string | null): string {
+  const base = `${routes.myFirm}/${firm}/zaeti-dni`;
+  return month ? `${base}?${BUSY_MONTH_PARAM}=${month}` : base;
+}
+
 /** „Програма на деня“ на сватбата: /moyata-svatba/programa (защитена е — пътят е под myWedding). */
 export const programmeHref = `${routes.myWedding}/programa`;
 

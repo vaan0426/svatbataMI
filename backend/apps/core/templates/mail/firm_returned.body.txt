@@ -7,4 +7,6 @@
 {% translate "What needs to be corrected:" %}
 
 {{ reason }}
+
+{% translate "Correct it in “My firm” on the site and send it again for approval." %}
 {% endautoescape %}

@@ -1,7 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
+
+const api = vi.hoisted(() => ({ getSiteStatus: vi.fn() }));
+vi.mock("@/lib/api", () => api);
 
 import { ForFirmsScreen } from "./ForFirmsScreen";
 
@@ -13,24 +16,31 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+const show = async () => render(await ForFirmsScreen());
+
+beforeEach(() => {
+  api.getSiteStatus.mockResolvedValue({ demo: false, demo_venue: false, mail: true });
+});
+
 describe("ForFirmsScreen (/za-firmi)", () => {
-  it("казва направо, че страницата на фирмата още не е отворена — без обещание и без измислен адрес", () => {
-    render(<ForFirmsScreen />);
+  it("казва, че фирмата сама се вписва — без обещание и без измислен адрес", async () => {
+    await show();
     const join = screen.getByRole("heading", { level: 2, name: t("forFirms.join.title") }).closest("section") as HTMLElement;
-    expect(within(join).getByRole("status")).toHaveTextContent(t("forFirms.join.notOpen"));
+    expect(within(join).getByRole("status")).toHaveTextContent(t("forFirms.join.now"));
+    expect(document.body.textContent).not.toMatch(/още не може сама|още не е отворено/);
     expect(document.body.textContent).not.toMatch(/Пишете ни|ще ви пишем|как да се включите/i);
     expect(document.body.textContent).not.toMatch(/@/);
     expect(screen.getByText(t("forFirms.cta.text"))).toBeInTheDocument();
   });
 
-  it("казва какво ресторантът вече въвежда сам и какво предстои за всяка фирма", () => {
-    render(<ForFirmsScreen />);
+  it("казва какво фирмата вече прави сама и какво предстои", async () => {
+    await show();
     const notice = screen.getByRole("status");
-    for (const own of [/Моята фирма/, /залите с подредбите и масите/, /менютата с ястията и алергените/, /условията/]) {
+    for (const own of [/Моята фирма/, /услуги и цени/, /заетите дни/, /залите с подредбите и масите/, /менютата с ястията и алергените/, /условията/]) {
       expect(notice).toHaveTextContent(own);
     }
-    const soon = document.querySelector("ol")!.lastElementChild as HTMLElement;
-    for (const later of [/Предстои/, /описанието, снимките и пакетите/, /другите видове фирми/]) {
+    const soon = screen.getByRole("heading", { name: t("forFirms.join.soon.title") }).closest("section") as HTMLElement;
+    for (const later of [/Предстои/, /добавя снимки/, /другите видове фирми/]) {
       expect(soon).toHaveTextContent(later);
     }
     // Every kind of firm already answers inquiries, sends offers and follows its deals.
@@ -39,18 +49,36 @@ describe("ForFirmsScreen (/za-firmi)", () => {
     expect(document.body.textContent).not.toMatch(/още не може да се въвежда|цените от вас/);
   });
 
-  it("третата стъпка („Предстои“) е h3 като другите две, не нов раздел", () => {
-    render(<ForFirmsScreen />);
+  it("трите стъпки и „Предстои“ са h3 в раздела, не нови раздели", async () => {
+    await show();
     const steps = document.querySelector("ol") as HTMLElement;
     const headings = within(steps).getAllByRole("heading");
     expect(headings.map((heading) => heading.tagName)).toEqual(["H3", "H3", "H3"]);
-    expect(headings[2]).toHaveTextContent(t("forFirms.join.page.title"));
+    expect(headings[2]).toHaveTextContent(t("forFirms.join.firm.title"));
+    expect(screen.getByRole("heading", { name: t("forFirms.join.soon.title") }).tagName).toBe("H3");
   });
 
-  it("регистрацията за фирма води към /registracia с избран профил за фирма", () => {
-    render(<ForFirmsScreen />);
+  it("регистрацията за фирма води към /registracia с избран профил за фирма", async () => {
+    await show();
     for (const link of screen.getAllByRole("link", { name: t("forFirms.cta.register") })) {
       expect(link).toHaveAttribute("href", "/registracia?kind=business");
     }
+  });
+
+  it("с писма: кани да се впише сега и няма предупреждение за писмата", async () => {
+    await show();
+    expect(screen.queryByText(t("auth.mailOff.register"))).toBeNull();
+    expect(screen.getByText(t("forFirms.cta.text"))).toBeInTheDocument();
+    expect(screen.getByText(t("forFirms.join.verify.text"))).toBeInTheDocument();
+  });
+
+  it("без писма: казва, че регистрацията не може да се довърши, и не кани „сега“", async () => {
+    api.getSiteStatus.mockResolvedValue({ demo: true, demo_venue: true, mail: false });
+    await show();
+    const join = screen.getByRole("heading", { level: 2, name: t("forFirms.join.title") }).closest("section") as HTMLElement;
+    expect(within(join).getByText(t("auth.mailOff.register"))).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Направете го сега|Изпращаме ви писмо/);
+    expect(screen.getByText(t("forFirms.cta.textNoMail"))).toBeInTheDocument();
+    expect(screen.getByText(t("forFirms.join.verify.textNoMail"))).toBeInTheDocument();
   });
 });

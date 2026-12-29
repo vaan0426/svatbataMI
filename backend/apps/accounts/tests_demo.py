@@ -6,7 +6,7 @@ import os
 import re
 import shutil
 import subprocess
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from io import StringIO
 from unittest import mock
@@ -19,7 +19,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.utils import timezone
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -31,6 +31,7 @@ from apps.directory.models import (
     Business,
     BusinessPhoto,
     BusinessStatus,
+    BusyDate,
     City,
     ServiceCategory,
     ServicePackage,
@@ -113,6 +114,7 @@ def snapshot() -> dict:
                 "pk", "owner", "title", "date", "city", "budget_total", "updated_at"
             )
         ),
+        "busy": list(BusyDate.objects.order_by("pk").values_list("pk", "business", "date", "note")),
     }
 
 
@@ -326,6 +328,109 @@ class SeedAgainTests(TestCase):
                 # Нищо не е направено и нищо не е пипнато.
                 self.assertEqual(snapshot(), before)
                 person.delete()
+
+
+# --- Заетите дни и редът на услугите на пробния ресторант -------------------------------
+
+
+class SeedBusyDaysTests(TestCase):
+    TODAY = date(2027, 3, 1)
+
+    def setUp(self):
+        demo.seed(today=self.TODAY)
+        self.firm = Business.objects.get(name=demo.DEMO_VENUE_FIRM)
+
+    def days(self):
+        return list(self.firm.busy_dates.order_by("date").values_list("date", "note"))
+
+    def test_only_the_trial_restaurant_has_sample_busy_days(self):
+        self.assertEqual(set(BusyDate.objects.values_list("business", flat=True)), {self.firm.pk})
+        days = self.days()
+        self.assertGreater(len(days), 10)
+        for day, note in days:
+            with self.subTest(day=day):
+                self.assertEqual(day.weekday(), 5)
+                self.assertEqual(day.isocalendar().week % 3, 0)
+                self.assertTrue(self.TODAY <= day <= self.TODAY + timedelta(days=366))
+                self.assertIn(note, demo.BUSY_NOTES)
+        # Бележките не носят нищо за двойката.
+        self.assertNotIn("Елена", " ".join(note for _, note in days))
+
+    def test_the_days_follow_the_calendar_and_not_the_day_of_the_run(self):
+        first = dict(self.days())
+        demo.seed(today=self.TODAY + timedelta(days=30))
+        later = dict(self.days())
+        for day, note in first.items():
+            self.assertEqual(later[day], note, day)
+        self.assertGreaterEqual(len(later), len(first))
+        demo.seed(today=self.TODAY + timedelta(days=30))
+        self.assertEqual(dict(self.days()), later)
+
+    def test_the_days_are_brought_back_and_the_past_is_left_alone(self):
+        wanted = self.days()
+        past = BusyDate.objects.create(business=self.firm, date=date(2027, 2, 2), note="Минал")
+        BusyDate.objects.create(business=self.firm, date=date(2027, 3, 2), note="Чужд")
+        BusyDate.objects.filter(business=self.firm, date=wanted[0][0]).update(note="Друго")
+        BusyDate.objects.filter(business=self.firm, date=wanted[1][0]).delete()
+        demo.seed(today=self.TODAY)
+        self.assertEqual(self.days(), [(past.date, "Минал"), *wanted])
+
+    def test_the_services_are_in_the_order_of_the_plan(self):
+        ServicePackage.objects.filter(business__is_demo=True).update(order=0)
+        demo.seed(today=self.TODAY)
+        for firm in Business.objects.filter(is_demo=True):
+            places = [package.order for package in firm.packages.order_by("order", "id")]
+            self.assertEqual(places, list(range(1, len(places) + 1)), firm.name)
+
+    def test_the_trial_restaurant_shows_a_filled_page(self):
+        client = APIClient()
+        client.force_authenticate(User.objects.get(email=demo.DEMO_VENUE_EMAIL))
+        base = f"/api/businesses/{self.firm.pk}/"
+        page = client.get(base + "page/").json()
+        self.assertEqual((page["status"], page["is_demo"], page["decision"]), ("approved", True, None))
+        # Телефон не му измисляме.
+        self.assertEqual((page["phone"], page["missing"]), ("", ["phone"]))
+        self.assertGreater(len(client.get(base + "packages/").json()), 0)
+        shown = client.get(base + "busy-dates/", {"from": "2027-03-01", "to": "2028-02-28"})
+        self.assertEqual(shown.status_code, 200)
+        self.assertEqual(len(shown.json()["dates"]), len(self.days()))
+
+
+class SeedBusyDaysAndWeddingTests(TestCase):
+    """Пробната двойка е избрала пробния ресторант („Датата е свободна“): двата пробни
+    профила не бива да си противоречат за деня на сватбата."""
+
+    # От този ден пробната сватба се пада в събота, която правилото отбелязва.
+    TODAY = date(2027, 1, 5)
+    WEDDING_DAY = date(2027, 10, 2)
+
+    def setUp(self):
+        demo.seed(today=self.TODAY)
+        self.firm = Business.objects.get(name=demo.DEMO_VENUE_FIRM)
+
+    def assert_free_on_the_wedding_day(self):
+        wedding = Wedding.objects.get(title=demo.WEDDING_TITLE)
+        self.assertEqual(wedding.date, self.WEDDING_DAY)
+        self.assertIn(self.WEDDING_DAY, demo.demo_busy_days(self.TODAY))
+        self.assertFalse(self.firm.busy_dates.filter(date=wedding.date).exists())
+        self.assertIn(self.firm, Business.objects.approved().free_on(wedding.date))
+        # Останалите примерни дни си стоят.
+        self.assertEqual(
+            self.firm.busy_dates.count(), len(demo.demo_busy_days(self.TODAY)) - 1
+        )
+
+    def test_the_wedding_day_is_not_busy_and_a_second_run_changes_nothing(self):
+        self.assert_free_on_the_wedding_day()
+        before = snapshot()
+        demo.seed(today=self.TODAY)
+        self.assertEqual(snapshot(), before)
+
+    def test_a_day_marked_on_the_wedding_date_is_freed_by_the_next_run(self):
+        BusyDate.objects.update_or_create(
+            business=self.firm, date=self.WEDDING_DAY, defaults={"note": "Фирмена вечеря"}
+        )
+        demo.seed(today=self.TODAY)
+        self.assert_free_on_the_wedding_day()
 
 
 # --- seed_demo --remove -----------------------------------------------------------------
@@ -1289,6 +1394,9 @@ class DemoVenueReadOnlyTests(DemoReadOnlyTests):
         base = f"/api/businesses/{self.firm.pk}/"
         rows = self.rows_of(self.firm)
         for tail in ("halls/", "menus/", "terms/", "venue-facts/", "inquiries/"):
+            with self.subTest(tail=tail):
+                self.assertEqual(self.client.get(base + tail).status_code, 200)
+        for tail in ("page/", "packages/", "busy-dates/"):
             with self.subTest(tail=tail):
                 self.assertEqual(self.client.get(base + tail).status_code, 200)
         for kind, number in rows.items():

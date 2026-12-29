@@ -1,5 +1,6 @@
 from django.contrib import admin, messages
 from django.db import transaction
+from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
@@ -41,9 +42,20 @@ class ServicePackageInline(admin.TabularInline):
     extra = 0
 
 
-class BusyDateInline(admin.TabularInline):
-    model = BusyDate
-    extra = 0
+@admin.register(BusyDate)
+class BusyDateAdmin(admin.ModelAdmin):
+    """Заетите дни са отделен списък по страници, а не редове в страницата на фирмата.
+
+    Фирмата отбелязва до три години наведнъж: толкова редове в нейната форма
+    надхвърлят границата на Django за брой полета и тя не може да се запише.
+    """
+
+    list_display = ("business", "date", "note")
+    list_filter = (("business", admin.RelatedOnlyFieldListFilter),)
+    list_select_related = ("business",)
+    search_fields = ("business__name",)
+    ordering = ("date", "id")
+    autocomplete_fields = ("business",)
 
 
 # Кодовете на places.check_pin с думи за екипа.
@@ -136,8 +148,34 @@ DONE_MESSAGES = {
 }
 
 
+class SentForApprovalMixin:
+    """Кога фирмата последно е пратена за проверка: в списъка и само за гледане."""
+
+    def get_list_display(self, request):
+        return (*super().get_list_display(request), "submitted_at")
+
+    def get_readonly_fields(self, request, obj=None):
+        return (*super().get_readonly_fields(request, obj), "submitted_at")
+
+
+class BusyDaysLinkMixin:
+    """Връзка от страницата на фирмата към нейните заети дни — за който има право на тях."""
+
+    def get_readonly_fields(self, request, obj=None):
+        readonly = super().get_readonly_fields(request, obj)
+        if obj is None or not request.user.has_perm("directory.view_busydate"):
+            return readonly
+        return (*readonly, "busy_days")
+
+    @admin.display(description=_("busy days"))
+    def busy_days(self, obj):
+        url = reverse("admin:directory_busydate_changelist")
+        text = _("See and change the busy days (%(count)d)") % {"count": obj.busy_dates.count()}
+        return format_html('<a href="{}?business__id__exact={}">{}</a>', url, obj.pk, text)
+
+
 @admin.register(Business)
-class BusinessAdmin(admin.ModelAdmin):
+class BusinessAdmin(SentForApprovalMixin, BusyDaysLinkMixin, admin.ModelAdmin):
     """Фирмите в таблото.
 
     Чия е фирмата, решава само главният администратор: за останалите от
@@ -163,7 +201,7 @@ class BusinessAdmin(admin.ModelAdmin):
     # долу — с писмена причина и със запис кой и защо. „Примерна“ слага и
     # маха само командата seed_demo — в таблото е само за гледане и за филтър.
     readonly_fields = ("status", "is_demo")
-    inlines = [BusinessPhotoInline, ServicePackageInline, BusyDateInline]
+    inlines = [BusinessPhotoInline, ServicePackageInline]
     actions = ["approve", "return_for_corrections", "hide"]
 
     def get_readonly_fields(self, request, obj=None):

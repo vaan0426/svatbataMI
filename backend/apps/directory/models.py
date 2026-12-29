@@ -262,6 +262,11 @@ class Business(TimeStamped):
         help_text=_("A sample business for showing the platform, not a real one."),
     )
 
+    # Кога собственикът за последен път я е пратил за проверка — с „Изпрати“
+    # или със смяна на име, град или адрес на одобрена страница. Пише се само
+    # от apps/directory/approval.py (submit и recheck).
+    submitted_at = models.DateTimeField(_("sent for approval on"), null=True, blank=True)
+
     objects = BusinessQuerySet.as_manager()
 
     class Meta:
@@ -365,11 +370,15 @@ class ServicePackage(TimeStamped):
     price = money_field()
     unit = models.CharField(max_length=8, choices=PriceUnit.choices, default=PriceUnit.EVENT)
     is_active = models.BooleanField(default=True)
+    # Мястото в списъка — фирмата го мести с „По-напред“ и „По-назад“. Старите
+    # редове са с 0 и пазят реда си по номер. Има стойност и в самата база
+    # (db_default): докато се качва нова версия, старата още добавя услуги.
+    order = models.PositiveSmallIntegerField(_("place in the list"), default=0, db_default=0)
 
     class Meta:
-        # В реда, в който са добавени. Без ред PostgreSQL мести променената
-        # услуга накрая на списъка.
-        ordering = ["id"]
+        # По мястото, а при равни — в реда, в който са добавени. Без ред
+        # PostgreSQL мести променената услуга накрая на списъка.
+        ordering = ["order", "id"]
 
     def __str__(self):
         return f"{self.business}: {self.name}"

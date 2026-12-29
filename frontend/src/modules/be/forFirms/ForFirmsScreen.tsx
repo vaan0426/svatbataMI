@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { t } from "@/i18n";
+import { getSiteStatus } from "@/lib/api";
 import { registerHref, routes } from "@/lib/routes";
 import { ButtonLink, Card, ComingSoon, Container, Notice, PageHeader } from "@/ui";
 
@@ -8,15 +9,18 @@ import { PlanCard } from "../home/PlanCard";
 import { firmPlan } from "../home/plans";
 
 // „За фирми“ (/za-firmi): какво е безплатно и какво ще е платено за фирма и какво може да
-// направи сега. Сама фирмата още не се вписва; вписаната отговаря на запитвания, праща оферти и
-// следи сделките си, а ресторантът въвежда и залите, менютата и условията си — казваме направо кое има и кое предстои (без срокове, без обещание, че някой
-// ще пише на фирмата, и без измислен адрес за връзка).
+// направи сега: сама вписва и попълва страницата си, отговаря на запитвания, праща оферти и следи
+// сделките си, а ресторантът въвежда и залите, менютата и условията си. Казваме направо кое има и
+// кое предстои (без срокове, без обещание, че някой ще пише на фирмата, и без измислен адрес за връзка).
+// Докато сайтът не праща писма, регистрацията не може да се довърши — казва се тук, преди формата.
 
-export function ForFirmsScreen() {
+export async function ForFirmsScreen() {
+  const { mail } = await getSiteStatus();
   const plan = firmPlan();
   const steps = [
     { id: "register", title: t("forFirms.join.register.title"), text: t("forFirms.join.register.text") },
-    { id: "verify", title: t("forFirms.join.verify.title"), text: t("forFirms.join.verify.text") },
+    { id: "verify", title: t("forFirms.join.verify.title"), text: t(mail ? "forFirms.join.verify.text" : "forFirms.join.verify.textNoMail") },
+    { id: "firm", title: t("forFirms.join.firm.title"), text: t("forFirms.join.firm.text") },
   ];
   return (
     <Container className="flex flex-col gap-10 pb-12">
@@ -43,7 +47,8 @@ export function ForFirmsScreen() {
         <h2 id="firm-join" className="text-26 sm:text-34">
           {t("forFirms.join.title")}
         </h2>
-        <Notice tone="warning">{t("forFirms.join.notOpen")}</Notice>
+        {mail ? null : <Notice tone="warning">{t("auth.mailOff.register")}</Notice>}
+        <Notice>{t("forFirms.join.now")}</Notice>
         <ol className="grid gap-4 md:grid-cols-3">
           {steps.map((step, index) => (
             <li key={step.id}>
@@ -56,17 +61,15 @@ export function ForFirmsScreen() {
               </Card>
             </li>
           ))}
-          <li>
-            <ComingSoon module="BE" sign="page" title={t("forFirms.join.page.title")} headingLevel={3} className="h-full">
-              {t("forFirms.join.page.text")}
-            </ComingSoon>
-          </li>
         </ol>
+        <ComingSoon module="BE" sign="photos" title={t("forFirms.join.soon.title")} headingLevel={3}>
+          {t("forFirms.join.soon.text")}
+        </ComingSoon>
       </section>
 
       <Card tone="tint" className="items-start gap-4">
         <h2 className="text-26">{t("forFirms.cta.title")}</h2>
-        <p className="max-w-lead text-16 text-muted">{t("forFirms.cta.text")}</p>
+        <p className="max-w-lead text-16 text-muted">{t(mail ? "forFirms.cta.text" : "forFirms.cta.textNoMail")}</p>
         <div className="flex flex-wrap items-center gap-3">
           <ButtonLink href={registerHref({ kind: "business" })} size="lg">
             {t("forFirms.cta.register")}

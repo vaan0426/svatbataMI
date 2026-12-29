@@ -16,6 +16,8 @@
 - един пробен профил на ресторант (DEMO_VENUE_EMAIL): той управлява точно една
   примерна фирма (DEMO_VENUE_FIRM) и нищо друго. Фирмата е негова, а не на
   профила „Примерни фирми“;
+- примерни заети дни на пробния ресторант — част от съботите в следващата
+  една година (без деня на пробната сватба), за да не е празен календарът му;
 - каквото модулите на фирмите добавят към своите примерни фирми (виж
   register_firm_part): днес RES прави залите, подредбите, менютата и условията
   на примерните ресторанти (apps/venues/demo.py);
@@ -73,6 +75,7 @@ from apps.core.services import country_time_zone
 from apps.directory.models import (
     Business,
     BusinessStatus,
+    BusyDate,
     City,
     PlaceSource,
     PriceUnit,
@@ -712,6 +715,7 @@ def _sync_packages(business: Business, plan: FirmPlan) -> bool:
     """Услугите на фирмата стават точно тези от плана. Връща дали е сменено нещо."""
     changed = False
     wanted = {name: (price, unit) for name, price, unit in plan.packages}
+    places = {name: place for place, name in enumerate(wanted, start=1)}
     for package in list(business.packages.all()):
         if package.name not in wanted:
             package.delete()
@@ -723,6 +727,7 @@ def _sync_packages(business: Business, plan: FirmPlan) -> bool:
             "unit": unit,
             "description": PACKAGE_DESCRIPTION,
             "is_active": True,
+            "order": places[package.name],
         }
         different = [name for name, value in values.items() if getattr(package, name) != value]
         if different:
@@ -738,6 +743,7 @@ def _sync_packages(business: Business, plan: FirmPlan) -> bool:
             price=price,
             unit=unit,
             is_active=True,
+            order=places[name],
         )
         changed = True
     return changed
@@ -811,6 +817,56 @@ def _delete_firm(firm: Business) -> bool:
     return True
 
 
+# --- Заетите дни на пробния ресторант ----------------------------------------------------
+
+# Колко месеца напред са отбелязани и на кои седмици (номерът по ISO се дели на 3).
+# Правилото е вързано за календара, не за днешния ден: второ пускане не мести нищо.
+BUSY_MONTHS_AHEAD = 12
+BUSY_EVERY_WEEK = 3
+# Бележките са неутрални — никога име на двойка.
+BUSY_NOTES = ("Частно тържество", "Фирмена вечеря", "Семеен юбилей")
+
+
+def demo_busy_days(today) -> dict:
+    """Ден -> бележка: примерните заети съботи от днес нататък, за една година."""
+    day = today + timedelta(days=(5 - today.weekday()) % 7)
+    end = today + timedelta(days=round(BUSY_MONTHS_AHEAD * 30.5))
+    days = {}
+    while day <= end:
+        week = day.isocalendar().week
+        if week % BUSY_EVERY_WEEK == 0:
+            days[day] = BUSY_NOTES[week // BUSY_EVERY_WEEK % len(BUSY_NOTES)]
+        day += timedelta(days=7)
+    return days
+
+
+def _sync_busy_days(venue_owner: User, couple: User, today) -> None:
+    """Календарът на пробния ресторант от днес нататък става точно примерният.
+
+    Денят на пробната сватба остава свободен: двойката е избрала точно този
+    ресторант и той ѝ е писал, че датата е свободна. Миналите дни не се пипат.
+    """
+    firm = Business.objects.filter(
+        owner=venue_owner, name=DEMO_VENUE_FIRM, is_demo=True
+    ).first()
+    if firm is None:
+        return
+    wanted = demo_busy_days(today)
+    for day in couple.weddings.filter(title=WEDDING_TITLE).values_list("date", flat=True):
+        wanted.pop(day, None)
+    have = {row.date: row for row in firm.busy_dates.filter(date__gte=today)}
+    extra = [row.pk for day, row in have.items() if day not in wanted]
+    if extra:
+        BusyDate.objects.filter(pk__in=extra).delete()
+    for day, note in wanted.items():
+        row = have.get(day)
+        if row is None:
+            BusyDate.objects.create(business=firm, date=day, note=note)
+        elif row.note != note:
+            row.note = note
+            row.save(update_fields=["note"])
+
+
 # --- Сватбата --------------------------------------------------------------------------
 
 
@@ -865,6 +921,8 @@ def seed(today=None) -> SeedReport:
         venue_owner = _ensure_account(DEMO_VENUE_EMAIL, VENUE_FIELDS, accounts)
         _sync_firms(owner, venue_owner, cities, firms)
         wedding_created, wedding_moved = _ensure_wedding(couple, today)
+        # След сватбата: денят ѝ не се отбелязва за зает.
+        _sync_busy_days(venue_owner, couple, today)
         planning_skipped = demo_planning.ensure(couple, today, rebuild=wedding_moved)
     return SeedReport(
         accounts=accounts,

@@ -19,6 +19,9 @@ vi.mock("next/link", () => ({
 const hrefs = () => screen.queryAllByRole("link").map((link) => link.getAttribute("href"));
 const DEALS = "/moyata-firma/12/sdelki";
 const INQUIRIES = "/moyata-firma/12/zapitvania";
+/** Екраните на собствената страница — за всеки вид фирма; „Първи стъпки“ само докато не е одобрена. */
+const OWN = ["/moyata-firma/12/stranitsa", "/moyata-firma/12/uslugi", "/moyata-firma/12/zaeti-dni"];
+const STEPS = "/moyata-firma/12/stapki";
 
 function firm(status: MeBusiness["status"], category = "venue", isListed = status === "approved"): MeBusiness {
   return {
@@ -48,7 +51,7 @@ describe("FirmCard", () => {
     expect(screen.getByText("Фирмата е одобрена, но в момента не се показва на двойките.")).toBeInTheDocument();
     expect(screen.queryByText(t("firmHome.list.approvedText"))).toBeNull();
     expect(screen.queryByRole("link", { name: t("firmHome.list.view") })).toBeNull();
-    expect(hrefs()).toEqual([INQUIRIES, DEALS]);
+    expect(hrefs()).toEqual([...OWN, INQUIRIES, DEALS]);
     expect(screen.queryByText(t("res.links.halls"))).toBeNull();
   });
 
@@ -56,7 +59,7 @@ describe("FirmCard", () => {
     render(<FirmCard firm={firm("pending", "nonsense")} />);
     expect(screen.getByText(t("firmHome.list.pending"))).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: t("firmHome.list.view") })).toBeNull();
-    expect(hrefs()).toEqual([INQUIRIES, DEALS]);
+    expect(hrefs()).toEqual([STEPS, ...OWN, INQUIRIES, DEALS]);
     expect(screen.getByText(t("kinds.other"))).toBeInTheDocument();
   });
 });
@@ -91,14 +94,14 @@ describe("FirmCard — екраните на ресторанта", () => {
     expect(screen.queryByText(t("res.links.halls"))).toBeNull();
     expect(screen.queryByText(t("res.links.menus"), { exact: false })).toBeNull();
     expect(screen.queryByText(t("res.links.terms"), { exact: false })).toBeNull();
-    expect(hrefs()).toEqual(["/firmi/12", INQUIRIES, DEALS]);
+    expect(hrefs()).toEqual(["/firmi/12", ...OWN, INQUIRIES, DEALS]);
   });
 });
 
 describe("FirmCard — сделките", () => {
   it("„Запитвания“ и „Сделки“ стоят заедно, преди екраните на ресторанта", () => {
     render(<FirmCard firm={firm("approved")} />);
-    expect(hrefs().slice(0, 4)).toEqual(["/firmi/12", INQUIRIES, DEALS, "/moyata-firma/12/zali"]);
+    expect(hrefs().slice(0, 7)).toEqual(["/firmi/12", ...OWN, INQUIRIES, DEALS, "/moyata-firma/12/zali"]);
   });
 
   it.each(["venue", "photo", "dj", "agency", "pyro", "other", "nonsense"])("всеки вид фирма (%s) има „Сделки“", (category) => {
@@ -111,7 +114,21 @@ describe("FirmCard — сделките", () => {
   // Фирма, която двойките вече не виждат, пази сделките си.
   it.each(["pending", "draft", "returned", "hidden"] as const)("и когато не се вижда (%s)", (status) => {
     render(<FirmCard firm={firm(status, "photo")} />);
-    expect(hrefs()).toEqual([INQUIRIES, DEALS]);
+    expect(hrefs()).toEqual([STEPS, ...OWN, INQUIRIES, DEALS]);
+  });
+});
+
+describe("FirmCard — собствената страница на фирмата", () => {
+  it.each(["venue", "photo", "other"])("всеки вид фирма (%s): връзките носят името ѝ", (category) => {
+    render(<FirmCard firm={firm("draft", category)} />);
+    for (const key of ["stepsName", "pageName", "packagesName", "busyName"] as const) {
+      expect(screen.getByRole("link", { name: t(`firmPage.card.${key}`, { name: "Липите" }) })).toBeInTheDocument();
+    }
+  });
+
+  it("одобрена страница няма „Първи стъпки“", () => {
+    render(<FirmCard firm={firm("approved")} />);
+    expect(hrefs()).not.toContain(STEPS);
   });
 });
 
@@ -137,8 +154,10 @@ describe("FirmOffer", () => {
       expect(screen.getByText(t(`firmHome.offer.paid.${key}`))).toBeInTheDocument();
     }
     expect(screen.getByText(t("firmHome.offer.notForSale"))).toBeInTheDocument();
-    // Разговорът с двойките вече е тук и няма „(предстои)“; другото още не е готово.
-    expect(screen.getAllByText("(предстои)")).toHaveLength(5);
+    // Страницата на фирмата и разговорът с двойките вече са тук; снимките и платеното още не са.
+    expect(screen.getAllByText("(предстои)")).toHaveLength(4);
+    expect(screen.getByText(t("firmHome.offer.free.showcase")).textContent).not.toContain("предстои");
+    expect(screen.getByText(t("firmHome.offer.free.photos"))).toHaveTextContent("предстои");
     expect(screen.getByText(t("firmHome.offer.free.chat")).textContent).not.toContain("предстои");
     expect(screen.getByText(/Реклами в сайта и в други платформи/)).toBeInTheDocument();
     expect(screen.getByText(/Детайлен мениджър на клиентите/)).toBeInTheDocument();

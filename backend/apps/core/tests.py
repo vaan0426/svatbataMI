@@ -92,6 +92,10 @@ SEEDED_NUMBERS = {
     # Мястото на фирмите по адрес (directory 0014).
     "place_lookups_per_firm_day": 5,
     "place_max_km_from_town": 40,
+    # Страницата, която фирмата държи сама.
+    "firms_per_account": 5,
+    "packages_per_firm": 40,
+    "busy_dates_months_ahead": 36,
     # Изключвателите на модулите с фирми: всички са включени.
     "module_on_res": 1,
     "module_on_muz": 1,
@@ -122,6 +126,9 @@ class SettingSeedTests(TestCase):
             "deal_mark_letter_minutes",
             "place_lookups_per_firm_day",
             "place_max_km_from_town",
+            "firms_per_account",
+            "packages_per_firm",
+            "busy_dates_months_ahead",
         ):
             with self.subTest(key=key):
                 self.assertIn("Provisional", Setting.objects.get(key=key).description)

@@ -1816,3 +1816,75 @@ msgstr "Изчерпани са търсенията за едно деноно�
 #, python-format
 msgid "This address was not sent again: an earlier look-up of the same address answered “%(outcome)s”."
 msgstr "Този адрес не е пращан пак: по-ранно търсене на същия адрес е отговорило „%(outcome)s“."
+
+# --- firm-page: страницата на фирмата, която собственикът държи сам ---
+
+#: apps/directory/models.py
+msgid "sent for approval on"
+msgstr "изпратена за одобрение на"
+
+#: apps/directory/models.py
+msgid "place in the list"
+msgstr "място в списъка"
+
+#: apps/directory/owner_views.py
+msgid "Only a business account can add a firm."
+msgstr "Фирма може да впише само фирмен профил."
+
+#: apps/directory/owner_page.py
+msgid "This profile already has as many firms as one profile may add."
+msgstr "Профилът вече има толкова фирми, колкото един профил може да впише."
+
+#: apps/directory/owner_page.py
+msgid "The highest price is below the lowest price."
+msgstr "Цената „до“ е по-ниска от цената „от“."
+
+#: apps/directory/owner_page.py
+msgid "This page is approved: there is nothing to send."
+msgstr "Страницата е одобрена: няма какво да се изпраща."
+
+#: apps/directory/owner_page.py
+msgid "The team has hidden this page; only the team can show it again."
+msgstr "Екипът е скрил тази страница и само той може да я покаже отново."
+
+#: apps/directory/owner_page.py
+msgid "Something is still missing from the page."
+msgstr "На страницата още липсва нещо задължително."
+
+#: apps/directory/owner_page.py
+msgid "This page cannot be deleted: only a draft that was never sent can be."
+msgstr "Тази страница не може да се изтрие: трие се само чернова, която не е изпращана."
+
+#: apps/directory/owner_page.py
+msgid "This firm already has as many services as one firm may list."
+msgstr "Фирмата вече има толкова услуги, колкото може да впише."
+
+#: apps/directory/owner_page.py
+msgid "Past days cannot be marked."
+msgstr "Минали дни не се отбелязват."
+
+#: apps/directory/owner_page.py
+#, python-format
+msgid "Busy days can be marked up to %(day)s."
+msgstr "Заети дни се отбелязват най-далеч до %(day)s."
+
+#: apps/directory/owner_page.py
+msgid "The last day is before the first one."
+msgstr "Последният ден е преди първия."
+
+#: apps/directory/owner_views.py
+msgid "The period is too long."
+msgstr "Периодът е твърде дълъг."
+
+#: apps/core/templates/mail/firm_returned.body.txt
+msgid "Correct it in “My firm” on the site and send it again for approval."
+msgstr "Поправете я в „Моята фирма“ на сайта и я изпратете отново за одобрение."
+
+#: apps/directory/admin.py
+msgid "busy days"
+msgstr "заети дни"
+
+#: apps/directory/admin.py
+#, python-format
+msgid "See and change the busy days (%(count)d)"
+msgstr "Преглед и промяна на заетите дни (%(count)d)"
