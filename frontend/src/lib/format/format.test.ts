@@ -5,6 +5,7 @@ import {
   formatAmount,
   formatCount,
   formatDate,
+  formatDateAndTime,
   formatDateTime,
   formatDayMonth,
   formatDaysLeft,
@@ -57,6 +58,10 @@ describe("дати", () => {
     // 22:30 UTC на 13 юни е вече 14 юни в София (лятно време, +3).
     expect(formatDateTime("2027-06-13T22:30:00Z")).toBe("14 юни 2027 г.");
     expect(formatDateTime("nope")).toBeNull();
+    expect(formatDateAndTime("2027-06-13T22:05:00Z")).toBe("14 юни 2027 г., 01:05 ч.");
+    expect(formatDateAndTime("2027-01-13T22:05:00Z")).toBe("14 януари 2027 г., 00:05 ч.");
+    expect(formatDateAndTime("nope")).toBeNull();
+    expect(formatDateAndTime(null)).toBeNull();
   });
 
   it("днес по българския календар", () => {

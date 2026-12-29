@@ -41,6 +41,7 @@ export const nav = {
     look: "Визия на сайта",
     inquiries: "Запитвания",
     newInquiry: "Ново запитване",
+    inquiry: "Запитване",
   },
   pagination: {
     label: "Страници",

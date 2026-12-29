@@ -80,6 +80,19 @@ export function daysUntil(value: IsoDate | null | undefined, now: Date = new Dat
   return Math.round(ms / 86_400_000);
 }
 
+/** Дата и час в ISO (UTC) → ден и час в България: "14 юни 2027 г., 18:05 ч."; невалидно → null. */
+export function formatDateAndTime(value: IsoDateTime | null | undefined): string | null {
+  const date = formatDateTime(value);
+  if (!value || date === null) return null;
+  const time = new Intl.DateTimeFormat("en-GB", {
+    timeZone: SITE_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(value));
+  return t("common.date.withTime", { date, time });
+}
+
 /** "днес", "утре", "остават 12 дни", "мина"; невалидна дата → null. */
 export function formatDaysLeft(value: IsoDate | null | undefined, now: Date = new Date()): string | null {
   const days = daysUntil(value, now);

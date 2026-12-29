@@ -2,7 +2,7 @@ import "server-only";
 
 import { api } from "./client";
 import type { ApiResult } from "./core";
-import type { IsoDate } from "./types";
+import type { IsoDate, IsoDateTime, Money, Paginated } from "./types";
 
 // Адресите на запитванията, които ползват екраните на двойката (модул BE;
 // backend/apps/inquiries). Личните четения и записите носят ключа и не се пазят.
@@ -74,5 +74,93 @@ export function getInquiryTask(token: string, wedding: number, task: number): Pr
   return api<InquiryTask>({
     path: `/api/weddings/${encodeURIComponent(String(wedding))}/tasks/${encodeURIComponent(String(task))}/`,
     token,
+  });
+}
+
+// ——— Изпратените запитвания и разговорите ———
+
+/** Докъде е стигнало запитването при една фирма. */
+export type RecipientStatus = "new" | "seen" | "answered" | "offer" | "accepted" | "declined" | "closed";
+
+/** Оферта, стигнала до двойката (черновите на фирмата не идват). */
+export interface InquiryOffer {
+  id: number;
+  status: "sent" | "accepted" | "declined" | "withdrawn";
+  included: string;
+  final_price: Money | null;
+  deposit_amount: Money | null;
+  currency: string;
+  performance_date: IsoDate | null;
+  valid_until: IsoDate | null;
+  withdrawal_note: string;
+  message: string;
+  sent_at: IsoDateTime | null;
+  decided_at: IsoDateTime | null;
+  /** Чака отговор, а срокът ѝ е минал. */
+  is_expired: boolean;
+}
+
+export interface InquiryMessage {
+  id: number;
+  side: "couple" | "firm";
+  text: string;
+  created_at: IsoDateTime;
+}
+
+/** Една фирма по запитването — в списъка. `id` е на получателя, не на фирмата. */
+export interface InquiryRecipientSummary {
+  id: number;
+  business: { id: number; name: string };
+  status: RecipientStatus;
+  first_reply_at: IsoDateTime | null;
+  created_at: IsoDateTime;
+}
+
+export interface InquiryRecipient extends InquiryRecipientSummary {
+  messages: InquiryMessage[];
+  offers: InquiryOffer[];
+}
+
+export interface InquirySummary<R = InquiryRecipientSummary> {
+  id: number;
+  category: string;
+  message: string;
+  event_date: IsoDate | null;
+  guests_count: number | null;
+  task: number | null;
+  is_open: boolean;
+  created_at: IsoDateTime;
+  recipients: R[];
+}
+
+export type InquiryDetail = InquirySummary<InquiryRecipient>;
+
+const inquiryPath = (wedding: number, inquiry?: number): string =>
+  `/api/weddings/${encodeURIComponent(String(wedding))}/inquiries/` +
+  (inquiry === undefined ? "" : `${encodeURIComponent(String(inquiry))}/`);
+
+/** GET /api/weddings/<id>/inquiries/ — новите отгоре, по 20. Запитване по скрита задача на другия го няма. */
+export function listInquiries(token: string, wedding: number, page = 1): Promise<ApiResult<Paginated<InquirySummary>>> {
+  return api<Paginated<InquirySummary>>({ path: inquiryPath(wedding), token, query: { page: page > 1 ? page : undefined } });
+}
+
+/** GET /api/weddings/<id>/inquiries/<номер>/ — с разговорите и изпратените оферти. */
+export function getInquiry(token: string, wedding: number, inquiry: number): Promise<ApiResult<InquiryDetail>> {
+  return api<InquiryDetail>({ path: inquiryPath(wedding, inquiry), token });
+}
+
+/** POST …/recipients/<номер>/messages/ — реплика до една фирма; отговорът е цялото запитване (201). */
+export function postInquiryMessage(
+  token: string,
+  wedding: number,
+  inquiry: number,
+  recipient: number,
+  text: string,
+): Promise<ApiResult<InquiryDetail>> {
+  return api<InquiryDetail>({
+    method: "POST",
+    path: `${inquiryPath(wedding, inquiry)}recipients/${encodeURIComponent(String(recipient))}/messages/`,
+    token,
+    body: { text },
   });
 }

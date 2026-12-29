@@ -89,6 +89,40 @@ export function newInquiryHref(firms: readonly number[], task?: number | null): 
   return query ? `${newInquiryPath}?${query}` : newInquiryPath;
 }
 
+/** Едно запитване с разговорите му: /moyata-svatba/zapitvania/8 */
+export function inquiryHref(inquiry: number): string {
+  return `${inquiriesPath}/${inquiry}`;
+}
+
+/** Котвата на частта за една фирма (номерът е на получателя) в страницата на запитването. */
+export const inquiryPartId = (recipient: number): string => `firma-${recipient}`;
+/** Котвата на най-новата реплика в разговора с една фирма. */
+export const inquiryLastMessageId = (recipient: number): string => `posledno-${recipient}`;
+/** Към коя фирма е току-що изпратената реплика: ?firma=12 */
+export const INQUIRY_RECIPIENT_PARAM = "firma";
+/**
+ * След изпратена реплика: същото запитване с бележка „готово“, при най-новата реплика към тази
+ * фирма. `done` е стойността на ?gotovo=.
+ */
+export function inquiryReplyHref(inquiry: number, recipient: number, done: string): string {
+  const params = new URLSearchParams({ [DONE_PARAM]: done, [INQUIRY_RECIPIENT_PARAM]: String(recipient) });
+  return `${inquiryHref(inquiry)}?${params.toString()}#${inquiryLastMessageId(recipient)}`;
+}
+/** ?opresni=1 — само за да се различава адресът на „Опреснете“ от отворения. */
+export const INQUIRY_REFRESH_PARAM = "opresni";
+/**
+ * „Опреснете“ при една фирма. Обикновена връзка към адрес само с друга котва не презарежда
+ * страницата, затова заявката в адреса се редува.
+ */
+export function inquiryRefreshHref(inquiry: number, anchor: string, refreshed: boolean): string {
+  const query = refreshed ? "" : `?${INQUIRY_REFRESH_PARAM}=1`;
+  return `${inquiryHref(inquiry)}${query}#${anchor}`;
+}
+/** Следващата страница на списъка със запитвания: ?page=2 */
+export function inquiriesPageHref(page: number): string {
+  return page > 1 ? `${inquiriesPath}?page=${page}` : inquiriesPath;
+}
+
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";
 export const DELETE_STEP_PARAM = "iztrivane";

@@ -12,5 +12,6 @@ export const metadata: Metadata = {
 
 export default async function InquiriesPage(props: PageProps<"/moyata-svatba/zapitvania">) {
   const query = await props.searchParams;
-  return <InquiriesScreen sent={query[DONE_PARAM] === SENT} />;
+  const page = typeof query.page === "string" && /^\d{1,4}$/.test(query.page) ? Math.max(1, Number(query.page)) : 1;
+  return <InquiriesScreen sent={query[DONE_PARAM] === SENT} page={page} />;
 }

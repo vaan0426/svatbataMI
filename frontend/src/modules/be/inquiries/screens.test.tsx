@@ -30,7 +30,6 @@ vi.mock("@/lib/session", () => session);
 vi.mock("./actions", () => ({ sendInquiryAction: vi.fn() }));
 
 import { FirmInquiryAction } from "./FirmInquiryAction";
-import { InquiriesScreen } from "./InquiriesScreen";
 import { NewInquiryScreen } from "./NewInquiryScreen";
 import { ChoiceBar, ChoiceCheckbox, ChoiceField, ChoicePagination } from "./SearchChoice";
 
@@ -276,14 +275,6 @@ describe("новото запитване", () => {
     await openForm({ firmi: "12", zadacha: "7" });
     expect(screen.getByRole("alert")).toHaveTextContent("Сървърът се събужда");
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-  });
-});
-
-describe("страницата „Запитвания“", () => {
-  it("след изпращане — „готово“ и честно „Предстои“ за списъка", async () => {
-    render(await InquiriesScreen({ sent: true }));
-    expect(screen.getByRole("status")).toHaveTextContent("Запитването е изпратено");
-    expect(screen.getByText("Предстои")).toBeInTheDocument();
   });
 });
 

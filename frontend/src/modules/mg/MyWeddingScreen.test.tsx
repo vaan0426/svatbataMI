@@ -100,6 +100,21 @@ describe("„Моята сватба“", () => {
     expect(new Set(icons).size).toBe(icons.length);
   });
 
+  it("плочката за запитванията води към тях — само за който може да ги чете", async () => {
+    const owner = makeSession("owner", false);
+    owner.weddings[0]!.rights = ["profile:read", "inquiries:read"];
+    session.requireUser.mockResolvedValue(owner);
+    const view = render(await MyWeddingScreen());
+    expect(screen.getByRole("link", { name: t("wedding.parts.inquiries.action") })).toHaveAttribute(
+      "href",
+      "/moyata-svatba/zapitvania",
+    );
+    view.unmount();
+    session.requireUser.mockResolvedValue(makeSession("helper", false));
+    render(await MyWeddingScreen());
+    expect(screen.queryByRole("link", { name: t("wedding.parts.inquiries.action") })).toBeNull();
+  });
+
   it("собственик (не пробен) — формата за промяна е там", async () => {
     session.requireUser.mockResolvedValue(makeSession("owner", false));
     render(await MyWeddingScreen());
