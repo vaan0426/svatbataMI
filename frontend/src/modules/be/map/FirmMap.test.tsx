@@ -488,6 +488,8 @@ describe("картата с фирмите", () => {
     await show();
     expect(stage()).toHaveAttribute("data-map-state", "failed");
     expect(screen.getByRole("alert")).toHaveTextContent("Картата не се зареди. Изберете фирма от списъка отдолу.");
+    // Бележката за примерните фирми не зависи от картата.
+    expect(screen.getByText(/Сайтът е в пробен период/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Приближете/ })).not.toBeInTheDocument();
     await user.click(within(towns()).getByRole("button", { name: "София: 3 фирми" }));
     await user.click(screen.getByRole("button", { name: "Ресторант Липите" }));

@@ -2,16 +2,18 @@ import { t } from "@/i18n";
 import { getCities, getOwnerPage } from "@/lib/api";
 import type { OwnerPage } from "@/lib/api/firmPage";
 import { categoryOf } from "@/lib/categories";
+import { getEnv } from "@/lib/env";
 import { formatMoney, formatPriceRange } from "@/lib/format";
 import { firmHref, firmPageHref, firmStepsHref } from "@/lib/routes";
 import { Card, ComingSoon, Notice } from "@/ui";
 
 import { requireOwnFirm } from "../deals/firm/access";
 import { FirmPhoto } from "../firm/FirmPhoto";
+import { PlacePicker } from "../map/PlacePicker";
 
 import { detailsValues, placeValues } from "./form";
 import { LoadFailed } from "./load";
-import { DetailsForm, PlaceForm } from "./PageForms";
+import { DetailsForm, PlaceForm, type FormTown } from "./PageForms";
 import { Facts, ScreenHead, ScreenNotes, StatusBadge, TextLink } from "./parts";
 import { DETAILS_ANCHOR, PLACE_ANCHOR } from "./StepsScreen";
 
@@ -76,10 +78,16 @@ export async function PageScreen({ rawFirm }: { rawFirm: string }) {
   const kind = categoryOf(page.category).label;
 
   // Градът на фирмата стои в списъка и когато вече е изключен или списъкът не се е заредил.
-  const cityOptions = (cities.ok ? cities.data : []).map((city) => ({ value: city.slug, label: city.name }));
-  if (!cityOptions.some((option) => option.value === page.city.slug)) {
-    cityOptions.unshift({ value: page.city.slug, label: page.city.name });
-  }
+  // Центровете на градовете са за картата под адреса.
+  const towns: FormTown[] = (cities.ok ? cities.data : []).map(({ slug, name, latitude, longitude }) => ({ slug, name, latitude, longitude }));
+  if (!towns.some((town) => town.slug === page.city.slug)) towns.unshift(page.city);
+  const pin = {
+    styleUrl: getEnv().mapStyleUrl,
+    latitude: page.latitude,
+    longitude: page.longitude,
+    source: page.place_source,
+    byAddress: page.place_by_address,
+  };
 
   return (
     <div className="flex flex-col gap-6 pb-8">
@@ -107,18 +115,23 @@ export async function PageScreen({ rawFirm }: { rawFirm: string }) {
             <PlaceForm
               firm={page.id}
               initial={placeValues(page)}
-              cities={cityOptions}
+              cities={towns}
               venue={venue}
               approved={page.status === "approved"}
+              pin={pin}
             />
           ) : (
-            <Facts
-              rows={[
-                [t("firmPage.page.place.name"), page.name],
-                [t("firmPage.page.place.city"), page.city.name],
-                [t("firmPage.page.place.address"), page.address],
-              ]}
-            />
+            <>
+              <Facts
+                rows={[
+                  [t("firmPage.page.place.name"), page.name],
+                  [t("firmPage.page.place.city"), page.city.name],
+                  [t("firmPage.page.place.address"), page.address],
+                ]}
+              />
+              {/* Пробният профил гледа къде стои примерната фирма; точката не се мести. */}
+              {session.isDemo ? <PlacePicker {...pin} town={page.city} disabled /> : null}
+            </>
           )}
         </Card>
       </section>

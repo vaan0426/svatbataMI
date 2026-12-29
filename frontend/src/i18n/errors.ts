@@ -63,6 +63,13 @@ const CODE_KEYS: Record<string, MessageKey> = {
   package_limit_reached: "errors.packageLimitReached",
 };
 
+/** Отказ, който стои на самото поле като код, а не като изречение: точката на фирмата. */
+const FIELD_CODE_KEYS: Record<string, MessageKey> = {
+  place_incomplete: "errors.placeIncomplete",
+  place_outside_country: "errors.placeOutsideCountry",
+  place_too_far: "errors.placeTooFar",
+};
+
 /** Полетата, чиито грешки не са за едно поле, а за цялата форма. */
 const FORM_LEVEL_FIELDS = new Set(["non_field_errors", "__all__"]);
 
@@ -106,9 +113,10 @@ function messageFor(failure: ApiFailure, context: ErrorContext): string {
 export function describeError(failure: ApiFailure, context: ErrorContext = "general"): ErrorTexts {
   const fields: Record<string, string> = {};
   let formLevel = false;
-  for (const field of Object.keys(failure.fieldErrors ?? {})) {
+  for (const [field, problems] of Object.entries(failure.fieldErrors ?? {})) {
+    const code = problems.find((problem) => problem in FIELD_CODE_KEYS);
     if (FORM_LEVEL_FIELDS.has(field)) formLevel = true;
-    else fields[field] = fieldErrorText(field, context);
+    else fields[field] = code ? t(FIELD_CODE_KEYS[code]!) : fieldErrorText(field, context);
   }
   let message = messageFor(failure, context);
   // Само обща грешка без полета (например lat/lon заедно) — общ текст, не „проверете полетата“.

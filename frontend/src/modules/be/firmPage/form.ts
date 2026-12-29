@@ -75,7 +75,14 @@ export function parseNewFirmForm(formData: FormData): Parsed<NewFirmInput> {
   return outcome(values, values, errors);
 }
 
-/** „Име и място“: име, град и адрес. */
+/** Едно от двете скрити числа на точката: "" → null; не е число → undefined. */
+function pinNumber(raw: string): number | null | undefined {
+  if (raw === "") return null;
+  const number = Number(raw);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+/** „Име и място“: име, град, адрес и точката на картата (скритите полета на PlacePicker). */
 export function parsePlaceForm(formData: FormData): Parsed<OwnerPageInput> {
   const values = {
     name: formText(formData, "name"),
@@ -86,7 +93,14 @@ export function parsePlaceForm(formData: FormData): Parsed<OwnerPageInput> {
   if (values.name === "" || values.name.length > NAME_MAX) errors.name = fieldErrorText("name", "firmPage");
   if (values.city === "") errors.city = fieldErrorText("city", "firmPage");
   tooLong(errors, "address", values.address, ADDRESS_MAX, "firmPage");
-  return outcome<OwnerPageInput>(values, values, errors);
+  // Форма без полето за точката не я сменя; с него двете числа тръгват винаги заедно.
+  if (!formData.has("latitude") && !formData.has("longitude")) return outcome<OwnerPageInput>(values, values, errors);
+  const latitude = pinNumber(formText(formData, "latitude"));
+  const longitude = pinNumber(formText(formData, "longitude"));
+  if (latitude === undefined || longitude === undefined || (latitude === null) !== (longitude === null)) {
+    errors.latitude = t("errors.placeIncomplete");
+  }
+  return outcome<OwnerPageInput>({ ...values, latitude: latitude ?? null, longitude: longitude ?? null }, values, errors);
 }
 
 /** „Описание, връзка и цени“. */

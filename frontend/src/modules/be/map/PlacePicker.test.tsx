@@ -197,7 +197,46 @@ describe("полето за точката: какво отива с форма�
   });
 });
 
+describe("полето за точката и градът на фирмата", () => {
+  it("друг град при записана точка: картата отива там и казва, че старата точка отпада; обратно — пак при нея", async () => {
+    const view = await show({ ...BASE, source: "manual" });
+    view.rerender(<Form {...BASE} source="manual" town={VARNA} />);
+    expect(fake.map.center).toEqual([27.9147, 43.2141]);
+    expect(screen.getByRole("status")).toHaveTextContent(/^Сменихте града\. Когато запазите промените, старата точка отпада\.$/);
+    // Числата тръгват каквито са: сървърът решава, че непреместена точка не важи за новия град.
+    expect(sent()).toEqual({ latitude: "42.69", longitude: "23.31" });
+    view.rerender(<Form {...BASE} source="manual" />);
+    expect(fake.map.center).toEqual([23.31, 42.69]);
+    expect(screen.getByRole("status")).toHaveTextContent("Точката е поставена от вас.");
+  });
+
+  it("след успешен запис полето започва наново и когато сървърът връща същата точка", async () => {
+    const user = userEvent.setup();
+    const view = await show({ ...EMPTY, source: "" });
+    act(() => fake.map.click(undefined, [23.4, 42.7]));
+    await user.click(remove());
+    expect(screen.getByRole("status")).toHaveTextContent("Точката е махната.");
+    const saved = { ok: true };
+    view.rerender(<Form {...EMPTY} source="" saved={saved} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Точното място още не е отбелязано.");
+    // Поставеното след записа не се губи при ново показване със същия запис.
+    act(() => fake.map.click(undefined, [23.4, 42.7]));
+    view.rerender(<Form {...EMPTY} source="" saved={saved} />);
+    expect(sent()).toEqual({ latitude: "42.7", longitude: "23.4" });
+  });
+});
+
 describe("полето за точката: какво се казва", () => {
+  it("когато сървърът не търси по адреса, не се обещава, че той се изпраща или че мястото ще дойде от него", async () => {
+    const user = userEvent.setup();
+    const view = await show({ ...EMPTY, source: "", byAddress: false });
+    expect(screen.queryByText(/изпращаме адреса/)).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/^Точното място още не е отбелязано\. Поставете точката сами\.$/);
+    view.rerender(<Form {...BASE} source="manual" byAddress={false} />);
+    await user.click(remove());
+    expect(screen.getByRole("status")).toHaveTextContent(/^Точката е махната\. Ще изчезне от картата, когато запазите промените\.$/);
+  });
+
   it.each([
     ["address", "Мястото е намерено по адреса. Ако е накриво, преместете точката."],
     ["manual", "Точката е поставена от вас."],
@@ -269,7 +308,7 @@ describe("полето за точката в пробния профил и б�
   it.each([
     ["address", BASE, "Мястото е намерено по адреса."],
     ["", EMPTY, "Точното място още не е отбелязано."],
-    ["manual", BASE, "Точката е поставена от вас."],
+    ["manual", BASE, "Точката е поставена от вас. Ако смените адреса или града, тя отпада."],
   ] as const)("без карта не се подканя за нещо, което не може да се направи („%s“)", async (source, props, fact) => {
     fake.style = "error";
     await show({ ...props, source });

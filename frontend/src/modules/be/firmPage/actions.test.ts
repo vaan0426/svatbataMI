@@ -162,6 +162,23 @@ describe("след успех", () => {
     expect(api.updateOwnerPage).toHaveBeenCalledWith("at", 5, { name: "Ново име", city: "sofia", address: "" });
   });
 
+  it("точката отива заедно с името и мястото; отказът ѝ стои на полето с наши думи", async () => {
+    const entries = { firm: "5", name: "Фото", city: "sofia", address: "ул. Липа 1", latitude: "42.15", longitude: "24.75" };
+    api.updateOwnerPage.mockResolvedValue(toFailure(400, { latitude: ["place_too_far"] }));
+    const state = (await run(savePlaceAction, entries)) as FormState;
+    expect(api.updateOwnerPage).toHaveBeenCalledWith("at", 5, {
+      name: "Фото",
+      city: "sofia",
+      address: "ул. Липа 1",
+      latitude: 42.15,
+      longitude: 24.75,
+    });
+    expect(state).toMatchObject({ ok: false, message: t("errors.checkFields"), fieldErrors: { latitude: t("errors.placeTooFar") } });
+    // Написаното остава, а страницата не се обявява за стара.
+    expect(state.values?.address).toBe("ул. Липа 1");
+    expect(cache.updateTag).not.toHaveBeenCalled();
+  });
+
   it("услугите: нова остава на екрана, промяна и триене пренасочват", async () => {
     expect(await run(createPackageAction, PACKAGE)).toMatchObject({ ok: true, message: t("firmPage.packages.done.added") });
     expect(await run(updatePackageAction, PACKAGE)).toBe("/moyata-firma/5/uslugi?gotovo=zapazena");

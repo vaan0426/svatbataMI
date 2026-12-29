@@ -1,14 +1,15 @@
 "use client";
 
-import { useActionState, useRef } from "react";
+import { useActionState, useRef, useState } from "react";
 
 import { t } from "@/i18n";
 import { initialFormState, type FormState } from "@/lib/forms";
-import { Field, Input, Notice, Select, SubmitButton, Textarea, useFocusOnError, type SelectOption } from "@/ui";
+import { Field, Input, Notice, Select, SubmitButton, Textarea, useFocusOnError } from "@/ui";
 
 import { saveDetailsAction, savePlaceAction } from "./actions";
 import { ADDRESS_MAX, NAME_MAX, PHONE_MAX, WEBSITE_MAX } from "./form";
 import { useShowSuccess } from "../firmInquiries/useShowSuccess";
+import { PlacePicker, type PlacePickerProps } from "../map/PlacePicker";
 
 // Двете форми на „Страница на фирмата“. Работят и без JavaScript (Server Actions) и остават на
 // екрана след запис — бележката стои над полетата на своята форма.
@@ -26,8 +27,14 @@ function useSaveForm(save: SaveAction, initial: Record<string, string>) {
       {state.message}
     </Notice>
   ) : null;
-  return { action, formRef, value, note, errors: state.fieldErrors ?? {} };
+  // Последният успешен запис: неуспешен опит след него не го сменя.
+  const [saved, setSaved] = useState<FormState | null>(null);
+  if (state.ok && state !== saved) setSaved(state);
+  return { action, formRef, value, note, errors: state.fieldErrors ?? {}, saved };
 }
+
+/** Град с центъра си — за картата под адреса. */
+export type FormTown = PlacePickerProps["town"] & { slug: string };
 
 export function PlaceForm({
   firm,
@@ -35,17 +42,22 @@ export function PlaceForm({
   cities,
   venue,
   approved,
+  pin,
 }: {
   firm: number;
   initial: Record<string, string>;
-  cities: readonly SelectOption[];
+  /** Градовете за избор; градът на фирмата винаги е сред тях. */
+  cities: readonly FormTown[];
   venue: boolean;
   /** Одобрена страница: смяната на име, град или адрес я връща за проверка. */
   approved: boolean;
+  /** Точката на картата, както сървърът я е записал. */
+  pin: Pick<PlacePickerProps, "styleUrl" | "latitude" | "longitude" | "source" | "byAddress">;
 }) {
-  const { action, formRef, value, note, errors } = useSaveForm(savePlaceAction, initial);
-  // Полето за адреса стои в своя група (div): още един блок към същата форма се добавя в нея,
-  // точно под полето.
+  const { action, formRef, value, note, errors, saved } = useSaveForm(savePlaceAction, initial);
+  // Избраният град, още преди записа: картата под адреса отива при него.
+  const [chosen, setChosen] = useState(initial.city);
+  const town = cities.find((city) => city.slug === chosen) ?? cities[0]!;
   return (
     <form ref={formRef} action={action} noValidate className="flex flex-col gap-4">
       {note}
@@ -54,7 +66,12 @@ export function PlaceForm({
         <Input name="name" maxLength={NAME_MAX} autoComplete="organization" defaultValue={value("name")} />
       </Field>
       <Field label={t("firmPage.page.place.city")} error={errors.city} required>
-        <Select name="city" options={cities} defaultValue={value("city")} />
+        <Select
+          name="city"
+          options={cities.map((city) => ({ value: city.slug, label: city.name }))}
+          defaultValue={value("city")}
+          onChange={(event) => setChosen(event.target.value)}
+        />
       </Field>
       <div className="flex flex-col gap-4">
         <Field
@@ -64,6 +81,7 @@ export function PlaceForm({
         >
           <Input name="address" maxLength={ADDRESS_MAX} autoComplete="street-address" defaultValue={value("address")} />
         </Field>
+        <PlacePicker {...pin} town={town} error={errors.latitude} saved={saved} />
       </div>
       {approved ? (
         <Notice tone="warning">{t("firmPage.page.place.warning")}</Notice>

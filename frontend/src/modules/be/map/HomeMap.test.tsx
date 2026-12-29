@@ -54,6 +54,12 @@ describe("разделът с картата", () => {
     expect(waiting).toMatch(/<div role="status"[^>]*class="noscript:hidden"/);
   });
 
+  it("бележката за примерните фирми идва с картата — още в HTML-а и само когато сред показаните има такава", async () => {
+    expect(await html()).toContain("Сайтът е в пробен период. Фирмите с надпис „Примерна фирма“ не са истински.");
+    server.getMapPoints.mockResolvedValue({ ok: true, data: { ...SAMPLE, firms: SAMPLE.firms.filter((firm) => !firm.is_demo) } });
+    expect(await html()).not.toContain("Сайтът е в пробен период");
+  });
+
   it("без отговор за точките го казва спокойно, без съобщението на сървъра", async () => {
     server.getMapPoints.mockResolvedValue({ ok: false, status: 500, detail: "Server Error" });
     const page = await html();

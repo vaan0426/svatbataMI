@@ -3,6 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { t } from "@/i18n";
+import type { PlaceSource } from "@/lib/api/firmPage";
 import { Button, cx, Icon } from "@/ui";
 
 import { MapFrame } from "./MapFrame";
@@ -24,9 +25,6 @@ export const PICKER_ZOOM = 16;
 /** За колко след първото докосване идва приближаването от двойно докосване. */
 const DOUBLE_TAP_MS = 800;
 
-/** Откъде е точката според сървъра (place_source); "" — още няма точно място. */
-export type PlaceSource = "" | "address" | "manual" | "sample";
-
 export interface PlacePickerProps {
   /** Адресът на стила на картата: getEnv().mapStyleUrl от страницата на сървъра. */
   styleUrl: string;
@@ -42,6 +40,10 @@ export interface PlacePickerProps {
   source?: PlaceSource;
   /** Отказът на сървъра за точката, вече на български (t/errorMessage). */
   error?: string | null;
+  /** Търси ли сървърът мястото по адреса; ако не — нищо не се обещава за адреса. */
+  byAddress?: boolean;
+  /** Друга стойност след всеки успешен запис: полето започва наново и когато точката е същата. */
+  saved?: unknown;
 }
 
 /** Две числа или нищо: половин място не е място. */
@@ -56,6 +58,7 @@ const rounded = (number: number) => Math.round(number * 1_000_000) / 1_000_000;
 /** Направеното тук спрямо даденото от сървъра. `town` — кой град е бил избран тогава. */
 interface State {
   given: string;
+  saved: unknown;
   value: Value;
   changed: boolean;
   town: string;
@@ -78,13 +81,15 @@ export function PlacePicker({
   names = { latitude: "latitude", longitude: "longitude" },
   source,
   error,
+  byAddress = true,
+  saved,
 }: PlacePickerProps) {
   const given = `${latitude} ${longitude}`;
   const townKey = `${town.latitude} ${town.longitude}`;
-  const fresh = (): State => ({ given, value: valueOf(latitude, longitude), changed: false, town: townKey });
+  const fresh = (): State => ({ given, saved, value: valueOf(latitude, longitude), changed: false, town: townKey });
   const [state, setState] = useState(fresh);
   // Сървърът е дал друго място (след запис): то заменя направеното тук.
-  if (state.given !== given) setState(fresh());
+  if (state.given !== given || state.saved !== saved) setState(fresh());
   const { value, changed } = state;
   const at = value ? placeOf(value.latitude, value.longitude) : null;
 
@@ -106,17 +111,18 @@ export function PlacePicker({
 
   // След запис или друг град картата отива там; преместването на точката тук не я мести.
   useEffect(() => {
-    const { value, changed } = current.current;
+    const { value, changed, town: before } = current.current;
     // Поставена и още незаписана точка: картата остава при нея и при друг град.
     if (!street || (changed && value)) return;
-    // Махнатата точка не се гледа: тогава — градът.
-    const view = viewOf(changed ? null : latitude, changed ? null : longitude, town.latitude, town.longitude);
+    // Махната точка и точка от друг град (тя отпада със записа) не се гледат: тогава — градът.
+    const gone = changed || before !== `${town.latitude} ${town.longitude}`;
+    const view = viewOf(gone ? null : latitude, gone ? null : longitude, town.latitude, town.longitude);
     street.map.jumpTo(view);
   }, [street, latitude, longitude, town.latitude, town.longitude]);
 
   function put(place: Place) {
     const value = { latitude: rounded(place.latitude), longitude: rounded(place.longitude) };
-    setState({ given, value, changed: true, town: townKey });
+    setState({ given, saved, value, changed: true, town: townKey });
   }
 
   const ready = street !== null && status === "ready";
@@ -156,12 +162,14 @@ export function PlacePicker({
 
   /** Изречението за сегашното положение: какво е направено тук или откъде е точката. */
   function said(): string {
-    if (changed && !value) return t("map.picker.removed");
+    if (changed && !value) return t(byAddress ? "map.picker.removed" : "map.picker.byHand.removed");
     if (changed) return t(state.town === townKey ? "map.picker.moved" : "map.picker.otherTown");
+    if (value && state.town !== townKey) return t("map.picker.townChanged");
     if (source === undefined) return "";
     // Без карта или в пробния профил не се подканя за местене.
     if (!canPoint && !value) return t("map.picker.noPlace");
     if (!canPoint && source === "address") return t("map.picker.addressOnly");
+    if (!source && !byAddress) return t("map.picker.byHand.none");
     return t(`map.picker.bySource.${source || "none"}`);
   }
 
@@ -175,9 +183,9 @@ export function PlacePicker({
       <legend className="mb-1.5 text-13 font-bold text-muted">{t("map.picker.title")}</legend>
       {disabled ? (
         <p className="text-13 text-muted">{t("map.picker.readOnly")}</p>
-      ) : (
+      ) : byAddress ? (
         <p className="text-13 text-muted">{t("map.picker.privacy")}</p>
-      )}
+      ) : null}
       <p role="status" className="text-14 font-semibold empty:hidden">
         {said()}
       </p>

@@ -70,6 +70,26 @@ describe("формите на страницата", () => {
     expect(errorsOf(parsePlaceForm(form({ name: "", city: "", address: "а".repeat(256) })))).toEqual(["address", "city", "name"]);
   });
 
+  const PLACE = { name: "Фото", city: "sofia", address: "" };
+
+  it("точката тръгва като две числа; празни полета значат „няма точка“", () => {
+    const put = parsePlaceForm(form({ ...PLACE, latitude: "42.690123", longitude: "23.32" }));
+    expect(put.ok && put.input).toEqual({ ...PLACE, latitude: 42.690123, longitude: 23.32 });
+    const none = parsePlaceForm(form({ ...PLACE, latitude: "", longitude: "" }));
+    expect(none.ok && none.input).toEqual({ ...PLACE, latitude: null, longitude: null });
+  });
+
+  it.each([
+    [{ latitude: "42.69" }],
+    [{ latitude: "42.69", longitude: "" }],
+    [{ latitude: "", longitude: "23.32" }],
+    [{ latitude: "тук", longitude: "23.32" }],
+    [{ latitude: "42.69", longitude: "Infinity" }],
+  ])("половин точка и боклук не тръгват към сървъра: %o", (pin) => {
+    const parsed = parsePlaceForm(form({ ...PLACE, ...pin }));
+    expect(parsed.ok === false && parsed.state.fieldErrors).toEqual({ latitude: t("errors.placeIncomplete") });
+  });
+
   it("описанието, телефонът, сайтът и цените: празните цени стават null", () => {
     const parsed = parseDetailsForm(form({ description: "Ред 1\r\nРед 2", phone: "0888", website: "primer.bg", price_from: "", price_to: "" }));
     expect(parsed.ok && parsed.input).toEqual({

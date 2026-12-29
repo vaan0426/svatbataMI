@@ -15,11 +15,15 @@ export type FirmStatus = MeBusiness["status"];
 /** Какво още липсва, за да се изпрати страницата (кодове на сървъра). */
 export type MissingCode = "description" | "phone" | "address" | "price";
 
+/** Откъде е точката: "" — още няма, по адреса, поставена на ръка, измислена (примерна фирма). */
+export type PlaceSource = "" | "address" | "manual" | "sample";
+
 export interface OwnerPage {
   id: number;
   name: string;
   category: string;
-  city: { slug: string; name: string };
+  /** Градът с центъра си: без точка картата в екрана на фирмата се отваря край него. */
+  city: { slug: string; name: string; latitude: number; longitude: number };
   address: string;
   description: string;
   phone: string;
@@ -28,6 +32,12 @@ export interface OwnerPage {
   price_from: Money | null;
   price_to: Money | null;
   has_location: boolean;
+  /** Точката на картата; без точно място и двете са null. */
+  latitude: number | null;
+  longitude: number | null;
+  place_source: PlaceSource;
+  /** Търси ли сървърът мястото по адреса — от това зависи какво пише под полето за адреса. */
+  place_by_address: boolean;
   status: FirmStatus;
   /** Виждат ли двойките страницата сега. */
   is_listed: boolean;
@@ -60,6 +70,9 @@ export type OwnerPageInput = Partial<{
   website: string;
   price_from: Money | null;
   price_to: Money | null;
+  /** Точката: винаги двете заедно; null и двете — без точка. */
+  latitude: number | null;
+  longitude: number | null;
 }>;
 
 export interface OwnerPackage extends BusinessPackage {

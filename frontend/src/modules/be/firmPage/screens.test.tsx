@@ -30,6 +30,8 @@ const api = vi.hoisted(() => ({
   getSiteStatus: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
+// Картата под адреса: тук без WebGL (виж src/test/streetMap.ts).
+vi.mock("../map/maplibre", () => import("@/test/streetMap"));
 const session = vi.hoisted(() => ({ requireUser: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("@/lib/session", () => session);
 vi.mock("./actions", () => ({
@@ -57,7 +59,7 @@ const PAGE: OwnerPage = {
   id: 5,
   name: "Фото Иванови",
   category: "photo",
-  city: { slug: "sofia", name: "София" },
+  city: { slug: "sofia", name: "София", latitude: 42.6977, longitude: 23.3219 },
   address: "",
   description: "",
   phone: "",
@@ -66,6 +68,10 @@ const PAGE: OwnerPage = {
   price_from: null,
   price_to: null,
   has_location: false,
+  latitude: null,
+  longitude: null,
+  place_source: "",
+  place_by_address: true,
   status: "draft",
   is_listed: false,
   submitted_at: null,
@@ -115,7 +121,11 @@ beforeEach(() => {
   signedIn();
   session.getAccessToken.mockResolvedValue("at");
   page();
-  api.getCities.mockResolvedValue({ ok: true, data: [{ slug: "sofia", name: "София" }, { slug: "varna", name: "Варна" }] });
+  api.getCities.mockResolvedValue({ ok: true, data: [
+      { slug: "sofia", name: "София", latitude: 42.6977, longitude: 23.3219 },
+      { slug: "varna", name: "Варна", latitude: 43.2141, longitude: 27.9147 },
+    ],
+  });
   api.getCategories.mockResolvedValue({
     ok: true,
     data: [
@@ -304,7 +314,7 @@ describe("Страница на фирмата", () => {
   });
 
   it("изключен град на фирмата пак е в списъка и е избран", async () => {
-    page({ city: { slug: "selo", name: "Село" } });
+    page({ city: { slug: "selo", name: "Село", latitude: 42.1, longitude: 24.1 } });
     await show();
     const city = screen.getByLabelText(new RegExp(`^${t("firmPage.page.place.city")}`)) as HTMLSelectElement;
     expect(city.value).toBe("selo");
@@ -332,6 +342,25 @@ describe("Страница на фирмата", () => {
     expect(buttons()).toEqual([]);
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByText(t("firmPage.page.place.warning"))).toBeNull();
+  });
+
+  it("пробният ресторант вижда къде стои примерната фирма, но няма какво да мести", async () => {
+    signedIn({ isDemo: true, category: "venue" });
+    page({ category: "venue", latitude: 42.69, longitude: 23.31, place_source: "sample", place_by_address: false, is_demo: true });
+    const { container } = await show();
+    expect(screen.getByRole("group", { name: t("map.picker.title") })).toBeInTheDocument();
+    expect(screen.getByText(t("map.picker.readOnly"))).toBeInTheDocument();
+    expect(screen.getByText(t("map.picker.bySource.sample"))).toBeInTheDocument();
+    expect(screen.queryByText(t("map.picker.privacy"))).toBeNull();
+    expect(container.querySelector("input, form")).toBeNull();
+    expect(buttons()).toEqual([]);
+  });
+
+  it("непотвърден имейл: данните се виждат, без поле за точката", async () => {
+    signedIn({ verified: false });
+    await show();
+    expect(screen.queryByRole("group", { name: t("map.picker.title") })).toBeNull();
+    expect(screen.getByText(t("firmPage.unverified"))).toBeInTheDocument();
   });
 });
 
