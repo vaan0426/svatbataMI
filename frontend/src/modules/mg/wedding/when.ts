@@ -123,6 +123,11 @@ function periodText(from: IsoDate | null | undefined, to: IsoDate | null | undef
   return t("wedding.ranges.when.period", { from: start, to: formatDate(to) ?? "" });
 }
 
+/** „септември 2027“, когато се знае само месецът; иначе null. */
+export function monthText(wedding: MonthFields): string | null {
+  return whenForm(wedding) === "month" ? formatMonthYear(wedding.date) : null;
+}
+
 /** Кога е сватбата с думи, с главна буква; null — още нищо не е казано. */
 export function whenText(
   wedding: Pick<Wedding, "date" | "date_month_only" | "date_form" | "date_choices" | "date_from" | "date_to">,
@@ -132,7 +137,7 @@ export function whenText(
   if (form === "exact") return formatDate(wedding.date);
   const text =
     form === "month"
-      ? formatMonthYear(wedding.date)
+      ? monthText(wedding)
       : form === "dates"
         ? daysText(wedding.date_choices ?? [])
         : form === "seasons"

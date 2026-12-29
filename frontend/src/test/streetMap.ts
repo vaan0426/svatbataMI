@@ -17,6 +17,7 @@ interface CameraOptions {
   zoom?: number;
   offset?: [number, number];
   animate?: boolean;
+  freezeElevation?: boolean;
 }
 
 /** Какво да прави заместителят; връща се в начално положение с reset(). */
@@ -199,8 +200,21 @@ class FakeMap {
     return this.move(camera, event);
   }
 
+  flyTo(camera: CameraOptions, event?: Record<string, unknown>) {
+    return this.move(camera, event);
+  }
+
+  /** Както в библиотеката: fitBounds лети през flyTo. */
   fitBounds(box: Box, options?: { padding?: number; animate?: boolean }, event?: Record<string, unknown>) {
-    return this.move({ ...this.cameraForBounds(box, options), animate: options?.animate }, event);
+    return this.flyTo({ ...this.cameraForBounds(box, options), animate: options?.animate }, event);
+  }
+
+  /** Колко пъти е спряно движение по средата. */
+  stops = 0;
+
+  stop() {
+    this.stops += 1;
+    return this;
   }
 
   /** Човек дърпа (или приближава) картата сам. */

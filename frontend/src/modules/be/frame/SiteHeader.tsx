@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { t } from "@/i18n";
 import { routes } from "@/lib/routes";
-import { firstPageFor, getSessionState } from "@/lib/session";
+import { getSessionState } from "@/lib/session";
 import { ButtonLink, Container, Logo } from "@/ui";
 
 import { SignOutButton } from "../auth/SignOutButton";
@@ -11,27 +11,46 @@ import { SignOutButton } from "../auth/SignOutButton";
 import { MobileMenu } from "./MobileMenu";
 
 // Горната лента на целия сайт: лого, основните връзки и входът.
-// Посетител: „Вход“ и златната „Регистрация“. Влязъл: „Профил“ и „Изход“; фирмата — и „Моята фирма“.
-// „Моята сватба“ е вече в основните връзки, затова двойката я вижда само веднъж.
+// Посетител: „Вход“ и златната „Регистрация“. Влязъл: „Профил“ и „Изход“.
+// „Моята сватба“ е вече в основните връзки, затова двойката я вижда само веднъж. За профил на фирма
+// на нейно място стои „Моята фирма“.
 // Менюто в ред се показва от 1024 px; под това е бутонът „Меню“ (иначе връзките не се побират).
 
 const linkClass = "inline-flex min-h-11 items-center rounded-control px-3.5 font-semibold text-ink no-underline hover:text-main";
 
+function NavLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} className={linkClass}>
+      {label}
+    </Link>
+  );
+}
+
+/** Средната връзка: за фирма — „Моята фирма“, за всички други — „Моята сватба“. */
+async function OwnLink() {
+  const state = await getSessionState();
+  return state.status === "signed-in" && state.session.kind === "business" ? (
+    <NavLink href={routes.myFirm} label={t("nav.account.myFirm")} />
+  ) : (
+    <NavLink href={routes.myWedding} label={t("nav.planner")} />
+  );
+}
+
+// Докато сървърът каже кой е влязъл (и без JavaScript), средната връзка е тази на посетителя.
 function MainLinks({ vertical = false }: { vertical?: boolean }) {
-  const items = [
-    { href: routes.search, label: t("nav.search") },
-    { href: routes.myWedding, label: t("nav.planner") },
-    { href: routes.forFirms, label: t("nav.forFirms") },
-  ];
   return (
     <ul className={vertical ? "flex flex-col" : "flex items-center gap-1"}>
-      {items.map((item) => (
-        <li key={item.href}>
-          <Link href={item.href} className={linkClass}>
-            {item.label}
-          </Link>
-        </li>
-      ))}
+      <li>
+        <NavLink href={routes.search} label={t("nav.search")} />
+      </li>
+      <li>
+        <Suspense fallback={<NavLink href={routes.myWedding} label={t("nav.planner")} />}>
+          <OwnLink />
+        </Suspense>
+      </li>
+      <li>
+        <NavLink href={routes.forFirms} label={t("nav.forFirms")} />
+      </li>
     </ul>
   );
 }
@@ -61,14 +80,8 @@ async function AccountLinks({ vertical = false }: { vertical?: boolean }) {
       </div>
     );
   }
-  const { session } = state;
   return (
     <div className={box}>
-      {session.kind === "business" ? (
-        <Link href={firstPageFor({ account_kind: session.kind })} className={linkClass}>
-          {t("nav.account.myFirm")}
-        </Link>
-      ) : null}
       <Link href={routes.profile} className={linkClass}>
         {t("nav.account.profile")}
       </Link>
@@ -92,7 +105,7 @@ function AccountSlot({ vertical = false }: { vertical?: boolean }) {
 export function SiteHeader() {
   return (
     <header className="relative bg-page">
-      <Container className="flex items-center justify-between gap-4 py-3">
+      <Container className="flex items-center justify-between gap-4 py-3 max-[360px]:gap-2">
         <Logo />
         <nav aria-label={t("nav.main")} className="hidden items-center gap-4 lg:flex">
           <MainLinks />
