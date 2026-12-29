@@ -254,6 +254,19 @@ class BusinessAdmin(
     inlines = [BusinessPhotoInline, ServicePackageInline]
     actions = ["approve", "return_for_corrections", "hide"]
 
+    def get_deleted_objects(self, objs, request):
+        """Чакащата или върнатата промяна си отива с фирмата.
+
+        Отделно право за триенето ѝ няма (PageChangeAdmin не позволява да се
+        трие сама), а без това Django отказва да изтрие и самата фирма.
+        """
+        to_delete, counts, perms_needed, protected = super().get_deleted_objects(
+            objs, request
+        )
+        own = str(PageChange._meta.verbose_name)
+        perms_needed = {name for name in perms_needed if str(name) != own}
+        return to_delete, counts, perms_needed, protected
+
     def get_readonly_fields(self, request, obj=None):
         readonly = super().get_readonly_fields(request, obj)
         if obj is not None:

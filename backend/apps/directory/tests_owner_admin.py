@@ -12,6 +12,7 @@ from apps.core.models import AdminAction
 
 from . import owner_page
 from .models import Business, BusyDate, PageChange
+from .testing import make_business
 from .tests_owner_page import OwnerData
 
 
@@ -244,3 +245,31 @@ class WaitingChangesAdminTests(OwnerData):
                 self.assertIn("Чакащи промени", self.messages(response))
                 self.assertEqual(self.fresh().status, "approved")
                 self.assertEqual(self.fresh().name, "Зала Липа")
+
+    def test_a_firm_with_a_change_can_still_be_deleted(self):
+        boss = make_staff("shef@example.com", is_superuser=True)
+        for state, action in (
+            ("waiting", None),
+            ("returned", "return_changes"),
+        ):
+            for bulk in (False, True):
+                with self.subTest(state=state, bulk=bulk):
+                    firm = make_business(self.owner, name=f"За триене {state} {bulk}")
+                    row = self.ask(firm, name="Друго име")
+                    if action:
+                        self.apply(action, [row])
+                    self.assertEqual(PageChange.objects.get(business=firm).state, state)
+                    self.client.force_login(boss)
+                    if bulk:
+                        url = "/admin/directory/business/"
+                        body = {
+                            "action": "delete_selected",
+                            "_selected_action": [str(firm.pk)],
+                            "post": "yes",
+                        }
+                    else:
+                        url = f"/admin/directory/business/{firm.pk}/delete/"
+                        body = {"post": "yes"}
+                    self.assertEqual(self.client.post(url, body).status_code, 302)
+                    self.assertFalse(Business.objects.filter(pk=firm.pk).exists())
+                    self.assertFalse(PageChange.objects.filter(pk=row.pk).exists())
