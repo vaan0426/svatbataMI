@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { t } from "@/i18n";
+import { lettersAreSent } from "@/lib/api";
 import { REGISTER_KIND_PARAM } from "@/lib/routes";
 import { redirectIfSignedIn } from "@/lib/session";
 import { firstParam } from "@/modules/be/auth/authForms";
@@ -18,7 +19,8 @@ export default async function RegisterPage(props: PageProps<"/registracia">) {
   await redirectIfSignedIn(firstParam(query.next));
   // „Регистрация за фирма“ (/za-firmi) отваря формата с избран профил за фирма.
   const kind = firstParam(query[REGISTER_KIND_PARAM]) === "business" ? "business" : "personal";
-  // Натиснал е „Запазете отговорите в профил“ преди малко.
-  const withAnswers = kind !== "business" && (await readDraftToSave()) !== null;
+  // Натиснал е „Запазете отговорите в профил“ преди малко. Без писма имейлът не може да се
+  // потвърди и отметка няма (тук се стига и от „Вход“).
+  const withAnswers = kind !== "business" && (await readDraftToSave()) !== null && (await lettersAreSent());
   return <RegisterScreen defaultKind={kind} withAnswers={withAnswers} />;
 }

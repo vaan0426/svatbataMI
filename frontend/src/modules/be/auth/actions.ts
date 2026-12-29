@@ -6,6 +6,7 @@ import { t } from "@/i18n";
 import {
   confirmPasswordReset,
   getCities,
+  lettersAreSent,
   register,
   requestPasswordReset,
   resendVerification,
@@ -61,6 +62,10 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
     // Сменени са в друг раздел, след като формата е отворена: сватба само с готово име не се прави.
     if (!savable) {
       return { ok: false, message: t("answers.register.incomplete"), values: { ...read.values, keep_answers: "" } };
+    }
+    // Без писма имейлът не може да се потвърди: личните данни не тръгват, за да чакат напразно.
+    if (!(await lettersAreSent())) {
+      return { ok: false, message: t("answers.register.lettersOff"), values: { ...read.values, keep_answers: "" } };
     }
     input.wedding = wedding;
   }

@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
   verifyEmail: vi.fn(),
   confirmPasswordReset: vi.fn(),
   getCities: vi.fn(),
+  lettersAreSent: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
 
@@ -270,6 +271,7 @@ describe("отговорите за сватбата при регистраци
   beforeEach(() => {
     draft.readSetupDraft.mockResolvedValue(answers);
     api.getCities.mockResolvedValue({ ok: true, data: [{ slug: "ruse" }] });
+    api.lettersAreSent.mockResolvedValue(true);
     api.register.mockResolvedValue({ ok: true, data: { email: "ana@primer.bg" } });
   });
 
@@ -286,6 +288,20 @@ describe("отговорите за сватбата при регистраци
     ).rejects.toThrow("REDIRECT:");
     for (const [input] of api.register.mock.calls) expect(input.wedding).toBeUndefined();
     expect(draft.dropSaveIntent).toHaveBeenCalledTimes(2);
+  });
+
+  it("без писма имената и градът не тръгват: отметката пада и се казва защо", async () => {
+    api.lettersAreSent.mockResolvedValue(false);
+    const state = await registerAction(initialFormState, form(ticked));
+    expect(state.message).toBe(t("answers.register.lettersOff"));
+    expect(state.values?.keep_answers).toBe("");
+    expect(JSON.stringify(state)).not.toMatch(/Ана|ruse/);
+    expect(api.register).not.toHaveBeenCalled();
+    expect(draft.markDraftSent).not.toHaveBeenCalled();
+    // Без отметка регистрацията върви както обикновено и за писмата не се пита.
+    api.lettersAreSent.mockClear();
+    await expect(registerAction(initialFormState, form({ ...ticked, keep_answers: "" }))).rejects.toThrow("REDIRECT:");
+    expect(api.lettersAreSent).not.toHaveBeenCalled();
   });
 
   it("вече ги няма: не се регистрира мълчаливо без тях", async () => {
