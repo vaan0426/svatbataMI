@@ -159,6 +159,21 @@ describe("/zapochnete: прегледът", () => {
   });
 });
 
+describe("/zapochnete: името", () => {
+  it("над прегледа пише „Вашата сватба дотук“ — дошлият с „Продължете планирането“ не се кани да започне", async () => {
+    saved();
+    const source = await html({ step: "pregled" });
+    expect(source).toContain(t("setup.returning.title"));
+    // „Започнете отначало“ е бутонът за изтриване и остава.
+    expect(source).not.toContain(t("setup.metaTitle"));
+  });
+
+  it("без сървър страницата носи името от поканата на началната", async () => {
+    session.getSessionState.mockResolvedValue({ status: "unavailable", failure: { ok: false, status: 0, code: "unreachable" } });
+    expect(await html()).toContain("Започнете да планирате своята сватба");
+  });
+});
+
 describe("/zapochnete: влезлите", () => {
   const wedding = (part: object = {}) => ({ date: "2099-06-12", my_role: "owner", rights: ["profile:write"], ...part });
   const PATH = { basics: "/moyata-svatba/osnovni-danni", wedding: "/moyata-svatba", firm: "/moyata-firma" };

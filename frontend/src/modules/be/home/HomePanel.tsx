@@ -10,49 +10,45 @@ import { cx } from "@/ui";
 import { readSetupDraft } from "../../mg/setup/draft";
 import { pickWedding } from "../../mg/wedding/plan";
 import { VENUE_KIND } from "../search/filters";
-import { loadSearchLists, type SearchLists } from "../search/lists";
+import { loadSearchLists } from "../search/lists";
 
 import { DraftBrief } from "./DraftBrief";
 import { FirmBrief } from "./FirmBrief";
-import { SetupCard } from "./SetupCard";
-import { directClasses, SetupPanel } from "./SetupPanel";
+import { quietLink } from "./Plate";
+import { StartBlock } from "./StartBlock";
 import { NoWeddingBrief, UnloadedWeddingBrief, WeddingBrief } from "./WeddingBrief";
 
-// Какво стои горе на началната страница на мястото на картата „Започнете със своята сватба“.
-// Тук е единственото решение кое състояние се вижда:
-// - посетител — пълната карта с въпросите (SetupCard); за него не се прави нито една заявка с ключ;
+// Какво стои горе на началната страница, под заглавието. Въпросите не са тук — те са само на
+// /zapochnete. Тук е единственото решение кое състояние се вижда:
+// - посетител — поканата „Започнете да планирате своята сватба“ (StartBlock); за нея сървърът
+//   не се пита нищо;
 // - посетител, който вече е отговарял — отговорите накратко (DraftBrief); четат се от
 //   бисквитката на неговото устройство;
 // - двойка — сватбата накратко; без сватба — пътят към нея;
 // - фирма — името ѝ и „Моята фирма“;
-// - сървърът не отговаря — краткият вариант, който нищо не записва (SetupPanel), и връзка
-//   „Моята сватба“: не твърдим, че човекът е излязъл.
+// - сървърът не отговаря — същата покана с обяснение и връзка „Моята сватба“: не твърдим, че
+//   човекът е излязъл.
 // Кой е влязъл, казва getSessionState() — същият въпрос като горната лента (без втора заявка).
 // Стои в свой <Suspense>; браузърът получава само готов HTML.
 
-/** Най-горе в картата с формата, когато не знаем кой гледа. */
+/** Най-горе в поканата, когато не знаем кой гледа. */
 function UnavailableNotice() {
   return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 border-b border-line pb-1">
-      <p className="text-13 text-muted">{t("home.mine.unavailable")}</p>
-      <Link href={routes.myWedding} prefetch={false} className={cx(directClasses, "hover:text-link-hover")}>
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 rounded-control bg-tint px-4 py-1">
+      <p className="py-1 text-14 text-muted-strong">{t("home.mine.unavailable")}</p>
+      <Link href={routes.myWedding} prefetch={false} className={cx(quietLink, "hover:text-link-hover")}>
         {t("nav.pages.myWedding")}
       </Link>
     </div>
   );
 }
 
-const withVenuesIn = (kinds: SearchLists["kinds"]) => kinds.some((kind) => kind.key === VENUE_KIND);
-
-async function unavailableForm() {
+async function visitorPanel() {
+  const draft = await readSetupDraft();
+  if (!draft) return <StartBlock />;
   const { cities, kinds } = await loadSearchLists();
-  return <SetupPanel cities={cities} withVenues={withVenuesIn(kinds)} notice={<UnavailableNotice />} />;
-}
-
-async function visitorCard() {
-  const [draft, { cities, kinds }] = await Promise.all([readSetupDraft(), loadSearchLists()]);
-  const shared = { cities, withVenues: withVenuesIn(kinds), today: todayIso() };
-  return draft ? <DraftBrief answers={draft} {...shared} /> : <SetupCard {...shared} />;
+  const withVenues = kinds.some((kind) => kind.key === VENUE_KIND);
+  return <DraftBrief answers={draft} cities={cities} withVenues={withVenues} today={todayIso()} />;
 }
 
 async function coupleBrief({ weddings: mine, isDemo }: Session) {
@@ -75,8 +71,8 @@ async function coupleBrief({ weddings: mine, isDemo }: Session) {
 
 export async function HomePanel() {
   const state = await getSessionState();
-  if (state.status === "unavailable") return unavailableForm();
-  if (state.status === "signed-out") return visitorCard();
+  if (state.status === "unavailable") return <StartBlock notice={<UnavailableNotice />} />;
+  if (state.status === "signed-out") return visitorPanel();
   const { session } = state;
   if (session.kind === "business") return <FirmBrief businesses={session.businesses} isDemo={session.isDemo} />;
   return coupleBrief(session);

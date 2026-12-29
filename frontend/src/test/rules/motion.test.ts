@@ -163,8 +163,9 @@ describe("steps: прозорците на „Как работи“", () => {
   });
 });
 
-// steps: едно-единствено изключение от „нищо не чака анимация“ — завесата между трите прозореца
-// на „Как работи“ и тяхната страница (искане на собственика). Друго нещо не бива да държи екрана.
+// steps: едно-единствено изключение от „нищо не чака анимация“ — завесата от началната страница:
+// между трите прозореца на „Как работи“ и тяхната страница и след бутона за планирането горе
+// (искания на собственика от 29.12.2026). Друго нещо не бива да държи екрана.
 describe("steps: само завесата държи екрана", () => {
   const files = [...sourceFiles("app"), ...sourceFiles("modules"), ...sourceFiles("ui")];
   const read = (file: string) => readFileSync(join(SRC, file), "utf8");
@@ -183,8 +184,14 @@ describe("steps: само завесата държи екрана", () => {
     expect(filesWith(FULL_SCREEN)).toEqual(["ui/Curtain.tsx"]);
   });
 
-  it("завесата я спускат само прозорците на „Как работи“ и стои веднъж в основната рамка", () => {
-    expect(filesWith(/<CurtainLink(?![\w-])/)).toEqual(["modules/be/home/sections.tsx"]);
+  it("завесата я спускат само бутонът за планирането горе и прозорците на „Как работи“; стои веднъж в основната рамка", () => {
+    expect(filesWith(/<CurtainLink(?![\w-])/)).toEqual([
+      // Златният бутон на картите накратко — само със starting (двойката и вече отговарялият).
+      "modules/be/home/BriefCard.tsx",
+      // Поканата „Започнете да планирате своята сватба“.
+      "modules/be/home/StartBlock.tsx",
+      "modules/be/home/sections.tsx",
+    ]);
     expect(filesWith(/<Curtain(?![\w-])/)).toEqual(["app/layout.tsx"]);
     expect(filesWith(/motion-(?:veil|spin|fade)(?![\w-])/)).toEqual(["ui/Curtain.tsx"]);
   });
