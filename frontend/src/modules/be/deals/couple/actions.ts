@@ -3,31 +3,17 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { t } from "@/i18n";
 import { cancelCoupleDeal, confirmCoupleMark, markCoupleSum, takeBackCoupleMark } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
 import { coupleDealPath } from "@/lib/routes";
-import { getAccessToken, getSession } from "@/lib/session";
 
 import { dealFailureState } from "../shared/failure";
 import { formId, parseCancelForm, parseMarkForm } from "../shared/form";
 import { DONE, doneHref } from "../shared/steps";
+import { broken, writer } from "../shared/writer";
 
 // Действията на двойката по сделките. Всяко проверява входа наново (не вярва на страницата);
 // пробният профил не стига до сървъра. Коя сделка и кой има право, решава сървърът.
-
-type Writer = { token: string; refusal?: never } | { token?: never; refusal: string };
-
-/** Не е изнесена: оттук се връща ключът и не бива да е адрес, който браузърът може да извика. */
-async function writer(): Promise<Writer> {
-  const session = await getSession();
-  const token = await getAccessToken();
-  if (!session || !token) return { refusal: t("errors.signInNeeded") };
-  if (session.isDemo) return { refusal: t("errors.demoReadOnly") };
-  return { token };
-}
-
-const broken = (values?: Record<string, string>): FormState => ({ ok: false, message: t("errors.generic"), values });
 
 export async function markSumAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseMarkForm(formData);

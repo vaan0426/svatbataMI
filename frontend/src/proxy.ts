@@ -1,10 +1,19 @@
 import type { NextRequest } from "next/server";
 
-import { missingCoupleDealPath, missingFirmPath, missingOwnVenuePath } from "@/lib/firmGate";
+import {
+  missingCoupleDealPath,
+  missingFirmDealsPath,
+  missingFirmPath,
+  missingOwnVenuePath,
+} from "@/lib/firmGate";
 import { callRefreshEndpoint, handleSession, isPrefetchRequest, type SignedInGate } from "@/lib/session/proxySession";
 
 // Проверките за 404 на защитените страници: всяка отговаря null за чужд за нея път.
-const SIGNED_IN_CHECKS: readonly SignedInGate[] = [missingOwnVenuePath, missingCoupleDealPath];
+const SIGNED_IN_CHECKS: readonly SignedInGate[] = [
+  missingOwnVenuePath,
+  missingCoupleDealPath,
+  missingFirmDealsPath,
+];
 
 const signedInGate: SignedInGate = async (pathname, access, headers) => {
   for (const check of SIGNED_IN_CHECKS) {

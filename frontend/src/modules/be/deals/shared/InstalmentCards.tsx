@@ -14,14 +14,16 @@ export function MarkRow({
   mark,
   viewer,
   closed,
+  otherGone,
   action,
 }: {
   mark: DealMark;
   viewer: DealSide;
   closed?: boolean;
+  otherGone?: boolean;
   action?: ReactNode;
 }) {
-  const words = markWords(mark, viewer, closed);
+  const words = markWords(mark, viewer, closed, otherGone);
   return (
     <li className="flex flex-col gap-1.5 border-t border-line pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -44,6 +46,7 @@ export function InstalmentCards({
   instalments,
   viewer,
   closed,
+  otherGone,
   instalmentAction,
   markAction,
 }: {
@@ -51,6 +54,8 @@ export function InstalmentCards({
   viewer: DealSide;
   /** Сделката е отменена. */
   closed?: boolean;
+  /** Не се знае дали другата страна още е тук. */
+  otherGone?: boolean;
   instalmentAction?: (instalment: DealInstalment) => ReactNode;
   markAction?: (instalment: DealInstalment, mark: DealMark) => ReactNode;
 }) {
@@ -80,7 +85,14 @@ export function InstalmentCards({
             ) : (
               <ul className="flex flex-col gap-3">
                 {instalment.marks.map((mark) => (
-                  <MarkRow key={mark.id} mark={mark} viewer={viewer} closed={closed} action={markAction?.(instalment, mark)} />
+                  <MarkRow
+                    key={mark.id}
+                    mark={mark}
+                    viewer={viewer}
+                    closed={closed}
+                    otherGone={otherGone}
+                    action={markAction?.(instalment, mark)}
+                  />
                 ))}
               </ul>
             )}

@@ -49,8 +49,10 @@ export function readDealStep(query: Query): DealStep | null {
   return /^[1-9]\d{0,11}$/.test(remove) ? { kind: "takeBack", mark: Number(remove) } : null;
 }
 
-export function readDone(query: Query): string | null {
+/** `own` сменя изреченията, които назовават другата страна (на фирмата: „двойката“). */
+export function readDone(query: Query, own: Record<string, MessageKey> = {}): string | null {
   const code = first(query[DONE_PARAM]);
-  const key = Object.prototype.hasOwnProperty.call(DONE_TEXTS, code) ? DONE_TEXTS[code] : undefined;
+  const texts = { ...DONE_TEXTS, ...own };
+  const key = Object.prototype.hasOwnProperty.call(texts, code) ? texts[code] : undefined;
   return key ? t(key) : null;
 }

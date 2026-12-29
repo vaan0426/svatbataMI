@@ -108,6 +108,18 @@ export interface DealTotals {
   next_due: { date: IsoDate; amount: Money } | null;
 }
 
+export interface FirmDealRow extends DealRow {
+  /** Номерът на реда на фирмата в запитванията ѝ; null — запитването вече го няма. */
+  inquiry: number | null;
+  /** Денят и градът от запитването — друго за двойката фирмата не получава. */
+  event_date: IsoDate | null;
+  city: { slug: string; name: string } | null;
+  /** Колко отметки на двойката чакат фирмата; по-стар сървър не го праща. */
+  waiting_marks?: number;
+}
+
+export type FirmDeal = FirmDealRow & DealDetail;
+
 export interface DealMarkInput {
   amount: Money;
   moved_on: IsoDate;
@@ -192,4 +204,64 @@ export function takeBackCoupleMark(
   mark: number,
 ): Promise<ApiResult<null>> {
   return api<null>({ method: "DELETE", path: `${coupleMarks(wedding, deal, instalment)}${mark}/`, token });
+}
+
+// ——— Страната на фирмата: /api/businesses/<фирма>/deals/ ———
+
+const firmDeals = (firm: number) => `/api/businesses/${firm}/deals/`;
+const firmDeal = (firm: number, deal: number) => `${firmDeals(firm)}${deal}/`;
+const firmMarks = (firm: number, deal: number, instalment: number) =>
+  `${firmDeal(firm, deal)}instalments/${instalment}/marks/`;
+
+/** GET /api/businesses/<id>/deals/ — една страница (по 20), в реда на сървъра. */
+export function listFirmDeals(token: string, firm: number, page = 1): Promise<ApiResult<Paginated<FirmDealRow>>> {
+  return api<Paginated<FirmDealRow>>({ path: firmDeals(firm), query: page > 1 ? { page } : undefined, token });
+}
+
+/** GET …/deals/<id>/ — картонът; чужда и липсваща сделка са 404. */
+export function getFirmDeal(token: string, firm: number, deal: number): Promise<ApiResult<FirmDeal>> {
+  return api<FirmDeal>({ path: firmDeal(firm, deal), token });
+}
+
+/** POST …/cancel/ — отмяна с писмена причина. */
+export function cancelFirmDeal(
+  token: string,
+  firm: number,
+  deal: number,
+  reason: string,
+): Promise<ApiResult<FirmDeal>> {
+  return api<FirmDeal>({ method: "POST", path: `${firmDeal(firm, deal)}cancel/`, token, body: { reason } });
+}
+
+/** POST …/instalments/<id>/marks/ — фирмата отбелязва сума по вноска. */
+export function markFirmSum(
+  token: string,
+  firm: number,
+  deal: number,
+  instalment: number,
+  input: DealMarkInput,
+): Promise<ApiResult<FirmDeal>> {
+  return api<FirmDeal>({ method: "POST", path: firmMarks(firm, deal, instalment), token, body: input });
+}
+
+/** POST …/marks/<id>/confirm/ — потвърждава отметката на двойката. */
+export function confirmFirmMark(
+  token: string,
+  firm: number,
+  deal: number,
+  instalment: number,
+  mark: number,
+): Promise<ApiResult<FirmDeal>> {
+  return api<FirmDeal>({ method: "POST", path: `${firmMarks(firm, deal, instalment)}${mark}/confirm/`, token });
+}
+
+/** DELETE …/marks/<id>/ — връща своя, още непотвърдена отметка. */
+export function takeBackFirmMark(
+  token: string,
+  firm: number,
+  deal: number,
+  instalment: number,
+  mark: number,
+): Promise<ApiResult<null>> {
+  return api<null>({ method: "DELETE", path: `${firmMarks(firm, deal, instalment)}${mark}/`, token });
 }

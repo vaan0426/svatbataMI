@@ -54,6 +54,7 @@ export function MarkForm({
   currency,
   left,
   today,
+  noteHint,
   cancelHref,
 }: {
   action: DealFormAction;
@@ -63,6 +64,8 @@ export function MarkForm({
   left: string;
   /** Днес в България, „ГГГГ-ММ-ДД“ — по-късен ден не се избира. */
   today: string;
+  /** Под бележката: коя страна я вижда. */
+  noteHint: string;
   cancelHref: string;
 }) {
   const { state, formAction, formRef } = useDealForm(action);
@@ -84,7 +87,7 @@ export function MarkForm({
           <Input name="moved_on" type="date" max={today} defaultValue={state.values?.moved_on ?? today} />
         </Field>
       </div>
-      <Field label={t("deals.markStep.note")} hint={t("deals.markStep.noteHint")} error={errors.note}>
+      <Field label={t("deals.markStep.note")} hint={noteHint} error={errors.note}>
         <Input name="note" maxLength={NOTE_MAX} autoComplete="off" defaultValue={state.values?.note ?? ""} />
       </Field>
       <Buttons submit={t("deals.markStep.submit")} keep={t("common.cancel")} cancelHref={cancelHref} />
@@ -138,12 +141,15 @@ export function CancelForm({
   action,
   ids,
   lines,
+  reasonHint,
   cancelHref,
 }: {
   action: DealFormAction;
   ids: Record<string, number>;
   /** Какво става с отмяната — изреченията над причината. */
   lines: string[];
+  /** Под причината: коя страна я вижда. */
+  reasonHint: string;
   cancelHref: string;
 }) {
   const { state, formAction, formRef } = useDealForm(action);
@@ -157,7 +163,7 @@ export function CancelForm({
       <form ref={formRef} action={formAction} noValidate className="flex flex-col gap-4">
         {state.message ? <Notice tone="error">{state.message}</Notice> : null}
         <Hidden ids={ids} />
-        <Field label={t("deals.cancel.reason")} hint={t("deals.cancel.reasonHint")} error={state.fieldErrors?.reason} required>
+        <Field label={t("deals.cancel.reason")} hint={reasonHint} error={state.fieldErrors?.reason} required>
           <Textarea name="reason" maxLength={REASON_MAX} rows={4} defaultValue={state.values?.reason ?? ""} />
         </Field>
         <Buttons submit={t("deals.cancel.submit")} keep={t("deals.cancel.keep")} cancelHref={cancelHref} variant="danger" />

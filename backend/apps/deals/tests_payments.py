@@ -386,6 +386,33 @@ class MarkAccessTests(MarkCase):
             self.assertNotIn(secret, text)
 
 
+class FirmWaitingMarksTests(MarkCase):
+    """Списъкът на фирмата казва колко отметки на двойката я чакат."""
+
+    def waiting(self) -> int:
+        self.login(self.owner_a)
+        (row,) = self.client.get(firm_deals(self.firm_a)).data["results"]
+        card = self.client.get(firm_deals(self.firm_a, self.deal.pk)).data
+        self.assertEqual(card["waiting_marks"], row["waiting_marks"])
+        return row["waiting_marks"]
+
+    def test_only_the_couples_unconfirmed_marks_are_counted(self):
+        self.assertEqual(self.waiting(), 0)
+        self.made("firm", amount="10.00")
+        self.assertEqual(self.waiting(), 0)
+        first = self.made("couple", amount="20.00")
+        self.made("couple", self.rest, "30.00")
+        self.assertEqual(self.waiting(), 2)
+        self.assertEqual(self.confirm("firm", first).status_code, 200)
+        self.assertEqual(self.waiting(), 1)
+
+    def test_the_couple_does_not_get_the_field(self):
+        self.made("couple")
+        self.login(self.couple)
+        (row,) = self.client.get(couple_deals(self.wedding)).data["results"]
+        self.assertNotIn("waiting_marks", row)
+
+
 class HiddenMarkTests(MarkCase):
     """Задачата на сделката е скрита от младоженеца: нито пише, нито научава."""
 

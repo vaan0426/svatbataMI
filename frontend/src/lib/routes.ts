@@ -77,6 +77,19 @@ export function coupleDealPath(deal: number): string {
   return `${coupleDealsPath}/${deal}`;
 }
 
+// Сделките на една фирма под „Моята фирма“ — за всеки вид фирма.
+
+/** „Сделки“ на фирмата: /moyata-firma/12/sdelki (страница 2 и нататък — ?page=2). */
+export function firmDealsPath(firm: number, page = 1): string {
+  const base = `${routes.myFirm}/${firm}/sdelki`;
+  return page > 1 ? `${base}?page=${page}` : base;
+}
+
+/** Картонът на една сделка на фирмата: /moyata-firma/12/sdelki/7 */
+export function firmDealPath(firm: number, deal: number): string {
+  return `${firmDealsPath(firm)}/${deal}`;
+}
+
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";
 export const DELETE_STEP_PARAM = "iztrivane";

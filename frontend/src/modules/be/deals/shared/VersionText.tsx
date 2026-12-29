@@ -72,7 +72,7 @@ export function CurrentVersion({ version }: { version: DealVersion }) {
 }
 
 /** По-ранните версии, свити; редът е на сървъра — най-новата първа. */
-export function EarlierVersions({ versions }: { versions: DealVersion[] }) {
+export function EarlierVersions({ versions, lead }: { versions: DealVersion[]; lead: string }) {
   if (versions.length === 0) return null;
   return (
     <section aria-labelledby="earlier-title" className="flex flex-col gap-4">
@@ -80,7 +80,7 @@ export function EarlierVersions({ versions }: { versions: DealVersion[] }) {
         <h2 id="earlier-title" className="text-26">
           {t("deals.earlier.title")}
         </h2>
-        <p className="max-w-lead text-14 text-muted">{t("deals.earlier.lead")}</p>
+        <p className="max-w-lead text-14 text-muted">{lead}</p>
       </div>
       {versions.map((version) => (
         <details key={version.number} className="rounded-panel border border-line bg-surface shadow-card">

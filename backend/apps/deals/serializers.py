@@ -214,10 +214,21 @@ class FirmDealSerializer(DealRowSerializer):
         source="recipient.inquiry.event_date", read_only=True, default=None
     )
     city = CityNameSerializer(source="wedding.city", read_only=True, default=None)
+    # Колко отметки на двойката още чакат потвърждение от фирмата — за да се
+    # вижда още в списъка, без да се отваря всяка сделка.
+    waiting_marks = serializers.SerializerMethodField()
 
     class Meta:
         model = Deal
-        fields = [*DealRowSerializer.ROW, "inquiry", "event_date", "city"]
+        fields = [*DealRowSerializer.ROW, "inquiry", "event_date", "city", "waiting_marks"]
+
+    def get_waiting_marks(self, deal) -> int:
+        # Вноските и отметките са заредени предварително от изгледа: без нови заявки.
+        return sum(
+            mark.firm_marked_at is None
+            for instalment in current_instalments(deal)
+            for mark in instalment.marks.all()
+        )
 
 
 class FirmDealDetailSerializer(CardFields, FirmDealSerializer):

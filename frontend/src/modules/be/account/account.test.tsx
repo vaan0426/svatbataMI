@@ -15,6 +15,10 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+/** Накъде водят всички връзки на картата. */
+const hrefs = () => screen.queryAllByRole("link").map((link) => link.getAttribute("href"));
+const DEALS = "/moyata-firma/12/sdelki";
+
 function firm(status: MeBusiness["status"], category = "venue", isListed = status === "approved"): MeBusiness {
   return {
     id: 12,
@@ -42,14 +46,14 @@ describe("FirmCard", () => {
     expect(screen.getByText(t("firmHome.list.approved"))).toBeInTheDocument();
     expect(screen.getByText("Фирмата е одобрена, но в момента не се показва на двойките.")).toBeInTheDocument();
     expect(screen.queryByText(t("firmHome.list.approvedText"))).toBeNull();
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(hrefs()).toEqual([DEALS]);
     expect(screen.queryByText(t("res.links.halls"))).toBeNull();
   });
 
   it("чака одобрение: без връзка (страницата още дава 404)", () => {
     render(<FirmCard firm={firm("pending", "nonsense")} />);
     expect(screen.getByText(t("firmHome.list.pending"))).toBeInTheDocument();
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(hrefs()).toEqual([DEALS]);
     expect(screen.getByText(t("kinds.other"))).toBeInTheDocument();
   });
 });
@@ -84,7 +88,22 @@ describe("FirmCard — екраните на ресторанта", () => {
     expect(screen.queryByText(t("res.links.halls"))).toBeNull();
     expect(screen.queryByText(t("res.links.menus"), { exact: false })).toBeNull();
     expect(screen.queryByText(t("res.links.terms"), { exact: false })).toBeNull();
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(hrefs()).toEqual(["/firmi/12", DEALS]);
+  });
+});
+
+describe("FirmCard — сделките", () => {
+  it.each(["venue", "photo", "dj", "agency", "pyro", "other", "nonsense"])("всеки вид фирма (%s) има „Сделки“", (category) => {
+    render(<FirmCard firm={firm("approved", category)} />);
+    const link = screen.getByRole("link", { name: t("deals.firm.linkName", { name: "Липите" }) });
+    expect(link).toHaveTextContent(t("deals.firm.link"));
+    expect(link).toHaveAttribute("href", DEALS);
+  });
+
+  // Фирма, която двойките вече не виждат, пази сделките си.
+  it.each(["pending", "draft", "returned", "hidden"] as const)("и когато не се вижда (%s)", (status) => {
+    render(<FirmCard firm={firm(status, "photo")} />);
+    expect(hrefs()).toEqual([DEALS]);
   });
 });
 

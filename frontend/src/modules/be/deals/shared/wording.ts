@@ -40,8 +40,11 @@ export interface MarkWords {
   history: string[];
 }
 
-/** `closed` — сделката е отменена: не се казва „чака“, защото нищо не се предлага. */
-export function markWords(mark: DealMark, viewer: DealSide, closed = false): MarkWords {
+/**
+ * `closed` — сделката е отменена: не се казва „чака“, защото нищо не се предлага.
+ * `otherGone` — не се знае дали другата страна още е тук: не се казва, че чакаме нея.
+ */
+export function markWords(mark: DealMark, viewer: DealSide, closed = false, otherGone = false): MarkWords {
   const sides = (
     [
       { side: "couple", at: mark.couple_marked_at },
@@ -67,7 +70,7 @@ export function markWords(mark: DealMark, viewer: DealSide, closed = false): Mar
   const state =
     waiting === null
       ? t("deals.mark.bothSides")
-      : closed
+      : closed || (otherGone && waiting !== viewer)
         ? t(waiting === "firm" ? "deals.mark.onlyCouple" : "deals.mark.onlyFirm")
         : waiting === viewer
           ? t("deals.mark.waitsYou")

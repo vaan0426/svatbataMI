@@ -389,6 +389,7 @@ class FirmAccessTests(DealCase):
             "inquiry",
             "event_date",
             "city",
+            "waiting_marks",
         }
         self.assertEqual(set(rows["results"][0]), row_fields)
         self.assertEqual(

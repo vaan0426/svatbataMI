@@ -158,3 +158,40 @@ export async function missingCoupleDealPath(
   }
   return NOT_FOUND_PATH;
 }
+
+// ——— Сделките на фирмата (/moyata-firma/<фирма>/sdelki и …/sdelki/<номер>) ———
+// За всеки вид фирма и във всяко състояние. Чужда и липсваща фирма, както и чужда или
+// липсваща сделка, дават „Няма такава страница“ с 404 и целия HTML.
+
+const OWN_DEALS_PATH = new RegExp(`^${routes.myFirm}/([^/]+)/sdelki(?:/([^/]+))?/?$`);
+
+/** Адресът за „Няма такава страница“, ако фирмата или сделката не са на този човек; иначе null. */
+export async function missingFirmDealsPath(
+  pathname: string,
+  access: string,
+  headers: Pick<Headers, "get">,
+  lookup: FirmLookup = lookupFirm,
+): Promise<string | null> {
+  const match = OWN_DEALS_PATH.exec(pathname);
+  if (!match?.[1]) return null;
+  const firm = idOf(match[1]);
+  const deal = match[2] === undefined ? undefined : idOf(match[2]);
+  if (firm === null || deal === null) return NOT_FOUND_PATH;
+
+  const ask = (path: string) =>
+    lookup({
+      path,
+      token: access,
+      cache: "none",
+      clientIp: visitorIpFrom(headers, getEnv().clientIpHeader),
+      timeoutMs: FIRM_CHECK_TIMEOUT_MS,
+    });
+
+  const me = await ask("/api/auth/me/");
+  if (!me.ok) return null;
+  if (!(me.data as MeResponse).businesses.some((item) => item.id === firm)) return NOT_FOUND_PATH;
+  if (deal === undefined) return null;
+  const found = await ask(`/api/businesses/${firm}/deals/${deal}/`);
+  // Сървърът не отговаря → страницата решава сама.
+  return !found.ok && found.status === 404 ? NOT_FOUND_PATH : null;
+}
