@@ -54,6 +54,11 @@ const ACTIONS: MessageKey[] = [
   "profile.password.link",
   "firmHome.list.view",
   "states.retry",
+  // Линия setup-home: бутоните на картата на влезлия.
+  "home.mine.continue",
+  "home.mine.findFirms",
+  "home.mine.create",
+  "home.mine.searchDirect",
 ];
 
 describe("текстовете в речника", () => {

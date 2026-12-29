@@ -10,8 +10,17 @@ const server = vi.hoisted(() => ({
   searchBusinesses: vi.fn(),
   getCouplesOfTheDay: vi.fn(),
   getMapPoints: vi.fn(),
+  getMe: vi.fn(),
+  listWeddings: vi.fn(),
 }));
 vi.mock("@/lib/api", () => server);
+// Бисквитките на посетителя: празни, освен когато пробата сложи вход.
+const jar = vi.hoisted(() => ({ values: {} as Record<string, string> }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: (name: string) => (name in jar.values ? { name, value: jar.values[name] } : undefined) }),
+  headers: async () => ({ get: () => null }),
+}));
+vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/form", () => ({
   default: ({ children, ...rest }: React.ComponentProps<"form">) => <form {...rest}>{children}</form>,
 }));
@@ -29,6 +38,8 @@ async function html(): Promise<string> {
 }
 
 beforeEach(() => {
+  vi.clearAllMocks();
+  jar.values = {};
   server.getCities.mockResolvedValue({ ok: true, data: [{ slug: "plovdiv", name: "Пловдив", business_count: 3 }] });
   server.getCategories.mockResolvedValue({
     ok: true,
@@ -87,6 +98,47 @@ describe("HomeScreen", () => {
     // Без JavaScript тази сива карта остава: в нея има обикновена форма към търсенето.
     expect(first).toMatch(/<noscript><form[^>]*action="\/tarsene"/);
     expect(first.match(/<h1/g)).toHaveLength(1);
+  });
+
+  it("личната част е в <Suspense>: докато входът се проверява, заглавието и снимките вече са там", async () => {
+    jar.values = { sm_at: "secret-access-token" };
+    server.getMe.mockReturnValue(new Promise(() => {}));
+    const stream = await renderToReadableStream(<HomeScreen />);
+    const reader = stream.getReader();
+    const decoder = new TextDecoder();
+    let first = "";
+    while (!first.includes("Как работи</h2>")) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      first += decoder.decode(value, { stream: true }).replaceAll("<!-- -->", "");
+    }
+    await reader.cancel();
+    expect(first).toContain("Ръцете на двойка с халки");
+    expect(first.match(/<h1/g)).toHaveLength(1);
+    expect(first).not.toContain("secret-access-token");
+  });
+
+  it("влязла двойка: на мястото на формата е сватбата ѝ, пак над картата на България", async () => {
+    jar.values = { sm_at: "secret-access-token" };
+    server.getMe.mockResolvedValue({
+      ok: true,
+      data: {
+        user: { id: 1, email: "x@primer.bg", account_kind: "personal", is_demo: false },
+        weddings: [{ id: 7, title: "Елена и Георги", date: "2099-09-24", my_role: "owner", plan: null }],
+        businesses: [],
+      },
+    });
+    server.listWeddings.mockResolvedValue({
+      ok: true,
+      data: { results: [{ id: 7, title: "Елена и Георги", date: "2099-09-24", city: "plovdiv", expected_guests: 120 }] },
+    });
+    const page = await html();
+    expect(page).toContain("Продължете подготовката");
+    // Сивата карта (с формата си за без JavaScript) остава в потока; истинската форма има и град.
+    expect(page).not.toContain('name="city"');
+    expect(page).not.toContain("secret-access-token");
+    expect(page.indexOf("Фирмите на картата на България")).toBeGreaterThan(page.indexOf('id="home-search"'));
+    expect(page.match(/<h1/g)).toHaveLength(1);
   });
 
   it("под картата няма отделни раздели за видовете и градовете", async () => {

@@ -79,9 +79,12 @@ describe("LookScreen (/vizia)", () => {
     render(<LookScreen />);
     const section = document.getElementById("nachalo") as HTMLElement;
     expect(within(section).getAllByRole("heading", { level: 3, name: t("home.setup.title") })).toHaveLength(2);
-    expect(within(section).getAllByText(t("look.setupSample.mark"))).toHaveLength(2);
+    expect(within(section).getAllByText(t("look.setupSample.mark"))).toHaveLength(3);
+    // Третата мостра е картата на влязла двойка.
+    expect(within(section).getByRole("heading", { level: 3, name: t("look.setupSample.names") })).toBeInTheDocument();
+    expect(within(section).getByText(t("home.mine.continue")).closest("a, button")).toBeNull();
     expect(section.querySelectorAll("form, a, button[type='submit']")).toHaveLength(0);
-    // Двете мостри не повтарят id-то на картата от началната страница.
+    // Мострите не повтарят id-то на картата от началната страница.
     expect(document.getElementById("home-search")).toBeNull();
     // Горе вече няма търсачка: и обяснението за деня с двойка говори за картата.
     expect(t("look.coupleHeadline")).toContain(t("home.setup.title"));

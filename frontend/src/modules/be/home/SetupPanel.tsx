@@ -52,7 +52,8 @@ function BesideFields({ beside, className, children }: { beside: string; classNa
   );
 }
 
-function Plate({ children }: { children: ReactNode }) {
+/** Бялата карта горе на началната страница — и за формата, и за картата на влезлия. */
+export function Plate({ children }: { children: ReactNode }) {
   return <div className="@container rounded-tile bg-surface p-5 shadow-float sm:px-6">{children}</div>;
 }
 
@@ -67,7 +68,7 @@ function PlateTitle({ id, as: Heading = "h2" }: { id: string; as?: "h2" | "h3" }
   );
 }
 
-const directClasses = "inline-flex min-h-11 items-center text-14 font-bold text-link underline";
+export const directClasses = "inline-flex min-h-11 items-center text-14 font-bold text-link underline";
 
 /**
  * Редът с полетата и златният бутон. withTown=false е за картата без JavaScript: списъкът с
@@ -150,6 +151,7 @@ export function SetupPanel({
   cities,
   withVenues = true,
   sample,
+  notice,
 }: {
   /** null — списъкът с градовете не се зареди (формата пак работи, без град). */
   cities: readonly City[] | null;
@@ -157,6 +159,8 @@ export function SetupPanel({
   withVenues?: boolean;
   /** Само за мострата на /vizia: свое id на заглавието; нищо не се изпраща и не води никъде. */
   sample?: { titleId: string };
+  /** Обяснение най-горе в картата, преди заглавието: под формата остава извън първия екран. */
+  notice?: ReactNode;
 }) {
   const titleId = sample?.titleId ?? SETUP_TITLE_ID;
   const content = (
@@ -167,6 +171,7 @@ export function SetupPanel({
   );
   return (
     <Plate>
+      {notice}
       <PlateTitle id={titleId} as={sample ? "h3" : "h2"} />
       {sample ? (
         <div role="group" aria-labelledby={titleId}>
