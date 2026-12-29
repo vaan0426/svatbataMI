@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { t } from "@/i18n";
-import { getSiteStatus } from "@/lib/api";
+import { getCategories, getSiteStatus } from "@/lib/api";
+import { offeredKinds } from "@/lib/categories";
 import { routes } from "@/lib/routes";
 import { firstPageFor, getSession } from "@/lib/session";
 import { ButtonLink, Notice } from "@/ui";
@@ -71,8 +72,14 @@ export function SignInScreen({ next, notice }: { next: string | null; notice: st
   );
 }
 
+// Колко чакаме списъка с видовете фирми. Обикновено идва от пазеното; при заспал сървър
+// изборът „Какво предлагате“ не бива да чака цялото събуждане — показва трите общи групи.
+const KINDS_WAIT_MS = 5_000;
+
 /** /registracia; defaultKind — избраният в началото вид профил (от адреса). */
 export function RegisterScreen({ defaultKind = "personal" }: { defaultKind?: "personal" | "business" } = {}) {
+  // Без await: формата се показва веднага, а списъка го чака само „За фирма“.
+  const firmKinds = getCategories({ timeoutMs: KINDS_WAIT_MS }).then((kinds) => (kinds.ok ? offeredKinds(kinds.data) : null));
   return (
     <AuthShell
       title={t("nav.pages.register")}
@@ -84,7 +91,7 @@ export function RegisterScreen({ defaultKind = "personal" }: { defaultKind?: "pe
       }
     >
       <MailOff about="register" />
-      <RegisterForm defaultKind={defaultKind} />
+      <RegisterForm defaultKind={defaultKind} firmKinds={firmKinds} />
     </AuthShell>
   );
 }

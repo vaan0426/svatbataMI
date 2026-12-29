@@ -1,6 +1,6 @@
 import type { MeBusiness, MeUser } from "@/lib/api/types";
 
-import { categoryOf } from "./categories";
+import { categoryOf, isCategoryKey } from "./categories";
 import { FIRM_MODULES, type ModuleCode } from "./modules";
 
 // Темите по роли (модул FE — дизайнът). Тук е кой коя тема получава след вход; цветовете
@@ -20,7 +20,7 @@ export const THEME_KEYS: readonly ThemeKey[] = ["couple", ...FIRM_MODULES.map(th
 
 /** Нужното от GET /api/auth/me/ (MeResponse и Session минават направо). */
 export interface ThemeSubject {
-  user: Pick<MeUser, "is_staff" | "role" | "account_kind">;
+  user: Pick<MeUser, "is_staff" | "role" | "account_kind" | "firm_kind">;
   businesses: ReadonlyArray<Pick<MeBusiness, "category">>;
 }
 
@@ -31,7 +31,9 @@ export function themeFor({ user, businesses }: ThemeSubject): ThemeKey {
   // Фирмата решава по вида на първата си фирма; непознат вид → „Други“ → "firm".
   if (firm) return themeOfModule(categoryOf(firm.category).module);
   if (user.account_kind === "business") {
-    // Профил за фирма, по който още няма фирма: по казаното при регистрацията.
+    // Профил за фирма, по който още няма фирма: по казаното при регистрацията — видът, а
+    // без него общата подсказка.
+    if (isCategoryKey(user.firm_kind)) return themeOfModule(categoryOf(user.firm_kind).module);
     if (user.role === "venue") return themeOfModule("RES");
     if (user.role === "agency") return themeOfModule("AG");
     return "firm";
