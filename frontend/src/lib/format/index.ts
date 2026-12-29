@@ -3,6 +3,7 @@ export { formatAmount, formatMoney, formatPriceRange } from "./money";
 export {
   daysUntil,
   formatDate,
+  formatDateAndTime,
   formatDateTime,
   formatDayMonth,
   formatDaysLeft,

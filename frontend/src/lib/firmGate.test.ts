@@ -3,7 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ApiRequest, ApiResult } from "@/lib/api/core";
 
-import { FIRM_CHECK_TIMEOUT_MS, NOT_FOUND_PATH, missingFirmPath, missingOwnVenuePath, type FirmLookup } from "./firmGate";
+import {
+  FIRM_CHECK_TIMEOUT_MS,
+  NOT_FOUND_PATH,
+  missingFirmPath,
+  missingInquiryPath,
+  missingOwnVenuePath,
+  type FirmLookup,
+} from "./firmGate";
 
 const noHeaders = new Headers();
 
@@ -189,5 +196,63 @@ describe("missingOwnVenuePath: условията на ресторанта", ()
     const lookup = server();
     expect(await missingOwnVenuePath("/uslovia", "at", noHeaders, lookup)).toBeNull();
     expect(lookup).not.toHaveBeenCalled();
+  });
+});
+
+describe("missingInquiryPath: едно запитване на двойката", () => {
+  const ME = {
+    weddings: [
+      { id: 4, rights: ["inquiries:read", "inquiries:write"] },
+      { id: 5, rights: ["inquiries:read"] },
+      { id: 6, rights: ["profile:read"] },
+    ],
+  };
+  const server = (answer: (path: string) => ApiResult<unknown>) =>
+    vi.fn<FirmLookup>(async (request) =>
+      request.path === "/api/auth/me/" ? { ok: true, data: ME } : answer(request.path),
+    );
+  const missing = () => server(() => ({ ok: false, status: 404 }));
+
+  it("списъкът, новото запитване и другите страници не питат сървъра", async () => {
+    const lookup = missing();
+    const paths = ["/moyata-svatba", "/moyata-svatba/zapitvania", "/moyata-svatba/zapitvania/novo/", "/moyata-firma/5/zapitvania/3"];
+    for (const path of paths) expect(await missingInquiryPath(path, "at", noHeaders, lookup), path).toBeNull();
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it("офертите по запитване, което го няма, са същото 404", async () => {
+    expect(await missingInquiryPath("/moyata-svatba/zapitvania/8/oferti", "at", noHeaders, missing())).toBe(NOT_FOUND_PATH);
+    expect(await missingInquiryPath("/moyata-svatba/zapitvania/abc/oferti", "at", noHeaders, missing())).toBe(NOT_FOUND_PATH);
+    const found = server(() => ({ ok: true, data: {} }));
+    expect(await missingInquiryPath("/moyata-svatba/zapitvania/8/oferti/", "at", noHeaders, found)).toBeNull();
+  });
+
+  it("боклук вместо номер → веднага 404, без сървъра", async () => {
+    const lookup = missing();
+    for (const path of ["/moyata-svatba/zapitvania/abc", "/moyata-svatba/zapitvania/0", "/moyata-svatba/zapitvania/%ZZ"]) {
+      expect(await missingInquiryPath(path, "at", noHeaders, lookup), path).toBe(NOT_FOUND_PATH);
+    }
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it("404 във всяка сватба с право на четене → 404; намерено в една от тях → страницата", async () => {
+    const none = missing();
+    expect(await missingInquiryPath("/moyata-svatba/zapitvania/8", "at", noHeaders, none)).toBe(NOT_FOUND_PATH);
+    expect(none.mock.calls.map(([request]) => request.path)).toEqual([
+      "/api/auth/me/",
+      "/api/weddings/4/inquiries/8/",
+      "/api/weddings/5/inquiries/8/",
+    ]);
+    expect(none.mock.calls.every(([request]) => request.token === "at" && request.cache === "none")).toBe(true);
+    const second = server((path) => (path.includes("/weddings/5/") ? { ok: true, data: {} } : { ok: false, status: 404 }));
+    expect(await missingInquiryPath("/moyata-svatba/zapitvania/8", "at", noHeaders, second)).toBeNull();
+  });
+
+  it("сървърът не отговаря или човекът няма такава сватба → страницата решава сама", async () => {
+    const down = server(() => ({ ok: false, status: 0, code: "unreachable" }));
+    expect(await missingInquiryPath("/moyata-svatba/zapitvania/8", "at", noHeaders, down)).toBeNull();
+    const helper = vi.fn<FirmLookup>(async () => ({ ok: true, data: { weddings: [ME.weddings[2]] } }));
+    expect(await missingInquiryPath("/moyata-svatba/zapitvania/8", "at", noHeaders, helper)).toBeNull();
+    expect(helper).toHaveBeenCalledTimes(1);
   });
 });

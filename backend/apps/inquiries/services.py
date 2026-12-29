@@ -44,6 +44,15 @@ PER_DAY_KEY, PER_DAY = "inquiry_recipients_per_day", 15
 LETTER_GAP_KEY, LETTER_GAP = "offer_letter_gap_hours", 24
 
 
+def inquiry_limits() -> dict[str, int]:
+    """Трите граници на запитванията, както са зададени в таблото — за сайта."""
+    return {
+        "firms_per_inquiry": get_setting(MAX_FIRMS_KEY, MAX_FIRMS),
+        "firms_per_kind": get_setting(PER_KIND_KEY, PER_KIND),
+        "firms_per_day": get_setting(PER_DAY_KEY, PER_DAY),
+    }
+
+
 class Refused(ValidationError):
     """Отказ 400, защото нещото не е в състояние за това: {"detail", "code"}."""
 
@@ -77,7 +86,9 @@ def send_inquiry(wedding: Wedding, *, business_ids: list[int], **fields) -> Inqu
                         most,
                     )
                     % {"number": most}
-                ]
+                ],
+                # По кода сайтът казва кое точно не е минало (текстът тук не се показва).
+                "code": "inquiry_too_many_firms",
             }
         )
     with transaction.atomic():
@@ -117,7 +128,8 @@ def _keep_the_limits(wedding: Wedding, category: str, wanted: list[int]) -> None
                 "businesses": [
                     _("Your wedding has reached the limit of firms of this kind: %(number)d.")
                     % {"number": most}
-                ]
+                ],
+                "code": "inquiry_kind_limit",
             }
         )
     day = sent.filter(created_at__gt=timezone.now() - timedelta(hours=24)).count()
@@ -128,7 +140,8 @@ def _keep_the_limits(wedding: Wedding, category: str, wanted: list[int]) -> None
                 "businesses": [
                     _("Your wedding has reached the limit of firms for one day: %(number)d.")
                     % {"number": most}
-                ]
+                ],
+                "code": "inquiry_day_limit",
             }
         )
 

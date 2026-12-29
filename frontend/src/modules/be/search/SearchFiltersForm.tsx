@@ -5,7 +5,9 @@ import type { City } from "@/lib/api/types";
 import type { Category } from "@/lib/categories";
 import { todayIso } from "@/lib/format";
 import { routes, SEARCH_VIEW_PARAM, searchHref } from "@/lib/routes";
-import { Button, ButtonLink, Checkbox, Field, Input, Notice, Select } from "@/ui";
+import { Button, Checkbox, Field, Input, Notice, Select } from "@/ui";
+
+import { ChoiceField, ChoiceKeepingLink } from "../inquiries/SearchChoice";
 
 import { hasAnyFilter, MAX_QUERY_LENGTH, VENUE_KIND, type InvalidNumbers, type SearchQuery } from "./filters";
 import { KindAwareFields } from "./KindAwareFields";
@@ -76,14 +78,15 @@ export function SearchFiltersForm({
         </div>
       </KindAwareFields>
       {filters.view ? <input type="hidden" name={SEARCH_VIEW_PARAM} value={filters.view} /> : null}
+      <ChoiceField />
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" size="lg" className="min-w-[160px]">
           {t("search.filters.submit")}
         </Button>
         {hasAnyFilter(filters) ? (
-          <ButtonLink href={searchHref({ view: filters.view })} variant="quiet" size="lg">
+          <ChoiceKeepingLink href={searchHref({ view: filters.view })} variant="quiet" size="lg">
             {t("search.filters.clear")}
-          </ButtonLink>
+          </ChoiceKeepingLink>
         ) : null}
       </div>
     </Form>

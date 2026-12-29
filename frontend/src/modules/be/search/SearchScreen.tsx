@@ -2,9 +2,11 @@ import type { ReactNode } from "react";
 
 import { tn, t } from "@/i18n";
 import { errorMessage } from "@/i18n/errors";
-import { getMapPoints } from "@/lib/api";
+import { getMapPoints, loadInquiryLimits } from "@/lib/api";
 import { searchHref, type SearchFilters } from "@/lib/routes";
-import { ButtonLink, Container, DemoNotice, EmptyState, ErrorState, PageHeader, pageCount, Pagination } from "@/ui";
+import { Container, DemoNotice, EmptyState, ErrorState, PageHeader, pageCount } from "@/ui";
+
+import { ChoiceBar, ChoiceKeepingLink, ChoicePagination } from "../inquiries/SearchChoice";
 
 import { SearchMap } from "../map/SearchMap";
 
@@ -37,6 +39,8 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
     result,
   } = await loadSearchPage(raw);
   const title = searchTitle(filters.category, cityName(cities, filters.city));
+  // Границата за едно запитване е обща за всички — нищо лично не влиза в тази страница.
+  const { firms_per_inquiry: choiceMax } = await loadInquiryLimits();
 
   let body: ReactNode;
   if (!result.ok && result.status === 404 && filters.page > 1) {
@@ -44,7 +48,9 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
     body = (
       <EmptyState
         title={t("search.pageMissing.title")}
-        action={<ButtonLink href={searchHref({ ...filters, page: 1 })}>{t("search.pageMissing.action")}</ButtonLink>}
+        action={
+          <ChoiceKeepingLink href={searchHref({ ...filters, page: 1 })}>{t("search.pageMissing.action")}</ChoiceKeepingLink>
+        }
       >
         {t("search.pageMissing.text")}
       </EmptyState>
@@ -65,9 +71,9 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
         title={emptyTitle}
         action={
           filtered ? (
-            <ButtonLink href={searchHref({ view: filters.view })} variant="quiet">
+            <ChoiceKeepingLink href={searchHref({ view: filters.view })} variant="quiet">
               {t("search.filters.clear")}
-            </ButtonLink>
+            </ChoiceKeepingLink>
           ) : undefined
         }
       >
@@ -87,16 +93,11 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
         <ul className="flex flex-col gap-4">
           {results.map((firm) => (
             <li key={firm.id}>
-              <FirmCard firm={firm} freeOn={filters.free_on} />
+              <FirmCard firm={firm} freeOn={filters.free_on} choiceMax={choiceMax} />
             </li>
           ))}
         </ul>
-        <Pagination
-          page={filters.page}
-          totalPages={pageCount(count)}
-          hrefFor={(page) => searchHref({ ...filters, page })}
-          className="pt-2"
-        />
+        <ChoicePagination filters={filters} page={filters.page} totalPages={pageCount(count)} className="pt-2" />
       </>
     );
   }
@@ -113,6 +114,7 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
           </h2>
           <ViewSwitch filters={filters} />
           {body}
+          <ChoiceBar max={choiceMax} kindsShown={result.ok ? result.data.results.map((firm) => firm.category) : []} />
         </section>
       </div>
     </Container>

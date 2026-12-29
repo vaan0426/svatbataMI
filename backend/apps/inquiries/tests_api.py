@@ -306,6 +306,45 @@ class CoupleSendsTests(InquiryCase):
         self.assertNotIn("offers", row["recipients"][0])
 
 
+class LimitsForTheSiteTests(InquiryCase):
+    """Какво научава сайтът за границите: числата без вход и код на всеки отказ."""
+
+    URL = "/api/inquiry-limits/"
+
+    def test_anyone_reads_the_three_numbers_of_the_team_panel(self):
+        response = self.client.get(self.URL)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data,
+            {"firms_per_inquiry": 5, "firms_per_kind": 10, "firms_per_day": 15},
+        )
+        setting = Setting.objects.get(key="inquiry_recipients_max")
+        setting.value_int = 2
+        setting.save()
+        self.assertEqual(self.client.get(self.URL).data["firms_per_inquiry"], 2)
+
+    def test_the_numbers_can_only_be_read(self):
+        self.assertEqual(self.client.post(self.URL, {}, format="json").status_code, 405)
+
+    def test_each_limit_says_which_it_is(self):
+        self.login(self.couple)
+        cases = (
+            ("inquiry_recipients_max", "inquiry_too_many_firms"),
+            ("inquiry_per_category_per_wedding", "inquiry_kind_limit"),
+            ("inquiry_recipients_per_day", "inquiry_day_limit"),
+        )
+        for key, code in cases:
+            with self.subTest(key=key):
+                before = Setting.objects.get(key=key).value_int
+                Setting.objects.filter(key=key).update(value_int=1)
+                response = self.new_inquiry()
+                Setting.objects.filter(key=key).update(value_int=before)
+                self.assertEqual(response.status_code, 400, response.data)
+                self.assertEqual(set(response.data), {"businesses", "code"})
+                self.assertEqual(response.data["code"], code)
+        self.assertEqual(Inquiry.objects.count(), 0)
+
+
 class WeddingAccessTests(InquiryCase):
     """Кой стига до запитванията на една сватба."""
 

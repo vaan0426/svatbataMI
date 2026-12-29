@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({
   getCategories: vi.fn(),
   searchBusinesses: vi.fn(),
   getMapPoints: vi.fn(),
+  loadInquiryLimits: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
 vi.mock("next/link", () => ({
@@ -65,6 +66,7 @@ beforeEach(() => {
   });
   api.searchBusinesses.mockReset().mockResolvedValue(found(0));
   api.getMapPoints.mockReset().mockResolvedValue({ ok: true, data: MAP });
+  api.loadInquiryLimits.mockResolvedValue({ firms_per_inquiry: 5, firms_per_kind: 10, firms_per_day: 15 });
 });
 
 describe("SearchScreen — празен резултат при ресторантите", () => {

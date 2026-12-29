@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import CoupleInquiryViewSet, FirmInquiryViewSet
+from .views import CoupleInquiryViewSet, FirmInquiryViewSet, InquiryLimitsView
 
 COUPLE = "weddings/<int:wedding_pk>/inquiries/"
 FIRM = "businesses/<int:business_pk>/inquiries/"
@@ -15,6 +15,7 @@ def firm(route: str, name: str, **actions):
 
 
 urlpatterns = [
+    path("inquiry-limits/", InquiryLimitsView.as_view(), name="inquiry-limits"),
     couple("", "inquiry-list", get="list", post="create"),
     couple("<int:pk>/", "inquiry-detail", get="retrieve"),
     couple(

@@ -9,7 +9,7 @@
 import { apiRequest, visitorIpFrom, type ApiRequest, type ApiResult } from "@/lib/api/core";
 import { getEnv } from "@/lib/env";
 import type { MeResponse } from "@/lib/api/types";
-import { coupleDealsPath, parseFirmId, routes } from "@/lib/routes";
+import { coupleDealsPath, inquiriesPath, newInquiryPath, parseFirmId, routes } from "@/lib/routes";
 
 /** Адрес, на който няма и не може да има страница (папките с "_" в src/app не са адреси). */
 export const NOT_FOUND_PATH = "/_nyama-takava-stranica";
@@ -234,4 +234,45 @@ export async function missingFirmInquiryPath(
 
   const found = await ask(`/api/businesses/${firm}/inquiries/${inquiry}/`);
   return !found.ok && found.status === 404 ? NOT_FOUND_PATH : null;
+}
+
+// ——— Едно запитване на двойката (/moyata-svatba/zapitvania/<номер> и …/<номер>/oferti) ———
+// Чуждо, измислено и по скрита задача на другия са едно и също: „Няма такава страница“ с 404.
+
+const COUPLE_INQUIRY_PATH = new RegExp(`^${inquiriesPath}/([^/]+)(?:/oferti)?/?$`);
+
+/**
+ * Адресът за „Няма такава страница“, ако запитването го няма в никоя сватба, чиито запитвания
+ * човекът чете; иначе null — и когато сървърът не отговаря, и за човек без такава сватба
+ * (тогава страницата сама казва защо).
+ */
+export async function missingInquiryPath(
+  pathname: string,
+  access: string,
+  headers: Pick<Headers, "get">,
+  lookup: FirmLookup = lookupFirm,
+): Promise<string | null> {
+  const raw = COUPLE_INQUIRY_PATH.exec(pathname)?.[1];
+  if (!raw || `${inquiriesPath}/${raw}` === newInquiryPath) return null;
+  const inquiry = idOf(raw);
+  if (inquiry === null) return NOT_FOUND_PATH;
+
+  const ask = (path: string) =>
+    lookup({
+      path,
+      token: access,
+      cache: "none",
+      clientIp: visitorIpFrom(headers, getEnv().clientIpHeader),
+      timeoutMs: FIRM_CHECK_TIMEOUT_MS,
+    });
+
+  const me = await ask("/api/auth/me/");
+  if (!me.ok) return null;
+  const weddings = (me.data as MeResponse).weddings.filter((item) => item.rights.includes("inquiries:read"));
+  if (weddings.length === 0) return null;
+  for (const wedding of weddings) {
+    const found = await ask(`/api/weddings/${wedding.id}/inquiries/${inquiry}/`);
+    if (found.ok || found.status !== 404) return null;
+  }
+  return NOT_FOUND_PATH;
 }

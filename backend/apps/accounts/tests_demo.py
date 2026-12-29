@@ -1098,6 +1098,8 @@ PUBLIC_NAMES = {
     "business-list",
     "business-detail",
     "business-map",
+    # Трите граници на запитванията: само за четене, без нищо лично.
+    "inquiry-limits",
 }
 
 

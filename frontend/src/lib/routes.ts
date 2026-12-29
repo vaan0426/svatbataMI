@@ -166,6 +166,7 @@ export function firmDealsPath(firm: number, page = 1): string {
 /** Картонът на една сделка на фирмата: /moyata-firma/12/sdelki/7 */
 export function firmDealPath(firm: number, deal: number): string {
   return `${firmDealsPath(firm)}/${deal}`;
+}
 
 // „Запитвания“ на фирмата (модул BE) — за всеки вид фирма.
 
@@ -179,6 +180,73 @@ export function firmInquiriesHref(firm: number, page = 1): string {
 export function firmInquiryHref(firm: number, inquiry: number): string {
   return `${firmInquiriesHref(firm)}/${inquiry}`;
 }
+
+// Запитванията на двойката (BE). Под „Моята сватба“ са, затова искат вход.
+
+/** Запитванията на сватбата: /moyata-svatba/zapitvania */
+export const inquiriesPath = `${routes.myWedding}/zapitvania`;
+/** Новото запитване: /moyata-svatba/zapitvania/novo */
+export const newInquiryPath = `${inquiriesPath}/novo`;
+/** Избраните фирми в адреса на новото запитване: ?firmi=12.15 */
+export const INQUIRY_FIRMS_PARAM = "firmi";
+/** Задачата, от която тръгва запитването: ?zadacha=7 */
+export const INQUIRY_TASK_PARAM = "zadacha";
+/** Изборът на няколко фирми в търсенето — видът и номерата: ?izbrani=venue.12.15 */
+export const CHOICE_PARAM = "izbrani";
+
+/** Новото запитване с избрани фирми: newInquiryHref([12, 15]) → /moyata-svatba/zapitvania/novo?firmi=12.15 */
+export function newInquiryHref(firms: readonly number[], task?: number | null): string {
+  const params = new URLSearchParams();
+  if (firms.length > 0) params.set(INQUIRY_FIRMS_PARAM, firms.join("."));
+  if (task) params.set(INQUIRY_TASK_PARAM, String(task));
+  const query = params.toString();
+  return query ? `${newInquiryPath}?${query}` : newInquiryPath;
+}
+
+/** Едно запитване с разговорите му: /moyata-svatba/zapitvania/8 */
+export function inquiryHref(inquiry: number): string {
+  return `${inquiriesPath}/${inquiry}`;
+}
+
+/** Котвата на частта за една фирма (номерът е на получателя) в страницата на запитването. */
+export const inquiryPartId = (recipient: number): string => `firma-${recipient}`;
+/** Котвата на най-новата реплика в разговора с една фирма. */
+export const inquiryLastMessageId = (recipient: number): string => `posledno-${recipient}`;
+/** Към коя фирма е току-що изпратената реплика: ?firma=12 */
+export const INQUIRY_RECIPIENT_PARAM = "firma";
+/**
+ * След изпратена реплика: същото запитване с бележка „готово“, при най-новата реплика към тази
+ * фирма. `done` е стойността на ?gotovo=.
+ */
+export function inquiryReplyHref(inquiry: number, recipient: number, done: string): string {
+  const params = new URLSearchParams({ [DONE_PARAM]: done, [INQUIRY_RECIPIENT_PARAM]: String(recipient) });
+  return `${inquiryHref(inquiry)}?${params.toString()}#${inquiryLastMessageId(recipient)}`;
+}
+/** ?opresni=1 — само за да се различава адресът на „Опреснете“ от отворения. */
+export const INQUIRY_REFRESH_PARAM = "opresni";
+/**
+ * „Опреснете“ при една фирма. Обикновена връзка към адрес само с друга котва не презарежда
+ * страницата, затова заявката в адреса се редува.
+ */
+export function inquiryRefreshHref(inquiry: number, anchor: string, refreshed: boolean): string {
+  const query = refreshed ? "" : `?${INQUIRY_REFRESH_PARAM}=1`;
+  return `${inquiryHref(inquiry)}${query}#${anchor}`;
+}
+/** Следващата страница на списъка със запитвания: ?page=2 */
+export function inquiriesPageHref(page: number): string {
+  return page > 1 ? `${inquiriesPath}?page=${page}` : inquiriesPath;
+}
+/** Офертите по едно запитване една до друга: /moyata-svatba/zapitvania/8/oferti */
+export function inquiryOffersHref(inquiry: number): string {
+  return `${inquiryHref(inquiry)}/oferti`;
+}
+/** Отделните стъпки там: ?priemane=<оферта> и ?otkaz=<оферта>. */
+export const ACCEPT_STEP_PARAM = "priemane";
+export const DECLINE_STEP_PARAM = "otkaz";
+/** Коя оферта е приета или отказана току-що (до ?gotovo=): ?oferta=9 */
+export const OFFER_PARAM = "oferta";
+/** Кодът, с който сървърът е отказал приемането или отказа: ?greshka=offer_expired */
+export const REFUSAL_PARAM = "greshka";
 
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";

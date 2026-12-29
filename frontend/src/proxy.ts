@@ -5,6 +5,7 @@ import {
   missingFirmDealsPath,
   missingFirmInquiryPath,
   missingFirmPath,
+  missingInquiryPath,
   missingOwnVenuePath,
 } from "@/lib/firmGate";
 import { callRefreshEndpoint, handleSession, isPrefetchRequest, type SignedInGate } from "@/lib/session/proxySession";
@@ -15,6 +16,7 @@ const SIGNED_IN_CHECKS: readonly SignedInGate[] = [
   missingCoupleDealPath,
   missingFirmDealsPath,
   missingFirmInquiryPath,
+  missingInquiryPath,
 ];
 
 const signedInGate: SignedInGate = async (pathname, access, headers) => {

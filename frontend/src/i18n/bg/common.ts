@@ -46,6 +46,7 @@ export const common = {
     tomorrow: "утре",
     passed: "мина",
     daysLeft: plural("остава {count} ден", "остават {count} дни"),
+    withTime: "{date}, {time} ч.",
   },
   count: {
     guests: plural("{count} гост", "{count} гости"),

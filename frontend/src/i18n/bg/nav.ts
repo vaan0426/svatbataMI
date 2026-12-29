@@ -44,6 +44,10 @@ export const nav = {
     tasks: "Задачи",
     deals: "Сделки",
     deal: "Сделка",
+    inquiries: "Запитвания",
+    newInquiry: "Ново запитване",
+    inquiry: "Запитване",
+    offers: "Оферти",
   },
   pagination: {
     label: "Страници",

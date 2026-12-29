@@ -5,6 +5,9 @@ import type { BusinessDetail } from "@/lib/api/types";
 
 import { FirmView } from "./FirmView";
 
+const navigation = vi.hoisted(() => ({ params: new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => navigation.params }));
+
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
@@ -42,7 +45,7 @@ function detail(overrides: Partial<BusinessDetail> = {}): BusinessDetail {
 }
 
 describe("FirmView", () => {
-  it("едно h1, примерна фирма с бележка, адрес, цена, пакети и „Запитване“ като предстоящо", () => {
+  it("едно h1, примерна фирма с бележка, адрес, цена и пакети; без подадено действие — никакъв бутон", () => {
     render(<FirmView firm={detail()} />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Примерен ресторант „Липите“");
@@ -52,10 +55,14 @@ describe("FirmView", () => {
     expect(screen.getByText(`от 40 €`)).toBeInTheDocument();
     expect(screen.getByText(`45 € на човек`)).toBeInTheDocument();
     expect(screen.getByText(`1 500 € за събитието`)).toBeInTheDocument();
-    const inquiry = screen.getByRole("heading", { name: "Запитване" }).closest("section");
-    expect(inquiry).not.toBeNull();
-    expect(within(inquiry as HTMLElement).getByText("Предстои")).toBeInTheDocument();
+    expect(screen.queryByText("Предстои")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("главното действие стои в заглавната част на страницата", () => {
+    render(<FirmView firm={detail()} inquiry={<a href="/x">Изпратете запитване</a>} />);
+    const header = screen.getByRole("heading", { level: 1 }).closest("header");
+    expect(header).toContainElement(screen.getByRole("link", { name: "Изпратете запитване" }));
   });
 
   it("връзката обратно води към търсенето по вида и града", () => {
@@ -64,6 +71,16 @@ describe("FirmView", () => {
       "href",
       "/tarsene?city=sofia&category=venue",
     );
+  });
+
+  it("връзката обратно не губи избраните фирми и задачата от адреса", () => {
+    navigation.params = new URLSearchParams("izbrani=venue.63.64&zadacha=7");
+    render(<FirmView firm={detail()} />);
+    expect(screen.getByRole("link", { name: /Към резултатите/ })).toHaveAttribute(
+      "href",
+      "/tarsene?city=sofia&category=venue&izbrani=venue.63.64&zadacha=7",
+    );
+    navigation.params = new URLSearchParams();
   });
 
   it("без снимки — празното поле; със снимки — img с alt", () => {
