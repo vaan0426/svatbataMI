@@ -357,15 +357,21 @@ function deviceOffer({
   anchor?: string;
 }): { prefill: Prefill | null; note: ReactNode } {
   if (!wanted) {
-    const action = (
-      <div className="flex flex-wrap items-center gap-3">
-        <ButtonLink href={`${myWeddingHref({ done: ANSWERS_FILL })}${anchor}`} prefetch={false} variant="quiet">
-          {t("answers.wedding.fill")}
-        </ButtonLink>
-        <ForgetAnswers />
-      </div>
+    // Бутоните са под текста, не в action: там два бутона не се пренасят и на телефон излизат от рамката.
+    const note = (
+      <Notice>
+        <div className="flex flex-col gap-3">
+          <p>{t("answers.wedding.onDevice")}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <ButtonLink href={`${myWeddingHref({ done: ANSWERS_FILL })}${anchor}`} prefetch={false} variant="quiet">
+              {t("answers.wedding.fill")}
+            </ButtonLink>
+            <ForgetAnswers />
+          </div>
+        </div>
+      </Notice>
     );
-    return { prefill: null, note: <Notice action={action}>{t("answers.wedding.onDevice")}</Notice> };
+    return { prefill: null, note };
   }
   const values = formValuesFromAnswers(draft, citySlugs);
   const errors = check?.field ? fieldTexts({ [check.field]: ["invalid"] }, values.when) : undefined;
