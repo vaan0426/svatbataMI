@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -34,6 +37,23 @@ describe("StepForm (един въпрос)", () => {
     const options = within(field("Година")).getAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual(["Още не знаем", ...years]);
     expect(field("Година")).toHaveAccessibleDescription("Зимата започва през декември на избраната година.");
+  });
+
+  // Кой блок под „Кога“ се вижда, решава само globals.css — пробата държи правилата вързани за
+  // изборите, които въпросът наистина показва.
+  it("под „Кога“ всеки избор с подробности има своето правило в globals.css и нищо излишно", () => {
+    const { container } = show("koga");
+    const css = readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8");
+    const kinds = [...container.querySelectorAll("[data-when] [data-when-detail]")].map(
+      (block) => block.getAttribute("data-when-detail") as string,
+    );
+    expect(kinds).toEqual(["seasons", "date", "dates", "period", "month"]);
+    for (const kind of kinds) {
+      expect(container.querySelector(`[data-when] input[type="radio"][name="when"][value="${kind}"]`)).not.toBeNull();
+      expect(css).toContain(`[data-when]:has([name="when"][value="${kind}"]:checked) [data-when-detail="${kind}"]`);
+    }
+    // Падащ списък за „кога“ вече няма никъде.
+    expect(css).not.toContain('[name="when"] option');
   });
 
   it("отказ: грешката е под полето и вързана с него, написаното остава, фокусът отива там", async () => {
