@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { t } from "@/i18n";
 import { describeError } from "@/i18n/errors";
+import type { OwnerPage } from "@/lib/api/firmPage";
 import { toFailure } from "@/lib/api/core";
 
 import {
@@ -13,6 +14,7 @@ import {
   parsePackageForm,
   parsePlaceForm,
   parseRangeForm,
+  placeValues,
   parseWebsite,
 } from "./form";
 import { monthTitle, monthWeeks, parseMonth, shiftMonth } from "./month";
@@ -183,5 +185,18 @@ describe("бележките от адреса", () => {
     expect(readMarked({ gotovo: DONE.marked, broi: "3", veche: "0" })).toBe("Отбелязани дни: 3.");
     expect(readMarked({ gotovo: DONE.marked, broi: "x", veche: "2" })).toContain("Вече заети: 2");
     expect(readMarked({ gotovo: "drugo", broi: "3" })).toBeNull();
+  });
+});
+
+describe("placeValues: какво показва формата „Име и място“", () => {
+  const live = { name: "Зала Липа", city: { slug: "sofia" }, address: "ул. Липа 1" };
+  const asked = { name: "Зала Рози", city: { slug: "varna" }, address: "" };
+  const page = (change: unknown) => ({ ...live, change }) as unknown as OwnerPage;
+
+  it("чакаща промяна — чакащото; върната или никаква — страницата", () => {
+    expect(placeValues(page({ ...asked, state: "waiting" }))).toEqual({ name: "Зала Рози", city: "varna", address: "" });
+    for (const change of [{ ...asked, state: "returned" }, null, undefined]) {
+      expect(placeValues(page(change))).toEqual({ name: "Зала Липа", city: "sofia", address: "ул. Липа 1" });
+    }
   });
 });

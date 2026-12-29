@@ -48,6 +48,10 @@ export interface PlacePickerProps {
   reason?: PlaceReason;
   /** Друга стойност след всеки успешен запис: полето започва наново и когато точката е същата. */
   saved?: unknown;
+  /** Одобрена страница: при друг град досегашната точка стои, докато екипът го одобри. */
+  afterCheck?: boolean;
+  /** Чака нов адрес или град: по адреса ще се търси чак след одобрението. */
+  waiting?: boolean;
 }
 
 /** Две числа или нищо: половин място не е място. */
@@ -96,6 +100,8 @@ export function PlacePicker({
   byAddress = true,
   reason = "",
   saved,
+  afterCheck = false,
+  waiting = false,
 }: PlacePickerProps) {
   const given = `${latitude} ${longitude}`;
   const townKey = `${town.latitude} ${town.longitude}`;
@@ -191,13 +197,14 @@ export function PlacePicker({
     if (numberless && canPoint && !value) return t("map.picker.needsNumber");
     if (changed && !value) return t(byAddress ? "map.picker.removed" : "map.picker.byHand.removed");
     if (changed) return t(state.town === townKey ? "map.picker.moved" : "map.picker.otherTown");
-    if (value && state.town !== townKey) return t("map.picker.townChanged");
+    if (value && state.town !== townKey) return t(afterCheck ? "map.picker.townChangedLater" : "map.picker.townChanged");
     if (source === undefined) return "";
     // Без карта или в пробния профил не се подканя за местене.
     if (!canPoint && !value) return t("map.picker.noPlace");
     if (!canPoint && source === "address") return t("map.picker.addressOnly");
     if (!canPoint && source === "manual") return t("map.picker.manualOnly");
     if (!source && !byAddress) return t("map.picker.byHand.none");
+    if (!source && waiting) return t("map.picker.waitsForCheck");
     return t(`map.picker.bySource.${source || "none"}`);
   }
 

@@ -135,8 +135,14 @@ export function parseDetailsForm(formData: FormData): Parsed<OwnerPageInput> {
   );
 }
 
+/**
+ * С чакаща промяна формата показва чакащото: иначе преместена само точка би върнала старото име
+ * и би отказала промяната. След връщане показва страницата — иначе всеки запис би пратил
+ * отказаното наново.
+ */
 export function placeValues(page: OwnerPage): Record<string, string> {
-  return { name: page.name, city: page.city.slug, address: page.address };
+  const shown = page.change?.state === "waiting" ? page.change : page;
+  return { name: shown.name, city: shown.city.slug, address: shown.address };
 }
 
 export function detailsValues(page: OwnerPage): Record<string, string> {

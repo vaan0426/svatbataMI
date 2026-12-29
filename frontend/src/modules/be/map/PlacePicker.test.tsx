@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./maplibre", () => import("@/test/streetMap"));
 
+import { t } from "@/i18n";
 import { fake } from "@/test/streetMap";
 
 import { PICKER_ZOOM, PlacePicker, type PlacePickerProps } from "./PlacePicker";
@@ -393,5 +394,18 @@ describe("полето за точката в пробния профил и б�
   it("пробният профил също не се подканя да мести точката", async () => {
     await show({ ...BASE, disabled: true, source: "address" });
     expect(screen.getByRole("status").textContent).toBe("Мястото е намерено по адреса.");
+  });
+});
+
+describe("одобрена страница: промяна, която чака преглед", () => {
+  it("друг град: досегашната точка остава, докато екипът го одобри", async () => {
+    const view = await show({ ...BASE, source: "manual", afterCheck: true });
+    view.rerender(<Form {...BASE} source="manual" afterCheck town={VARNA} />);
+    expect(screen.getByRole("status")).toHaveTextContent(t("map.picker.townChangedLater"));
+  });
+
+  it("чака нов адрес без точка: ще се търси след одобрението", async () => {
+    await show({ ...EMPTY, source: "", waiting: true });
+    expect(screen.getByRole("status")).toHaveTextContent(t("map.picker.waitsForCheck"));
   });
 });

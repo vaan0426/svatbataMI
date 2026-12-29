@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   markBusyRange: vi.fn(),
   markBusyDay: vi.fn(),
   freeBusyDay: vi.fn(),
+  withdrawPageChange: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
 const session = vi.hoisted(() => ({ getSession: vi.fn(), getAccessToken: vi.fn() }));
@@ -160,6 +161,52 @@ describe("след успех", () => {
     expect(state.message).toBe(t("firmPage.page.done.recheck"));
     expect(state.values).toEqual({ name: "Ново име", city: "sofia", address: "" });
     expect(api.updateOwnerPage).toHaveBeenCalledWith("at", 5, { name: "Ново име", city: "sofia", address: "" });
+  });
+
+  it("„Откажете промяната“ не чете полетата и връща във формата това, което е на страницата", async () => {
+    const page = { name: "Фото", city: { slug: "sofia" }, address: "ул. Липа 1", change: null, change_withdrawn: true };
+    api.withdrawPageChange.mockResolvedValue({ ok: true, data: page });
+    // Празно име би спряло записа, но отказът не записва нищо от формата.
+    const state = (await run(savePlaceAction, { firm: "5", step: "withdraw", name: "", city: "varna" })) as FormState;
+    expect(state.message).toBe(t("firmPage.page.done.withdrawn"));
+    expect(state.values).toEqual({ name: "Фото", city: "sofia", address: "ул. Липа 1" });
+    expect(api.withdrawPageChange).toHaveBeenCalledWith("at", 5);
+    expect(api.updateOwnerPage).not.toHaveBeenCalled();
+    expect(cache.updateTag).toHaveBeenCalledWith("firm-5");
+
+    api.withdrawPageChange.mockResolvedValue({ ok: true, data: { ...page, change_withdrawn: false } });
+    const again = (await run(savePlaceAction, { firm: "5", step: "withdraw" })) as FormState;
+    expect(again.message).toBe(t("firmPage.page.done.nothingWaits"));
+  });
+
+  it("пробният профил не отказва нищо", async () => {
+    signedIn(true);
+    await run(savePlaceAction, { firm: "5", step: "withdraw" });
+    expect(written()).toBe(0);
+  });
+
+  it("запис, който връща старите стойности, казва, че промяната е махната", async () => {
+    api.updateOwnerPage.mockResolvedValue({
+      ok: true,
+      data: { name: "Фото", city: { slug: "sofia" }, address: "", sent_for_check: false, change_withdrawn: true },
+    });
+    const state = (await run(savePlaceAction, { firm: "5", name: "Фото", city: "sofia", address: "" })) as FormState;
+    expect(state.message).toBe(t("firmPage.page.done.withdrawn"));
+  });
+
+  it("чакащата промяна остава в полетата след записа", async () => {
+    api.updateOwnerPage.mockResolvedValue({
+      ok: true,
+      data: {
+        name: "Старо име",
+        city: { slug: "sofia" },
+        address: "",
+        sent_for_check: true,
+        change: { state: "waiting", name: "Ново име", city: { slug: "varna" }, address: "ул. Нова 2" },
+      },
+    });
+    const state = (await run(savePlaceAction, { firm: "5", name: "Ново име", city: "varna", address: "ул. Нова 2" })) as FormState;
+    expect(state.values).toEqual({ name: "Ново име", city: "varna", address: "ул. Нова 2" });
   });
 
   it("точката отива заедно с името и мястото; отказът ѝ стои на полето с наши думи", async () => {
