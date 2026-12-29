@@ -13,14 +13,18 @@ import { MapSource } from "./MapSource";
 import { Mark } from "./Mark";
 import { PIN_BOX, PinShape } from "./marks";
 import { placeOf, worldPoint, type Place } from "./mercator";
-import { useStreetMap, type Street } from "./useStreetMap";
+import { MIN_ZOOM, useStreetMap, type Street } from "./useStreetMap";
 import { boundsOf } from "./view";
 
 // Градовете от обхвата на една фирма: по една игла, която примигва три пъти. Иглите не са
 // бутони и са скрити за екранните четци — същите градове са изброени с думи под картата.
 
-/** Полето около градовете: горе има място за иглата, долу — за името. */
-const PADDING = { top: 72, bottom: 40, left: 48, right: 48 };
+/** Полето около градовете: горе има място за иглата, долу — за името, отдясно — за бутоните
+ * за приближаване, за да не крият град. */
+const PADDING = { top: 72, bottom: 40, left: 48, right: 80 };
+/** Когато картата не може да се отдалечи колкото трябва: малко надясно, за да остане цяло
+ * дългото име на най-западния град (Благоевград). */
+const TIGHT = { ...PADDING, left: 58, right: 38 };
 /** Най-близко: съседни градове остават на една картина с околността им. */
 const CLOSEST = 9;
 /** Кръгът, който имената заобикалят: около главата на иглата. */
@@ -48,7 +52,11 @@ export function TownsMap({
     styleUrl,
     start: (map) => {
       const box = boundsOf(placed.map((town) => town.at));
-      if (box) map.fitBounds(box, { padding: PADDING, maxZoom: CLOSEST, animate: false });
+      if (!box) return;
+      const fit = (padding: typeof PADDING) => map.fitBounds(box, { padding, maxZoom: CLOSEST, animate: false });
+      fit(PADDING);
+      // На най-тясното широкото поле за бутоните би изместило градовете извън картата.
+      if (map.getZoom() <= MIN_ZOOM) fit(TIGHT);
     },
   });
   return (
