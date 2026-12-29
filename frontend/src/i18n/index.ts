@@ -5,6 +5,7 @@ import { auth } from "./bg/auth";
 import { brand } from "./bg/brand";
 import { common } from "./bg/common";
 import { deals } from "./bg/deals";
+import { favourites } from "./bg/favourites";
 import { errors } from "./bg/errors";
 import { firm } from "./bg/firm";
 import { firmHome } from "./bg/firmHome";
@@ -63,6 +64,7 @@ export const dictionary = {
   people,
   firmPage,
   report,
+  favourites,
 } as const;
 
 export type Dictionary = typeof dictionary;

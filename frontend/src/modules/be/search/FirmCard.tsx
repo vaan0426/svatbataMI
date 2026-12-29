@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { t, tn } from "@/i18n";
 import type { BusinessListItem } from "@/lib/api/types";
 import { formatDate, formatNumber, formatPriceRange } from "@/lib/format";
@@ -20,11 +22,14 @@ export function FirmCard({
   firm,
   freeOn,
   choiceMax,
+  footer,
 }: {
   firm: BusinessListItem;
   freeOn?: string | null;
   /** Колко фирми побира едно запитване; без него картата няма отметка за избор. */
   choiceMax?: number;
+  /** Най-долу в картата: сърцето „Добавете в любими“ или какво пази редът в „Любими“. */
+  footer?: ReactNode;
 }) {
   const price = formatPriceRange(firm.price_from, firm.price_to, firm.currency);
   const km = formatKm(firm.distance_km);
@@ -66,6 +71,7 @@ export function FirmCard({
         {choiceMax !== undefined ? (
           <ChoiceCheckbox id={firm.id} kind={firm.category} name={firm.name} max={choiceMax} />
         ) : null}
+        {footer}
       </div>
     </article>
   );

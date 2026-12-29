@@ -282,3 +282,12 @@ describe("FirmView — „Докладвайте“", () => {
     expect(screen.getByRole("link", { name: "Докладвайте тази фирма" })).toHaveAttribute("href", "/firmi/12/dokladvai");
   });
 });
+
+describe("FirmView — мястото за сърцето", () => {
+  it("стои при заглавието, след действието за запитване", () => {
+    render(<FirmView firm={detail()} inquiry={<a href="/x">Запитване</a>} heart={<button type="button">Сърце</button>} />);
+    const heart = screen.getByRole("button", { name: "Сърце" });
+    const inquiry = screen.getByRole("link", { name: "Запитване" });
+    expect(inquiry.compareDocumentPosition(heart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

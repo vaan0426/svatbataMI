@@ -62,6 +62,11 @@ const CODE_KEYS: Record<string, MessageKey> = {
   page_hidden: "errors.pageHidden",
   page_incomplete: "errors.pageIncomplete",
   package_limit_reached: "errors.packageLimitReached",
+  // „Любими“.
+  favourites_full: "errors.favouritesFull",
+  cannot_hide: "errors.cannotHideFavourite",
+  already_in_list: "errors.favouriteAlreadyInList",
+  favourite_has_note: "errors.favouriteHasNote",
 };
 
 /** Отказ, който стои на самото поле като код, а не като изречение: точката на фирмата. */

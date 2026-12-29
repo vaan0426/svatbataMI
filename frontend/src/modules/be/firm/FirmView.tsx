@@ -30,11 +30,14 @@ export function FirmView({
   firm,
   menusBelow = null,
   inquiry,
+  heart,
   mapStyleUrl,
 }: {
   firm: BusinessDetail;
   menusBelow?: MenusBelow | null;
   inquiry?: ReactNode;
+  /** Сърцето „Добавете в любими“ — зависи кой гледа. */
+  heart?: ReactNode;
   /** Адресът на стила на картата; без него на страницата няма карта. */
   mapStyleUrl?: string;
 }) {
@@ -61,6 +64,7 @@ export function FirmView({
           <span className="text-14 text-muted">{firm.city.name}</span>
         </div>
         {inquiry}
+        {heart}
       </PageHeader>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

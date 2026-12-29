@@ -9,6 +9,11 @@ describe("safeNext", () => {
     expect(safeNext("/")).toBe("/");
   });
 
+  it("пази филтрите и котвата — от сърцето в търсенето се връщаме при същата фирма", () => {
+    const back = "/tarsene?city=sofia&izbrani=venue.3#rezultat-7";
+    expect(safeNext(back)).toBe(back);
+  });
+
   it.each([
     ["//evil.example"],
     ["/\\evil.example"],

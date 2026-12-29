@@ -908,6 +908,8 @@ def _ensure_wedding(couple: User, today) -> tuple[bool, bool]:
 def seed(today=None) -> SeedReport:
     """Прави пробните данни или ги връща към описаното тук. Второ пускане не сменя нищо."""
     # Внася се тук: запитванията и сделките също ползват този файл.
+    from apps.favourites import demo as favourites_part
+
     from . import demo_planning
 
     if today is None:
@@ -924,6 +926,7 @@ def seed(today=None) -> SeedReport:
         # След сватбата: денят ѝ не се отбелязва за зает.
         _sync_busy_days(venue_owner, couple, today)
         planning_skipped = demo_planning.ensure(couple, today, rebuild=wedding_moved)
+        favourites_part.ensure(couple)
     return SeedReport(
         accounts=accounts,
         firms=firms,

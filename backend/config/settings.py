@@ -180,6 +180,7 @@ INSTALLED_APPS = [
     "apps.deals",
     "apps.budget",
     "apps.plans",
+    "apps.favourites",
 ]
 
 MIDDLEWARE = [
