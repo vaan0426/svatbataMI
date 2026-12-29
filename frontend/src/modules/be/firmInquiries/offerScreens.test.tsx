@@ -98,6 +98,11 @@ describe("разделът „Оферта“", () => {
   it("без оферта: „Направете оферта“ към формата", async () => {
     await show(inquiry());
     expect(href("firmInquiries.offer.make")).toBe(`${BASE}?stapka=oferta`);
+    // Още няма оферта: връзката горе казва какво има там.
+    expect(href("firmInquiries.offer.jumpToMake")).toBe("#oferta");
+    expect(link("firmInquiries.offer.jump")).toBeNull();
+    document.body.innerHTML = "";
+    await show(inquiry([offer()], { status: "offer" }));
     expect(href("firmInquiries.offer.jump")).toBe("#oferta");
   });
 
@@ -192,10 +197,37 @@ describe("разделът „Оферта“", () => {
   it("отменена сделка: не се казва „имате сделка“ и нова оферта не се предлага", async () => {
     const data = inquiry([offer({ status: "accepted" })], { status: "accepted", deal_cancelled: true });
     await show(data, { stapka: "oferta" });
-    expect(screen.getByText(t("firmInquiries.offer.state.cancelled"))).toBeInTheDocument();
+    // Веднъж горе вместо „Приета оферта“ и веднъж при самата оферта.
+    expect(screen.getAllByText(t("firmInquiries.offer.state.cancelled"))).toHaveLength(2);
+    expect(screen.queryByText(t("firmInquiries.state.accepted"))).toBeNull();
     expect(screen.queryByText(t("firmInquiries.offer.state.accepted"))).toBeNull();
     expect(link("firmInquiries.offer.makeAgain")).toBeNull();
     expect(screen.queryByLabelText(t("firmInquiries.offer.fields.included"))).toBeNull();
+  });
+
+  it("заменена от оферта в друг разговор: не се казва, че тази е в сила", async () => {
+    const accepted = offer({ status: "accepted", decided_at: "2026-12-22T10:00:00Z" });
+    const view = await show(inquiry([accepted], { status: "accepted", deal: 7, deal_replaced: true }));
+    expect(screen.getByText("Приета по-рано — вече е заменена")).toBeInTheDocument();
+    expect(screen.queryByText(t("firmInquiries.offer.state.accepted"))).toBeNull();
+    expect(screen.getByText(t("firmInquiries.offer.replacedElsewhere"))).toBeInTheDocument();
+    expect(screen.getByText(t("firmInquiries.offer.replacedNext"))).toBeInTheDocument();
+    expect(page()).not.toContain("Досегашната остава в сила");
+    expect(href("firmInquiries.offer.dealOpen")).toBe("/moyata-firma/5/sdelki/7");
+    view.unmount();
+    // С нова чернова и с изпратена нова: в сила са условията по сделката, не офертата тук.
+    for (const live of [draft({ id: 2 }), offer({ id: 2 })]) {
+      const next = await show(inquiry([live, accepted], { status: "accepted", deal: 7, deal_replaced: true }));
+      expect(screen.getByText(t("firmInquiries.offer.currentInForce"))).toBeInTheDocument();
+      expect(screen.queryByText(t("firmInquiries.offer.earlierInForce"))).toBeNull();
+      next.unmount();
+    }
+  });
+
+  it("по-ранна приета в същия разговор също се води заменена", async () => {
+    await show(inquiry([offer({ id: 2, status: "accepted" }), offer({ id: 1, status: "accepted" })], { status: "accepted", deal: 7 }));
+    expect(screen.getAllByText(t("firmInquiries.offer.state.accepted"))).toHaveLength(1);
+    expect(screen.getAllByText(t("firmInquiries.offer.state.replaced"))).toHaveLength(1);
   });
 
   it("оттеглената стои при предишните; махната чернова не се показва", async () => {

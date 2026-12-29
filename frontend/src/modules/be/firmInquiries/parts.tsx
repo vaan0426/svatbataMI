@@ -61,10 +61,18 @@ export function NotVisibleNote({ own }: { own: OwnFirm }) {
   );
 }
 
-export function StatusBadges({ status, coupleWrote }: { status: FirmInquiryStatus; coupleWrote?: boolean }) {
+export function StatusBadges({
+  status,
+  coupleWrote,
+  dealCancelled,
+}: {
+  status: FirmInquiryStatus;
+  coupleWrote?: boolean;
+  dealCancelled?: boolean;
+}) {
   return (
     <div className="flex flex-wrap gap-2">
-      {statusBadges(status, coupleWrote).map((badge) => (
+      {statusBadges(status, coupleWrote, dealCancelled).map((badge) => (
         <Badge key={badge.text} tone={badge.tone}>
           {badge.text}
         </Badge>

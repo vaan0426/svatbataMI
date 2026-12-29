@@ -29,6 +29,8 @@ export type TaskWedding =
       unverified: boolean;
       /** Вижда ли разходите на сватбата (цените към задачите) — само двамата. */
       canSeeCosts: boolean;
+      /** Whether this person reads the inquiries of the wedding: only the two of the couple. */
+      canSeeInquiries: boolean;
     };
 
 export async function findTaskWedding(): Promise<TaskWedding> {
@@ -55,5 +57,6 @@ export async function findTaskWedding(): Promise<TaskWedding> {
     canWrite: allowed && session.user.email_verified,
     unverified: allowed && !session.user.email_verified,
     canSeeCosts: hasRight(me, "budget:read"),
+    canSeeInquiries: hasRight(me, "inquiries:read"),
   };
 }

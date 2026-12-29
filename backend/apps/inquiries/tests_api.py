@@ -108,6 +108,7 @@ class CoupleSendsTests(InquiryCase):
         inquiry = Inquiry.objects.get()
         self.assertEqual(response.data["id"], inquiry.pk)
         self.assertEqual(response.data["task"], self.task.pk)
+        self.assertEqual(response.data["task_title"], "Избор на фотограф")
         self.assertEqual(response.data["details"], {"hours": 8})
         # Датата и броят гости идват от сватбата, ако не са казани.
         self.assertEqual(response.data["event_date"], str(self.wedding.date))
@@ -519,7 +520,7 @@ class FirmAccessTests(InquiryCase):
             set(detail),
             {
                 *("id", "status", "created_at", "first_reply_at", "inquiry", "awaits_reply"),
-                *("messages", "offers", "deal_cancelled", "deal"),
+                *("messages", "offers", "deal_cancelled", "deal", "deal_replaced"),
             },
         )
         self.assertEqual(
@@ -1021,10 +1022,15 @@ class OfferTests(InquiryCase):
         self.answer(offer, "accept")
         self.login(self.owner_a)
         self.assertIs(self.client.get(url).data["deal_cancelled"], False)
+        (row,) = self.client.get(firm_url(self.firm_a)).data["results"]
+        self.assertIs(row["deal_cancelled"], False)
         deal = Deal.objects.get()
         cancel(deal, by=self.owner_a, side=Side.FIRM, reason="Не можем.")
         response = self.client.get(url)
         self.assertIs(response.data["deal_cancelled"], True)
+        # The list already says it, without opening the inquiry.
+        (row,) = self.client.get(firm_url(self.firm_a)).data["results"]
+        self.assertIs(row["deal_cancelled"], True)
         self.assertEqual(self.draft(offer_fields()).data["code"], "deal_cancelled")
         # Разговорът с другата фирма не е засегнат, а двойката не получава нищо ново.
         self.login(self.owner_b)
@@ -1047,6 +1053,28 @@ class OfferTests(InquiryCase):
         other = self.client.get(firm_url(self.firm_b, self.second.pk))
         self.assertIsNone(other.data["deal"])
         self.assertNotIn("deal", self.couple_sees())
+
+    def test_the_firm_learns_that_an_offer_from_another_conversation_is_in_force(self):
+        self.answer(self.send_offer(self.first), "accept")
+        url = firm_url(self.firm_a, self.first.pk)
+        self.login(self.owner_a)
+        self.assertIs(self.client.get(url).data["deal_replaced"], False)
+
+        again = make_inquiry(self.wedding, self.firm_a).recipients.get()
+        offer = self.send_offer(again)
+        self.assertIs(self.client.get(url).data["deal_replaced"], False)
+        self.login(self.couple)
+        inquiry = again.inquiry_id
+        accepted = self.client.post(
+            couple_url(self.wedding, inquiry, "offers", offer.pk, "accept")
+        )
+        self.assertEqual(accepted.status_code, 200, accepted.data)
+        self.assertEqual(Deal.objects.get().versions.count(), 2)
+        self.login(self.owner_a)
+        self.assertIs(self.client.get(url).data["deal_replaced"], True)
+        newer = self.client.get(firm_url(self.firm_a, again.pk)).data
+        self.assertIs(newer["deal_replaced"], False)
+        self.assertNotIn("deal_replaced", self.couple_sees())
 
     def test_an_accepted_offer_stops_the_decline(self):
         offer = self.send_offer(self.first)

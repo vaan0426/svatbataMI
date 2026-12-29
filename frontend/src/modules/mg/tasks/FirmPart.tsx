@@ -2,8 +2,8 @@ import Link from "next/link";
 
 import { t } from "@/i18n";
 import type { BudgetLine, OutsideFirm, Task } from "@/lib/api/tasks";
-import { formatDate, formatMoney } from "@/lib/format";
-import { firmHref, searchHref } from "@/lib/routes";
+import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
+import { firmHref, inquiryHref, searchHref } from "@/lib/routes";
 import { DemoMark } from "@/ui";
 
 import { withCarried } from "../../be/inquiries/searchHrefs";
@@ -116,7 +116,9 @@ export function FirmPart({
   // Who may write on tasks (the two of the couple) may send inquiries: the search carries the task.
   const find = search ? searchHref({ category: search.category, city: search.city }) : null;
 
-  if (!chosen && !line && !search && !write) return null;
+  const sent = isCouple ? (data.inquiries.get(task.id) ?? []) : [];
+
+  if (!chosen && !line && !search && !write && sent.length === 0) return null;
   return (
     <div className="flex min-w-0 flex-col gap-1.5 text-14 [overflow-wrap:anywhere]">
       {chosen || line ? (
@@ -124,6 +126,25 @@ export function FirmPart({
           {typed ? <TypedFirm firm={typed} /> : business !== null ? <PlatformFirm id={business} firm={data.names.get(business)} /> : null}
           {line && data.costs ? <Amounts line={line} currency={data.costs.currency} /> : null}
         </div>
+      ) : null}
+      {sent.length > 0 ? (
+        <ul className="flex flex-wrap gap-x-4">
+          {sent.map((inquiry) => {
+            const date = formatDateTime(inquiry.created_at) ?? "";
+            return (
+              <li key={inquiry.id}>
+                <Link
+                  href={inquiryHref(inquiry.id)}
+                  prefetch={false}
+                  className={STEP_LINK}
+                  aria-label={t("tasks.firm.sentName", { date, name: task.title })}
+                >
+                  {t("tasks.firm.sent", { date })}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       ) : null}
       {closedKind ? <p className="text-muted">{t("tasks.firm.closedKind")}</p> : null}
       {find || write ? (
@@ -133,9 +154,9 @@ export function FirmPart({
               href={write ? withCarried(find, { choice: "", task: task.id }) : find}
               prefetch={false}
               className={STEP_LINK}
-              aria-label={t(write ? "tasks.firm.askName" : "tasks.firm.findName", named)}
+              aria-label={t(!write ? "tasks.firm.findName" : sent.length > 0 ? "tasks.firm.askMoreName" : "tasks.firm.askName", named)}
             >
-              {t(write ? "tasks.firm.ask" : "tasks.firm.find")}
+              {t(!write ? "tasks.firm.find" : sent.length > 0 ? "tasks.firm.askMore" : "tasks.firm.ask")}
             </Link>
           ) : null}
           {write && !chosen ? (

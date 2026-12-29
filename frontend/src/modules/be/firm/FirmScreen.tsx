@@ -59,5 +59,12 @@ export async function FirmScreen({ rawId, menusBelow }: { rawId: string; menusBe
       </Container>
     );
   }
-  return <FirmView firm={result.data} menusBelow={menusBelow} inquiry={<FirmInquiryAction firm={result.data.id} isDemo={result.data.is_demo} />} />;
+  const { id: firm, category, is_demo } = result.data;
+  return (
+    <FirmView
+      firm={result.data}
+      menusBelow={menusBelow}
+      inquiry={<FirmInquiryAction firm={firm} kind={category} isDemo={is_demo} />}
+    />
+  );
 }

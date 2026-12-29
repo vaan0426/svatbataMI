@@ -79,6 +79,8 @@ describe("успешен запис", () => {
     ["otmeneno", cancelFirmDealAction, CANCEL],
   ] as const)("връща на картона на фирмата с „%s“", async (code, action, values) => {
     await expect(action({}, form(values))).rejects.toThrow(`redirect:/moyata-firma/5/sdelki/2?gotovo=${code}`);
+    // The browser's "back" must not show the old amounts.
+    expect(cache.refresh).toHaveBeenCalledTimes(1);
   });
 
   it("праща прочетеното: сумата с точка, деня и бележката без излишни интервали", async () => {

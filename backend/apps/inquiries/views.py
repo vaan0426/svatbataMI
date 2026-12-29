@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from apps.accounts.demo import is_demo_account, without_real_couples
 from apps.core.permissions import IsVerifiedEmail
 from apps.core.viewsets import BusinessScopedViewSet, WeddingScopedViewSet, find_or_404
+from apps.deals.models import DealVersion
 from apps.weddings.rights import Section
 
 from . import services
@@ -71,7 +72,7 @@ class CoupleInquiryViewSet(
         # бройката, нито по номер — и никое действие по него.
         rows = visible_inquiries(self.request.user, self.wedding, super().get_queryset())
         return (
-            rows.select_related("wedding")
+            rows.select_related("wedding", "task")
             .prefetch_related(Prefetch("recipients", queryset=recipients))
             .order_by("-created_at", "-id")
         )
@@ -142,7 +143,12 @@ class FirmInquiryViewSet(
             rows = rows.prefetch_related("messages", "offers")
         # От чия страна е последната реплика — за `awaits_reply`.
         last = Message.objects.filter(recipient=OuterRef("pk")).order_by("-created_at", "-id")
-        rows = rows.annotate(last_side=Subquery(last.values("side")[:1]))
+        # The state of the deal from this conversation, for `deal_cancelled`.
+        deals = DealVersion.objects.filter(offer__recipient=OuterRef("pk")).order_by("-id")
+        rows = rows.annotate(
+            last_side=Subquery(last.values("side")[:1]),
+            deal_stage=Subquery(deals.values("deal__stage")[:1]),
+        )
         return rows.order_by("-created_at", "-id")
 
     def get_serializer_class(self):

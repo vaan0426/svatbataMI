@@ -293,7 +293,7 @@ describe("картонът на фирмата", () => {
     expect(page()).toContain("Осем часа снимане, версия 2.");
     expect(page()).toContain(t("deals.firm.earlierLead"));
     expect(page()).not.toContain(t("deals.earlier.lead"));
-    expect(document.querySelectorAll("details")).toHaveLength(1);
+    expect(document.querySelectorAll('section[aria-labelledby="earlier-title"] > details')).toHaveLength(1);
     expect(page()).toContain(t("deals.mark.waitsYou"));
     expect(page()).toContain(t("deals.mark.waitsCouple"));
     expect(page()).not.toContain(t("deals.mark.waitsFirm"));
@@ -442,6 +442,23 @@ describe("картонът на фирмата", () => {
     await showDeal({ promyana: "potvardi-33" });
     expect(screen.getByText(t("deals.firm.notTrueGone"))).toBeInTheDocument();
     expect(page()).not.toContain("уточнете с двойката");
+  });
+
+  it("отменена сделка без запитване: казано е защо липсват данни — и на картона, и в списъка", async () => {
+    const lost = { ...DEAL, inquiry: null, event_date: null, city: null, stage: "cancelled" as const };
+    api.getFirmDeal.mockResolvedValue({
+      ok: true,
+      data: { ...lost, cancellation: { side: "firm", reason: "Болен съм.", at: "2026-12-29T12:00:00Z" } },
+    });
+    await showDeal();
+    expect(screen.getByText(t("deals.firm.goneData"))).toBeInTheDocument();
+    expect(screen.queryByText(t("deals.firm.gone"))).toBeNull();
+    expect(page()).not.toContain("важи сега");
+    document.body.innerHTML = "";
+    api.listFirmDeals.mockResolvedValue(page_([lost, ROW]));
+    await showList();
+    expect(screen.getAllByText(t("deals.firm.goneData"))).toHaveLength(1);
+    expect(cards()[0]).toHaveTextContent(t("deals.firm.goneData"));
   });
 
   it("запитването го има — без тази бележка", async () => {

@@ -6,7 +6,13 @@ import { getMapPoints, loadInquiryLimits } from "@/lib/api";
 import { searchHref, type SearchFilters } from "@/lib/routes";
 import { Container, DemoNotice, EmptyState, PageHeader, pageCount } from "@/ui";
 
-import { ChoiceBar, ChoiceKeepingError, ChoiceKeepingLink, ChoicePagination } from "../inquiries/SearchChoice";
+import {
+  ChoiceBar,
+  ChoiceKeepingError,
+  ChoiceKeepingLink,
+  ChoicePagination,
+  TaskSearchNote,
+} from "../inquiries/SearchChoice";
 
 import { placeAll } from "../map/points";
 import { SearchMap } from "../map/SearchMap";
@@ -117,6 +123,7 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
           <h2 id="search-results" className="sr-only">
             {t("search.results")}
           </h2>
+          <TaskSearchNote />
           <ViewSwitch filters={filters} />
           {body}
           <ChoiceBar max={choiceMax} kindsShown={kindsShown} />

@@ -18,6 +18,7 @@ import { ErrorState, PageHeader } from "@/ui";
 
 import { inquiryGate } from "./access";
 import { parseFirmIds } from "./choice";
+import { DemoWays } from "./DemoWays";
 import { GateNote } from "./GateNote";
 import { NewInquiryForm, type ChosenFirm, type LinkedTask } from "./NewInquiryForm";
 
@@ -34,7 +35,9 @@ export async function NewInquiryScreen({ query }: { query: Record<string, string
     return (
       <>
         {head}
-        <GateNote status={gate.status} />
+        <GateNote status={gate.status}>
+          {gate.status === "demo" ? await DemoWays({ query, hasWedding: session.weddings.length > 0 }) : null}
+        </GateNote>
       </>
     );
   }

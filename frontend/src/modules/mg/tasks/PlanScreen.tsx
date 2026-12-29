@@ -35,6 +35,7 @@ interface PlanProps {
   unverified: boolean;
   isDemo: boolean;
   canSeeCosts: boolean;
+  canSeeInquiries: boolean;
 }
 
 /** Другият още не влиза. Който само гледа, не чува какво „можете“ да правите. */
@@ -89,7 +90,17 @@ function Intro({ state, canWrite, isDemo }: { state: TrackState; canWrite: boole
   );
 }
 
-export async function PlanScreen({ view, step, token, wedding, canWrite, unverified, isDemo, canSeeCosts }: PlanProps) {
+export async function PlanScreen({
+  view,
+  step,
+  token,
+  wedding,
+  canWrite,
+  unverified,
+  isDemo,
+  canSeeCosts,
+  canSeeInquiries,
+}: PlanProps) {
   const here = viewHref(view);
   const failed = (message: string) => (
     <div className="flex flex-col gap-6 pb-8">
@@ -127,7 +138,10 @@ export async function PlanScreen({ view, step, token, wedding, canWrite, unverif
     return failed(errorMessage(list));
   }
   const form = mine && canWrite ? { kinds: await kindOptions(), track: mine } : null;
-  const firms = await loadFirmData(token, wedding.id, list?.data.results ?? [], canSeeCosts);
+  const firms = await loadFirmData(token, wedding.id, list?.data.results ?? [], {
+    canSeeCosts,
+    canSeeInquiries,
+  });
 
   return (
     <div className="flex flex-col gap-8 pb-8">

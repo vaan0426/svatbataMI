@@ -1,4 +1,5 @@
-import { getBusiness, getWeddingBudget } from "@/lib/api";
+import { getBusiness, getWeddingBudget, listInquiries } from "@/lib/api";
+import type { InquirySummary } from "@/lib/api/inquiries";
 import type { BudgetLine, Task, WeddingBudgetWithLines } from "@/lib/api/tasks";
 
 // Какво трябва на редовете, за да покажат избраната фирма и цената. Цената идва от разходите,
@@ -25,6 +26,27 @@ export interface FirmData {
   costs: Costs | null;
   /** Номер на фирма → името ѝ; null — вече не се показва (404); липсва — не се е заредило. */
   names: ReadonlyMap<number, FirmName | null>;
+  /** The inquiries sent from each task, newest first. A failed reading says nothing. */
+  inquiries: ReadonlyMap<number, SentInquiry[]>;
+}
+
+export type SentInquiry = Pick<InquirySummary, "id" | "created_at">;
+
+/** At most this many pages of 20 are read: more inquiries for one wedding are not expected. */
+const INQUIRY_PAGES = 5;
+
+/** The server leaves out the inquiries of tasks this person does not see. */
+async function loadSentInquiries(token: string, wedding: number): Promise<Map<number, SentInquiry[]>> {
+  const byTask = new Map<number, SentInquiry[]>();
+  for (let page = 1; page <= INQUIRY_PAGES; page++) {
+    const result = await listInquiries(token, wedding, page);
+    if (!result.ok) break;
+    for (const { id, created_at, task } of result.data.results) {
+      if (task !== null) byTask.set(task, [...(byTask.get(task) ?? []), { id, created_at }]);
+    }
+    if (!result.data.next) break;
+  }
+  return byTask;
 }
 
 export async function loadCosts(token: string, wedding: number): Promise<Costs | null> {
@@ -45,11 +67,17 @@ export async function loadFirmName(id: number): Promise<FirmName | null | undefi
 }
 
 /** Пита се само когато някой ред има вид фирма или вече избрана фирма. */
-export async function loadFirmData(token: string, wedding: number, tasks: Task[], canSeeCosts: boolean): Promise<FirmData> {
+export async function loadFirmData(
+  token: string,
+  wedding: number,
+  tasks: Task[],
+  { canSeeCosts, canSeeInquiries }: { canSeeCosts: boolean; canSeeInquiries: boolean },
+): Promise<FirmData> {
   const concerned = tasks.filter((task) => task.category || task.business || task.outside_firm);
   const ids = [...new Set(concerned.flatMap((task) => (task.business ? [task.business] : [])))];
-  const [costs, firms] = await Promise.all([
+  const [costs, inquiries, firms] = await Promise.all([
     canSeeCosts && concerned.length > 0 ? loadCosts(token, wedding) : null,
+    canSeeInquiries && concerned.length > 0 ? loadSentInquiries(token, wedding) : new Map<number, SentInquiry[]>(),
     Promise.all(ids.map(loadFirmName)),
   ]);
   const names = new Map<number, FirmName | null>();
@@ -57,5 +85,5 @@ export async function loadFirmData(token: string, wedding: number, tasks: Task[]
     const firm = firms[index];
     if (firm !== undefined) names.set(id, firm);
   });
-  return { costs, names };
+  return { costs, names, inquiries };
 }

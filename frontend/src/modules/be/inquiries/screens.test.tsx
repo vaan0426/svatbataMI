@@ -28,10 +28,12 @@ vi.mock("@/lib/api", () => api);
 const session = vi.hoisted(() => ({ requireUser: vi.fn(), getAccessToken: vi.fn(), getSessionState: vi.fn() }));
 vi.mock("@/lib/session", () => session);
 vi.mock("./actions", () => ({ sendInquiryAction: vi.fn() }));
+const signOut = vi.hoisted(() => ({ signOutToRegisterAction: vi.fn(async () => {}) }));
+vi.mock("@/lib/session/actions", () => signOut);
 
 import { FirmInquiryAction } from "./FirmInquiryAction";
 import { NewInquiryScreen } from "./NewInquiryScreen";
-import { ChoiceBar, ChoiceCheckbox, ChoiceField, ChoicePagination } from "./SearchChoice";
+import { ChoiceBar, ChoiceCheckbox, ChoiceField, ChoicePagination, TaskSearchNote } from "./SearchChoice";
 
 const WEDDING: MeWedding = {
   id: 4,
@@ -79,7 +81,7 @@ const openForm = async (query: Record<string, string>) => render(await NewInquir
 const send = () => screen.queryByRole("button", { name: "Изпратете запитването" });
 
 describe("бутонът на страницата на фирма", () => {
-  const show = async (isDemo = false) => render(await FirmInquiryAction({ firm: 12, isDemo }));
+  const show = async (isDemo = false) => render(await FirmInquiryAction({ firm: 12, kind: "venue", isDemo }));
 
   it("двойката отива към формата с тази фирма", async () => {
     await show();
@@ -108,12 +110,33 @@ describe("бутонът на страницата на фирма", () => {
     expect(screen.getByText("Това е примерна фирма — тя няма да отговори.")).toBeInTheDocument();
   });
 
+  it("избраните в търсенето фирми отиват заедно с тази, ако са от същия вид и се побират", async () => {
+    const at = async (izbrani: string, max = 5) => {
+      navigation.params = new URLSearchParams({ izbrani });
+      api.loadInquiryLimits.mockResolvedValue({ firms_per_inquiry: max, firms_per_kind: 10, firms_per_day: 15 });
+      const view = await show();
+      const href = screen.getByRole("link", { name: "Изпратете запитване" }).getAttribute("href");
+      const text = view.container.textContent;
+      view.unmount();
+      return { firms: new URL(href!, "https://x.bg").searchParams.get("firmi"), text };
+    };
+    const only = /само до тази фирма, без другите/;
+    expect(await at("venue.15")).toMatchObject({ firms: "15.12", text: expect.stringContaining("още 1 фирма, която") });
+    expect(await at("venue.15.12.16")).toMatchObject({ firms: "15.12.16", text: expect.stringContaining("още 2 фирми, които") });
+    const alone = await at("venue.12");
+    expect(alone.firms).toBe("12");
+    expect(alone.text).not.toMatch(/още \d|само до тази/);
+    // Друг вид или пълен избор: само тази, и се казва.
+    expect(await at("photo.20")).toMatchObject({ firms: "12", text: expect.stringMatching(only) });
+    expect(await at("venue.15.16", 2)).toMatchObject({ firms: "12", text: expect.stringMatching(only) });
+  });
+
   it("не изпуска задачата от адреса, а посетителят се връща и с избора си", async () => {
     navigation.params = new URLSearchParams("izbrani=venue.15&zadacha=7");
     const couple = await show();
     expect(screen.getByRole("link", { name: "Изпратете запитване" })).toHaveAttribute(
       "href",
-      "/moyata-svatba/zapitvania/novo?firmi=12&zadacha=7",
+      "/moyata-svatba/zapitvania/novo?firmi=15.12&zadacha=7",
     );
     couple.unmount();
     session.getSessionState.mockResolvedValue({ status: "signed-out" });
@@ -209,6 +232,25 @@ describe("новото запитване", () => {
       view.unmount();
     }
     expect(api.getWedding).not.toHaveBeenCalled();
+  });
+
+  it("пробният профил има изход: обратно към същия избор, към „Запитвания“ и към свой профил", async () => {
+    session.requireUser.mockResolvedValue(signedIn({ isDemo: true }));
+    const view = await openForm({ firmi: "12.15", zadacha: "7" });
+    expect(screen.getByRole("link", { name: "Към търсенето" })).toHaveAttribute(
+      "href",
+      "/tarsene?category=venue&izbrani=venue.12.15&zadacha=7",
+    );
+    expect(screen.getByRole("link", { name: "Към „Запитвания“" })).toHaveAttribute("href", "/moyata-svatba/zapitvania");
+    // Регистрацията връща влязлите, затова бутонът първо излиза от пробния профил.
+    const register = screen.getByRole("button", { name: "Създайте свой профил" });
+    fireEvent.click(register);
+    await vi.waitFor(() => expect(signOut.signOutToRegisterAction).toHaveBeenCalledTimes(1));
+    expect(screen.getByText(/първо ще излезете от пробния/)).toBeInTheDocument();
+    view.unmount();
+    // Фирма, която вече я няма: само търсенето.
+    await openForm({ firmi: "99" });
+    expect(screen.getByRole("link", { name: "Към търсенето" })).toHaveAttribute("href", "/tarsene");
   });
 
   it("задача от адреса: свързва се и казва, че е скрита; непозната не се свързва", async () => {
@@ -337,6 +379,15 @@ describe("изборът в търсенето", () => {
       "href",
       "/tarsene?city=sofia&page=2&izbrani=venue.12&zadacha=7",
     );
+  });
+
+  it("търсене от задача го казва; обикновеното — не", () => {
+    const plain = render(<TaskSearchNote />);
+    expect(plain.container).toBeEmptyDOMElement();
+    plain.unmount();
+    navigation.params = new URLSearchParams("zadacha=7");
+    render(<TaskSearchNote />);
+    expect(screen.getByText(/Търсите фирма за ваша задача\./)).toBeInTheDocument();
   });
 
   it("пълният избор не приема още и казва колко е границата", () => {

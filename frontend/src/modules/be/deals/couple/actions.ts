@@ -15,6 +15,9 @@ import { broken, writer } from "../shared/writer";
 // Действията на двойката по сделките. Всяко проверява входа наново (не вярва на страницата);
 // пробният профил не стига до сървъра. Коя сделка и кой има право, решава сървърът.
 
+// Every successful write calls refresh() before the redirect: the pages kept by the browser
+// (its back button) would otherwise still show the old amounts and state.
+
 export async function markSumAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseMarkForm(formData);
   const auth = await writer();
@@ -31,6 +34,7 @@ export async function markSumAction(_prev: FormState, formData: FormData): Promi
     if (result.code === "over_instalment") refresh();
     return dealFailureState(result, "mark", parsed.values);
   }
+  refresh();
   redirect(doneHref(coupleDealPath(deal), DONE.marked));
 }
 
@@ -45,6 +49,7 @@ export async function confirmMarkAction(_prev: FormState, formData: FormData): P
 
   const result = await confirmCoupleMark(auth.token, wedding, deal, instalment, mark);
   if (!result.ok) return dealFailureState(result, "confirm");
+  refresh();
   redirect(doneHref(coupleDealPath(deal), DONE.confirmed));
 }
 
@@ -59,6 +64,7 @@ export async function takeBackMarkAction(_prev: FormState, formData: FormData): 
 
   const result = await takeBackCoupleMark(auth.token, wedding, deal, instalment, mark);
   if (!result.ok) return dealFailureState(result, "takeBack");
+  refresh();
   redirect(doneHref(coupleDealPath(deal), DONE.takenBack));
 }
 
@@ -73,5 +79,6 @@ export async function cancelDealAction(_prev: FormState, formData: FormData): Pr
 
   const result = await cancelCoupleDeal(auth.token, wedding, deal, parsed.input.reason);
   if (!result.ok) return dealFailureState(result, "cancel", parsed.values);
+  refresh();
   redirect(doneHref(coupleDealPath(deal), DONE.cancelled));
 }

@@ -109,7 +109,8 @@ export async function InquiryScreen({ rawFirm, rawInquiry, query }: { rawFirm: s
   if (offerScreen) return offerScreen;
 
   const offers = offersView(inquiry.offers);
-  const offerInSight = Boolean(offers.live ?? offers.accepted) || (canWrite && inquiry.status !== "declined");
+  const hasOffer = Boolean(offers.live ?? offers.accepted);
+  const offerInSight = hasOffer || (canWrite && inquiry.status !== "declined");
   const declined = inquiry.status === "declined";
   const justDeclined = declined && first(query[DONE_PARAM]) === DECLINED_DONE;
 
@@ -121,10 +122,14 @@ export async function InquiryScreen({ rawFirm, rawInquiry, query }: { rawFirm: s
         title={inquiryTitle(inquiry.inquiry.event_date)}
         demo={session.isDemo}
       >
-        <StatusBadges status={inquiry.status} coupleWrote={coupleWaits(inquiry)} />
+        <StatusBadges
+          status={inquiry.status}
+          coupleWrote={coupleWaits(inquiry)}
+          dealCancelled={inquiry.deal_cancelled}
+        />
         {offerInSight ? (
           <a href={`#${OFFER_ANCHOR}`} className="inline-flex min-h-11 items-center self-start font-bold underline">
-            {t("firmInquiries.offer.jump")}
+            {t(hasOffer ? "firmInquiries.offer.jump" : "firmInquiries.offer.jumpToMake")}
           </a>
         ) : null}
       </ScreenHead>

@@ -124,6 +124,8 @@ export interface InquirySummary<R = InquiryRecipientSummary> {
   event_date: IsoDate | null;
   guests_count: number | null;
   task: number | null;
+  /** The name of that task, for the two who see it. */
+  task_title?: string | null;
   is_open: boolean;
   created_at: IsoDateTime;
   recipients: R[];

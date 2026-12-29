@@ -79,11 +79,17 @@ export function offerState(offer: FirmOffer, dealCancelled: boolean, inForce = t
       if (dealCancelled) {
         return { tone: "error", title: t("firmInquiries.offer.state.cancelled"), text: t("firmInquiries.offer.state.cancelledText", { date }) };
       }
-      return {
-        tone: "success",
-        title: t("firmInquiries.offer.state.accepted"),
-        text: t(inForce ? "firmInquiries.offer.state.acceptedText" : "firmInquiries.offer.state.replacedText", { date }),
-      };
+      return inForce
+        ? {
+            tone: "success",
+            title: t("firmInquiries.offer.state.accepted"),
+            text: t("firmInquiries.offer.state.acceptedText", { date }),
+          }
+        : {
+            tone: "tint",
+            title: t("firmInquiries.offer.state.replaced"),
+            text: t("firmInquiries.offer.state.replacedText", { date }),
+          };
     }
     case "declined":
       return {
@@ -129,6 +135,7 @@ function LiveCard({
   rights,
   today,
   dealCancelled,
+  dealReplaced,
 }: {
   firm: number;
   inquiry: number;
@@ -137,7 +144,9 @@ function LiveCard({
   rights: OfferRights;
   today: IsoDate;
   dealCancelled: boolean;
+  dealReplaced: boolean;
 }) {
+  const earlier = !view.accepted || dealCancelled ? null : dealReplaced ? "currentInForce" : "earlierInForce";
   const step = (name: string, check = false) => offerStepHref(firm, inquiry, name, check);
   const state = offerState(offer, dealCancelled);
 
@@ -157,7 +166,7 @@ function LiveCard({
           })}
         </p>
         {missing ? <p className="text-14 text-muted">{missing}</p> : null}
-        {view.accepted && !dealCancelled ? <p className="text-14 text-muted">{t("firmInquiries.offer.earlierInForce")}</p> : null}
+        {earlier ? <p className="text-14 text-muted">{t(`firmInquiries.offer.${earlier}`)}</p> : null}
         <div className="flex flex-wrap gap-3">
           {!rights.canWrite || dealCancelled ? (
             <Action href={step(PREVIEW_STEP)} variant="quiet">
@@ -217,7 +226,7 @@ function LiveCard({
       <StateHead state={state} />
       {warning ? <Notice tone="warning">{warning}</Notice> : null}
       <OfferContent offer={offer} />
-      {view.accepted && !dealCancelled ? <p className="text-14 text-muted">{t("firmInquiries.offer.earlierInForce")}</p> : null}
+      {earlier ? <p className="text-14 text-muted">{t(`firmInquiries.offer.${earlier}`)}</p> : null}
       {hint ? <p className="text-14 text-muted">{hint}</p> : null}
       {rights.canWrite ? (
         <div>
@@ -264,6 +273,8 @@ export function OfferSection({
 }) {
   const view = offersView(row.offers);
   const dealCancelled = row.deal_cancelled === true;
+  // The accepted offer here is no longer the one in force: a newer one came from another conversation.
+  const dealReplaced = row.deal_replaced === true && !dealCancelled;
   const mayStart = canStartOffer(view, row.status, dealCancelled);
   const note = doneNote(done, view, row.offers);
   const { live, accepted, earlier } = view;
@@ -276,17 +287,29 @@ export function OfferSection({
       {note ? <Notice tone="success">{note}</Notice> : null}
 
       {live ? (
-        <LiveCard firm={firm} inquiry={row.id} offer={live} view={view} rights={rights} today={today} dealCancelled={dealCancelled} />
+        <LiveCard
+          firm={firm}
+          inquiry={row.id}
+          offer={live}
+          view={view}
+          rights={rights}
+          today={today}
+          dealCancelled={dealCancelled}
+          dealReplaced={dealReplaced}
+        />
       ) : null}
 
       {accepted ? (
         <Card>
-          <StateHead state={offerState(accepted, dealCancelled)} />
+          <StateHead state={offerState(accepted, dealCancelled, !dealReplaced)} />
+          {dealReplaced ? <p className="text-14 text-muted">{t("firmInquiries.offer.replacedElsewhere")}</p> : null}
           <DealLink firm={firm} deal={row.deal} cancelled={dealCancelled} />
           <OfferContent offer={accepted} />
           {rights.canWrite && mayStart ? (
             <>
-              <p className="text-14 text-muted">{t("firmInquiries.offer.acceptedNext")}</p>
+              <p className="text-14 text-muted">
+                {t(dealReplaced ? "firmInquiries.offer.replacedNext" : "firmInquiries.offer.acceptedNext")}
+              </p>
               <div>
                 <Action href={offerStepHref(firm, row.id, OFFER_STEP)} variant="quiet">
                   {t("firmInquiries.offer.makeAgain")}

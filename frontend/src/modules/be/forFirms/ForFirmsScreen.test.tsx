@@ -33,6 +33,8 @@ describe("ForFirmsScreen (/za-firmi)", () => {
     for (const later of [/Предстои/, /описанието, снимките и пакетите/, /другите видове фирми/]) {
       expect(soon).toHaveTextContent(later);
     }
+    // Every kind of firm already answers inquiries, sends offers and follows its deals.
+    for (const now of [/отговаряте на запитванията/, /изпращате оферти/, /следите сделките/]) expect(notice).toHaveTextContent(now);
     // Старото изречение вече не е вярно.
     expect(document.body.textContent).not.toMatch(/още не може да се въвежда|цените от вас/);
   });

@@ -106,6 +106,12 @@ export function ChoiceBar({ max, kindsShown }: { max: number; kindsShown: readon
   );
 }
 
+/** The search opened from a task says so; the name of the task is not in the address. */
+export function TaskSearchNote() {
+  const { task } = useCarried();
+  return task === null ? null : <p className="text-14 font-semibold">{t("inquiries.choice.forTask")}</p>;
+}
+
 /** Страниците на резултатите, с избора в адреса. */
 export function ChoicePagination({
   filters,

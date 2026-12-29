@@ -50,6 +50,23 @@ export function choiceBlock(choice: FirmChoice, id: number, kind: string, max: n
   return choice.ids.length >= max ? "full" : null;
 }
 
+/**
+ * An inquiry from the page of one firm: together with the firms already chosen when they are of
+ * the same kind and fit the limit; otherwise only to this firm. `others`: how many are chosen
+ * besides it.
+ */
+export function withChosen(
+  choice: FirmChoice,
+  id: number,
+  kind: string,
+  max: number,
+): { ids: number[]; others: number; together: boolean } {
+  const others = choice.ids.filter((item) => item !== id).length;
+  const together = others > 0 && choice.kind === kind && choiceBlock(choice, id, kind, max) === null;
+  if (!together) return { ids: [id], others, together };
+  return { ids: choice.ids.includes(id) ? choice.ids : [...choice.ids, id], others, together };
+}
+
 /** Изборът след натискане на отметката. Забраненото не променя нищо; последната махната изчиства вида. */
 export function toggleChoice(choice: FirmChoice, id: number, kind: string, max: number): FirmChoice {
   if (choice.ids.includes(id)) {

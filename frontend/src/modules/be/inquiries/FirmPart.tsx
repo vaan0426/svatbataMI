@@ -43,7 +43,7 @@ export function FirmPart({
   // Отговор се чака само от истинска, още показвана фирма, която не е отговорила нищо.
   const waiting = facts?.shown === true && !sample && (recipient.status === "new" || recipient.status === "seen");
   // Покана за писане — само при форма отдолу и фирма, която може да отговаря на сайта.
-  const invite = canWrite && !gone;
+  const invite = canWrite && !gone && !sample;
   const emptyNext = waiting
     ? t(invite ? "inquiries.talk.emptyWaitOrWrite" : "inquiries.talk.emptyWait")
     : invite
@@ -78,7 +78,15 @@ export function FirmPart({
         {sample ? <p className="text-14 text-muted">{t("inquiries.detail.sample")}</p> : null}
         {recipient.status === "declined" ? <p className="text-14 font-semibold">{t("inquiries.detail.declined")}</p> : null}
 
-        <OfferSummary offers={recipient.offers} id={`offers-${id}`} gone={gone} inquiry={inquiry} name={business.name} deal={deal} />
+        <OfferSummary
+          offers={recipient.offers}
+          id={`offers-${id}`}
+          gone={gone}
+          canAnswer={canWrite}
+          inquiry={inquiry}
+          name={business.name}
+          deal={deal}
+        />
 
         <section aria-labelledby={`talk-${id}`} className="flex flex-col gap-3">
           <h3 id={`talk-${id}`} className="text-18 font-bold">

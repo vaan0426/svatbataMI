@@ -52,7 +52,7 @@ function isIncomplete(offer: InquiryOffer): boolean {
   );
 }
 
-function offerState(offer: InquiryOffer, gone: boolean, today: IsoDate): OfferState {
+export function offerState(offer: InquiryOffer, gone: boolean, today: IsoDate): OfferState {
   if (offer.status !== "sent") return offer.status;
   if (offer.is_expired) return "expired";
   if (gone) return "unavailable";

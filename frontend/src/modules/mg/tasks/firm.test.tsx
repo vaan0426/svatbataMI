@@ -28,6 +28,7 @@ const api = vi.hoisted(() => ({
   getCities: vi.fn(),
   getBusiness: vi.fn(),
   getWeddingBudget: vi.fn(),
+  listInquiries: vi.fn(),
   getTaskSummary: vi.fn(),
   searchBusinesses: vi.fn(),
 }));
@@ -177,6 +178,7 @@ beforeEach(() => {
   api.getBusiness.mockResolvedValue({ ok: true, data: firm(31, "Студио Светлина", true) });
   api.getWeddingBudget.mockResolvedValue({ ok: true, data: budget([line(2)]) });
   api.searchBusinesses.mockResolvedValue(page([firm(31, "DJ Ритъм")]));
+  api.listInquiries.mockResolvedValue(page([]));
 });
 
 describe("фирмата на реда", () => {
@@ -262,6 +264,50 @@ describe("фирмата на реда", () => {
     expect(link(MUSIC, "chooseName")).toBeNull();
     expect(link(MUSIC, "typeInName")).toBeNull();
     expect(link(PHOTO, "changeName")).toBeNull();
+  });
+
+  describe("изпратените запитвания", () => {
+    const READS: WeddingRight[] = [...COUPLE, "inquiries:read", "inquiries:write"];
+    const sent = (id: number, taskId: number | null) => ({ id, task: taskId, created_at: "2026-12-29T10:00:00Z" });
+    const sentLink = (item: Task) =>
+      rowOf(item).queryAllByRole("link", { name: `Изпратено запитване на 29 декември 2026 г.: ${item.title}` });
+
+    it("стоят на реда на своята задача и „Потърсете“ вече е за още фирми", async () => {
+      signIn({ rights: READS });
+      api.listInquiries
+        .mockResolvedValueOnce({ ok: true, data: { count: 21, next: "?page=2", previous: null, results: [sent(9, 1), sent(8, null)] } })
+        .mockResolvedValueOnce(page([sent(5, 1), sent(4, 2)]));
+      await show();
+      expect(api.listInquiries.mock.calls).toEqual([
+        ["at", 7, 1],
+        ["at", 7, 2],
+      ]);
+      expect(sentLink(MUSIC).map((item) => item.getAttribute("href"))).toEqual([
+        "/moyata-svatba/zapitvania/9",
+        "/moyata-svatba/zapitvania/5",
+      ]);
+      // И след като фирмата е избрана.
+      expect(sentLink(PHOTO)).toHaveLength(1);
+      expect(sentLink(VENUE)).toHaveLength(0);
+      expect(link(MUSIC, "askName")).toBeNull();
+      expect(rowOf(MUSIC).getByRole("link", { name: "Потърсете още фирми: Изберете музика" })).toHaveAttribute(
+        "href",
+        `${searchHref({ category: "dj", city: "sofia" })}&zadacha=1`,
+      );
+      expect(link(VENUE, "askName")).not.toBeNull();
+    });
+
+    it("без право да ги чете не се питат; неуспешно четене не казва нищо и не спира списъка", async () => {
+      signIn({ role: "helper", rights: ["tasks:read"] });
+      const view = await show();
+      expect(api.listInquiries).not.toHaveBeenCalled();
+      view.unmount();
+      signIn({ rights: READS });
+      api.listInquiries.mockResolvedValue({ ok: false, status: 0 });
+      await show();
+      expect(sentLink(MUSIC)).toHaveLength(0);
+      expect(link(MUSIC, "askName")).not.toBeNull();
+    });
   });
 
   it("задача без вид и без фирма на страницата → разходите не се питат", async () => {

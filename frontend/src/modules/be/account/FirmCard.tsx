@@ -57,18 +57,25 @@ export function FirmCard({ firm }: { firm: MeBusiness }) {
           {t("firmHome.list.view")}
         </Link>
       ) : null}
-      <Link href={firmInquiriesHref(firm.id)} prefetch={false} className={`${LINK} -mt-3`} aria-label={t("firmInquiries.cardLinkName", { name: firm.name })}>
-        {t("firmInquiries.cardLink")}
-      </Link>
+      <div className="flex flex-wrap items-center gap-x-6 border-t border-line pt-1">
+        <Link
+          href={firmInquiriesHref(firm.id)}
+          prefetch={false}
+          className={LINK}
+          aria-label={t("firmInquiries.cardLinkName", { name: firm.name })}
+        >
+          {t("firmInquiries.cardLink")}
+        </Link>
+        <Link
+          href={firmDealsPath(firm.id)}
+          prefetch={false}
+          className={LINK}
+          aria-label={t("deals.firm.linkName", { name: firm.name })}
+        >
+          {t("deals.firm.link")}
+        </Link>
+      </div>
       {firm.category === "venue" ? <VenueLinks firm={firm} /> : null}
-      <Link
-        href={firmDealsPath(firm.id)}
-        prefetch={false}
-        className={`${LINK} self-start`}
-        aria-label={t("deals.firm.linkName", { name: firm.name })}
-      >
-        {t("deals.firm.link")}
-      </Link>
     </Card>
   );
 }

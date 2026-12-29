@@ -29,6 +29,7 @@ import { loadFirmFacts, type FirmFacts } from "./firms";
 import { GateNote } from "./GateNote";
 import { ListGateNote } from "./ListGateNote";
 import { RecipientState } from "./RecipientState";
+import { TaskLine } from "./TaskLine";
 
 // „Запитвания“ (/moyata-svatba/zapitvania): изпратените запитвания, както ги подрежда сървърът
 // (новите отгоре), с фирмите и докъде сме с всяка. Нищо тук не се пази.
@@ -48,6 +49,7 @@ function InquiryRow({ inquiry, firms }: { inquiry: InquirySummary; firms: Map<nu
         </div>
       </div>
       <p className="line-clamp-2 text-14 [overflow-wrap:anywhere]">{inquiry.message}</p>
+      <TaskLine inquiry={inquiry} />
       <ul aria-label={t("inquiries.list.firms")} className="flex flex-col divide-y divide-line border-y border-line">
         {inquiry.recipients.map((recipient) => {
           const facts = firms.get(recipient.business.id);

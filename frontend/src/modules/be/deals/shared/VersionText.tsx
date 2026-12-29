@@ -52,16 +52,24 @@ export function TermsText({ terms }: { terms: DealTerms }) {
   );
 }
 
-/** Отпечатъкът — тих ред под текста. */
+/** Отпечатъкът — свит: малко хора го търсят, а сам дългият код само плаши. */
 function Fingerprint({ hash }: { hash: string }) {
-  return <p className="text-12 text-muted [overflow-wrap:anywhere]">{t("deals.card.hash", { hash })}</p>;
+  return (
+    <details className="text-13 text-muted">
+      <summary className="flex min-h-11 cursor-pointer items-center underline">{t("deals.card.hashTitle")}</summary>
+      <p className="max-w-lead pb-1">{t("deals.card.hashText")}</p>
+      <p className="[overflow-wrap:anywhere]">{t("deals.card.hash", { hash })}</p>
+    </details>
+  );
 }
 
 /** Действащата версия: кога е приета и че е заключена, после текстът и отпечатъкът му. */
-export function CurrentVersion({ version }: { version: DealVersion }) {
+export function CurrentVersion({ version, cancelled }: { version: DealVersion; cancelled: boolean }) {
   return (
     <Card>
-      <p className="text-14 font-bold">{t("deals.card.version", { number: version.number })}</p>
+      <p className="text-14 font-bold">
+        {t(cancelled ? "deals.card.versionCancelled" : "deals.card.version", { number: version.number })}
+      </p>
       <p className="max-w-lead text-14 text-muted">{t("deals.card.locked", { date: dayOf(version.accepted_at) })}</p>
       <div className="border-t border-line pt-4">
         <TermsText terms={version.terms} />

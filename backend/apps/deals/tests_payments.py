@@ -648,6 +648,14 @@ class BudgetDealsTests(MarkCase):
         due = summarize(self.wedding, self.couple).deals.next_due
         self.assertEqual((due.date, due.amount), (sooner, Decimal("900.00")))
 
+    def test_everything_left_for_the_same_day_is_one_amount(self):
+        day = self.rest.due_date
+        self.deal_from(
+            self.recipient(self.firm_b), final_price="500.00", performance_date=str(day)
+        )
+        due = summarize(self.wedding, self.couple).deals.next_due
+        self.assertEqual((due.date, due.amount), (day, Decimal("1100.00")))
+
     def test_cancelled_deals_and_another_currency_are_left_out(self):
         other = Wedding.objects.create(owner=self.stranger, title="Чужда")
         self.assertEqual(summarize(other, self.stranger).deals.agreed, Decimal("0"))

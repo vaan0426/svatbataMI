@@ -64,7 +64,7 @@ export async function TasksScreen({ query }: { query: Query }) {
     );
   }
 
-  const { session, token, wedding, canRead, canWrite, isCouple, unverified, canSeeCosts } = found;
+  const { session, token, wedding, canRead, canWrite, isCouple, unverified, canSeeCosts, canSeeInquiries } = found;
   if (!canRead) {
     return (
       <div className="flex flex-col gap-6 pb-8">
@@ -152,6 +152,7 @@ export async function TasksScreen({ query }: { query: Query }) {
       unverified,
       isDemo: session.isDemo,
       canSeeCosts,
+      canSeeInquiries,
     });
   }
 
@@ -171,7 +172,7 @@ export async function TasksScreen({ query }: { query: Query }) {
   }
   const [context, firms] = await Promise.all([
     canWrite ? formContext(token, wedding.id) : null,
-    loadFirmData(token, wedding.id, list.data.results, canSeeCosts),
+    loadFirmData(token, wedding.id, list.data.results, { canSeeCosts, canSeeInquiries }),
   ]);
   const note = missing ? t("tasks.done.missing") : step.note;
 

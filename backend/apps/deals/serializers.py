@@ -189,6 +189,8 @@ class CoupleDealSerializer(DealRowSerializer):
     inquiry = serializers.IntegerField(
         source="recipient.inquiry_id", read_only=True, default=None
     )
+    # Which firm of that inquiry it is, so that the site opens its conversation.
+    inquiry_recipient = serializers.IntegerField(source="recipient_id", read_only=True)
     # Сделката е от скрития списък на гледащия. Само за двойката: тук стигат само
     # сделките, които човекът вижда (visibility.py), а скрита вижда само чийто е
     # списъкът. Фирмата такова поле не получава.
@@ -196,7 +198,13 @@ class CoupleDealSerializer(DealRowSerializer):
 
     class Meta:
         model = Deal
-        fields = [*DealRowSerializer.ROW, "business", "inquiry", "hidden_from_partner"]
+        fields = [
+            *DealRowSerializer.ROW,
+            "business",
+            "inquiry",
+            "inquiry_recipient",
+            "hidden_from_partner",
+        ]
 
     def get_hidden_from_partner(self, deal) -> bool:
         return bool(tracks_of(deal))

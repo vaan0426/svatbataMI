@@ -201,12 +201,11 @@ describe("„Сделки“ на двойката — списъкът", () => 
     expect(api.getDealTotals).toHaveBeenCalledWith("at", 7);
   });
 
-  // next_due на сървъра е ЕДНА вноска: други със същия срок може също да чакат отметка.
-  it("най-ранният срок не се представя за всичко неотбелязано към него", async () => {
+  // next_due: the server adds up everything not marked for the earliest day.
+  it("най-ранният срок казва колко общо е неотбелязано за него", async () => {
     await showList();
     expect(page()).toContain("Най-ранен срок с неотбелязана сума");
-    expect(page()).toContain(`по една от вноските с този срок са неотбелязани 700${NBSP}€`);
-    expect(page()).not.toContain("по него");
+    expect(page()).toContain(`общо неотбелязано за този срок: 700${NBSP}€`);
     expect(page()).not.toContain("Следващ срок");
   });
 
@@ -291,7 +290,11 @@ describe("картонът на сделката", () => {
     expect(page()).toContain("Осем часа снимане, версия 3.");
     expect(page()).toContain(t("deals.card.locked", { date: "29 декември 2026 г." }));
     expect(page()).toContain(t("deals.card.hash", { hash: "hash-3" }));
-    const earlier = [...document.querySelectorAll("details")];
+    // The code of the text stands folded, with a sentence what it is for.
+    const code = screen.getAllByText(t("deals.card.hashTitle"))[0]!.closest("details")!;
+    expect(code.open).toBe(false);
+    expect(code).toHaveTextContent(t("deals.card.hashText"));
+    const earlier = [...document.querySelectorAll('section[aria-labelledby="earlier-title"] > details')] as HTMLDetailsElement[];
     expect(earlier.map((item) => item.querySelector("summary")?.textContent)).toEqual([
       t("deals.earlier.summary", { number: 2, price: `1${NBSP}500${NBSP}€` }),
       t("deals.earlier.summary", { number: 1, price: `1${NBSP}400${NBSP}€` }),
@@ -310,6 +313,43 @@ describe("картонът на сделката", () => {
         "href",
         "/moyata-svatba/zapitvania/11",
       );
+      view.unmount();
+    }
+  });
+
+  it("при запитване до няколко фирми връзката отваря разговора с тази", async () => {
+    api.getCoupleDeal.mockResolvedValue({ ok: true, data: { ...DEAL, inquiry_recipient: 21 } });
+    await showDeal();
+    expect(screen.getByRole("link", { name: t("deals.card.toInquiry") })).toHaveAttribute(
+      "href",
+      "/moyata-svatba/zapitvania/11#firma-21",
+    );
+  });
+
+  it("отменена сделка: за версията не пише, че важи сега", async () => {
+    await showDeal();
+    expect(screen.getByText("Версия 1 — тази важи сега")).toBeInTheDocument();
+    document.body.innerHTML = "";
+    api.getCoupleDeal.mockResolvedValue({ ok: true, data: CANCELLED });
+    await showDeal();
+    expect(screen.getByText("Версия 1 — последната приета")).toBeInTheDocument();
+    expect(page()).not.toContain("важи сега");
+  });
+
+  it("запазено капаро, различно от това в новия текст, е обяснено; иначе — без бележка", async () => {
+    const note = t("deals.instalments.keptDeposit");
+    for (const [number, amount, shown] of [
+      [2, "300.00", true],
+      [2, "400.00", false],
+      [1, "300.00", false],
+    ] as const) {
+      const [deposit, rest] = DEAL.instalments;
+      api.getCoupleDeal.mockResolvedValue({
+        ok: true,
+        data: { ...DEAL, version: version(number, "1600.00"), instalments: [{ ...deposit!, amount }, rest!] },
+      });
+      const view = await showDeal();
+      expect(screen.queryAllByText(note)).toHaveLength(shown ? 1 : 0);
       view.unmount();
     }
   });

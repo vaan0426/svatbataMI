@@ -10,6 +10,7 @@ import { DemoMark, ErrorState, KindChip, Notice } from "@/ui";
 
 import { CancelledNote } from "../shared/CancelledNote";
 import { CancelSection, dealButtons, dealStepView, type DealStepTexts } from "../shared/cardSteps";
+import { DepositNote } from "../shared/DepositNote";
 import { InstalmentCards } from "../shared/InstalmentCards";
 import { DealHead, StageBadge } from "../shared/parts";
 import { DONE, readDealStep, readDone, type DealStep, type Query } from "../shared/steps";
@@ -90,7 +91,7 @@ export async function FirmDealScreen({ rawFirm, rawDeal, query }: { rawFirm: str
   const title = weddingTitle(deal);
   // Без запитване (най-често изтрита сватба) никой не ни казва, че двойката още е тук.
   const gone = deal.inquiry === null;
-  const goneNote = gone && agreed ? <Notice>{t("deals.firm.gone")}</Notice> : null;
+  const goneNote = gone ? <Notice>{t(agreed ? "deals.firm.gone" : "deals.firm.goneData")}</Notice> : null;
 
   const step: DealStep | null = canAct ? readDealStep(query) : null;
   if (step) {
@@ -146,7 +147,7 @@ export async function FirmDealScreen({ rawFirm, rawDeal, query }: { rawFirm: str
         <h2 id="agreed-title" className="text-26">
           {t("deals.card.agreedTitle")}
         </h2>
-        <CurrentVersion version={deal.version} />
+        <CurrentVersion version={deal.version} cancelled={!agreed} />
       </section>
 
       <section aria-labelledby="instalments-title" className="flex flex-col gap-4">
@@ -156,6 +157,7 @@ export async function FirmDealScreen({ rawFirm, rawDeal, query }: { rawFirm: str
           </h2>
           <p className="max-w-lead text-14 text-muted">{t("deals.instalments.ownNotes")}</p>
         </div>
+        <DepositNote deal={deal} />
         <InstalmentCards
           instalments={deal.instalments}
           viewer="firm"

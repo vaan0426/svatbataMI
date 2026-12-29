@@ -95,6 +95,8 @@ export interface DealDetail {
 export interface CoupleDealRow extends DealRow {
   business: { id: number; name: string };
   inquiry: number | null;
+  /** The firm's part of that inquiry. An older server does not send it. */
+  inquiry_recipient?: number | null;
   /** Сделката е от скрития списък на гледащия: другият от двойката не я вижда. */
   hidden_from_partner?: boolean;
 }
@@ -105,6 +107,7 @@ export type CoupleDeal = CoupleDealRow & DealDetail;
 export interface DealTotals {
   agreed: Money;
   marked_by_both: Money;
+  /** The earliest day with something not marked and all that is not marked for it. */
   next_due: { date: IsoDate; amount: Money } | null;
 }
 

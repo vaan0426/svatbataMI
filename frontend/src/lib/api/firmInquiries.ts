@@ -31,6 +31,8 @@ export interface FirmInquiryRow {
   inquiry: ReceivedInquiry;
   /** Чака ли отговор: още без отговор или двойката е писала последна. По-стар сървър не го праща. */
   awaits_reply?: boolean;
+  /** Сделката от този разговор е отменена: тук нова оферта не се прави. По-стар сървър не го праща. */
+  deal_cancelled?: boolean;
 }
 
 /** Реплика в разговора: само от чия страна е, без имена. */
@@ -77,10 +79,10 @@ export interface FirmInquiry extends FirmInquiryRow {
   messages: InquiryMessage[];
   /** Най-новите първи; и черновите, и оттеглените. */
   offers: FirmOffer[];
-  /** Сделката от този разговор е отменена: тук нова оферта не се прави. По-стар сървър не го праща. */
-  deal_cancelled?: boolean;
   /** The number of the deal from this conversation, if any. An older server does not send it. */
   deal?: number | null;
+  /** A newer offer from another conversation with the same couple is in force in that deal. */
+  deal_replaced?: boolean;
 }
 
 function inquiriesPath(business: number, tail = ""): string {

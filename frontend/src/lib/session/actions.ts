@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 
-import { routes } from "@/lib/routes";
+import { registerHref, routes } from "@/lib/routes";
 
 import { signOut } from "./auth";
 
@@ -12,6 +12,12 @@ import { signOut } from "./auth";
 export async function signOutAction(): Promise<void> {
   await signOut();
   redirect(routes.home);
+}
+
+/** From the trial profile to a profile of one's own: the registration is only for signed-out people. */
+export async function signOutToRegisterAction(): Promise<void> {
+  await signOut();
+  redirect(registerHref());
 }
 
 /** Изход от всички устройства и към началото. */

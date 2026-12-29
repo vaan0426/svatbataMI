@@ -74,7 +74,8 @@ def totals_for(wedding, user) -> DealTotals:
     Единственото място, от което друг модул чете сборовете: тук вече са
     приложени правото в раздела и „скрито или споделено“. Отменените сделки и
     сумите в друга валута от тази на сватбата не влизат (няма превръщане).
-    „Следващ срок“ е най-ранната вноска с ден, по която остава неотбелязано.
+    „Следващ срок“ е най-ранният ден, за който остава неотбелязано, и всичко
+    неотбелязано за този ден — от всички вноски и сделки.
     """
     if user is None or not rights_for(wedding, user).can(Section.INQUIRIES):
         return DealTotals()
@@ -84,7 +85,7 @@ def totals_for(wedding, user) -> DealTotals:
         .prefetch_related("versions__instalments__marks")
         .order_by("id")
     )
-    agreed, both, due = ZERO, ZERO, []
+    agreed, both, due = ZERO, ZERO, {}
     for deal in deals:
         offer = versions_of(deal)[-1].snapshot["offer"]
         if offer["currency"] == wedding.currency:
@@ -95,10 +96,10 @@ def totals_for(wedding, user) -> DealTotals:
             both += marked_on(row)[1]
             left = left_of(row)
             if row.due_date and left > 0:
-                due.append((row.due_date, deal.pk, row.order, row.pk, left))
+                due[row.due_date] = due.get(row.due_date, ZERO) + left
     first = min(due, default=None)
     return DealTotals(
         agreed=agreed.quantize(CENT),
         marked_by_both=both.quantize(CENT),
-        next_due=NextDue(date=first[0], amount=first[-1]) if first else None,
+        next_due=NextDue(date=first, amount=due[first]) if first else None,
     )

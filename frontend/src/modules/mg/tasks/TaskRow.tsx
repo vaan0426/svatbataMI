@@ -5,6 +5,7 @@ import { t } from "@/i18n";
 import { ORIGIN_COUPLE, type Task, type TaskStatus } from "@/lib/api/tasks";
 import { categoryLabel } from "@/lib/categories";
 import { formatDate } from "@/lib/format";
+import { taskTitleId } from "@/lib/routes";
 import { Badge, Card, Icon, KindIcon, cx, type BadgeTone } from "@/ui";
 
 import { TaskStateButton } from "./TaskStateButton";
@@ -46,7 +47,7 @@ export function TaskRow({
   /** Фирмата на задачата и стъпките към нея (FirmPart). */
   firm?: ReactNode;
 }) {
-  const titleId = `task-${task.id}-title`;
+  const titleId = taskTitleId(task.id);
   const own = task.origin === ORIGIN_COUPLE;
   const closed = isClosed(task.status);
   const fields = viewFields(view);

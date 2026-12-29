@@ -135,6 +135,14 @@ export function tasksHref({ show, list, page, edit, remove, done, turn, plan, ch
   return query ? `${TASKS_PATH}?${query}` : TASKS_PATH;
 }
 
+/** The anchor of one task: its title in the list and in „Моят план“. */
+export const taskTitleId = (task: number): string => `task-${task}-title`;
+
+/** „Задачи“ at the row of one task: /moyata-svatba/zadachi#task-7-title */
+export function taskHref(task: number): string {
+  return `${TASKS_PATH}#${taskTitleId(task)}`;
+}
+
 /** Подробностите за една фирма за балончето на картата (не е страница): /karta/firma/12 */
 export function mapFirmHref(id: number): string {
   return `/karta/firma/${encodeURIComponent(String(id))}`;
@@ -210,6 +218,10 @@ export function inquiryHref(inquiry: number): string {
 
 /** Котвата на частта за една фирма (номерът е на получателя) в страницата на запитването. */
 export const inquiryPartId = (recipient: number): string => `firma-${recipient}`;
+/** One inquiry at the part of one firm: /moyata-svatba/zapitvania/8#firma-21 */
+export function inquiryPartHref(inquiry: number, recipient: number): string {
+  return `${inquiryHref(inquiry)}#${inquiryPartId(recipient)}`;
+}
 /** Котвата на най-новата реплика в разговора с една фирма. */
 export const inquiryLastMessageId = (recipient: number): string => `posledno-${recipient}`;
 /** Към коя фирма е току-що изпратената реплика: ?firma=12 */

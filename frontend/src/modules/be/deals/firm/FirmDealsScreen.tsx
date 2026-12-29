@@ -57,6 +57,7 @@ function DealRowCard({ firm, deal }: { firm: number; deal: FirmDealRow }) {
           [t("deals.list.date"), day(deal.performance_date)],
         ]}
       />
+      {deal.inquiry === null ? <p className="text-13 text-muted">{t("deals.firm.goneData")}</p> : null}
       {deal.version_number > 1 ? (
         <p className="text-13 text-muted">{t("deals.list.version", { number: deal.version_number })}</p>
       ) : null}

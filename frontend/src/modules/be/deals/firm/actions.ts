@@ -15,6 +15,9 @@ import { broken, writer } from "../shared/writer";
 // Действията на фирмата по сделките ѝ. Всяко проверява входа наново (не вярва на страницата);
 // пробният профил не стига до сървъра. Чия е фирмата и коя е сделката, решава сървърът.
 
+// Every successful write calls refresh() before the redirect: the pages kept by the browser
+// (its back button) would otherwise still show the old amounts and state.
+
 export async function markFirmSumAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseMarkForm(formData);
   const auth = await writer();
@@ -31,6 +34,7 @@ export async function markFirmSumAction(_prev: FormState, formData: FormData): P
     if (result.code === "over_instalment") refresh();
     return dealFailureState(result, "mark", parsed.values);
   }
+  refresh();
   redirect(doneHref(firmDealPath(firm, deal), DONE.marked));
 }
 
@@ -45,6 +49,7 @@ export async function confirmFirmMarkAction(_prev: FormState, formData: FormData
 
   const result = await confirmFirmMark(auth.token, firm, deal, instalment, mark);
   if (!result.ok) return dealFailureState(result, "confirm");
+  refresh();
   redirect(doneHref(firmDealPath(firm, deal), DONE.confirmed));
 }
 
@@ -59,6 +64,7 @@ export async function takeBackFirmMarkAction(_prev: FormState, formData: FormDat
 
   const result = await takeBackFirmMark(auth.token, firm, deal, instalment, mark);
   if (!result.ok) return dealFailureState(result, "takeBack");
+  refresh();
   redirect(doneHref(firmDealPath(firm, deal), DONE.takenBack));
 }
 
@@ -73,5 +79,6 @@ export async function cancelFirmDealAction(_prev: FormState, formData: FormData)
 
   const result = await cancelFirmDeal(auth.token, firm, deal, parsed.input.reason);
   if (!result.ok) return dealFailureState(result, "cancel", parsed.values);
+  refresh();
   redirect(doneHref(firmDealPath(firm, deal), DONE.cancelled));
 }

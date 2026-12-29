@@ -131,6 +131,28 @@ describe("кой може да отвори „Запитвания“", () => {
   });
 });
 
+describe("отменена сделка", () => {
+  it("в списъка и горе в запитването — вместо „Приета оферта“; отказаното си остава отказано", async () => {
+    const cancelled = { ...row(9, "accepted"), deal_cancelled: true };
+    api.listFirmInquiries.mockResolvedValue(
+      page([cancelled, { ...cancelled, id: 8, awaits_reply: true }, { ...row(7, "accepted"), deal_cancelled: false }]),
+    );
+    const view = await list();
+    const [first, second, third] = screen.getAllByRole("listitem");
+    expect(first).toHaveTextContent("Сделката е отменена");
+    expect(first).not.toHaveTextContent("Приета оферта");
+    expect(second).toHaveTextContent("Сделката е отменена");
+    expect(second).toHaveTextContent("Чака отговора ви");
+    expect(third).toHaveTextContent("Приета оферта");
+    expect(third).not.toHaveTextContent("Сделката е отменена");
+    view.unmount();
+    const accepted = offer({ status: "accepted" });
+    api.getFirmInquiry.mockResolvedValue({ ok: true, data: detail("accepted", { offers: [accepted], deal_cancelled: true, deal: 7 }) });
+    await one();
+    expect(screen.getByRole("banner", { hidden: true })).toHaveTextContent("Сделката е отменена");
+  });
+});
+
 describe("списъкът", () => {
   it("редът е на сървъра; всяко носи дата, град, гости и състояние с думи", async () => {
     await list();

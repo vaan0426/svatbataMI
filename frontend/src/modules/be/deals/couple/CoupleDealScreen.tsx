@@ -7,13 +7,22 @@ import { getCoupleDeal, getSiteStatus } from "@/lib/api";
 import type { ApiFailure } from "@/lib/api/core";
 import type { CoupleDeal } from "@/lib/api/deals";
 import type { MeWedding } from "@/lib/api/types";
-import { coupleDealPath, coupleDealsPath, firmHref, inquiryHref, parseFirmId, signInHref } from "@/lib/routes";
+import {
+  coupleDealPath,
+  coupleDealsPath,
+  firmHref,
+  inquiryHref,
+  inquiryPartHref,
+  parseFirmId,
+  signInHref,
+} from "@/lib/routes";
 import { getAccessToken, requireUser } from "@/lib/session";
 import { hasRight } from "@/modules/mg/wedding/plan";
 import { DemoMark, ErrorState, KindChip, Notice } from "@/ui";
 
 import { CancelledNote } from "../shared/CancelledNote";
 import { CancelSection, dealButtons, dealStepView, type DealStepTexts } from "../shared/cardSteps";
+import { DepositNote } from "../shared/DepositNote";
 import { InstalmentCards } from "../shared/InstalmentCards";
 import { DealHead, HiddenMark, StageBadge } from "../shared/parts";
 import { readDealStep, readDone, type Query } from "../shared/steps";
@@ -143,7 +152,13 @@ export async function CoupleDealScreen({ rawDeal, query }: { rawDeal: string; qu
             </Link>
           ) : null}
           {deal.inquiry !== null ? (
-            <Link href={inquiryHref(deal.inquiry)} prefetch={false} className="inline-flex min-h-11 items-center font-bold underline">
+            <Link
+              href={
+                deal.inquiry_recipient ? inquiryPartHref(deal.inquiry, deal.inquiry_recipient) : inquiryHref(deal.inquiry)
+              }
+              prefetch={false}
+              className="inline-flex min-h-11 items-center font-bold underline"
+            >
               {t("deals.card.toInquiry")}
             </Link>
           ) : null}
@@ -158,7 +173,7 @@ export async function CoupleDealScreen({ rawDeal, query }: { rawDeal: string; qu
         <h2 id="agreed-title" className="text-26">
           {t("deals.card.agreedTitle")}
         </h2>
-        <CurrentVersion version={deal.version} />
+        <CurrentVersion version={deal.version} cancelled={!agreed} />
       </section>
 
       <section aria-labelledby="instalments-title" className="flex flex-col gap-4">
@@ -168,6 +183,7 @@ export async function CoupleDealScreen({ rawDeal, query }: { rawDeal: string; qu
           </h2>
           <p className="max-w-lead text-14 text-muted">{t("deals.instalments.ownNotes")}</p>
         </div>
+        <DepositNote deal={deal} />
         <InstalmentCards
           instalments={deal.instalments}
           viewer="couple"

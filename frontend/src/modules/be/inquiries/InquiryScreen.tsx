@@ -27,6 +27,7 @@ import { GateNote } from "./GateNote";
 import { ListGateNote } from "./ListGateNote";
 import { ScrollToAnchor } from "./ScrollToAnchor";
 import { MESSAGE_SENT } from "./steps";
+import { TaskLine } from "./TaskLine";
 
 // „Запитване“ (/moyata-svatba/zapitvania/<номер>): какво е попитала двойката и по една
 // отделна част за всяка фирма. Запитване, което го няма за този човек (чуждо, измислено или
@@ -111,6 +112,7 @@ export async function InquiryScreen({
             </div>
           ))}
         </dl>
+        <TaskLine inquiry={inquiry} />
       </Card>
 
       {offering > 0 ? (

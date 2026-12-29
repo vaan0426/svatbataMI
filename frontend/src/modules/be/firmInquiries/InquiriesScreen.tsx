@@ -31,7 +31,11 @@ function InquiryCard({ firm, row }: { firm: number; row: FirmInquiryRow }) {
     <Card as="li" className={cx(waits && "border-l-4 border-l-gold")}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h2 className="min-w-0 text-18 font-bold [overflow-wrap:anywhere]">{title}</h2>
-        <StatusBadges status={row.status} coupleWrote={waits && !isWaiting(row.status)} />
+        <StatusBadges
+          status={row.status}
+          coupleWrote={waits && !isWaiting(row.status)}
+          dealCancelled={row.deal_cancelled}
+        />
       </div>
       <InquiryFacts inquiry={row.inquiry} received={row.created_at} withDate={false} />
       <p className="line-clamp-2 text-14 text-muted [overflow-wrap:anywhere]">{row.inquiry.message}</p>

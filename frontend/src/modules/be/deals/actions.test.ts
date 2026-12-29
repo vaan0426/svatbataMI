@@ -82,6 +82,8 @@ describe("успешен запис", () => {
     ["otmeneno", cancelDealAction, CANCEL],
   ] as const)("връща на картона с бележка „%s“", async (code, action, values) => {
     await expect(action({}, form(values))).rejects.toThrow(`redirect:/moyata-svatba/sdelki/2?gotovo=${code}`);
+    // The browser's "back" must not show the old amounts.
+    expect(cache.refresh).toHaveBeenCalledTimes(1);
   });
 
   it("праща точно прочетеното", async () => {

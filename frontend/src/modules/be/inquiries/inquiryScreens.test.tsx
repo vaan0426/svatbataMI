@@ -260,7 +260,7 @@ describe("едно запитване", () => {
       expect(offer).toHaveTextContent(text);
     }
     expect(offer).toHaveTextContent(t("inquiries.offer.status.sent"));
-    expect(within(offer).getByRole("link", { name: "Сравнете офертите и отговорете — Светлина" })).toHaveAttribute(
+    expect(within(offer).getByRole("link", { name: "Вижте офертите и отговорете — Светлина" })).toHaveAttribute(
       "href",
       "/moyata-svatba/zapitvania/8/oferti",
     );
@@ -293,6 +293,47 @@ describe("едно запитване", () => {
     await open();
     for (const key of ["expired", "withdrawn", "accepted", "declined"] as const) {
       expect(screen.getByText(t(`inquiries.offer.status.${key}`))).toBeInTheDocument();
+    }
+  });
+
+  it("„отговорете“ се казва само когато оферта наистина чака този човек", async () => {
+    const link = async (offers: InquiryOffer[], business = 101) => {
+      api.getInquiry.mockResolvedValue({
+        ok: true,
+        data: { ...INQUIRY, recipients: [recipient(22, business, "Светлина", { offers })] },
+      });
+      const view = await open();
+      const text = within(part("Светлина")).getByRole("link", { name: /^Вижте офертите.* — Светлина$/ }).textContent;
+      view.unmount();
+      return text;
+    };
+    expect(await link([OFFER])).toBe("Вижте офертите и отговорете");
+    // Скрита вече фирма: офертата ѝ още може да се откаже.
+    expect(await link([OFFER], 103)).toBe("Вижте офертите и отговорете");
+    for (const closed of [
+      { status: "accepted" },
+      { status: "declined" },
+      { status: "withdrawn" },
+      { is_expired: true },
+    ] as Array<Partial<InquiryOffer>>) {
+      expect(await link([{ ...OFFER, ...closed }])).toBe("Вижте офертите");
+    }
+    for (const reader of [signedIn({ isDemo: true }), signedIn({}, false)]) {
+      session.requireUser.mockResolvedValue(reader);
+      expect(await link([OFFER])).toBe("Вижте офертите");
+    }
+  });
+
+  it("задачата, от която е запитването, се вижда в списъка и в него и води към реда ѝ", async () => {
+    const linked = { ...INQUIRY, task: 7, task_title: "Изберете фотограф" };
+    api.getInquiry.mockResolvedValue({ ok: true, data: linked });
+    api.listInquiries.mockResolvedValue({ ok: true, data: { count: 2, results: [linked, { ...INQUIRY, id: 3 }] } });
+    for (const show of [open, list]) {
+      const view = await show();
+      const links = screen.getAllByRole("link", { name: "„Изберете фотограф“" });
+      expect(links).toHaveLength(1);
+      expect(links[0]).toHaveAttribute("href", "/moyata-svatba/zadachi#task-7-title");
+      view.unmount();
     }
   });
 
@@ -425,7 +466,7 @@ describe("едно запитване", () => {
 
     it("отказала, примерна или вече с оферта — отговор не се чака", async () => {
       expect(await sentence(101, { status: "declined" })).toBe(`${nothing} Напишете ѝ.`);
-      expect(await sentence(102)).toBe(`${nothing} Напишете ѝ.`);
+      expect(await sentence(102)).toBe(nothing);
       expect(await sentence(101, { status: "offer", offers: [OFFER] })).toBe(`${nothing} Напишете ѝ.`);
     });
 

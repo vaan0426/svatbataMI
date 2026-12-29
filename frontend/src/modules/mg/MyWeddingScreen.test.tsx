@@ -109,6 +109,8 @@ describe("„Моята сватба“", () => {
       "href",
       "/moyata-svatba/zapitvania",
     );
+    // The tile has the same name as the screen it opens.
+    expect(screen.getByRole("heading", { name: t("nav.pages.inquiries") })).toBeInTheDocument();
     view.unmount();
     session.requireUser.mockResolvedValue(makeSession("helper", false));
     render(await MyWeddingScreen());

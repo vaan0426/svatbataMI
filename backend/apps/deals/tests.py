@@ -322,6 +322,7 @@ class CoupleAccessTests(DealCase):
                 card = self.card(self.deal, user)
                 self.assertEqual(card.status_code, 200)
                 self.assertEqual(card.data["inquiry"], self.deal.recipient.inquiry_id)
+                self.assertEqual(card.data["inquiry_recipient"], self.deal.recipient_id)
                 self.assertIsNone(card.data["cancellation"])
 
     def test_helpers_have_no_deals(self):

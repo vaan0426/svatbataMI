@@ -2,17 +2,18 @@ import Link from "next/link";
 
 import { t } from "@/i18n";
 import type { InquiryOffer } from "@/lib/api/inquiries";
-import { formatDate, formatDateAndTime, formatMoney } from "@/lib/format";
+import { formatDate, formatDateAndTime, formatMoney, todayIso } from "@/lib/format";
 import { inquiryOffersHref } from "@/lib/routes";
 import { Badge, type BadgeTone } from "@/ui";
 
 import { DealAnchor } from "./DealAnchor";
 import type { DealLink } from "./dealLinks";
+import { canDecline, offerState } from "./offers";
 
 // Офертите на една фирма вътре в нейната част: главното от всяка. Подреждането една до
 // друга, приемането и отказът са на екрана „Оферти“ — връзката към него е отдолу.
 
-function offerState(offer: InquiryOffer, gone: boolean): { tone: BadgeTone; label: string; shape?: "box" } {
+function offerBadge(offer: InquiryOffer, gone: boolean): { tone: BadgeTone; label: string; shape?: "box" } {
   if (offer.status === "accepted") return { tone: "success", label: t("inquiries.offer.status.accepted") };
   if (offer.status === "declined") return { tone: "outline", label: t("inquiries.offer.status.declined") };
   if (offer.status === "withdrawn") return { tone: "outline", label: t("inquiries.offer.status.withdrawn") };
@@ -24,7 +25,7 @@ function offerState(offer: InquiryOffer, gone: boolean): { tone: BadgeTone; labe
 }
 
 function OfferCard({ offer, gone, name, deal }: { offer: InquiryOffer; gone: boolean; name: string; deal?: DealLink }) {
-  const state = offerState(offer, gone);
+  const state = offerBadge(offer, gone);
   const sent = formatDateAndTime(offer.sent_at);
   const money = (value: string | null) => formatMoney(value, offer.currency);
   const facts: Array<[string, string | null]> = [
@@ -75,6 +76,7 @@ export function OfferSummary({
   offers,
   id,
   gone,
+  canAnswer,
   inquiry,
   name,
   deal,
@@ -82,6 +84,8 @@ export function OfferSummary({
   offers: InquiryOffer[];
   id: string;
   gone: boolean;
+  /** Whether this person may accept and decline offers. */
+  canAnswer: boolean;
   inquiry: number;
   /** Името на фирмата — за екранните четци, когато връзките са няколко. */
   name: string;
@@ -89,6 +93,10 @@ export function OfferSummary({
   deal?: DealLink;
 }) {
   if (offers.length === 0) return null;
+  // "Answer" is promised only when an offer of this firm still waits for the couple.
+  const today = todayIso();
+  const answer = canAnswer && offers.some((offer) => canDecline(offerState(offer, gone, today)));
+  const label = t(answer ? "inquiries.offer.answer" : "inquiries.offer.view");
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
       <h3 id={id} className="text-18 font-bold">
@@ -102,10 +110,10 @@ export function OfferSummary({
       <Link
         href={inquiryOffersHref(inquiry)}
         prefetch={false}
-        aria-label={`${t("inquiries.offer.compare")} — ${name}`}
+        aria-label={`${label} — ${name}`}
         className="inline-flex min-h-11 items-center self-start text-14 font-bold underline"
       >
-        {t("inquiries.offer.compare")}
+        {label}
       </Link>
     </section>
   );

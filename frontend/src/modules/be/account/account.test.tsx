@@ -96,6 +96,11 @@ describe("FirmCard — екраните на ресторанта", () => {
 });
 
 describe("FirmCard — сделките", () => {
+  it("„Запитвания“ и „Сделки“ стоят заедно, преди екраните на ресторанта", () => {
+    render(<FirmCard firm={firm("approved")} />);
+    expect(hrefs().slice(0, 4)).toEqual(["/firmi/12", INQUIRIES, DEALS, "/moyata-firma/12/zali"]);
+  });
+
   it.each(["venue", "photo", "dj", "agency", "pyro", "other", "nonsense"])("всеки вид фирма (%s) има „Сделки“", (category) => {
     render(<FirmCard firm={firm("approved", category)} />);
     const link = screen.getByRole("link", { name: t("deals.firm.linkName", { name: "Липите" }) });
