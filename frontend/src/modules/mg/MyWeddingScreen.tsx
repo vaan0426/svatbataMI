@@ -110,7 +110,7 @@ function CreateWeddingSection({
   return (
     <>
       {withHeader ? <PageHeader title={t("nav.pages.myWedding")} lead={t("wedding.create.lead")} /> : null}
-      {note}
+      {note ? <div className="mb-5">{note}</div> : null}
       <section aria-labelledby="create-title" className="flex flex-col gap-4">
         {withHeader ? (
           <h2 id="create-title" className="text-26">
