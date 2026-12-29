@@ -356,3 +356,16 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "3600"))
+
+# Необработена грешка (отговор 500) се записва в дневника на сървъра и когато
+# DEBUG е изключен: без това на живо остава само „500“ без причина. В записа
+# влизат адресът и редовете от кода, не и съдържанието на заявката.
+if not TESTING:
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "handlers": {"console": {"class": "logging.StreamHandler"}},
+        "loggers": {
+            "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+        },
+    }
