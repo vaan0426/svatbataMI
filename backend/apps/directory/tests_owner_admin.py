@@ -162,12 +162,19 @@ class WaitingChangesAdminTests(OwnerData):
         self.client.force_login(self.moderator)
         response = self.client.get(self.LIST)
         page = response.content.decode()
-        self.assertIn("име: Зала Липа → Зала Рози", page)
-        self.assertIn("адрес: ул. Липа 1 → ул. Друга 5", page)
+        # Две колони една до друга: сега и новото, по ред на поле.
+        self.assertIn('<td class="field-on_the_page">име: Зала Липа<br>адрес: ул. Липа 1</td>', page)
+        self.assertIn(
+            '<td class="field-asked">име: Зала Рози<br>адрес: ул. Друга 5<br>'
+            "<strong>сменяна, докато чака: 1 път</strong></td>",
+            page,
+        )
+        for heading in ("column-firm", "column-on_the_page", "column-asked", "column-since"):
+            self.assertIn(heading, page)
+        self.assertNotIn("column-changed_again", page)
         self.assertNotIn("<i>Нова</i>", page)
         self.assertNotIn("<b>Чужда</b>", page)
         self.assertIn("&lt;i&gt;Нова&lt;/i&gt;", page)
-        self.assertIn("1 път", page)
         rows = response.context["cl"].result_list
         self.assertEqual([row.business_id for row in rows], [self.firm.pk, self.foreign.pk])
         self.assertNotEqual(rows[0].pk, first.pk)

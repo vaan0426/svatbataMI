@@ -2035,12 +2035,22 @@ msgid "(empty)"
 msgstr "(празно)"
 
 #: apps/directory/admin.py
-msgid "what changes"
-msgstr "какво се сменя"
+msgid "on the page now"
+msgstr "сега на страницата"
 
 #: apps/directory/admin.py
-msgid "new point on the map"
-msgstr "нова точка на картата"
+msgid "the new one"
+msgstr "новото"
+
+#: apps/directory/admin.py
+#, python-format
+msgid "point on the map: %(point)s"
+msgstr "точка на картата: %(point)s"
+
+#: apps/directory/admin.py
+#, python-format
+msgid "last sent: %(date)s"
+msgstr "последно изпратена: %(date)s"
 
 #: apps/directory/admin.py
 msgid "See it in the list of waiting changes"

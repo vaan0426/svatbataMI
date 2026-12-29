@@ -179,9 +179,20 @@ class BusyDaysLinkMixin:
 
 def _what_changes(business, change):
     """Всеки сменен ред: какво, от → на. Всичко от фирмата минава екранирано."""
-    return format_html_join(
-        mark_safe("<br>"), "{}", ((line,) for line in page_changes.as_lines(business, change))
-    )
+    return _lines(page_changes.as_lines(business, change))
+
+
+def _lines(lines):
+    """Всеки ред на свой ред; всичко, което не е сглобено тук, минава екранирано."""
+    return format_html_join(mark_safe("<br>"), "{}", ((line,) for line in lines))
+
+
+def _side(name: str, value: str) -> str:
+    return f"{page_changes.field_label(name)}: {value or _('(empty)')}"
+
+
+def _moment(value) -> str:
+    return formats.date_format(timezone.localtime(value), "SHORT_DATETIME_FORMAT")
 
 
 class WaitingChangeMixin:
@@ -450,21 +461,14 @@ class BusinessAdmin(
 class PageChangeAdmin(admin.ModelAdmin):
     """Чакащи промени: нови име, град или адрес на одобрени фирми.
 
-    Само списък: сегашното и новото едно до друго и две действия — одобряване и
+    Само списък: сегашното и новото в две колони една до друга и две действия — одобряване и
     връщане, с писмена причина. Редът е точно тази версия: ако фирмата я е
     сменила или отказала, нейният номер вече го няма и нищо не се одобрява
     невидяно. Правата са тези за фирмите (directory.view_business и
     change_business) — без отделни.
     """
 
-    list_display = (
-        "firm",
-        "what_changes",
-        "new_pin",
-        "sent_at",
-        "waiting_since",
-        "changed_again",
-    )
+    list_display = ("firm", "on_the_page", "asked", "since")
     list_display_links = None
     ordering = ("waiting_since", "id")
     actions = ["approve_changes", "return_changes"]
@@ -496,20 +500,34 @@ class PageChangeAdmin(admin.ModelAdmin):
         url = reverse("admin:directory_business_change", args=[obj.business_id])
         return format_html('<a href="{}">{}</a>', url, obj.business.name)
 
-    @admin.display(description=_("what changes"))
-    def what_changes(self, obj):
-        return _what_changes(obj.business, obj)
+    @admin.display(description=_("on the page now"))
+    def on_the_page(self, obj):
+        rows = page_changes.differences(obj.business, obj)
+        return _lines(_side(name, before) for name, before, _after in rows)
 
-    @admin.display(description=_("new point on the map"))
-    def new_pin(self, obj):
-        return "—" if obj.latitude is None else f"{obj.latitude:.5f}, {obj.longitude:.5f}"
+    @admin.display(description=_("the new one"))
+    def asked(self, obj):
+        rows = page_changes.differences(obj.business, obj)
+        lines = [_side(name, after) for name, _before, after in rows]
+        if page_changes.moves_place(obj.business, obj) and obj.latitude is not None:
+            point = f"{obj.latitude:.5f}, {obj.longitude:.5f}"
+            lines.append(_("point on the map: %(point)s") % {"point": point})
+        if obj.replaced:
+            # Знакът стои при самото ново: екипът да не реши по стар спомен.
+            times = ngettext(
+                "%(count)d time", "%(count)d times", obj.replaced
+            ) % {"count": obj.replaced}
+            lines.append(
+                format_html("<strong>{}: {}</strong>", _("changed while waiting"), times)
+            )
+        return _lines(lines)
 
-    @admin.display(description=_("changed while waiting"))
-    def changed_again(self, obj):
-        if not obj.replaced:
-            return "—"
-        times = ngettext("%(count)d time", "%(count)d times", obj.replaced)
-        return times % {"count": obj.replaced}
+    @admin.display(description=_("waiting since"), ordering="waiting_since")
+    def since(self, obj):
+        lines = [_moment(obj.waiting_since)]
+        if obj.sent_at != obj.waiting_since:
+            lines.append(_("last sent: %(date)s") % {"date": _moment(obj.sent_at)})
+        return _lines(lines)
 
     @admin.action(
         description=_("Approve the change — show the new details"), permissions=["change"]
