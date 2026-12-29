@@ -87,6 +87,15 @@ describe("weddingFormValues", () => {
       city: "sofia",
       expected_guests: "120",
       budget_total: "18000",
+      guests_from: "",
+      budget_from: "",
+      when: "unknown",
+      month: "",
+      month_year: "",
+      date_from: "",
+      date_to: "",
+      season: "",
+      date_choices_max: "5",
     });
   });
 

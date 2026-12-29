@@ -6,6 +6,7 @@ import { formatMoney } from "@/lib/format";
 import { Card, Notice, cx } from "@/ui";
 
 import { BudgetNotes, BudgetTable } from "../wedding/BudgetSummary";
+import { budgetText } from "../wedding/when";
 
 // Горната част на „Разходи“: сметнатото спрямо бюджета и от какво се събира.
 // Всички суми са на сървъра — сайтът не събира и не изважда нищо.
@@ -41,7 +42,10 @@ export function BudgetCard({ budget, changeHref }: { budget: WeddingBudget; chan
               strong
             />
           )}
-          <Tile label={t("wedding.budget.budgetTotal")} value={set ? money(budget.budget_total) : t("wedding.budget.budgetNotSet")} />
+          <Tile
+            label={t("wedding.budget.budgetTotal")}
+            value={budgetText(budget.budget_from, budget.budget_total, budget.currency) ?? t("wedding.budget.budgetNotSet")}
+          />
           <Tile label={t("wedding.budget.paid")} value={money(budget.paid)} />
           <Tile label={t("wedding.budget.remaining")} value={money(budget.remaining)} wide={left !== null} />
         </dl>

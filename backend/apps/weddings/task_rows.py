@@ -43,20 +43,25 @@ def today_for(wedding) -> date:
 def due_date_from(wedding, days_before: int, days_after: int = 0) -> tuple[date | None, bool]:
     """Срокът спрямо датата на сватбата и дали е приблизителен. Без дата — без срок.
 
-    Известен само месецът: брои се от последния му ден и срокът е приблизителен.
+    Известен само месецът: брои се от последния му ден. Няколко възможни дни, период или
+    сезони: брои се от най-ранния възможен ден, за да не се покаже срок твърде късно. И в
+    двата случая срокът е приблизителен.
     Срок, който излиза извън календара (дата на сватбата в неговия край), също
     го няма: записът на сватбата не бива да пада заради него.
     """
-    if wedding.date is None:
+    if wedding.date is not None:
+        anchor, approximate = wedding.date, wedding.date_month_only
+        if approximate:
+            anchor = last_day_of_month(anchor)
+    elif wedding.date_from is not None:
+        anchor, approximate = wedding.date_from, True
+    else:
         return None, False
-    anchor = wedding.date
-    if wedding.date_month_only:
-        anchor = last_day_of_month(anchor)
     try:
         due_date = anchor + timedelta(days=days_after - days_before)
     except OverflowError:
         return None, False
-    return due_date, wedding.date_month_only
+    return due_date, approximate
 
 
 def create_task_row(wedding, *, origin: str, title: str, created_by=None, **fields) -> Task | None:

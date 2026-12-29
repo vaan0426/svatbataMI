@@ -75,6 +75,25 @@ describe("LookScreen (/vizia)", () => {
     expect(screen.getByText(t("nav.pagination.current", { page: 3, total: 12 }))).toBeInTheDocument();
   });
 
+  it("картата за началото: мостри със знак „Пример“, които не изпращат нищо и не водят никъде", () => {
+    render(<LookScreen />);
+    const section = document.getElementById("nachalo") as HTMLElement;
+    expect(within(section).getAllByRole("heading", { level: 3, name: t("home.setup.title") })).toHaveLength(2);
+    expect(within(section).getAllByText(t("look.setupSample.mark"))).toHaveLength(5);
+    // Мостри на върналия се посетител и на прегледа на отговорите.
+    expect(within(section).getByRole("heading", { level: 3, name: t("setup.returning.title") })).toBeInTheDocument();
+    expect(within(section).getByText("Елена и Георги")).toBeInTheDocument();
+    // Последната мостра е картата на влязла двойка.
+    expect(within(section).getByRole("heading", { level: 3, name: t("look.setupSample.names") })).toBeInTheDocument();
+    expect(within(section).getByText(t("home.mine.continue")).closest("a, button")).toBeNull();
+    expect(section.querySelectorAll("form, a, button[type='submit']")).toHaveLength(0);
+    // Мострите не повтарят id-то на картата от началната страница.
+    expect(document.getElementById("home-search")).toBeNull();
+    // Горе вече няма търсачка: и обяснението за деня с двойка говори за картата.
+    expect(t("look.coupleHeadline")).toContain(t("home.setup.title"));
+    expect(document.body.textContent).not.toContain("под търсачката");
+  });
+
   it("двойката на деня: трите примерни двойки, всяка със знака си, без връзка към сайт", () => {
     render(<LookScreen />);
     const section = document.getElementById("dvoyka") as HTMLElement;

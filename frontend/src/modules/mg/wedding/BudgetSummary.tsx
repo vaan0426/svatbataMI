@@ -5,6 +5,8 @@ import type { WeddingBudget } from "@/lib/api/types";
 import { formatMoney } from "@/lib/format";
 import { Card, Notice } from "@/ui";
 
+import { budgetText } from "./when";
+
 // Сборът на сметката от GET /api/weddings/<id>/budget/ — само за четене.
 // Таблица с две колони: побира се и на телефон (360 px). Отделните разходи са на екрана „Разходи“;
 // тук са само сборовете. Всички суми са на сървъра — сайтът не събира нищо.
@@ -110,7 +112,9 @@ export function BudgetSummary({ budget }: { budget: WeddingBudget }) {
       <dl className="grid gap-2 text-14 sm:grid-cols-3">
         <div className="rounded-control bg-tint px-3 py-2.5">
           <dt className="text-12 font-bold text-muted">{t("wedding.budget.budgetTotal")}</dt>
-          <dd className="font-bold">{budget.budget_total ? money(budget.budget_total) : t("wedding.budget.budgetNotSet")}</dd>
+          <dd className="font-bold">
+            {budgetText(budget.budget_from, budget.budget_total, budget.currency) ?? t("wedding.budget.budgetNotSet")}
+          </dd>
         </div>
         <div className="rounded-control bg-tint px-3 py-2.5">
           <dt className="text-12 font-bold text-muted">{t("wedding.budget.paid")}</dt>

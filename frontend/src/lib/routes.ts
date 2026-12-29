@@ -353,6 +353,16 @@ export function favouriteHref(favourite: number, list: string = favouritesPath):
 /** Котвата на една фирма в резултатите от търсенето — за връщане след вход. */
 export const searchResultId = (firm: number): string => `rezultat-${firm}`;
 
+// Линия „setup-basics“: страницата „Основни данни“ на сватбата (защитена е — пътят е под myWedding).
+
+/** /moyata-svatba/osnovni-danni */
+export const basicsPath = `${routes.myWedding}/osnovni-danni`;
+/** Линия „setup-basics“: в адреса след „Избрахме дата“ — кога е натиснато (формата започва наново). */
+export const BASICS_CHOSEN_PARAM = "izbrana";
+export function basicsChosenHref(stamp: number): string {
+  return `${basicsPath}?${BASICS_CHOSEN_PARAM}=${stamp}`;
+}
+
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";
 export const DELETE_STEP_PARAM = "iztrivane";
@@ -362,6 +372,29 @@ export const DONE_PARAM = "gotovo";
 /** Адрес на стъпка: stepHref("/moyata-firma/12/zali/3", "promyana", "zala"). */
 export function stepHref(base: string, param: string, value: string | number): string {
   return `${base}?${new URLSearchParams({ [param]: String(value) }).toString()}`;
+}
+
+// Линия setup-home: въпросите за сватбата без регистрация (/zapochnete). Страницата е публична;
+// отговорите не влизат в адреса — само стъпката.
+
+export const setupPath = "/zapochnete";
+/** Въпросите по реда им; „pregled“ е прегледът на отговорите. */
+export const SETUP_STEPS = ["kade", "byudzhet", "gosti", "koga", "imena", "pregled"] as const;
+export type SetupStep = (typeof SETUP_STEPS)[number];
+export const SETUP_STEP_PARAM = "stapka";
+/** ?ot=pregled — въпросът е отворен от прегледа и „Запазете“ се връща там. */
+export const SETUP_FROM_PARAM = "ot";
+/** ?gotovo=iztrito — отговорите току-що са изтрити. */
+export const SETUP_CLEARED = "iztrito";
+
+/** setupHref({ step: "kade", fromReview: true }) → "/zapochnete?stapka=kade&ot=pregled" */
+export function setupHref({ step, fromReview, done }: { step?: SetupStep; fromReview?: boolean; done?: string } = {}): string {
+  const params = new URLSearchParams();
+  if (step) params.set(SETUP_STEP_PARAM, step);
+  if (fromReview) params.set(SETUP_FROM_PARAM, "pregled");
+  if (done) params.set(DONE_PARAM, done);
+  const query = params.toString();
+  return query ? `${setupPath}?${query}` : setupPath;
 }
 
 /** Пътищата, за които трябва вход. Без вход — към /vhod?next=… */
@@ -492,12 +525,11 @@ export function byTownHref(city?: string | null): string {
 }
 
 /**
- * Откъде започва планирането. Специалната страница за настройване на сватбата още я няма; щом
- * я има, нейният адрес идва тук (само този ред). Днес — регистрацията: влязъл човек тя сама
- * праща към първата му страница (redirectIfSignedIn → firstPageFor).
+ * Откъде започва планирането: въпросите за сватбата (/zapochnete). Влезлия човек страницата сама
+ * праща по-нататък — двойката към „Основни данни“, фирмата към „Моята фирма“ (mg/setup/signedIn.ts).
  */
 export function planStartHref(): string {
-  return routes.register;
+  return setupPath;
 }
 
 /** Адрес на входа с връщане след него: signInHref("/profil") → "/vhod?next=%2Fprofil" */

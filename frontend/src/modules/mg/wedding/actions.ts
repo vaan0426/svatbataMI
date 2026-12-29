@@ -5,11 +5,12 @@ import { redirect } from "next/navigation";
 
 import { t } from "@/i18n";
 import { createWedding, updateWedding } from "@/lib/api";
-import type { FormState } from "@/lib/forms";
-import { routes } from "@/lib/routes";
+import { parseIsoDate, todayIso } from "@/lib/format";
+import { formText, type FormState } from "@/lib/forms";
+import { basicsChosenHref, routes } from "@/lib/routes";
 import { getAccessToken, getSession } from "@/lib/session";
 
-import { weddingFailureState } from "./failure";
+import { weddingFailureState, whenFailureState } from "./failure";
 import { parseWeddingForm, weddingFormValues } from "./form";
 
 // Действията на формите за сватбата. Всяко проверява входа отново (не вярва на страницата).
@@ -46,7 +47,31 @@ export async function updateWeddingAction(_prev: FormState, formData: FormData):
   if (id === null) return { ok: false, message: t("errors.generic"), values: parsed.values };
 
   const result = await updateWedding(auth.token, id, parsed.input);
-  if (!result.ok) return weddingFailureState(result, parsed.values);
+  if (!result.ok) return whenFailureState(weddingFailureState(result, parsed.values), parsed.values.when);
   refresh();
   return { ok: true, message: t("wedding.edit.saved"), values: weddingFormValues(result.data) };
+}
+
+/**
+ * Линия „setup-basics“: „Избрахме дата“ — един ден на мястото на възможните. Сроковете на
+ * задачите ги изравнява сървърът при записа.
+ */
+export async function chooseDateAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const auth = await signedInToken();
+  if (!auth) return { ok: false, message: t("errors.signInNeeded") };
+  const idRaw = formText(formData, "id");
+  const id = /^\d{1,12}$/.test(idRaw) ? Number(idRaw) : null;
+  if (id === null) return { ok: false, message: t("errors.generic") };
+
+  const date = formText(formData, "date");
+  const refused = (text: string): FormState => ({ ok: false, message: t("errors.checkFields"), fieldErrors: { date: text }, values: { date } });
+  if (date === "") return refused(t("wedding.ranges.chosen.required"));
+  if (!parseIsoDate(date)) return refused(t("wedding.fields.dateInvalid"));
+  if (date < todayIso()) return refused(t("wedding.ranges.chosen.past"));
+
+  const result = await updateWedding(auth.token, id, { date, date_form: "", date_month_only: false });
+  if (!result.ok) return weddingFailureState(result, { date });
+  refresh();
+  // Наново: формата на „Основни данни“ да започне от избрания ден, а не от старите варианти.
+  redirect(basicsChosenHref(Date.parse(result.data.updated_at) || 0));
 }

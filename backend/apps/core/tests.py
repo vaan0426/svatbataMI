@@ -97,6 +97,8 @@ SEEDED_NUMBERS = {
     "firms_per_account": 5,
     "packages_per_firm": 40,
     "busy_dates_months_ahead": 36,
+    # Линия „setup-basics“: колко възможни дни за сватбата се назовават.
+    "wedding_date_choices_max": 5,
     # Изключвателите на модулите с фирми: всички са включени.
     "module_on_res": 1,
     "module_on_muz": 1,

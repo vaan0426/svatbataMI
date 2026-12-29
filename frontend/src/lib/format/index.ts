@@ -7,6 +7,7 @@ export {
   formatDateTime,
   formatDayMonth,
   formatDaysLeft,
+  formatMonthYear,
   parseIsoDate,
   SITE_TIME_ZONE,
   sofiaDateParts,

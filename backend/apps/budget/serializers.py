@@ -115,6 +115,7 @@ class BudgetSummarySerializer(serializers.Serializer):
     paid = money()
     remaining = money()
     budget_total = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)
+    budget_from = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)
     over_budget = serializers.BooleanField()
     lines = BudgetLineSerializer(many=True)
     deals = BudgetDealsSerializer()

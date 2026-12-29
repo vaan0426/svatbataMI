@@ -6,9 +6,10 @@ import { errorMessage } from "@/i18n/errors";
 import { getProgramme, getProgrammeViewerTrack } from "@/lib/api";
 import type { Programme, ProgrammeBlock, ProgrammeWedding } from "@/lib/api/programme";
 import { formatDate } from "@/lib/format";
-import { programmeHref, programmePrintHref, routes } from "@/lib/routes";
+import { basicsPath, programmeHref, programmePrintHref, routes } from "@/lib/routes";
 import { ButtonLink, Card, EmptyState, ErrorState, Icon, Notice, PageHeader } from "@/ui";
 
+import { whenSentence } from "../wedding/when";
 import { requireProgramme } from "./access";
 import { BlockForm, type HideChoice } from "./BlockForm";
 import { DeleteStep } from "./DeleteStep";
@@ -199,13 +200,15 @@ function DateNote({ wedding, canWrite }: { wedding: ProgrammeWedding; canWrite: 
       tone="info"
       action={
         canWrite ? (
-          <Link href={routes.myWedding} prefetch={false} className="inline-flex min-h-11 items-center font-bold underline">
+          <Link href={basicsPath} prefetch={false} className="inline-flex min-h-11 items-center font-bold underline">
             {t("programme.setDate")}
           </Link>
         ) : null
       }
     >
-      {t(wedding.date ? "programme.monthOnly" : "programme.noDate")}
+      {wedding.date_form
+        ? t("programme.notChosen", { when: whenSentence(wedding) })
+        : t(wedding.date ? "programme.monthOnly" : "programme.noDate")}
     </Notice>
   );
 }

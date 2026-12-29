@@ -22,7 +22,6 @@ import { ButtonLink, Card, ErrorState, IconPad, KindIcon, Notice, PageHeader, ty
 
 import { SummaryBlock } from "./tasks/SummaryBlock";
 import { BudgetSummary } from "./wedding/BudgetSummary";
-import { weddingFormValues } from "./wedding/form";
 import { PlanBlock } from "./wedding/PlanBlock";
 import {
   extraCreateVariant,
@@ -33,12 +32,14 @@ import {
   type CreateVariant,
 } from "./wedding/plan";
 import { PlanningTile } from "./wedding/PlanningTile";
+import { BasicsBlock } from "./wedding/BasicsBlock";
 import { WeddingForm } from "./wedding/WeddingForm";
 import { WeddingHero } from "./wedding/WeddingHero";
 
 // „Моята сватба“ (модул MG) — първата страница на двойката.
 // Без сватба: кратка форма за нова. Със сватба: горната част, частите на подготовката
-// с това, което планът позволява, сборът на сметката, основните данни и „Вашият план“.
+// с това, което планът позволява, сборът на сметката и „Вашият план“. „Основни данни“ са горе
+// (BasicsBlock), а формата им — на своя страница.
 // Пробният профил е само за разглеждане: без форми за нова сватба и за промяна (бележката
 // за него е в рамката след вход).
 
@@ -291,7 +292,6 @@ export async function MyWeddingScreen() {
     const result = await getWeddingBudget(token, wedding.id);
     budget = result.ok ? result : { ok: false, message: errorMessage(result, "wedding") };
   }
-  const canEdit = hasRight(me, "profile:write");
   const passed = !isActiveWedding(wedding);
   const createVariant = extraCreateVariant({
     readOnly,
@@ -303,6 +303,8 @@ export async function MyWeddingScreen() {
   return (
     <div className="flex flex-col gap-8 pb-8">
       <WeddingHero wedding={wedding} me={me} cityName={cityName} />
+
+      <BasicsBlock wedding={wedding} me={me} cityName={cityName} />
 
       {hasRight(me, "tasks:read") ? await SummaryBlock({ token, wedding: wedding.id }) : null}
 
@@ -325,27 +327,6 @@ export async function MyWeddingScreen() {
           )}
         </section>
       ) : null}
-
-      {readOnly ? null : (
-        <section aria-labelledby="edit-title" className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <SectionTitle id="edit-title">{t("wedding.edit.title")}</SectionTitle>
-            <p className="text-14 text-muted">{canEdit ? t("wedding.edit.lead") : t("wedding.edit.readOnly")}</p>
-          </div>
-          {canEdit ? (
-            <Card>
-              {session.user.email_verified ? null : <Notice tone="warning">{t("wedding.create.unverified")}</Notice>}
-              <WeddingForm
-                mode="edit"
-                weddingId={wedding.id}
-                initial={weddingFormValues(wedding)}
-                cityOptions={cityOptions}
-                showBudget={hasRight(me, "budget:write")}
-              />
-            </Card>
-          ) : null}
-        </section>
-      )}
 
       <section aria-labelledby="plan-title" className="flex flex-col gap-4">
         <SectionTitle id="plan-title">{t("wedding.plan.title")}</SectionTitle>
