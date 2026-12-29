@@ -59,7 +59,7 @@ export function RegisterForm({
           <AnswersChoice screen="register" checked={values.keep_answers !== ""} />
           <p className="text-14 text-muted">
             {t("answers.register.firm")}{" "}
-            <Link href={registerHref({ kind: "business" })} className="inline-flex min-h-11 items-center">
+            <Link href={registerHref({ kind: "business" })} className="inline-flex min-h-11 items-center underline">
               {t("answers.register.toFirm")}
             </Link>
           </p>

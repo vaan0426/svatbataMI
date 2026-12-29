@@ -10,7 +10,7 @@ import { Checkbox } from "@/ui";
 
 export function AnswersChoice({ screen, checked = true }: { screen: "register" | "signIn"; checked?: boolean }) {
   return (
-    <div className="flex flex-col gap-1 rounded-2xl border border-line p-3">
+    <div className="flex flex-col gap-1 rounded-control border border-line p-3">
       <input type="hidden" name="answers_offered" value="1" />
       <Checkbox
         name="keep_answers"

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
 
 import { t } from "@/i18n";
 import { describeError, errorMessage } from "@/i18n/errors";
@@ -96,16 +97,20 @@ function CreateWeddingSection({
   emailVerified,
   variant,
   prefill,
+  note,
 }: {
   cityOptions: SelectOption[] | null;
   emailVerified: boolean;
   variant: CreateVariant;
   prefill?: Prefill | null;
+  /** Бележката за отговорите — под заглавието на страницата. */
+  note?: ReactNode;
 }) {
   const withHeader = variant === "first";
   return (
     <>
       {withHeader ? <PageHeader title={t("nav.pages.myWedding")} lead={t("wedding.create.lead")} /> : null}
+      {note}
       <section aria-labelledby="create-title" className="flex flex-col gap-4">
         {withHeader ? (
           <h2 id="create-title" className="text-26">
@@ -309,12 +314,13 @@ async function firstWedding({
   /** Сватбата не стана сама при входа; полето, ако сървърът го е посочил. */
   check: { field: string | null } | null;
 }) {
-  const form = (prefill: Prefill | null) => (
+  const form = (prefill: Prefill | null, note?: ReactNode) => (
     <CreateWeddingSection
       cityOptions={cityOptions}
       emailVerified={emailVerified}
       variant="first"
       prefill={prefill}
+      note={note}
     />
   );
   const citySlugs = cityOptions?.map((city) => city.value) ?? null;
@@ -332,32 +338,26 @@ async function firstWedding({
   if (waiting) {
     const stored = await getWeddingAnswers(token);
     if (!stored.ok || !stored.data.wedding) {
-      return (
-        <div className="flex flex-col gap-4">
-          {stored.ok ? null : <Notice tone="warning">{t("answers.wedding.answersFailed")}</Notice>}
-          {form(null)}
-        </div>
-      );
+      return form(null, stored.ok ? null : <Notice tone="warning">{t("answers.wedding.answersFailed")}</Notice>);
     }
     const values = formValuesFromInput(stored.data.wedding, citySlugs);
-    return (
-      <div className="flex flex-col gap-4">
-        <Notice tone="warning" title={t("answers.wedding.offerTitle")} action={<ForgetAnswers />}>
-          {t("answers.wedding.kept")}
-        </Notice>
-        {form({ values, errors: fieldTexts(stored.data.problems, values.when) })}
-      </div>
+    const errors = fieldTexts(stored.data.problems, values.when);
+    // „Проверете датата“ не казва защо: за минал ден се казва направо.
+    if (errors.date && (values.date ?? "") < todayIso()) errors.date = t("wedding.ranges.chosen.past");
+    return form(
+      { values, errors },
+      <Notice tone="warning" title={t("answers.wedding.offerTitle")} action={<ForgetAnswers />}>
+        {t("answers.wedding.kept")}
+      </Notice>,
     );
   }
   if (!draft) return form(null);
   const values = formValuesFromAnswers(draft, citySlugs);
-  return (
-    <div className="flex flex-col gap-4">
-      <Notice tone={check ? "warning" : "info"} title={t("answers.wedding.offerTitle")} action={<ForgetAnswers />}>
-        {t(check ? "answers.wedding.check" : "answers.wedding.offerText")}
-      </Notice>
-      {form({ values, errors: check?.field ? fieldTexts({ [check.field]: ["invalid"] }, values.when) : undefined })}
-    </div>
+  return form(
+    { values, errors: check?.field ? fieldTexts({ [check.field]: ["invalid"] }, values.when) : undefined },
+    <Notice tone={check ? "warning" : "info"} title={t("answers.wedding.offerTitle")} action={<ForgetAnswers />}>
+      {t(check ? "answers.wedding.check" : "answers.wedding.offerText")}
+    </Notice>,
   );
 }
 
