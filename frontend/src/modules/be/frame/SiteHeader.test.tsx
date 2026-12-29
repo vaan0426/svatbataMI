@@ -1,10 +1,10 @@
 import { render, screen } from "@testing-library/react";
-import { isValidElement, Suspense, type ReactElement, type ReactNode } from "react";
+import { cloneElement, isValidElement, Suspense, type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
 
-const session = vi.hoisted(() => ({ getSessionState: vi.fn(), firstPageFor: vi.fn() }));
+const session = vi.hoisted(() => ({ getSessionState: vi.fn() }));
 vi.mock("@/lib/session", () => session);
 vi.mock("@/lib/session/actions", () => ({ signOutAction: vi.fn() }));
 vi.mock("next/link", () => ({
@@ -56,12 +56,25 @@ function findElement(node: ReactNode, check: (element: ReactElement<Props>) => b
 const named = (name: string) => (element: ReactElement<Props>) =>
   typeof element.type === "function" && element.type.name === name;
 
+async function resolveOwnLink(node: ReactNode): Promise<ReactNode> {
+  if (Array.isArray(node)) return Promise.all(node.map(resolveOwnLink));
+  if (!isValidElement(node)) return node;
+  const element = node as ReactElement<Props>;
+  if (typeof element.type === "function" && element.type.name === "OwnLink") {
+    return (element.type as (props: Props) => Promise<ReactNode>)(element.props);
+  }
+  if (element.props.children === undefined) return element;
+  return cloneElement(element, {}, await resolveOwnLink(element.props.children));
+}
+
 /** Показва основните връзки и входа така, както ги дава лентата на компютър. */
 async function renderDesktopLinks() {
   const header = SiteHeader();
   const main = findElement(header, named("MainLinks")) as ReactElement<Props>;
   const account = findElement(header, named("AccountLinks")) as ReactElement<Props>;
-  const mainOut = (main.type as (props: Props) => ReactNode)(main.props);
+  const mainTree = (main.type as (props: Props) => ReactNode)(main.props);
+  // Средната връзка чака сървъра: в пробата се пуска тя самата на мястото на <Suspense>.
+  const mainOut = await resolveOwnLink(mainTree);
   const accountOut = await (account.type as (props: Props) => Promise<ReactNode>)(account.props);
   render(
     <>
@@ -116,10 +129,20 @@ describe("горната лента", () => {
     expect(screen.getByRole("button", { name: t("nav.signOut") })).toBeInTheDocument();
   });
 
-  it("влязла фирма вижда и „Моята фирма“", async () => {
+  it("влязла фирма вижда „Моята фирма“ на мястото на „Моята сватба“ — веднъж", async () => {
     session.getSessionState.mockResolvedValue(personalSession("business"));
-    session.firstPageFor.mockReturnValue("/moyata-firma");
     await renderDesktopLinks();
+    expect(screen.getAllByRole("link", { name: t("nav.account.myFirm") })).toHaveLength(1);
     expect(screen.getByRole("link", { name: t("nav.account.myFirm") })).toHaveAttribute("href", "/moyata-firma");
+    expect(screen.queryByRole("link", { name: t("nav.planner") })).toBeNull();
+    const links = screen.getAllByRole("link").map((link) => link.textContent);
+    expect(links).toEqual([t("nav.search"), t("nav.account.myFirm"), t("nav.forFirms"), t("nav.account.profile")]);
+  });
+
+  it.each([["signed-out"], ["unavailable"]])("%s: средната връзка е „Моята сватба“", async (status) => {
+    session.getSessionState.mockResolvedValue({ status });
+    await renderDesktopLinks();
+    expect(screen.getByRole("link", { name: t("nav.planner") })).toHaveAttribute("href", "/moyata-svatba");
+    expect(screen.queryByRole("link", { name: t("nav.account.myFirm") })).toBeNull();
   });
 });
