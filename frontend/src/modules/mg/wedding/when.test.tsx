@@ -144,6 +144,8 @@ describe("„кога“ с думи", () => {
     expect(guestsText({ guests_from: 80, expected_guests: 120 })?.replace(/\u00a0/g, " ")).toBe("80 – 120 гости");
     expect(guestsText({ guests_from: 120, expected_guests: 120 })).toBe(guestsText({ expected_guests: 120 }));
     expect(guestsText({ guests_from: 80, expected_guests: 0 })).toBeNull();
+    // И долното число е с разделени хиляди, както горното.
+    expect(guestsText({ guests_from: 1000, expected_guests: 1200 })?.replace(/\u00a0/g, " ")).toBe("1 000 – 1 200 гости");
     expect(budgetText("18000.00", "18000.00")).toBe(formatMoney("18000.00"));
     expect(budgetText(null, "18000.00")).toBe(formatMoney("18000.00"));
     expect(budgetText("15000.00", "18000.00")).toContain("– ");

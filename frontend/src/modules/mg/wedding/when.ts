@@ -1,7 +1,7 @@
 // „Кога“ е сватбата и „от – до“ за гостите и бюджета — за всеки екран, който ги показва (модул MG).
 // Правилата са на сървъра (backend/apps/weddings/when.py); тук се четат записаните полета и се
 // правят думите. Ден на сватбата има само при „точна дата“: последният ден на месец не е ден.
-import { t, tn } from "@/i18n";
+import { formatInteger, t, tn } from "@/i18n";
 import type { IsoDate, Money, Wedding } from "@/lib/api/types";
 import {
   formatAmount,
@@ -181,7 +181,7 @@ export function guestsText(wedding: Pick<Wedding, "expected_guests" | "guests_fr
   if (!(to > 0)) return null;
   const upper = tn("common.count.guests", to);
   const from = wedding.guests_from;
-  return from && from !== to ? t("wedding.ranges.range", { from, to: upper }) : upper;
+  return from && from !== to ? t("wedding.ranges.range", { from: formatInteger(from), to: upper }) : upper;
 }
 
 /** "15 000 – 18 000 €", "18 000 €"; null — не е казано. */

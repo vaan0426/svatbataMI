@@ -5,10 +5,10 @@ import { describe, expect, it } from "vitest";
 import { dictionary, t } from "@/i18n";
 import { SETUP_STEPS } from "@/lib/routes";
 
-import { WHEN_FORMS, whenText as weddingWhen, type WhenForm } from "../wedding/when";
+import { guestsText as weddingGuests, WHEN_FORMS, whenText as weddingWhen, type WhenForm } from "../wedding/when";
 
 import { EMPTY_ANSWERS, WHEN_KINDS, type SetupWhen, type WhenKind } from "./answers";
-import { whenText } from "./summary";
+import { guestsText, whenText } from "./summary";
 
 const { setup, wedding } = dictionary;
 
@@ -37,6 +37,13 @@ describe("настройката и „Основни данни“", () => {
     }
     for (const field of ["day", "periodFrom", "periodTo", "month"] as const) {
       expect(wedding.ranges.when[field], field).toBe(setup.when[field]);
+    }
+  });
+
+  it("гостите „от – до“ се пишат еднакво, и над хиляда", () => {
+    for (const [from, to] of [[80, 120], [999, 1000], [1000, 1200]] as const) {
+      const words = guestsText({ ...EMPTY_ANSWERS, guestsFrom: from, guestsTo: to });
+      expect(words, `${from}–${to}`).toBe(weddingGuests({ guests_from: from, expected_guests: to }));
     }
   });
 

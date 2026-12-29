@@ -275,6 +275,13 @@ describe("„Основни данни“ без избран ден", () => {
     expect(screen.queryByText(/15\s?000/)).toBeNull();
   });
 
+  it("бележката за приблизителните срокове не подканя помощника да избира ден", () => {
+    render(<BasicsBlock wedding={month} me={me(HELPER, 7, "helper")} cityName="София" />);
+    const note = screen.getByText(t("wedding.ranges.approximate"));
+    expect(note.textContent).not.toMatch(/изберете/i);
+    expect(screen.getByText(t("wedding.edit.readOnly"))).toBeInTheDocument();
+  });
+
   it("горната част не брои дни до последния ден на месеца", () => {
     render(<WeddingHero wedding={month} me={me(COUPLE)} cityName="София" now={new Date("2099-06-01T00:00:00Z")} />);
     expect(screen.getByText("Юни 2099")).toBeInTheDocument();

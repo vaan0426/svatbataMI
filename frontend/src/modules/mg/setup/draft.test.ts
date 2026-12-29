@@ -91,6 +91,7 @@ describe("четенето и записът на отговорите", () => {
     ["шест дати", cookie({ when: { kind: "dates", dates: ["1", "2", "3", "4", "5", "6"].map((day) => `2027-06-0${day}`) } })],
     ["дати без ред", cookie({ when: { kind: "dates", dates: ["2027-06-19", "2027-06-12"] } })],
     ["период наобратно", cookie({ when: { kind: "period", from: "2027-06-30", to: "2027-05-01" } })],
+    ["период от един ден", cookie({ when: { kind: "period", from: "2027-06-30", to: "2027-06-30" } })],
     ["месец тринайсет", cookie({ when: { kind: "month", month: "2027-13" } })],
     ["сезон без сезони", cookie({ when: { kind: "seasons", seasons: [], year: 2027 } })],
     ["два пъти лято", cookie({ when: { kind: "seasons", seasons: ["summer", "summer"], year: null } })],

@@ -119,6 +119,8 @@ function periodAnswer(fields: SetupFields, errors: Record<string, string>, today
   if (fromError) errors.period_from = fromError;
   if (toError) errors.period_to = toError;
   if (!fromError && !toError && to < from) errors.period_to = t("setup.errors.periodUpsideDown");
+  // Период от един ден е точната дата (сървърът не приема такъв период).
+  if (!fromError && !toError && from === to) return { kind: "date", date: from };
   return { kind: "period", from, to };
 }
 

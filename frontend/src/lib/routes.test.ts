@@ -174,7 +174,7 @@ describe("адресите на прозорците на „Как работи
     expect(isProtectedPath(searchByTown)).toBe(false);
   });
 
-  it("планирането започва от регистрацията, докато няма своя страница", () => {
+  it("планирането започва от въпросите на /zapochnete — публична страница, без вход", () => {
     expect(planStartHref()).toBe(setupPath);
     expect(isProtectedPath(planStartHref())).toBe(false);
   });

@@ -61,7 +61,7 @@ function decodeWhen(value: unknown): SetupWhen | null {
   if (when.kind === "month") return isMonth(when.month) ? { kind: "month", month: when.month } : null;
   if (when.kind === "period") {
     const { from, to } = when;
-    return isDay(from) && isDay(to) && from <= to ? { kind: "period", from, to } : null;
+    return isDay(from) && isDay(to) && from < to ? { kind: "period", from, to } : null;
   }
   if (when.kind === "dates") {
     const { dates } = when;

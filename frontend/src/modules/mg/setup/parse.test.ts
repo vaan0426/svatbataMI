@@ -133,6 +133,17 @@ describe("„Кога“", () => {
     });
   });
 
+  it("период от един ден е точната дата — както една възможна дата", () => {
+    const parsed = when("period", ["period_from", "2027-06-05"], ["period_to", "2027-06-05"]);
+    expect(parsed.errors).toEqual({});
+    expect(parsed.patch.when).toEqual({ kind: "date", date: "2027-06-05" });
+    // Минал ден си остава грешка и под двете полета.
+    expect(Object.keys(when("period", ["period_from", "2020-06-05"], ["period_to", "2020-06-05"]).errors)).toEqual([
+      "period_from",
+      "period_to",
+    ]);
+  });
+
   it("месец: само от списъка", () => {
     expect(when("month", ["month", "2026-12"]).errors).toEqual({});
     expect(when("month", ["month", "2029-12"]).errors).toEqual({});
