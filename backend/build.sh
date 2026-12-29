@@ -4,6 +4,10 @@ set -o errexit
 
 pip install -r requirements.txt
 python manage.py collectstatic --no-input
+# Версията на SQLite в дневника: малката база на място е толкова нова, колкото
+# е библиотеката на сървъра, а по-старите отказват дълбоко вложена заявка
+# (apps/core/sql_depth.py). При база в Neon редът не значи нищо.
+python -c "import sqlite3; print('SQLite library', sqlite3.sqlite_version)" || true
 # Един ред в дневника: истинската база (DATABASE_URL) ли се ползва, или малкият
 # временен файл, в който нищо не се пази. Показва само вида на базата.
 python manage.py show_database

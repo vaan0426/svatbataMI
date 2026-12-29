@@ -22,10 +22,18 @@ def visible_deals(user, wedding, queryset):
     показва и по-ранните версии. Сделката започва от един списък (tracks.py), но
     задача по нея може да бъде скрита и после. Кое запитване е скрито, казва
     inquiries/visibility.py — и ако задачата му е изтрита още преди сделката.
+
+    Скритите запитвания се четат още тук, при викането. Затова резултатът се
+    ползва веднага и не се пази през запис: след промяна се вика отново.
     """
     inquiries = Inquiry.objects.filter(wedding=wedding)
     seen = visible_inquiries(user, wedding, inquiries).values("pk")
-    hidden = inquiries.exclude(pk__in=seen)
+    # Скритите запитвания се четат веднага, като номера, а не се влагат като
+    # заявка в заявка: вложени, правят всяка заявка върху сделките с пет нива
+    # по-дълбока, а SQLite преди 3.46 отказва толкова дълбоко вложена заявка
+    # („parser stack overflow“; пази го apps/core/sql_depth.py). Обикновено
+    # списъкът е празен; това е една малка заявка при всяко викане.
+    hidden = list(inquiries.exclude(pk__in=seen).values_list("pk", flat=True))
     from_hidden = DealVersion.objects.filter(offer__recipient__inquiry__in=hidden)
     # `private_of` пази скритото и след изтриването на задачата, дори офертата
     # или запитването после да бъдат изтрити.

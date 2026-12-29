@@ -15,6 +15,7 @@ from apps.accounts import demo
 from apps.accounts.models import User
 from apps.accounts.testing import make_user
 from apps.budget.services import summarize
+from apps.core.sql_depth import MAX_NESTING, nesting
 from apps.directory.models import Business
 from apps.inquiries import services
 from apps.inquiries.models import Inquiry, Offer, OfferStatus, Side
@@ -26,6 +27,7 @@ from .models import Deal, Instalment
 from .services import cancel
 from .tests import couple_deals, firm_deals
 from .tests_tracks import TrackCase
+from .visibility import visible_deals
 
 SECRET = "Flight over the balcony"
 
@@ -435,6 +437,10 @@ class QueryCountTests(TrackCase):
             (self.couple, couple_deals(self.wedding)),
             (self.owner_a, firm_deals(self.firm_a)),
             (self.couple, f"/api/weddings/{self.wedding.pk}/budget/"),
+            # The other one of the couple has rows hidden from him: the list of those is
+            # read once, whatever its length.
+            (self.partner, couple_url(self.wedding)),
+            (self.partner, couple_deals(self.wedding)),
         )
         self.fill(2)
         before = [self.count(*address) for address in lists]
@@ -443,3 +449,18 @@ class QueryCountTests(TrackCase):
             with self.subTest(url=address[1]):
                 self.assertEqual(self.count(*address), expected)
         self.assertEqual(Inquiry.objects.count(), 6)
+
+    def test_the_deals_one_sees_stay_shallow_inside_another_query(self):
+        # An older SQLite (before 3.46) refuses a query nested nine levels deep: that was the
+        # couple's list of inquiries, which puts the visible deals inside two more queries.
+        self.fill(2)
+        for user in (self.couple, self.partner):
+            with self.subTest(user=user.email):
+                deals = visible_deals(user, self.wedding, Deal.objects.filter(wedding=self.wedding))
+                self.assertLessEqual(nesting(str(deals.values("pk").query)), 3)
+        self.login(self.partner)
+        for url in (couple_url(self.wedding), couple_deals(self.wedding)):
+            with self.subTest(url=url), CaptureQueriesContext(connection) as queries:
+                self.assertEqual(self.client.get(url).status_code, 200)
+            deepest = max(nesting(query["sql"]) for query in queries)
+            self.assertLessEqual(deepest, MAX_NESTING)
