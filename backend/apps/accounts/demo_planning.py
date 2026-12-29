@@ -26,7 +26,7 @@ from apps.deals.totals import current_instalments
 from apps.directory.models import Business, ServiceCategory
 from apps.guests import demo as guest_part
 from apps.inquiries import services as inquiries
-from apps.inquiries.models import Inquiry, Side
+from apps.inquiries.models import Inquiry, RecipientStatus, Side
 from apps.weddings import demo as wedding_part
 
 from .demo import DEMO_VENUE_FIRM, WEDDING_DAYS_MIN_AHEAD, WEDDING_TITLE
@@ -288,6 +288,7 @@ def _make(wedding, couple, today) -> tuple[str, ...]:
         except APIException:
             refused.append(ask.task)
     _add_declined_offer(wedding, couple)
+    _add_last_word_of_the_firm(wedding)
     # Накрая: преместено по-рано, запитването нямаше да влезе в дневната граница.
     for inquiry, days in sent:
         inquiries.spread_sample(inquiry, days=days)
@@ -344,6 +345,33 @@ def _add_declined_offer(wedding, couple) -> None:
                     inquiries.decline_offer(recipient.offers.get())
         except APIException:
             continue
+
+
+# --- Последната дума на пробния ресторант ----------------------------------------------
+
+LAST_WORD = (
+    "Благодарим Ви и ние! Запазваме датата за Вас. Ако междувременно имате въпроси, пишете "
+    "ни тук."
+)
+
+
+def _add_last_word_of_the_firm(wedding) -> None:
+    """Ресторантът отговаря и след приетата оферта.
+
+    Иначе последна е писала двойката и в списъка на пробния ресторант до „Приета оферта“
+    стои и „Чака отговора ви“ — вярно по правилото, но объркващо за първи пример.
+    Преди да се преместят разговорите във времето; без приета оферта не прави нищо.
+    """
+    firm = _firm(DEMO_VENUE_FIRM)
+    recipient = firm and firm.inquiry_recipients.filter(
+        inquiry__wedding=wedding, status=RecipientStatus.ACCEPTED
+    ).first()
+    if recipient is None:
+        return
+    try:
+        _take(Firm(LAST_WORD), recipient, firm, wedding, couple=None)
+    except APIException:
+        return
 
 
 def _send(ask: Ask, wedding, couple) -> Inquiry:

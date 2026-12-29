@@ -215,8 +215,9 @@ class TrialCoupleTests(PlanningCase):
             if recipient.first_reply_at:
                 self.assertEqual(recipient.first_reply_at, min([*steps, *offers]))
             if offers and len(steps) > 2:
-                # Офертата е преди последната дума на двойката.
-                self.assertTrue(steps[-2] < offers[0] < steps[-1])
+                # Офертата е точно преди последната дума на двойката.
+                couple = [m.created_at for m in recipient.messages.all() if m.side == "couple"]
+                self.assertEqual(min(at for at in steps if at > offers[0]), couple[-1])
 
     def test_the_deals_and_their_instalments(self):
         rows = self.read(self.base + "deals/")["results"]
@@ -308,7 +309,11 @@ class OthersTests(PlanningCase):
         card = self.read(f"{self.firm_base}inquiries/{row['id']}/")
         self.assertEqual(card["status"], "accepted")
         sides = [message["side"] for message in card["messages"]]
-        self.assertEqual(sides, ["firm", "couple", "firm", "couple"])
+        # Последна пише фирмата: до „Приета оферта“ няма „Чака отговора ви“.
+        self.assertEqual(sides, ["firm", "couple", "firm", "couple", "firm"])
+        self.assertEqual(card["messages"][-1]["text"], demo_planning.LAST_WORD)
+        self.assertIs(row["awaits_reply"], False)
+        self.assertIs(card["awaits_reply"], False)
         self.assertEqual([offer["status"] for offer in card["offers"]], ["accepted"])
         (row,) = self.read(self.firm_base + "deals/")["results"]
         response = self.client.get(f"{self.firm_base}deals/{row['id']}/")
