@@ -1,13 +1,20 @@
-"""Решенията на екипа за страницата на фирма: одобряване, връщане и скриване.
+"""Единственото място, където се сменя състоянието на страницата на фирма.
 
-Всяко решение сменя състоянието, оставя ред в дневника на действията и праща
-на собственика писмо с причината. Писмо, което не тръгне, не връща решението
-(виж apps/core/mail.py).
+Решенията на екипа са одобряване, връщане и скриване (decide). Всяко решение
+сменя състоянието, оставя ред в дневника на действията и праща на собственика
+писмо с причината. Писмо, което не тръгне, не връща решението (виж
+apps/core/mail.py).
+
+Ходовете на собственика са два и двата водят само до „чака преглед“: изпращане
+за одобрение (submit) и новата проверка след смяна на име, град или адрес на
+одобрена страница (recheck). Фирмата не се одобрява сама. Те не оставят ред в
+дневника — той е за действията на екипа — и не пращат писмо.
 """
 
 from dataclasses import dataclass
 
 from django.db import transaction
+from django.utils import timezone
 
 from apps.core import mail
 from apps.core.models import AdminAction
@@ -87,6 +94,74 @@ def decide(business_id: int, to: str, *, actor, reason: str) -> str:
         )
         _tell_the_owner(business, decision.letter, reason.strip())
     return DONE
+
+
+# Ходовете на собственика — какво е станало с изпращането.
+# DONE и SAME са горните; REFUSED — одобрена страница няма какво да се праща.
+# Скрита от екипа страница се връща само от екипа.
+HIDDEN_BY_TEAM = "hidden_by_team"
+# Нещо задължително още липсва (виж owner_page.missing_for_approval).
+INCOMPLETE = "incomplete"
+# От кои състояния собственикът изпраща.
+SENDABLE = frozenset({BusinessStatus.DRAFT, BusinessStatus.RETURNED})
+
+
+def submit(business: Business, missing: list[str]) -> str:
+    """Изпраща страницата за одобрение: чернова или върната става „чака преглед“.
+
+    `business` е заключеният ред в отворена операция към базата, а `missing` —
+    какво още липсва, сметнато под същото заключване. Връща DONE, SAME (вече
+    чака), REFUSED (одобрена), HIDDEN_BY_TEAM или INCOMPLETE.
+    """
+    if business.status == BusinessStatus.PENDING:
+        return SAME
+    if business.status == BusinessStatus.HIDDEN:
+        return HIDDEN_BY_TEAM
+    if business.status not in SENDABLE:
+        return REFUSED
+    if missing:
+        return INCOMPLETE
+    _wait_for_the_team(business)
+    business.save(update_fields=["status", "submitted_at", "updated_at"])
+    return DONE
+
+
+def recheck(business: Business) -> bool:
+    """Нова проверка след смяна на име, град или адрес.
+
+    Само одобрена страница се връща в „чака преглед“ и излиза от търсенето;
+    другите състояния не мърдат. `business` е заключеният ред в отворена
+    операция; записва го викащият, заедно със самата промяна. Връща дали
+    страницата е тръгнала за проверка.
+    """
+    if business.status != BusinessStatus.APPROVED:
+        return False
+    _wait_for_the_team(business)
+    return True
+
+
+def _wait_for_the_team(business: Business) -> None:
+    business.status = BusinessStatus.PENDING
+    business.submitted_at = timezone.now()
+
+
+# Коя причина от дневника е за кое състояние. Само тези две: текстът им вече
+# стига до собственика с писмото. Нищо друго от дневника не се показва.
+SHOWN_REASONS = {
+    BusinessStatus.RETURNED: AdminAction.BUSINESS_RETURNED,
+    BusinessStatus.HIDDEN: AdminAction.BUSINESS_HIDDEN,
+}
+
+
+def last_reason(business: Business) -> AdminAction | None:
+    """Решението, заради което страницата е върната или скрита — докато е такава."""
+    action = SHOWN_REASONS.get(business.status)
+    if action is None:
+        return None
+    rows = AdminAction.objects.filter(
+        target_type=Business._meta.label_lower, target_id=str(business.pk), action=action
+    )
+    return rows.order_by("-created_at", "-id").first()
 
 
 def _tell_the_owner(business: Business, letter: str, reason: str) -> None:

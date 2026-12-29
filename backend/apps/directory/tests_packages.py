@@ -1,0 +1,250 @@
+"""Проби за услугите с цени, които фирмата държи сама: добавяне, промяна, триене,
+граница, ред и какво от тях стига до публичната страница. Кой може да ги пипа е
+в tests_owner_page.py."""
+
+from decimal import Decimal
+from unittest import mock
+
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TransactionTestCase
+from django.test.utils import CaptureQueriesContext
+
+from apps.accounts.models import User
+
+from . import owner_page
+from .models import Business, ServiceCategory, ServicePackage
+from .tests_owner_page import OwnerData, setting
+
+
+class PackageTests(OwnerData):
+    def setUp(self):
+        self.login(self.owner)
+        ServicePackage.objects.filter(business=self.firm).delete()
+
+    def add(self, name="Услуга", **extra):
+        body = {"name": name, "price": "100.00", **extra}
+        return self.client.post(self.url("packages/"), body, format="json")
+
+    def names(self) -> list[str]:
+        return [row["name"] for row in self.client.get(self.url("packages/")).json()]
+
+    def move(self, pk, direction):
+        url = self.url(f"packages/{pk}/move/")
+        return self.client.post(url, {"direction": direction}, format="json")
+
+    def three(self) -> list[int]:
+        return [self.add(name).json()["id"] for name in ("А", "Б", "В")]
+
+    def test_a_new_service_goes_last(self):
+        response = self.add(
+            "Първа", description="Осем часа", price="700", unit="hour", is_active=False
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(
+            response.json(),
+            {
+                "id": response.json()["id"],
+                "name": "Първа",
+                "description": "Осем часа",
+                "price": "700.00",
+                "unit": "hour",
+                "is_active": False,
+            },
+        )
+        self.add("Втора")
+        self.add("Трета")
+        self.assertEqual(self.names(), ["Първа", "Втора", "Трета"])
+        places = ServicePackage.objects.filter(business=self.firm).values_list("order", flat=True)
+        self.assertEqual(list(places), [1, 2, 3])
+
+    def test_rows_from_before_keep_their_order_and_new_ones_follow(self):
+        for name in ("Стара първа", "Стара втора"):
+            ServicePackage.objects.create(business=self.firm, name=name, price=1)
+        self.add("Нова")
+        self.assertEqual(self.names(), ["Стара първа", "Стара втора", "Нова"])
+
+    def test_wrong_values_are_refused_on_their_field(self):
+        cases = (
+            ({"name": ""}, "name"),
+            ({"name": "я" * 161}, "name"),
+            ({"price": "-1"}, "price"),
+            ({"price": ""}, "price"),
+            ({"price": "сто"}, "price"),
+            ({"unit": "week"}, "unit"),
+            ({"description": "я" * 5001}, "description"),
+        )
+        for extra, field in cases:
+            with self.subTest(extra=str(extra)[:40]):
+                response = self.add(**extra)
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(set(response.json()), {field})
+        empty = self.client.post(self.url("packages/"), {}, format="json")
+        self.assertEqual(set(empty.json()), {"name", "price"})
+        self.assertFalse(ServicePackage.objects.filter(business=self.firm).exists())
+
+    def test_change_hide_and_delete(self):
+        first, second, _third = self.three()
+        response = self.client.patch(
+            self.url(f"packages/{first}/"),
+            {"price": "55.50", "is_active": False, "business": self.foreign.pk, "order": 99},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        row = ServicePackage.objects.get(pk=first)
+        self.assertEqual(
+            (row.price, row.is_active, row.business, row.order, row.name),
+            (Decimal("55.50"), False, self.firm, 1, "А"),
+        )
+        self.assertEqual(self.client.get(self.url(f"packages/{first}/")).json()["price"], "55.50")
+        # Фирмата вижда и скритата; двойките — не.
+        self.assertEqual(self.names(), ["А", "Б", "В"])
+        public = self.client.get(f"/api/businesses/{self.firm.pk}/").json()["packages"]
+        self.assertEqual([row["name"] for row in public], ["Б", "В"])
+        self.assertEqual(self.client.delete(self.url(f"packages/{second}/")).status_code, 204)
+        self.assertEqual(self.names(), ["А", "В"])
+        self.assertEqual(self.client.put(self.url(f"packages/{first}/")).status_code, 405)
+
+    def test_move_and_the_order_of_the_public_page(self):
+        first, second, third = self.three()
+        response = self.move(third, "earlier")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual([row["name"] for row in response.json()], ["А", "В", "Б"])
+        self.move(first, "later")
+        self.assertEqual(self.names(), ["В", "А", "Б"])
+        public = self.client.get(f"/api/businesses/{self.firm.pk}/").json()["packages"]
+        self.assertEqual([row["name"] for row in public], ["В", "А", "Б"])
+
+    def test_nothing_moves_past_the_two_ends(self):
+        first, _second, third = self.three()
+        before = self.everything()
+        self.assertEqual(self.move(first, "earlier").status_code, 200)
+        self.assertEqual(self.move(third, "later").status_code, 200)
+        self.assertEqual(self.everything(), before)
+
+    def test_moving_old_rows_numbers_them(self):
+        rows = [
+            ServicePackage.objects.create(business=self.firm, name=name, price=1)
+            for name in ("А", "Б", "В")
+        ]
+        self.move(rows[2].pk, "earlier")
+        self.assertEqual(self.names(), ["А", "В", "Б"])
+        places = ServicePackage.objects.filter(business=self.firm).order_by("order", "id")
+        self.assertEqual(list(places.values_list("order", flat=True)), [1, 2, 3])
+
+    def test_a_wrong_direction_is_refused(self):
+        first = self.three()[0]
+        for body in ({}, {"direction": "up"}):
+            with self.subTest(body=body):
+                url = self.url(f"packages/{first}/move/")
+                response = self.client.post(url, body, format="json")
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(set(response.json()), {"direction"})
+
+    def test_a_change_does_not_undo_a_move_made_meanwhile(self):
+        first = self.three()[0]
+        row = ServicePackage.objects.get(pk=first)
+        with mock.patch(
+            "apps.directory.owner_views.OwnerPackageViewSet.get_object", return_value=row
+        ):
+            ServicePackage.objects.filter(pk=first).update(order=3)
+            self.client.patch(self.url(f"packages/{first}/"), {"name": "Ново"}, format="json")
+        self.assertEqual(ServicePackage.objects.get(pk=first).order, 3)
+
+    def test_a_service_deleted_meanwhile_is_simply_missing(self):
+        """Втори раздел или втори човек: редът е прочетен, а после изтрит."""
+        for method, body in (("patch", {"name": "Ново"}), ("delete", None)):
+            with self.subTest(method=method):
+                first = self.add("А").json()["id"]
+                row = ServicePackage.objects.get(pk=first)
+                ServicePackage.objects.filter(pk=first).delete()
+                with mock.patch(
+                    "apps.directory.owner_views.OwnerPackageViewSet.get_object", return_value=row
+                ):
+                    url = self.url(f"packages/{first}/")
+                    response = getattr(self.client, method)(url, body, format="json")
+                self.assertEqual(response.status_code, 404, response.content)
+                self.assertFalse(ServicePackage.objects.filter(business=self.firm).exists())
+
+    def test_the_number_of_services_is_limited(self):
+        setting("packages_per_firm", 2)
+        self.add("А")
+        self.add("Б")
+        response = self.add("В")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "package_limit_reached")
+        self.assertEqual(self.names(), ["А", "Б"])
+
+    def test_the_services_are_counted_and_numbered_under_the_lock(self):
+        setting("packages_per_firm", 2)
+        self.add("А")
+        lock = owner_page.lock_firm
+
+        def after_another_request(user, business_id):
+            ServicePackage.objects.create(business=self.firm, name="Друга", price=1, order=2)
+            return lock(user, business_id)
+
+        with mock.patch.object(owner_page, "lock_firm", side_effect=after_another_request):
+            response = self.add("Б")
+        self.assertEqual(response.json()["code"], "package_limit_reached")
+
+        setting("packages_per_firm", 40)
+        with mock.patch.object(owner_page, "lock_firm", side_effect=after_another_request):
+            self.add("Б")
+        self.assertEqual(ServicePackage.objects.get(business=self.firm, name="Б").order, 3)
+
+    def test_services_and_prices_are_for_every_kind_of_firm(self):
+        for kind in ServiceCategory.values:
+            with self.subTest(kind=kind):
+                Business.objects.filter(pk=self.firm.pk).update(category=kind)
+                self.assertEqual(self.add(kind).status_code, 201)
+
+    def test_the_list_costs_the_same_with_few_and_many_rows(self):
+        def count() -> int:
+            with CaptureQueriesContext(connection) as queries:
+                self.assertEqual(self.client.get(self.url("packages/")).status_code, 200)
+            return len(queries)
+
+        self.add("А")
+        self.add("Б")
+        few = count()
+        for index in range(18):
+            self.add(f"У{index}")
+        self.assertEqual(count(), few)
+
+
+class OwnerPageMigrationTests(TransactionTestCase):
+    """Миграцията върху база с редове: услугите пазят реда си, нищо не се губи."""
+
+    BEFORE = [("directory", "0012_remove_business_is_approved")]
+    AFTER = [("directory", "0013_owner_page")]
+
+    def migrate(self, targets):
+        executor = MigrationExecutor(connection)
+        executor.migrate(targets)
+        return MigrationExecutor(connection).loader.project_state(targets).apps
+
+    def to_latest(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_old_rows_get_place_zero(self):
+        self.addCleanup(self.to_latest)
+        owner = User.objects.create_user(email="stara@example.com")
+        old = self.migrate(self.BEFORE)
+        # Заредените с миграция градове може вече да са изчистени от друга такава проба.
+        town, _created = old.get_model("directory", "City").objects.get_or_create(
+            slug="sofia", defaults={"name": "София", "latitude": 42.7, "longitude": 23.3}
+        )
+        firm = old.get_model("directory", "Business").objects.create(
+            owner_id=owner.pk, city=town, category="venue", name="Стара фирма"
+        )
+        for name in ("Първа", "Втора"):
+            old.get_model("directory", "ServicePackage").objects.create(
+                business=firm, name=name, price=1
+            )
+        new = self.migrate(self.AFTER)
+        rows = new.get_model("directory", "ServicePackage").objects.order_by("order", "id")
+        self.assertEqual(list(rows.values_list("name", "order")), [("Първа", 0), ("Втора", 0)])
+        kept = new.get_model("directory", "Business").objects.get(pk=firm.pk)
+        self.assertEqual((kept.name, kept.submitted_at), ("Стара фирма", None))
