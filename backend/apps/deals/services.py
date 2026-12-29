@@ -5,6 +5,9 @@
 отменена, а по вноските ѝ двете страни отбелязват движенията на пари. Кой има
 право да стигне до нея, се проверява преди това.
 
+Версиите са заключени. Единственото триене е delete_sample_deal — само между
+примерна фирма и пробната двойка.
+
 Заключват се в този ред: получателят (inquiries), сватбата, сделката, задачата.
 """
 
@@ -19,6 +22,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.accounts.demo import is_sample_wedding
 from apps.budget.services import private_of_task, save_task_line
 from apps.core.services import get_setting
 from apps.inquiries.models import Side
@@ -26,7 +30,16 @@ from apps.weddings.agreements import agree
 from apps.weddings.models import Task, Wedding
 
 from . import letters
-from .models import Deal, DealPayment, DealStage, DealVersion, Instalment, InstalmentKind
+from .models import (
+    NEVER_CHANGED,
+    Deal,
+    DealPayment,
+    DealStage,
+    DealVersion,
+    ImmutableError,
+    Instalment,
+    InstalmentKind,
+)
 from .totals import current_instalments, left_of
 from .tracks import on_track, track_of
 from .visibility import can_see
@@ -462,3 +475,26 @@ def take_back_mark(deal: Deal, instalment_pk, mark_pk, *, side: str) -> None:
                 "not_your_mark", _("Only the side that marked this sum can take it back.")
             )
         payment.delete()
+
+
+# --- Пробните данни ----------------------------------------------------------------
+
+
+def delete_sample_deal(deal: Deal) -> None:
+    """Трие сделка, на която и двете страни са пробни, с версиите и отметките ѝ.
+
+    Само за махането и правенето отначало на пробните данни
+    (accounts/demo_planning.py). Всяка друга сделка се отказва: и на истинска
+    двойка с примерна фирма, и на пробната двойка с истинска, и останала без
+    сватба.
+    """
+    with transaction.atomic():
+        row = _locked(deal)
+        both = row.business.is_demo and row.wedding and is_sample_wedding(row.wedding)
+        if not both:
+            raise ImmutableError(NEVER_CHANGED)
+        DealPayment.objects.filter(instalment__version__deal=row).delete()
+        Instalment.objects.filter(version__deal=row).delete()
+        # Обикновеното `objects` отказва всяко триене (models.py).
+        DealVersion._base_manager.filter(deal=row).delete()
+        row.delete()

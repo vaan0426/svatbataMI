@@ -58,6 +58,7 @@ from django.db.models import ProtectedError
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from apps.core.mail import SAMPLE_DOMAIN, is_sample_address
 from apps.core.services import country_time_zone
 from apps.directory.models import (
     Business,
@@ -69,12 +70,12 @@ from apps.directory.models import (
 )
 from apps.weddings.models import Wedding
 
-from .models import AccountKind, Role, User, clean_email
+from .models import AccountKind, Role, User
 from .services import is_unclaimed_registration
 
 # Имейлите са в запазения домейн .example: писмо до тях не стига до никого.
 # Целият домейн е само за пробните профили (виж is_demo_email).
-DEMO_DOMAIN = "svatbatami.example"
+DEMO_DOMAIN = SAMPLE_DOMAIN
 DEMO_COUPLE_EMAIL = f"demo@{DEMO_DOMAIN}"
 DEMO_FIRMS_EMAIL = f"demo-firmi@{DEMO_DOMAIN}"
 DEMO_VENUE_EMAIL = f"rest@{DEMO_DOMAIN}"
@@ -554,7 +555,7 @@ def firm_plans(cities: dict[str, City]) -> list[FirmPlan]:
 
 def is_demo_email(email) -> bool:
     """В домейна на пробните профили ли е имейлът (каквито и да са буквите)."""
-    return clean_email(email or "").rpartition("@")[2] == DEMO_DOMAIN
+    return is_sample_address(email)
 
 
 def is_demo_account(user) -> bool:
@@ -578,9 +579,22 @@ def without_real_couples(user, queryset, wedding: str):
     return queryset.filter(**{f"{wedding}__owner__email__endswith": f"@{DEMO_DOMAIN}"})
 
 
+def without_sample_couples(queryset, wedding: str):
+    """Редовете от `queryset` без тези на пробните двойки — за числата на екипа.
+
+    `wedding` е пътят от реда до сватбата.
+    """
+    return queryset.exclude(**{f"{wedding}__owner__email__endswith": f"@{DEMO_DOMAIN}"})
+
+
 def looks_like_demo(user) -> bool:
     """Пробен ли е профилът: без парола за вход и не от екипа."""
     return not (user.has_usable_password() or user.is_staff or user.is_superuser)
+
+
+def is_sample_wedding(wedding) -> bool:
+    """Сватба на пробната двойка ли е. Само в нея се прави и трие примерна подготовка."""
+    return wedding.owner.email == DEMO_COUPLE_EMAIL and looks_like_demo(wedding.owner)
 
 
 def _foreign(email: str) -> DemoError:

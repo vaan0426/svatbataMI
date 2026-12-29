@@ -10,7 +10,7 @@
 оттегляне и отказ, пратени в една и съща секунда, не се разминават.
 """
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.db import IntegrityError, transaction
 from django.db.models import Max
@@ -19,6 +19,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.accounts.demo import is_sample_wedding
 from apps.core.services import country_time_zone, get_setting
 from apps.deals.services import conversation_closed, open_from_offer
 from apps.directory.models import Business
@@ -387,3 +388,43 @@ def decline_offer(offer: Offer) -> Offer:
     with transaction.atomic():
         row, offer = _open_for_answer(offer.pk)
         return _decide(row, offer, OfferStatus.DECLINED, _without_a_waiting_offer(row))
+
+
+# --- Пробните данни ----------------------------------------------------------------
+
+
+def spread_sample(inquiry: Inquiry, *, days: int) -> None:
+    """Разговорите по запитване на пробната двойка изглеждат водени през последните `days` дни.
+
+    seed_demo ги прави наведнъж и без това всяка реплика щеше да е от една и съща
+    минута. Сменят се само часовете; редът остава, а последната стъпка е от вчера.
+    Приемането остава от днес, както е записано в сделката. Запитване на друга двойка се отказва.
+    """
+    wedding = inquiry.wedding
+    if not is_sample_wedding(wedding):
+        raise ValueError("Само запитванията на пробната двойка се преместват във времето.")
+    zone, today = country_time_zone(wedding.country), today_of(wedding)
+
+    def moment(day: int, minutes: int = 0) -> datetime:
+        """Ден `day` след запитването, около обяд; никога днес или по-късно."""
+        date = today - timedelta(days=max(days - day, 1))
+        return datetime.combine(date, time(11, 20), tzinfo=zone) + timedelta(minutes=minutes)
+
+    Inquiry.objects.filter(pk=inquiry.pk).update(created_at=moment(0))
+    for recipient in inquiry.recipients.all():
+        messages = list(recipient.messages.all())
+        offers = list(recipient.offers.filter(sent_at__isnull=False))
+        steps = sorted([*messages, *offers], key=lambda row: row.created_at)
+        times = {"created_at": moment(0)}
+        if recipient.seen_at:
+            times["seen_at"] = moment(0, minutes=95)
+        for number, row in enumerate(steps, start=1):
+            at = moment(number * (days - 1) // len(steps), minutes=number * 37)
+            if isinstance(row, Offer):
+                Offer.objects.filter(pk=row.pk).update(created_at=at, sent_at=at)
+            else:
+                Message.objects.filter(pk=row.pk).update(created_at=at)
+            if recipient.first_reply_at and "first_reply_at" not in times:
+                if isinstance(row, Offer) or row.side == Side.FIRM:
+                    times["first_reply_at"] = at
+        InquiryRecipient.objects.filter(pk=recipient.pk).update(**times)
