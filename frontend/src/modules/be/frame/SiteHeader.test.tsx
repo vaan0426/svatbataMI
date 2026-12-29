@@ -112,6 +112,19 @@ describe("горната лента", () => {
     expect(details.className).not.toContain("md:hidden");
   });
 
+  // Мярката в пиксели е гледана в браузър (320, 360 и 390): тук се пазят класовете, които я дават.
+  it("на тесен екран бутонът „Меню“ е по-стегнат, а „Затворете“ остава само за четците", () => {
+    const { container } = render(
+      <MobileMenu>
+        <p>връзки</p>
+      </MobileMenu>,
+    );
+    const summary = container.querySelector("summary") as HTMLElement;
+    expect(summary).toHaveClass("max-[360px]:px-3", "max-[360px]:gap-1.5");
+    expect(screen.getByText(t("nav.closeMenu"))).toHaveClass("max-[380px]:sr-only");
+    expect(findElement(SiteHeader(), (element) => String(element.props.className).includes("max-[360px]:gap-2"))).not.toBeNull();
+  });
+
   it("имената: „Търсене“ и „Моята сватба“ (не „Търсачка“ и „Планер за сватбата“)", async () => {
     session.getSessionState.mockResolvedValue({ status: "signed-out" });
     await renderDesktopLinks();

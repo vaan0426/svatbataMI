@@ -105,7 +105,7 @@ function AccountSlot({ vertical = false }: { vertical?: boolean }) {
 export function SiteHeader() {
   return (
     <header className="relative bg-page">
-      <Container className="flex items-center justify-between gap-4 py-3">
+      <Container className="flex items-center justify-between gap-4 py-3 max-[360px]:gap-2">
         <Logo />
         <nav aria-label={t("nav.main")} className="hidden items-center gap-4 lg:flex">
           <MainLinks />
