@@ -1031,12 +1031,17 @@ class NoNumberTests(LookUpTestCase):
         self.fetch.assert_not_called()
         self.assertFalse(PlaceLookup.objects.exists())
 
-    def test_no_reason_when_there_is_a_place_or_nothing_is_looked_up(self):
+    def test_a_firm_with_a_pin_is_told_too_that_its_address_has_no_number(self):
+        # Махне ли точката, по такъв адрес нова няма да дойде.
         pinned = self.new_firm(address="кв. Лозенец", latitude=HERE[0], longitude=HERE[1])
+        self.assertEqual(places.place_state(pinned)["reason"], places.NO_NUMBER)
+        self.fetch.assert_not_called()
+
+    def test_no_reason_when_the_address_is_full_or_nothing_is_looked_up(self):
         bare = self.new_firm(address="")
         sample = self.new_firm(address="кв. Лозенец", is_demo=True)
         full = self.new_firm()
-        for firm in (pinned, bare, sample, full):
+        for firm in (bare, sample, full):
             with self.subTest(firm=firm.address):
                 self.assertEqual(places.place_state(firm)["reason"], "")
         firm = self.new_firm(address="кв. Лозенец")
@@ -1444,6 +1449,10 @@ class PlaceAdminTests(LookUpTestCase):
         page = self.open(firm)
         self.assertIn("Адресът е без номер, затова не се праща никъде.", page)
         self.assertNotIn("Адресът не е търсен.", page)
+
+    def test_a_pin_on_an_address_without_a_number_is_not_called_not_sent(self):
+        firm = self.new_firm(address="кв. Лозенец", latitude=HERE[0], longitude=HERE[1])
+        self.assertNotIn("Адресът е без номер", self.open(firm))
 
     def test_the_second_question_is_not_a_second_look_up_on_the_page(self):
         self.fetch.return_value = b"[]"

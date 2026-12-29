@@ -294,8 +294,8 @@ def place_state(business) -> dict:
     - "has_place": има ли и двете числа;
     - "can_look_up": търси ли се сегашният адрес изобщо (looks_up и пълен
       адрес). Дневната граница не се гледа тук;
-    - "reason": "no_number" — мястото липсва, защото адресът е без номер и
-      затова не се праща; иначе "".
+    - "reason": "no_number" — адресът би се търсил, но е без номер и затова не
+      се праща (и когато има точка: махне ли се, нова няма да дойде); иначе "".
     """
     has_place = business.latitude is not None and business.longitude is not None
     asked = looks_up(business) and bool(place_query(business.address, business.city.name))
@@ -304,7 +304,7 @@ def place_state(business) -> dict:
         "source": business.place_source,
         "has_place": has_place,
         "can_look_up": full,
-        "reason": NO_NUMBER if asked and not full and not has_place else "",
+        "reason": NO_NUMBER if asked and not full else "",
     }
 
 

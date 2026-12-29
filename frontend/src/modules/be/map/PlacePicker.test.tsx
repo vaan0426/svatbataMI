@@ -285,6 +285,15 @@ describe("полето за точката: какво се казва", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/^Точката е махната\. Ще изчезне от картата, когато запазите промените\.$/);
   });
 
+  it("поставена точка и адрес без номер: след махането не се обещава място от адреса", async () => {
+    const user = userEvent.setup();
+    await show({ ...BASE, source: "manual", reason: "no_number" });
+    expect(screen.queryByText(/адресът трябва да има улица и номер/)).toBeNull();
+    await user.click(remove());
+    expect(screen.getByRole("status").textContent).toContain("адресът трябва да има улица и номер");
+    expect(screen.getByRole("status").textContent).not.toContain("пак ще се вземе от адреса");
+  });
+
   it("адрес без номер: казва се, че трябва улица и номер; с поставена точка вече не", async () => {
     const user = userEvent.setup();
     const text = /^За да намерим мястото, адресът трябва да има улица и номер\. Може и да поставите точката сами\.$/;
