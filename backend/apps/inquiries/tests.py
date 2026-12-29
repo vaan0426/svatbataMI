@@ -115,6 +115,16 @@ class InquiryAdminTests(TestCase):
             },
         )
 
+    def test_the_task_is_not_changed_from_the_panel(self):
+        # Смяната би показала скрито запитване и сделката му на другия от двойката.
+        self.client.force_login(self.boss)
+        inquiry = Inquiry.objects.create(wedding=self.wedding, category="photo", message="Здравейте")
+        for name, args in (("add", ()), ("change", (inquiry.pk,))):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(f"admin:inquiries_inquiry_{name}", args=args))
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn("task", response.context["adminform"].form.fields)
+
     def test_an_empty_box_is_an_empty_object(self):
         for details in ("", "null"):
             with self.subTest(details=details):

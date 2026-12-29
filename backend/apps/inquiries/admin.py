@@ -49,7 +49,9 @@ class InquiryAdmin(SuperuserOnly, admin.ModelAdmin):
     list_display = ("wedding", "category", "event_date", "guests_count", "is_open", "created_at")
     list_filter = (UnansweredFilter, "category", "is_open")
     search_fields = ("wedding__title", "message")
-    raw_id_fields = ("task",)
+    # Задачата не се сменя от тук: смяната би показала скрито запитване и
+    # сделката му на другия от двойката (visibility.py, deals/tracks.py).
+    readonly_fields = ("task",)
     inlines = [RecipientInline]
 
 
