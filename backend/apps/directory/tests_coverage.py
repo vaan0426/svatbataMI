@@ -129,6 +129,13 @@ class ChoiceTests(CoverageData):
         self.save("towns", ["varna"])
         self.assertEqual(BusinessCoverage.objects.values().get(), first)
 
+    def test_new_towns_alone_move_the_date(self):
+        self.save("towns", ["varna"])
+        old = datetime.datetime(2020, 1, 1, tzinfo=datetime.UTC)
+        BusinessCoverage.objects.update(updated_at=old)
+        self.save("towns", ["burgas", "ruse"])
+        self.assertGreater(BusinessCoverage.objects.get().updated_at, old)
+
     def test_a_restaurant_has_nothing_to_choose(self):
         self.login(self.owner)
         answer = self.client.get(self.address(self.firm)).json()

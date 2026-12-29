@@ -106,7 +106,11 @@ def set_reach(user, business_id, *, scope: str, towns: list[str]) -> None:
         row, created = BusinessCoverage.objects.get_or_create(
             business=business, defaults={"scope": scope}
         )
-        if not created and row.scope != scope:
+        # Датата се мести и когато са сменени само градовете.
+        if not created and (
+            row.scope != scope
+            or {town.pk for town in row.towns.all()} != {town.pk for town in chosen}
+        ):
             row.scope = scope
             row.save(update_fields=["scope", "updated_at"])
         row.towns.set(chosen)
