@@ -18,6 +18,7 @@ import { look } from "./bg/look";
 import { map } from "./bg/map";
 import { modules } from "./bg/modules";
 import { nav } from "./bg/nav";
+import { people } from "./bg/people";
 import { plan } from "./bg/plan";
 import { profile } from "./bg/profile";
 import { programme } from "./bg/programme";
@@ -57,6 +58,7 @@ export const dictionary = {
   firmInquiries,
   inquiries,
   budget,
+  people,
 } as const;
 
 export type Dictionary = typeof dictionary;

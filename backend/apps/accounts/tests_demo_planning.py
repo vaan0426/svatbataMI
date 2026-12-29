@@ -522,3 +522,52 @@ class RemovalTests(TestCase):
         deal = make_deal(wedding, Business.objects.get(name=demo.DEMO_VENUE_FIRM), real)
         self.assertEqual(deal.versions.get().offer.status, OfferStatus.ACCEPTED)
         self.assertEqual([letter.to for letter in django_mail.outbox], [[real.email]])
+
+
+# --- Списъкът с хора в пробната сватба --------------------------------------------------
+
+
+class SamplePeopleTests(PlanningCase):
+    def setUp(self):
+        self.enter(self.couple)
+
+    def test_the_trial_couple_sees_people_from_both_sides_and_several_families(self):
+        data = self.read(self.base + "people/")
+        counts = data["counts"]
+        self.assertEqual(counts["total"], len(data["people"]))
+        self.assertTrue(20 <= counts["total"] <= 40, counts)
+        self.assertTrue(all(counts[side] >= 3 for side in ("bride", "groom", "both")), counts)
+        self.assertEqual(counts["unset"], 0)
+        self.assertTrue(6 <= counts["families"] <= 7, counts)
+        self.assertTrue(any(row["family"] is None for row in data["people"]))
+        # Кумът от програмата на деня е в списъка.
+        self.assertTrue(any("Николай" in row["full_name"] for row in data["people"]))
+
+    def test_they_are_fewer_than_expected_so_the_food_stays_as_in_the_offer(self):
+        data = self.read(self.base + "budget/")
+        self.assertEqual(data["guest_count"], demo.WEDDING_GUESTS)
+
+    def test_the_restaurant_learns_no_name(self):
+        self.enter(self.restaurant)
+        names = [row.full_name for row in Guest.objects.without_partners()]
+        for tail in ("inquiries/", "deals/"):
+            rows = self.read(self.firm_base + tail)["results"]
+            text = self.client.get(f"{self.firm_base}{tail}{rows[0]['id']}/").content.decode()
+            self.assertEqual([name for name in names if name in text], [], tail)
+        self.assertEqual(self.client.get(self.base + "people/").status_code, 404)
+
+    def test_the_trial_profile_cannot_change_the_list(self):
+        person = Guest.objects.without_partners().first()
+        before = everything()
+        for method, tail in (
+            ("post", "people/"),
+            ("patch", f"people/{person.pk}/"),
+            ("delete", f"people/{person.pk}/"),
+        ):
+            with self.subTest(method=method):
+                body = {"names": ["Чужд"], "side": "bride", "full_name": "Чужд"}
+                response = getattr(self.client, method)(self.base + tail, body, format="json")
+                self.assertEqual(response.status_code, 403, response.content)
+                self.assertEqual(response.json()["code"], "demo_read_only")
+        self.assertEqual(everything(), before)
+

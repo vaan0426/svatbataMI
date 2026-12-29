@@ -27,7 +27,7 @@ from apps.core import services as core_services
 from apps.core.models import AdminAction, EmailLog, Setting
 from apps.core.services import clear_settings_cache
 from apps.directory.testing import make_business
-from apps.guests.models import Guest, Invitation, RsvpStatus
+from apps.guests.models import Guest, Household, Invitation, RsvpStatus
 from apps.venues.models import Hall, HallLayout, HallTable, Menu
 from apps.weddings.models import MemberRole, Side, Wedding, WeddingMember
 
@@ -1058,6 +1058,14 @@ class UsageTests(PlansTestCase):
         # Двойка на безплатния план с 50 имена още има място за 10 с подробности.
         access = access_for(wedding=self.wedding, now=utc(2027, 3, 1, 12, 0))
         access.require_room("guest_details", usage_for("guest_details", wedding=self.wedding))
+
+    def test_families_and_sides_are_not_details(self):
+        family = Household.objects.create(wedding=self.wedding, name="Петрови")
+        for side in Side:
+            Guest.objects.create(
+                wedding=self.wedding, household=family, full_name=side.label, side=side
+            )
+        self.assertEqual(usage_for("guest_details", wedding=self.wedding), 0)
 
     def test_guests_with_details_are_the_ones_counted(self):
         hall = Hall.objects.create(business=self.business, name="Зала")

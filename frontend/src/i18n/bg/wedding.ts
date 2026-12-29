@@ -91,7 +91,8 @@ export const wedding = {
     },
     guests: {
       title: "Гости",
-      text: "Хората, които каните: имена, от чия страна са, кой ще дойде и какво меню иска.",
+      text: "Хората, които каните: имена, от чия страна са и от кое семейство.",
+      action: "Към гостите",
     },
     invitations: {
       title: "Покани",
@@ -131,6 +132,7 @@ export const wedding = {
     used: "Досега: {used} от {limit}",
     usedUnlimited: "Досега: {used}",
     detailedBudget: "Детайлни разходи:",
+    detailedList: "Детайлен списък с гости (предстои):",
     units: {
       guest_details: plural("{count} гост с подробности", "{count} гости с подробности"),
       invitations: plural("{count} гост с покана", "{count} гости с покана"),
@@ -161,7 +163,7 @@ export const wedding = {
     paid: "Платено досега",
     // Сървърът смята „остава“ като общо минус платено, не като бюджет минус общо.
     remaining: "Остава за плащане",
-    guestCount: "Сметнато за {guests}",
+    guestCount: "Сметнато за {guests}: по-голямото между очаквания брой и имената в „Гости“.",
     overBudget: "Общото е над бюджета.",
     failed: "Разходите не се заредиха.",
   },

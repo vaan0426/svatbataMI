@@ -77,23 +77,53 @@ class BudgetSummaryTests(TestCase):
         self.assertEqual(summary.remaining, Decimal("7830.00"))
         self.assertTrue(summary.over_budget)
 
-    def test_guest_list_replaces_the_expected_number(self):
-        Guest.objects.create(wedding=self.wedding, full_name="Ана", rsvp=RsvpStatus.YES)
-        Guest.objects.create(wedding=self.wedding, full_name="Борис")
-        Guest.objects.create(wedding=self.wedding, full_name="Васил", rsvp=RsvpStatus.NO)
+    def expect(self, number):
+        self.wedding.expected_guests = number
+        self.wedding.save(update_fields=["expected_guests", "updated_at"])
 
+    def names(self, *names, **extra):
+        for name in names:
+            Guest.objects.create(wedding=self.wedding, full_name=name, **extra)
+
+    def test_a_few_listed_names_do_not_lower_the_expected_number(self):
+        self.names("Ана", "Борис", "Васил")
         summary = summarize(self.wedding)
+        self.assertEqual(summary.guest_count, 100)
+        self.assertEqual(summary.food, Decimal("6000.00"))
 
-        self.assertEqual(summary.guest_count, 2)
-        self.assertEqual(summary.food, Decimal("120.00"))
+    def test_more_listed_than_expected_counts_the_listed(self):
+        self.expect(2)
+        self.names("Ана", "Борис", "Васил")
+        summary = summarize(self.wedding)
+        self.assertEqual(summary.guest_count, 3)
+        self.assertEqual(summary.food, Decimal("180.00"))
 
-    def test_guest_with_own_menu_is_counted_at_its_price(self):
-        Guest.objects.create(wedding=self.wedding, full_name="Ана", menu_choice=self.premium)
-        Guest.objects.create(wedding=self.wedding, full_name="Борис")
+    def test_those_who_declined_do_not_count_above_the_expected(self):
+        self.expect(2)
+        self.names("Ана", "Борис", "Васил", rsvp=RsvpStatus.YES)
+        self.names("Гергана", "Деян", rsvp=RsvpStatus.NO)
+        self.assertEqual(summarize(self.wedding).guest_count, 3)
+        self.expect(4)
+        self.assertEqual(summarize(self.wedding).guest_count, 4)
+
+    def test_guest_with_own_menu_is_counted_at_its_price_and_the_rest_at_the_wedding_menu(self):
+        self.names("Ана", menu_choice=self.premium)
+        self.names("Борис")
+        # Един по своето меню (80) и останалите 99 по менюто на сватбата (60).
+        self.assertEqual(summarize(self.wedding).food, Decimal("6020.00"))
+        self.expect(1)
         self.assertEqual(summarize(self.wedding).food, Decimal("140.00"))
 
-    def test_everyone_declined_means_no_food_cost(self):
-        Guest.objects.create(wedding=self.wedding, full_name="Васил", rsvp=RsvpStatus.NO)
+    def test_the_couple_are_not_counted_among_the_listed(self):
+        self.expect(1)
+        self.names("Ана")
+        for side in ("bride", "groom"):
+            self.names(side, part="partner", side=side)
+        self.assertEqual(summarize(self.wedding).guest_count, 1)
+
+    def test_everyone_declined_and_nobody_expected_means_no_food_cost(self):
+        self.expect(0)
+        self.names("Васил", rsvp=RsvpStatus.NO)
         summary = summarize(self.wedding)
         self.assertEqual(summary.guest_count, 0)
         self.assertEqual(summary.food, Decimal("0.00"))
@@ -101,7 +131,8 @@ class BudgetSummaryTests(TestCase):
     def test_minimum_spend_applies_when_food_is_below_it(self):
         self.hall.min_spend = Decimal("5000")
         self.hall.save()
-        Guest.objects.create(wedding=self.wedding, full_name="Ана")
+        self.expect(1)
+        self.names("Ана")
         summary = summarize(self.wedding)
         self.assertEqual(summary.food, Decimal("5000.00"))
         self.assertEqual(summary.total, Decimal("5500.00"))

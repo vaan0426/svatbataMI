@@ -289,6 +289,13 @@ export const OFFER_PARAM = "oferta";
 /** Кодът, с който сървърът е отказал приемането или отказа: ?greshka=offer_expired */
 export const REFUSAL_PARAM = "greshka";
 
+// „Гости“ на сватбата (модул MG): списъкът с имена. Стъпките са в адреса; имена в него няма.
+
+/** /moyata-svatba/gosti (защитена е — пътят е под myWedding). */
+export const peoplePath = `${routes.myWedding}/gosti`;
+/** Мястото на формата „Добавете хора“ в страницата. */
+export const PEOPLE_ADD_ANCHOR = "dobavete-hora";
+
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";
 export const DELETE_STEP_PARAM = "iztrivane";

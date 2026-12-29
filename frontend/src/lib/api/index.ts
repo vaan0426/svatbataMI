@@ -11,6 +11,7 @@ export * from "./deals";
 export * from "./firmInquiries";
 export * from "./inquiries";
 export * from "./budget";
+export * from "./people";
 export { api } from "./client";
 export type { ApiFailure, ApiResult, ApiSuccess, CacheMode } from "./core";
 export type * from "./types";

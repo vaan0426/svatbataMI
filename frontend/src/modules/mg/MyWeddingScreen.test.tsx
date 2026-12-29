@@ -152,6 +152,26 @@ describe("„Моята сватба“", () => {
     expect(screen.queryByRole("link", { name: t("budget.allLink") })).toBeNull();
   });
 
+  it("плочката „Гости“ работи и е безплатна — връзка само за който вижда гостите", async () => {
+    const owner = makeSession("owner", true);
+    owner.weddings[0]!.rights = ["profile:read", "guests:read"];
+    owner.weddings[0]!.features = { guest_details: { mode: "full", limit: 10, used: 0 } };
+    session.requireUser.mockResolvedValue(owner);
+    const view = render(await MyWeddingScreen());
+    const link = screen.getByRole("link", { name: t("wedding.parts.guests.action") });
+    expect(link).toHaveAttribute("href", "/moyata-svatba/gosti");
+    const tile = link.closest("article")!;
+    expect(tile).toHaveTextContent(t("plan.free"));
+    expect(tile).not.toHaveTextContent(t("states.coming"));
+    expect(tile).toHaveTextContent(t("wedding.allowance.detailedList"));
+    // Платеното още го няма: „Досега: 0 от 10“ би изглеждало като празен и ограничен списък.
+    expect(tile).not.toHaveTextContent(t("wedding.allowance.used", { used: "0", limit: "10" }));
+    view.unmount();
+    session.requireUser.mockResolvedValue(makeSession("helper", false));
+    render(await MyWeddingScreen());
+    expect(screen.queryByRole("link", { name: t("wedding.parts.guests.action") })).toBeNull();
+  });
+
   it("собственик (не пробен) — формата за промяна е там", async () => {
     session.requireUser.mockResolvedValue(makeSession("owner", false));
     render(await MyWeddingScreen());
