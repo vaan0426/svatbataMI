@@ -1913,3 +1913,83 @@ msgstr "Изберете една от вашите задачи."
 #: apps/favourites/services.py
 msgid "This business has a note now. Open it before removing it."
 msgstr "Към тази фирма вече има бележка. Отворете я, преди да я махнете."
+
+# --- setup-basics: the wedding with from-to and an undecided date ---
+
+#: apps/weddings/when.py
+msgid "Several possible days"
+msgstr "Няколко възможни дни"
+
+#: apps/weddings/when.py
+msgid "A period"
+msgstr "Период"
+
+#: apps/weddings/when.py
+msgid "Seasons"
+msgstr "Сезони"
+
+#: apps/weddings/serializers.py
+msgid "Give the upper number of guests as well."
+msgstr "Напишете и най-многото гости."
+
+#: apps/weddings/serializers.py
+msgid "The lower number of guests cannot be larger than the upper one."
+msgstr "Долният брой гости не може да е по-голям от горния."
+
+#: apps/weddings/serializers.py
+msgid "Give the upper amount as well."
+msgstr "Напишете и най-голямата сума."
+
+#: apps/weddings/serializers.py
+msgid "The lower amount cannot be larger than the upper one."
+msgstr "Долната сума не може да е по-голяма от горната."
+
+#: apps/weddings/serializers.py
+msgid "Send either one date or the possible days, not both."
+msgstr "Изпратете една дата или възможните дни — не и двете."
+
+#: apps/weddings/serializers.py
+msgid "Say what kind of days these are."
+msgstr "Кажете какви са тези дни."
+
+#: apps/weddings/serializers.py
+msgid "Write each day as year-month-day."
+msgstr "Напишете всеки ден като година-месец-ден."
+
+#: apps/weddings/serializers.py
+msgid "Name at least two days. For a single day choose an exact date."
+msgstr "Посочете поне два дни. За един ден изберете точна дата."
+
+#: apps/weddings/serializers.py
+#, python-format
+msgid "You can name at most %(number)d days."
+msgstr "Може да посочите най-много %(number)d дни."
+
+#: apps/weddings/serializers.py
+msgid "A day that has passed cannot be chosen."
+msgstr "Не може да изберете ден, който вече е минал."
+
+#: apps/weddings/serializers.py
+msgid "Unknown season."
+msgstr "Непознат сезон."
+
+#: apps/weddings/serializers.py
+#, python-format
+msgid "Choose between one and %(number)d seasons."
+msgstr "Изберете от един до %(number)d сезона."
+
+#: apps/weddings/serializers.py
+msgid "A season that has passed cannot be chosen."
+msgstr "Не може да изберете сезон, който вече е минал."
+
+#: apps/weddings/serializers.py
+msgid "Give both ends of the period."
+msgstr "Напишете и началото, и края на периода."
+
+#: apps/weddings/serializers.py
+msgid "The period must end after it begins."
+msgstr "Периодът трябва да свършва след началото си."
+
+#: apps/weddings/serializers.py
+msgid "A month that has passed cannot be chosen."
+msgstr "Не може да изберете месец, който вече е минал."

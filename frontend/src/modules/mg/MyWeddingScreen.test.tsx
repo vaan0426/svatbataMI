@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
 import type { MeWedding, Wedding } from "@/lib/api/types";
-import { BUDGET_PATH } from "@/lib/routes";
+import { basicsPath, BUDGET_PATH } from "@/lib/routes";
 import type { Session } from "@/lib/session";
 
 vi.mock("next/link", () => ({
@@ -173,10 +173,22 @@ describe("„Моята сватба“", () => {
     expect(screen.queryByRole("link", { name: t("wedding.parts.guests.action") })).toBeNull();
   });
 
-  it("собственик (не пробен) — формата за промяна е там", async () => {
+  it("„Основни данни“ стоят веднага под горната част — и за пробната двойка, без форма", async () => {
+    session.requireUser.mockResolvedValue(makeSession("owner", true));
+    render(await MyWeddingScreen());
+    const title = screen.getByRole("heading", { level: 2, name: t("wedding.edit.title") });
+    // „Разходи“ и „Гости“ водят към тази котва.
+    expect(title).toHaveAttribute("id", "edit-title");
+    expect(screen.getAllByRole("heading", { level: 2 })[0]).toBe(title);
+    expect(screen.getByRole("link", { name: t("wedding.basics.change") })).toHaveAttribute("href", basicsPath);
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("собственик (не пробен) — формата вече е на своя страница, тук е връзката към нея", async () => {
     session.requireUser.mockResolvedValue(makeSession("owner", false));
     render(await MyWeddingScreen());
-    expect(screen.getByRole("button", { name: t("wedding.edit.submit") })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: t("wedding.basics.change") })).toHaveAttribute("href", basicsPath);
+    expect(screen.queryByRole("button", { name: t("wedding.edit.submit") })).toBeNull();
     expect(screen.queryByRole("button", { name: t("wedding.create.submit") })).toBeNull();
   });
 

@@ -21,3 +21,20 @@ export function weddingFailureState(failure: ApiFailure, values?: Record<string,
   if (failure.status === 403 && !failure.code) return { ...state, message: t("wedding.refusals.forbidden") };
   return state;
 }
+
+/**
+ * „Основни данни“: грешката на сървъра отива при полето, което човекът вижда за избраното
+ * „кога“. Грешка за датата при месец е при месеца; при варианти датата я няма като поле и
+ * значи, че платената сватба има нужда от един ден.
+ */
+export function whenFailureState(state: FormState, kind: string | undefined): FormState {
+  const errors = { ...state.fieldErrors };
+  if (errors.date && kind && kind !== "exact") {
+    // При месец сървърът отказва датата само когато месецът е минал.
+    if (kind === "month") errors.month = t("wedding.ranges.errors.monthPassed");
+    else errors.date_form = t("wedding.ranges.errors.paidNeedsDay");
+    delete errors.date;
+  }
+  if (errors.date_choices && kind === "seasons") errors.date_choices = t("wedding.ranges.errors.seasonsRefused");
+  return { ...state, fieldErrors: errors };
+}

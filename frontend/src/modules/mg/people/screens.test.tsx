@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { t, tn } from "@/i18n";
 import type { PeopleList } from "@/lib/api/people";
 import type { MeWedding, Wedding, WeddingRight, WeddingRole } from "@/lib/api/types";
-import { peoplePath, routes } from "@/lib/routes";
+import { basicsPath, peoplePath, routes } from "@/lib/routes";
 import type { Session } from "@/lib/session";
 
 vi.mock("next/link", () => ({
@@ -241,7 +241,7 @@ describe("списъкът на двойката", () => {
     expect(screen.getByText(t("people.more.title"))).toBeInTheDocument();
     expect(screen.getByRole("link", { name: t("people.more.action") })).toHaveAttribute(
       "href",
-      `${routes.myWedding}#edit-title`,
+      basicsPath,
     );
   });
 

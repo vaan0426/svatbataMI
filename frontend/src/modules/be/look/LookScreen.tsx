@@ -49,6 +49,8 @@ import {
   cx,
 } from "@/ui";
 
+// Линия „setup-basics“: „кога“ и „от – до“ в сватбата.
+import { WhenSamples } from "../../mg/wedding/WhenSamples";
 import { MENU_ITEM_ACTIVE_CLASSES, MENU_ITEM_CLASSES } from "../frame/AccountMenu";
 import { CouplesPanel } from "../home/CouplesPanel";
 import { HomeHeadline } from "../home/HomeHeadline";
@@ -65,6 +67,8 @@ import {
   type Swatch,
 } from "./palette";
 import { sampleCouples } from "./sampleCouples";
+// Линия setup-home: мострата на картата за началото.
+import { SetupSample } from "./SetupSample";
 
 // /vizia — цялата визия на една страница, за „да“ или „сменете“ от собственика (модул FE;
 // екранът е в be/look, защото FE няма папка). Тук И САМО ТУК се виждат съкращенията на модулите.
@@ -95,6 +99,8 @@ const SECTIONS: Array<{ id: string; title: MessageKey }> = [
   { id: "logo", title: "look.sections.logo" },
   { id: "moduli", title: "look.sections.modules" },
   { id: "shirini", title: "look.sections.layout" },
+  // Линия setup-home.
+  { id: "nachalo", title: "look.sections.setup" },
 ];
 
 const PAGING_TOTAL = 12;
@@ -375,6 +381,7 @@ export function LookScreen({ page = 1 }: { page?: number }) {
         <CouplesPanel couples={sampleCouples()} sample className="pb-8" />
         <p className="text-14 font-bold">{t("look.coupleHeadline")}</p>
         <HomeHeadline as="h3" />
+        <WhenSamples />
       </Section>
 
       <Section id="dvizhenie" title="look.sections.motion" lead={t("look.motionLead")}>
@@ -754,6 +761,10 @@ export function LookScreen({ page = 1 }: { page?: number }) {
             </li>
           ))}
         </ul>
+      </Section>
+
+      <Section id="nachalo" title="look.sections.setup" lead={t("look.setupLead")}>
+        <SetupSample />
       </Section>
     </Container>
   );

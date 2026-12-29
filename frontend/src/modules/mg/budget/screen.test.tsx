@@ -5,7 +5,7 @@ import { t } from "@/i18n";
 import type { WeddingBudgetFull } from "@/lib/api/budget";
 import type { BudgetLine, Task } from "@/lib/api/tasks";
 import type { MeWedding, Wedding, WeddingRight, WeddingRole } from "@/lib/api/types";
-import { budgetHref, coupleDealsPath, routes, tasksHref } from "@/lib/routes";
+import { basicsPath, budgetHref, coupleDealsPath, routes, tasksHref } from "@/lib/routes";
 import type { Session } from "@/lib/session";
 
 vi.mock("next/link", () => ({
@@ -171,7 +171,7 @@ describe("списъкът", () => {
     expect(editLink(FLOWERS)).toHaveAttribute("data-prefetch", "false");
     expect(screen.getByRole("link", { name: t("budget.totals.change") })).toHaveAttribute(
       "href",
-      `${routes.myWedding}#edit-title`,
+      basicsPath,
     );
     expect(screen.getByRole("checkbox", { name: t("budget.form.hidden") })).not.toBeChecked();
     // Залата не се избира, „Други“ винаги има.

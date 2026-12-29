@@ -16,6 +16,8 @@ import {
 import { getAccessToken, requireUser } from "@/lib/session";
 import { ErrorState, PageHeader } from "@/ui";
 
+import { isUndecided, whenForm, whenSentence } from "../../mg/wedding/when";
+
 import { inquiryGate } from "./access";
 import { parseFirmIds } from "./choice";
 import { DemoWays } from "./DemoWays";
@@ -79,6 +81,8 @@ export async function NewInquiryScreen({ query }: { query: Record<string, string
     ? { id: task.data.id, title: task.data.title, isPrivate: task.data.is_private }
     : null;
   const { date, expected_guests: guests, title } = wedding.data;
+  // Само наистина избран ден отива в полето: не последният ден на месец и не вариант.
+  const form = whenForm(wedding.data);
 
   return (
     <div className="flex flex-col gap-4 pb-8">
@@ -90,7 +94,8 @@ export async function NewInquiryScreen({ query }: { query: Record<string, string
         wedding={gate.wedding.id}
         firms={firms}
         max={limits.firms_per_inquiry}
-        date={date ?? ""}
+        date={form === "exact" ? (date ?? "") : ""}
+        dateNote={isUndecided(form) ? t("inquiries.dateNotChosen", { when: whenSentence(wedding.data) }) : undefined}
         guests={guests > 0 ? String(guests) : ""}
         today={todayIso()}
         task={linked}

@@ -341,6 +341,21 @@ export interface Wedding {
   venue_paid?: Money;
   created_at: IsoDateTime;
   updated_at: IsoDateTime;
+  // Линия „setup-basics“: „кога“ и „от – до“ (по-стар сървър не ги праща).
+  /** Известен е само месецът: date е последният му ден, а не избран ден. */
+  date_month_only?: boolean;
+  /** Още няма една дата: какви са вариантите; "" — датата е ясна или нищо не е казано. */
+  date_form?: "" | "dates" | "period" | "seasons";
+  /** Дните ("2027-06-12") или сезоните ("2027-summer"). */
+  date_choices?: string[];
+  date_from?: IsoDate | null;
+  date_to?: IsoDate | null;
+  /** Долното число на гостите; горното е expected_guests. */
+  guests_from?: number | null;
+  /** Долният край на бюджета; горният е budget_total. Липсва за хора без право. */
+  budget_from?: Money | null;
+  /** Колко възможни дни приема сървърът. */
+  date_choices_max?: number;
 }
 
 /** Полетата за създаване (POST); title е задължително. */
@@ -359,6 +374,14 @@ export interface WeddingInput {
   layout?: number | null;
   menu?: number | null;
   venue_paid?: Money | number;
+  // Линия „setup-basics“.
+  date_month_only?: boolean;
+  date_form?: "" | "dates" | "period" | "seasons";
+  date_choices?: string[];
+  date_from?: IsoDate | null;
+  date_to?: IsoDate | null;
+  guests_from?: number | null;
+  budget_from?: Money | number | null;
 }
 
 /** GET /api/weddings/<id>/budget/ — сметнато от сървъра, само за четене. */
@@ -383,6 +406,8 @@ export interface WeddingBudget {
   services_planned?: Money;
   /** „Услуги“ по видове фирми, по реда на сървъра; само видове с ред. */
   groups?: BudgetGroup[];
+  // Линия „setup-basics“: долният край на бюджета, само за показване.
+  budget_from?: Money | null;
 }
 
 export interface BudgetGroup {

@@ -90,8 +90,18 @@ describe("HowItWorks: живите прозорци", () => {
   const WINDOWS = [
     { title: "Търсите", action: "Към търсенето", href: "/tarsene/po-grad" },
     { title: "Разглеждате", action: "Към всички фирми", href: "/tarsene" },
-    { title: "Планирате", action: "Към планирането", href: "/registracia" },
+    { title: "Планирате", action: "Към планирането", href: "/zapochnete" },
   ];
+
+  it("текстовете казват какво пита сайтът днес: „Търсите“ и „Планирате“ без обещание за вход", () => {
+    render(<HowItWorks />);
+    expect(
+      screen.getByText("Казвате къде, кога и колко гости ще са, или търсите направо по град и вид фирма."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Отговаряте на няколко въпроса: къде, какъв бюджет, колко гости и кога. Може и без профил."),
+    ).toBeInTheDocument();
+  });
 
   it("три връзки в номериран списък — по една на стъпка, с ясно име и действие под текста", () => {
     render(<HowItWorks />);
