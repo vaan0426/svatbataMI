@@ -152,6 +152,8 @@ export async function verifyEmailAction(_prev: FormState, formData: FormData): P
   }
   const wedding = result.data?.wedding;
   // Копието на устройството не се трие: може да е от друга, по-късна регистрация с други отговори.
+  // Желанието за запазване обаче е изпълнено: иначе входът би предложил втора сватба от същите.
+  if (wedding === "saved") await dropSaveIntent();
   return { ok: true, message: t("auth.verify.done"), ...(wedding ? { values: { wedding } } : {}) };
 }
 

@@ -361,6 +361,8 @@ describe("отговорите за сватбата при регистраци
     const state = await verifyEmailAction(initialFormState, form({ token: "a:b", password: "parola-dulga-1" }));
     expect(state).toMatchObject({ ok: true, values: { wedding } });
     expect(draft.clearSetupDraft).not.toHaveBeenCalled();
+    // Сватбата вече е направена: входът да не предложи втора от същите отговори.
+    expect(draft.dropSaveIntent).toHaveBeenCalledTimes(wedding === "saved" ? 1 : 0);
   });
 
   it("вход без показана отметка и без отговори не пита нищо; пробният вход — никога", async () => {
