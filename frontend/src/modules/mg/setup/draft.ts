@@ -159,10 +159,7 @@ export async function draftWasSent(): Promise<boolean> {
 export async function markDraftToSave(now: number = Date.now(), sent = false): Promise<void> {
   const answers = await readSetupDraft();
   if (!answers) return;
-  const value = encodeDraft(answers, now, Math.floor(now / 1000), sent || (await draftWasSent()));
-  if (encodeURIComponent(value).length > SETUP_COOKIE_MAX) return;
-  const store = await cookies();
-  store.set(SETUP_COOKIE, value, setupCookieOptions(isSecureRequest(await headers())));
+  await store(answers, { save: Math.floor(now / 1000), sent: sent || (await draftWasSent()) });
 }
 
 /** Отговорите са пратени с регистрацията; отметката пада при първия сменен отговор. */
@@ -177,15 +174,24 @@ const fingerprint = (answers: SetupAnswers): string =>
     return fields ? Object.fromEntries(Object.entries(fields).sort(([a], [b]) => (a < b ? -1 : 1))) : value;
   });
 
+/** Слага бисквитката с точно тези бележки; false — не се побира и нищо не е записано. */
+async function store(answers: SetupAnswers, marks: { save?: number; sent: boolean }): Promise<boolean> {
+  const value = encodeDraft(answers, Date.now(), marks.save, marks.sent);
+  if (encodeURIComponent(value).length > SETUP_COOKIE_MAX) return false;
+  (await cookies()).set(SETUP_COOKIE, value, setupCookieOptions(isSecureRequest(await headers())));
+  return true;
+}
+
 /** Маха само бележката за запазване; отговорите остават (само от Server Action). */
 export async function dropSaveIntent(): Promise<void> {
-  if (!(await readDraftToSave())) return;
-  const answers = await readSetupDraft();
-  if (answers) await writeSetupDraft(answers);
+  const answers = await readDraftToSave();
+  if (answers) await store(answers, { sent: await draftWasSent() });
 }
 
 /**
  * Записва отговорите (само от Server Action); празните отговори изтриват бисквитката.
+ * Двете бележки („искам да ги запазя“ и „пратени“) падат само при наистина сменен отговор, не при
+ * преминаване от стъпка на стъпка; часът на първата тече от натискането, не от преминаването.
  * false — не се побират и нищо не е записано.
  */
 export async function writeSetupDraft(answers: SetupAnswers): Promise<boolean> {
@@ -194,16 +200,14 @@ export async function writeSetupDraft(answers: SetupAnswers): Promise<boolean> {
     return true;
   }
   const saved = await readSetupDraft();
-  const sent = saved !== null && fingerprint(saved) === fingerprint({ ...EMPTY_ANSWERS, ...answers }) && (await draftWasSent());
-  const value = encodeDraft(answers, Date.now(), undefined, sent);
-  if (encodeURIComponent(value).length > SETUP_COOKIE_MAX) return false;
-  const store = await cookies();
-  store.set(SETUP_COOKIE, value, setupCookieOptions(isSecureRequest(await headers())));
-  return true;
+  if (!saved || fingerprint(saved) !== fingerprint({ ...EMPTY_ANSWERS, ...answers })) return store(answers, { sent: false });
+  const raw = (await cookies()).get(SETUP_COOKIE)?.value as string;
+  const save = (await readDraftToSave()) ? (JSON.parse(raw) as { save: number }).save : undefined;
+  return store(answers, { save, sent: await draftWasSent() });
 }
 
 /** Изтрива отговорите от устройството (само от Server Action). */
 export async function clearSetupDraft(): Promise<void> {
-  const store = await cookies();
-  store.set(SETUP_COOKIE, "", setupCookieOptions(isSecureRequest(await headers()), 0));
+  const jar = await cookies();
+  jar.set(SETUP_COOKIE, "", setupCookieOptions(isSecureRequest(await headers()), 0));
 }

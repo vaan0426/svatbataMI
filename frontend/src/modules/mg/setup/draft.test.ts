@@ -180,10 +180,32 @@ describe("„искам да ги запазя в профил“", () => {
     expect(JSON.parse(marked).save).toBeTypeOf("number");
 
     jar.get.mockReturnValue({ value: marked });
+    // Преминаване от стъпка на стъпка записва същото: бележката остава.
+    await writeSetupDraft({ ...EMPTY_ANSWERS, city: "ruse" });
+    expect(JSON.parse(jar.set.mock.calls.at(-1)![1] as string).save).toBe(JSON.parse(marked).save);
     await writeSetupDraft({ ...EMPTY_ANSWERS, city: "varna" });
     expect(JSON.parse(jar.set.mock.calls.at(-1)![1] as string).save).toBeUndefined();
     await dropSaveIntent();
     expect(JSON.parse(jar.set.mock.calls.at(-1)![1] as string).save).toBeUndefined();
+  });
+});
+
+describe("бележките при преминаване между стъпките", () => {
+  const rewritten = () => JSON.parse(jar.set.mock.calls.at(-1)![1] as string) as { save?: number; sent?: boolean };
+  const now = () => Math.floor(Date.now() / 1000);
+
+  it("часът тече от натискането на „Запазете“, не от преминаването", async () => {
+    const pressed = now() - 50 * 60;
+    jar.get.mockReturnValue({ value: encodeDraft(FULL, Date.now(), pressed) });
+    await writeSetupDraft({ ...FULL });
+    expect(rewritten().save).toBe(pressed);
+  });
+
+  it("изтеклият час не се връща от преминаването", async () => {
+    jar.get.mockReturnValue({ value: encodeDraft(FULL, Date.now(), now() - SAVE_INTENT_MAX_AGE - 5, true) });
+    await writeSetupDraft({ ...FULL });
+    expect(rewritten().save).toBeUndefined();
+    expect(rewritten().sent).toBe(true);
   });
 });
 
