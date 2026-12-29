@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -13,7 +16,7 @@ import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
 import { Field } from "./Field";
 import { Input } from "./Input";
-import { Logo } from "./Logo";
+import { Logo, MAKER_SIGN } from "./Logo";
 import { ModuleSign } from "./ModuleSign";
 import { Notice } from "./Notice";
 import { PageHeader } from "./PageHeader";
@@ -281,6 +284,33 @@ describe("марката и повърхностите при тема по ро
     // Старото златно на халката: новото златно е за бутоните.
     expect(container.querySelectorAll("circle")[0]?.getAttribute("class")).toBe("stroke-brand-gold");
     expect(container.innerHTML).not.toMatch(/(text|stroke|fill)-main/);
+  });
+
+  it("под името стои знакът XORA CORE — цял и квадратен, без изрязване и заобляне", () => {
+    render(<Logo href={null} />);
+    const sign = screen.getByAltText(t("brand.makerSign"));
+    expect(decodeURIComponent(sign.getAttribute("src") ?? "")).toContain(MAKER_SIGN.src);
+    expect(sign.getAttribute("width")).toBe(sign.getAttribute("height"));
+    const classes = sign.className.split(" ");
+    expect(classes).toContain("aspect-square");
+    expect(classes).toContain("object-contain");
+    // Нищо, което реже, заобля, засенчва или преоцветява картинката.
+    expect(classes.filter((name) => /^(rounded|object-cover|shadow|opacity|grayscale|invert|mix-blend)/.test(name))).toEqual([]);
+    // Работното заглавие вече не стои под името.
+    expect(screen.queryByText(t("brand.tagline"))).toBeNull();
+  });
+
+  it("файлът на знака е този на собственика: квадрат 1254 на 1254 точки", () => {
+    const file = readFileSync(join(process.cwd(), "public", MAKER_SIGN.src));
+    // PNG: широчината и височината са в първия блок (IHDR), от 16-ия байт.
+    expect(file.subarray(1, 4).toString("latin1")).toBe("PNG");
+    expect(file.readUInt32BE(16)).toBe(MAKER_SIGN.size);
+    expect(file.readUInt32BE(20)).toBe(MAKER_SIGN.size);
+  });
+
+  it("без знака остава само името", () => {
+    render(<Logo href={null} withSign={false} />);
+    expect(screen.queryByAltText(t("brand.makerSign"))).toBeNull();
   });
 
   it("полето е бяло, а не в оцветения цвят на страницата (иначе изглежда спряно)", () => {
