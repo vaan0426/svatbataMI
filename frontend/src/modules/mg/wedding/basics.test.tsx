@@ -149,7 +149,8 @@ describe("блокът „Основни данни“", () => {
     expect(row(t("wedding.basics.rows.city"))).toBe("София");
     expect(row(t("wedding.basics.rows.budget"))).toBeUndefined();
     expect(screen.queryByRole("link")).toBeNull();
-    expect(screen.getByText(t("wedding.edit.readOnly"))).toBeInTheDocument();
+    // И другият от двойката има това право, не само който „води“ сватбата.
+    expect(screen.getByText("Основните данни се сменят само от двамата от двойката.")).toBeInTheDocument();
   });
 });
 
