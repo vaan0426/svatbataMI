@@ -15,10 +15,12 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 
-const api = vi.hoisted(() => ({ listWeddings: vi.fn(), getCities: vi.fn(), getWeddingBudget: vi.fn() }));
+const api = vi.hoisted(() => ({ listWeddings: vi.fn(), getCities: vi.fn(), getWeddingBudget: vi.fn(), getWeddingAnswers: vi.fn() }));
 vi.mock("@/lib/api", () => api);
 const session = vi.hoisted(() => ({ requireUser: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("@/lib/session", () => session);
+const draft = vi.hoisted(() => ({ readSetupDraft: vi.fn() }));
+vi.mock("./setup/draft", () => draft);
 vi.mock("./wedding/actions", () => ({ createWeddingAction: vi.fn(), updateWeddingAction: vi.fn() }));
 
 import { MyWeddingScreen } from "./MyWeddingScreen";
@@ -196,5 +198,94 @@ describe("„Моята сватба“", () => {
     render(await MyWeddingScreen());
     expect(screen.getByRole("heading", { name: t("wedding.create.ownTitle") })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: t("wedding.create.submit") })).toBeInTheDocument();
+  });
+});
+
+describe("„Моята сватба“ и отговорите за сватбата", () => {
+  const ANSWERS = {
+    city: null,
+    budgetFrom: null,
+    budgetTo: null,
+    guestsFrom: 80,
+    guestsTo: null,
+    when: { kind: "unknown" },
+    bride: "Ана",
+    groom: "Иво",
+  };
+
+  function signedIn(state: "" | "waiting" | "saved", { verified = true, demo = false } = {}) {
+    const value = makeSession("owner", demo);
+    value.user.wedding_answers = state;
+    value.user.email_verified = verified;
+    session.requireUser.mockResolvedValue(value);
+    return value;
+  }
+
+  function noWedding(state: "" | "waiting" | "saved", options?: { verified?: boolean }) {
+    signedIn(state, options).weddings = [];
+    api.listWeddings.mockResolvedValue({ ok: true, data: { count: 0, next: null, previous: null, results: [] } });
+  }
+
+  beforeEach(() => draft.readSetupDraft.mockResolvedValue(null));
+
+  it("запазени: бележка, следваща стъпка към плана и „Скрийте“", async () => {
+    signedIn("saved");
+    render(await MyWeddingScreen());
+    expect(screen.getByText(t("answers.wedding.savedTitle"))).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: t("answers.wedding.next") })).toHaveAttribute("href", "/moyata-svatba/zadachi?plan=moy");
+    expect(screen.getByRole("button", { name: t("answers.wedding.hide") })).toBeInTheDocument();
+  });
+
+  it("?gotovo=ima-svatba казва, че не е направена нова", async () => {
+    signedIn("");
+    render(await MyWeddingScreen({ query: { gotovo: "ima-svatba" } }));
+    expect(screen.getByText(t("answers.wedding.haveWedding"))).toBeInTheDocument();
+  });
+
+  it("чакат и имейлът не е потвърден: без форма", async () => {
+    noWedding("waiting", { verified: false });
+    render(await MyWeddingScreen());
+    expect(screen.getByText(t("answers.wedding.waitingText"))).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByRole("button", { name: t("answers.wedding.forget") })).toBeInTheDocument();
+  });
+
+  it("чакат в профила: попълнена форма с причината до полето", async () => {
+    noWedding("waiting");
+    api.getWeddingAnswers.mockResolvedValue({
+      ok: true,
+      data: { wedding: { title: "Ана и Иво", date: "2001-05-05" }, problems: { date: ["passed"] } },
+    });
+    render(await MyWeddingScreen());
+    expect(screen.getByText(t("answers.wedding.kept"))).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Ана и Иво")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("2001-05-05")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByText("passed")).toBeNull();
+  });
+
+  it("не се заредиха: обикновената форма и бележка", async () => {
+    noWedding("waiting");
+    api.getWeddingAnswers.mockResolvedValue({ ok: false, status: 0 });
+    render(await MyWeddingScreen());
+    expect(screen.getByText(t("answers.wedding.answersFailed"))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("wedding.create.submit") })).toBeInTheDocument();
+  });
+
+  it("отговори на устройството: „Създайте сватбата от отговорите си“, всичко написано", async () => {
+    noWedding("");
+    draft.readSetupDraft.mockResolvedValue(ANSWERS);
+    const { container } = render(await MyWeddingScreen());
+    expect(screen.getByText(t("answers.wedding.offerTitle"))).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Ана и Иво")).toBeInTheDocument();
+    expect(container.querySelector('input[name="guests_from"]')).toHaveValue("80");
+    expect(container.querySelector('input[name="from_answers"]')).not.toBeNull();
+  });
+
+  it("пробният профил не чете нито устройството, нито сървъра", async () => {
+    signedIn("waiting", { demo: true });
+    render(await MyWeddingScreen({ query: { gotovo: "zapazeni" } }));
+    expect(draft.readSetupDraft).not.toHaveBeenCalled();
+    expect(api.getWeddingAnswers).not.toHaveBeenCalled();
+    expect(screen.queryByText(t("answers.wedding.savedTitle"))).toBeNull();
   });
 });

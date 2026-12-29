@@ -2,13 +2,18 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { t } from "@/i18n";
-import { errorMessage } from "@/i18n/errors";
-import { getCities, getWeddingBudget, listWeddings } from "@/lib/api";
+import { describeError, errorMessage } from "@/i18n/errors";
+import { getCities, getWeddingAnswers, getWeddingBudget, listWeddings } from "@/lib/api";
 import type { MeWedding, WeddingBudget } from "@/lib/api/types";
 import { todayIso } from "@/lib/format";
 import {
+  ANSWERS_CHECK,
+  ANSWERS_FIELD_PARAM,
+  ANSWERS_HAVE_WEDDING,
+  ANSWERS_SAVED,
   BUDGET_PATH,
   coupleDealsPath,
+  DONE_PARAM,
   favouritesPath,
   inquiriesPath,
   peoplePath,
@@ -20,8 +25,13 @@ import {
 import { getAccessToken, requireUser } from "@/lib/session";
 import { ButtonLink, Card, ErrorState, IconPad, KindIcon, Notice, PageHeader, type SelectOption } from "@/ui";
 
+import type { SetupAnswers } from "./setup/answers";
+import { readSetupDraft } from "./setup/draft";
+import { formValuesFromAnswers, formValuesFromInput } from "./setup/toWedding";
 import { SummaryBlock } from "./tasks/SummaryBlock";
+import { ForgetAnswers, SavedNote } from "./wedding/AnswersNotes";
 import { BudgetSummary } from "./wedding/BudgetSummary";
+import { whenFailureState } from "./wedding/failure";
 import { PlanBlock } from "./wedding/PlanBlock";
 import {
   extraCreateVariant,
@@ -69,14 +79,28 @@ function BusinessAccountNotice() {
   );
 }
 
+/** Формата, попълнена от отговорите на въпросите за сватбата. */
+interface Prefill {
+  values: Record<string, string>;
+  errors?: Record<string, string>;
+}
+
+/** Грешките от сървъра по полета → думите на сайта при същите полета. */
+function fieldTexts(problems: Record<string, string[]>, kind: string | undefined): Record<string, string> {
+  const { fields } = describeError({ ok: false, status: 400, fieldErrors: problems }, "wedding");
+  return whenFailureState({ fieldErrors: fields }, kind).fieldErrors ?? {};
+}
+
 function CreateWeddingSection({
   cityOptions,
   emailVerified,
   variant,
+  prefill,
 }: {
   cityOptions: SelectOption[] | null;
   emailVerified: boolean;
   variant: CreateVariant;
+  prefill?: Prefill | null;
 }) {
   const withHeader = variant === "first";
   return (
@@ -98,8 +122,17 @@ function CreateWeddingSection({
           </>
         )}
         {emailVerified ? null : <Notice tone="warning">{t("wedding.create.unverified")}</Notice>}
+        {prefill ? <p className="text-13 text-muted">{t("answers.wedding.whoSees")}</p> : null}
         <Card>
-          <WeddingForm mode="create" cityOptions={cityOptions} showBudget minDate={todayIso()} />
+          <WeddingForm
+            mode="create"
+            cityOptions={cityOptions}
+            showBudget
+            minDate={todayIso()}
+            {...(prefill
+              ? { ranges: true, fromAnswers: true, initial: prefill.values, initialErrors: prefill.errors }
+              : {})}
+          />
         </Card>
       </section>
     </>
@@ -258,7 +291,79 @@ function PlanningParts({ me }: { me: MeWedding | null }) {
   );
 }
 
-export async function MyWeddingScreen() {
+/** Още няма сватба, а има отговори — в профила или на устройството. */
+async function firstWedding({
+  token,
+  cityOptions,
+  emailVerified,
+  waiting,
+  draft,
+  check,
+}: {
+  token: string;
+  cityOptions: SelectOption[] | null;
+  emailVerified: boolean;
+  /** Отговорите чакат в профила. */
+  waiting: boolean;
+  draft: SetupAnswers | null;
+  /** Сватбата не стана сама при входа; полето, ако сървърът го е посочил. */
+  check: { field: string | null } | null;
+}) {
+  const form = (prefill: Prefill | null) => (
+    <CreateWeddingSection
+      cityOptions={cityOptions}
+      emailVerified={emailVerified}
+      variant="first"
+      prefill={prefill}
+    />
+  );
+  const citySlugs = cityOptions?.map((city) => city.value) ?? null;
+
+  if (waiting && !emailVerified) {
+    return (
+      <>
+        <PageHeader title={t("nav.pages.myWedding")} />
+        <Notice title={t("answers.wedding.waitingTitle")} action={<ForgetAnswers />}>
+          {t("answers.wedding.waitingText")}
+        </Notice>
+      </>
+    );
+  }
+  if (waiting) {
+    const stored = await getWeddingAnswers(token);
+    if (!stored.ok || !stored.data.wedding) {
+      return (
+        <div className="flex flex-col gap-4">
+          {stored.ok ? null : <Notice tone="warning">{t("answers.wedding.answersFailed")}</Notice>}
+          {form(null)}
+        </div>
+      );
+    }
+    const values = formValuesFromInput(stored.data.wedding, citySlugs);
+    return (
+      <div className="flex flex-col gap-4">
+        <Notice tone="warning" title={t("answers.wedding.offerTitle")} action={<ForgetAnswers />}>
+          {t("answers.wedding.kept")}
+        </Notice>
+        {form({ values, errors: fieldTexts(stored.data.problems, values.when) })}
+      </div>
+    );
+  }
+  if (!draft) return form(null);
+  const values = formValuesFromAnswers(draft, citySlugs);
+  return (
+    <div className="flex flex-col gap-4">
+      <Notice tone={check ? "warning" : "info"} title={t("answers.wedding.offerTitle")} action={<ForgetAnswers />}>
+        {t(check ? "answers.wedding.check" : "answers.wedding.offerText")}
+      </Notice>
+      {form({ values, errors: check?.field ? fieldTexts({ [check.field]: ["invalid"] }, values.when) : undefined })}
+    </div>
+  );
+}
+
+export async function MyWeddingScreen({
+  query = {},
+}: { query?: Record<string, string | string[] | undefined> } = {}) {
   const session = await requireUser(routes.myWedding);
   if (session.kind === "business") return <BusinessAccountNotice />;
 
@@ -280,9 +385,22 @@ export async function MyWeddingScreen() {
     ? cities.data.map((city) => ({ value: city.slug, label: city.name }))
     : null;
   const picked = pickWedding(session.weddings, list.data.results);
+  // Пробният профил нито чете отговорите, нито показва нещо за тях.
+  const answers = readOnly ? "" : (session.user.wedding_answers ?? "");
+  const draft = readOnly ? null : await readSetupDraft();
+  const done = readOnly ? undefined : query[DONE_PARAM];
   if (!picked) {
     if (readOnly) return <PageHeader title={t("nav.pages.myWedding")} />;
-    return <CreateWeddingSection cityOptions={cityOptions} emailVerified={session.user.email_verified} variant="first" />;
+    const field = query[ANSWERS_FIELD_PARAM];
+    // Вика се направо (не като елемент), както SummaryBlock.
+    return await firstWedding({
+      token,
+      cityOptions,
+      emailVerified: session.user.email_verified,
+      waiting: answers === "waiting",
+      draft,
+      check: done === ANSWERS_CHECK ? { field: typeof field === "string" ? field : null } : null,
+    });
   }
 
   const { wedding, me } = picked;
@@ -300,8 +418,14 @@ export async function MyWeddingScreen() {
     ownsAnActive: session.weddings.some((item) => item.my_role === "owner" && isActiveWedding({ date: item.date })),
   });
 
+  const prefill =
+    createVariant && draft ? { values: formValuesFromAnswers(draft, cityOptions?.map((c) => c.value) ?? null) } : null;
+
   return (
     <div className="flex flex-col gap-8 pb-8">
+      {answers === "saved" || done === ANSWERS_SAVED ? <SavedNote canHide={answers === "saved"} /> : null}
+      {done === ANSWERS_HAVE_WEDDING ? <Notice>{t("answers.wedding.haveWedding")}</Notice> : null}
+
       <WeddingHero wedding={wedding} me={me} cityName={cityName} />
 
       <BasicsBlock wedding={wedding} me={me} cityName={cityName} />
@@ -334,7 +458,12 @@ export async function MyWeddingScreen() {
       </section>
 
       {createVariant ? (
-        <CreateWeddingSection cityOptions={cityOptions} emailVerified={session.user.email_verified} variant={createVariant} />
+        <CreateWeddingSection
+          cityOptions={cityOptions}
+          emailVerified={session.user.email_verified}
+          variant={createVariant}
+          prefill={prefill}
+        />
       ) : null}
     </div>
   );

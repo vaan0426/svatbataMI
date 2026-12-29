@@ -7,8 +7,10 @@ import { t } from "@/i18n";
 import { createWedding, updateWedding } from "@/lib/api";
 import { parseIsoDate, todayIso } from "@/lib/format";
 import { formText, type FormState } from "@/lib/forms";
-import { basicsChosenHref, routes } from "@/lib/routes";
+import { ANSWERS_SAVED, basicsChosenHref, myWeddingHref, routes } from "@/lib/routes";
 import { getAccessToken, getSession } from "@/lib/session";
+
+import { clearSetupDraft } from "../setup/draft";
 
 import { weddingFailureState, whenFailureState } from "./failure";
 import { parseWeddingForm, weddingFormValues } from "./form";
@@ -30,9 +32,21 @@ export async function createWeddingAction(_prev: FormState, formData: FormData):
   if (!parsed.ok) return parsed.state;
   if (auth.kind === "business") return { ok: false, message: t("wedding.refusals.personalAccountRequired"), values: parsed.values };
 
+  // Дългата форма (от отговорите) праща „кога“: минал ден не ражда сватба.
+  const kind = parsed.values.when;
+  if (kind === "exact" && (parsed.input.date ?? "") < todayIso()) {
+    const fieldErrors = { date: t("wedding.ranges.chosen.past") };
+    return { ok: false, message: t("errors.checkFields"), fieldErrors, values: parsed.values };
+  }
+
   const result = await createWedding(auth.token, { ...parsed.input, title: parsed.input.title ?? "" });
-  if (!result.ok) return weddingFailureState(result, parsed.values);
-  redirect(routes.myWedding);
+  if (!result.ok) {
+    const state = weddingFailureState(result, parsed.values);
+    return kind ? whenFailureState(state, kind) : state;
+  }
+  if (formData.get("from_answers") !== "1") redirect(routes.myWedding);
+  await clearSetupDraft();
+  redirect(myWeddingHref({ done: ANSWERS_SAVED }));
 }
 
 /** Промяна на основните данни (PATCH — само изпратените полета). */
