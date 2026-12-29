@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
+import { motionStopped } from "@/lib/motion";
+
 import { inBulgarian, withBulgarianCredit } from "./mapStyle";
 import { mapLocale } from "./mapTexts";
 import type { StreetLibrary, StreetMap } from "./maplibre";
@@ -27,6 +29,23 @@ export const MAX_ZOOM = 18;
 /** Полето около цяла България. */
 export const COUNTRY_PADDING = 24;
 
+/**
+ * Бутонът „Спрете движението“: библиотеката гледа само настройката на устройството, затова тук
+ * двата входа на всяко плавно движение питат и за него — всеки път, не само при правенето на
+ * картата. През тях минават и fitBounds, бутоните за приближаване и клавиатурата.
+ */
+function holdStill(map: StreetMap) {
+  const ease = map.easeTo.bind(map);
+  const fly = map.flyTo.bind(map);
+  map.easeTo = (options, event) => {
+    if (!motionStopped()) return ease(options, event);
+    // Плъзгането след пускане (само то носи freezeElevation): картата остава, където е пусната.
+    if (options.freezeElevation) return ease({ animate: false }, event);
+    return ease({ ...options, animate: false }, event);
+  };
+  map.flyTo = (options, event) => (motionStopped() ? map.easeTo(options, event) : fly(options, event));
+}
+
 export function useStreetMap(
   containerRef: RefObject<HTMLDivElement | null>,
   { styleUrl, start }: { styleUrl: string; /** Мести камерата на току-що направената карта. */ start: (map: StreetMap) => void },
@@ -50,9 +69,14 @@ export function useStreetMap(
     let map: StreetMap | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let watcher: IntersectionObserver | null = null;
+    // Натиснат бутон, докато картата лети: спира веднага.
+    const motionMark = new MutationObserver(() => {
+      if (motionStopped()) map?.stop();
+    });
 
     const remove = () => {
       clearTimeout(timer);
+      motionMark.disconnect();
       map?.remove();
       map = null;
       // Библиотеката оставя платното си, когато не успее да го направи докрай.
@@ -96,8 +120,10 @@ export function useStreetMap(
           cooperativeGestures: true,
           attributionControl: false,
           locale: mapLocale(),
-          fadeDuration: reduced ? 0 : 300,
+          fadeDuration: reduced || motionStopped() ? 0 : 300,
         });
+        holdStill(map);
+        motionMark.observe(document.documentElement, { attributes: true, attributeFilter: ["data-motion"] });
         map.keyboard.disableRotation();
         map.touchZoomRotate.disableRotation();
         // Кредитът към картата е винаги отворен — никога не се сгъва.

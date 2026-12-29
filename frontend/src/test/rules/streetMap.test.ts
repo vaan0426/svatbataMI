@@ -38,4 +38,13 @@ describe("вратата към библиотеката на картата", (
     expect(read("modules/be/map/useStreetMap.ts")).toContain("compact: false");
     expect(filesWith(/essential\s*:/)).toEqual([]);
   });
+
+  it("карта се прави само там, където движенията ѝ питат и за „Спрете движението“", () => {
+    expect(filesWith(/new\s+(?:library\.)?Map\(\{/)).toEqual(["modules/be/map/useStreetMap.ts"]);
+    const stage = read("modules/be/map/useStreetMap.ts");
+    expect(stage).toContain("holdStill(map);");
+    for (const entry of ["map.easeTo = ", "map.flyTo = ", "motionStopped()", 'attributeFilter: ["data-motion"]']) {
+      expect(stage, entry).toContain(entry);
+    }
+  });
 });

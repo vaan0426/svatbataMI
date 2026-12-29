@@ -103,6 +103,15 @@ describe("по-малко движение", () => {
   });
 });
 
+describe("картата с улиците", () => {
+  // Нейното движение не е CSS: пита същия признак. Поведението е в be/map/useStreetMap.test.tsx.
+  it("пита бутона „Спрете движението“ чрез motionStopped()", () => {
+    const read = (file: string) => readFileSync(join(SRC, file), "utf8");
+    expect(read("lib/motion.ts")).toContain('getAttribute("data-motion") === MOTION_OFF');
+    expect(read("modules/be/map/useStreetMap.ts")).toContain('import { motionStopped } from "@/lib/motion"');
+  });
+});
+
 describe("нищо не чака анимация, за да се види", () => {
   it("никой кадър не скрива напълно", () => {
     expect(KEYFRAMES.length).toBeGreaterThanOrEqual(12);
