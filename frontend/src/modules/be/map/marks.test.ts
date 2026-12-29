@@ -1,19 +1,20 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { coversCentre, townSpacing } from "./marks";
+import { firm } from "@/test/mapData";
+
+import { firmLabel, townRadius, townSpacing } from "./marks";
 
 describe("значките", () => {
-  it("надписът за центъра се крие само когато игла стои върху него", () => {
-    const centre = { x: 300, y: 200 };
-    expect(coversCentre([{ x: 300, y: 225 }], centre)).toBe(true);
-    expect(coversCentre([{ x: 250, y: 260 }], centre)).toBe(true);
-    expect(coversCentre([{ x: 300, y: 150 }, { x: 420, y: 225 }, { x: 300, y: 300 }], centre)).toBe(false);
-    expect(coversCentre([], centre)).toBe(false);
+  const real = { ...firm(1, { name: "Липите" }), kind: "venue" as const, at: null };
+
+  it("пълното име: вид, фирма и град; примерната го казва", () => {
+    expect(firmLabel(real, "Пловдив")).toBe("Ресторант Липите, Пловдив");
+    expect(firmLabel({ ...real, is_demo: true }, "Пловдив")).toBe("Ресторант Липите, Пловдив, примерна фирма");
   });
 
   it("на телефон кръгчетата на градовете стоят по-близо", () => {
-    expect(townSpacing({ width: 340, height: 224 })).toBe(40);
-    expect(townSpacing({ width: 960, height: 632 })).toBe(48);
+    expect([townSpacing(340), townRadius(340)]).toEqual([40, 20]);
+    expect([townSpacing(960), townRadius(960)]).toEqual([48, 22]);
   });
 });

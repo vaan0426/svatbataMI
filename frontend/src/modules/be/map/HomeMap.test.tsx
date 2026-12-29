@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { renderToReadableStream } from "react-dom/server.edge";
+import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server.edge";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const server = vi.hoisted(() => ({ getCities: vi.fn(), getCategories: vi.fn(), getMapPoints: vi.fn() }));
@@ -14,7 +14,7 @@ vi.mock("next/link", () => ({
 
 import { SAMPLE } from "@/test/mapData";
 
-import { HomeMap } from "./HomeMap";
+import { HomeMap, HomeMapSkeleton } from "./HomeMap";
 
 async function html(): Promise<string> {
   const stream = await renderToReadableStream(await HomeMap());
@@ -35,12 +35,23 @@ beforeEach(() => {
 });
 
 describe("разделът с картата", () => {
-  it("идва с картата и градовете в HTML-а; затворен вид няма бутон", async () => {
+  it("градовете, броят и редът за зареждане са в HTML-а; без JavaScript редовете са връзки; затворен вид няма бутон", async () => {
     const page = await html();
     expect(page).toContain("Показани: 4 фирми");
-    expect(page).toContain("София: 3 фирми. Приближете града");
+    expect(page).toMatch(/<a href="\/tarsene\?city=sofia"[^>]*aria-label="София: 3 фирми"/);
+    expect(page).toContain('aria-label="Пловдив: 1 фирма"');
+    expect(page).toContain("Картата не работи в този браузър.");
+    expect(page).toContain('data-map-state="loading"');
+    expect(page).toContain("openstreetmap.org/copyright");
+    expect(page).toContain("tiles.openfreemap.org");
     expect(page).toContain("Ресторанти");
     expect(page).not.toContain("Винарни");
+  });
+
+  it("без JavaScript мястото на картата не стои празно: казва се с думи, а знакът за зареждане се скрива", () => {
+    const waiting = renderToStaticMarkup(<HomeMapSkeleton />);
+    expect(waiting).toMatch(/<noscript><p[^>]*>Картата и списъкът с фирмите се показват само с включен JavaScript в браузъра\.<\/p><\/noscript>/);
+    expect(waiting).toMatch(/<div role="status"[^>]*class="noscript:hidden"/);
   });
 
   it("без отговор за точките го казва спокойно, без съобщението на сървъра", async () => {

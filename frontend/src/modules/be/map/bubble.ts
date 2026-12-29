@@ -1,4 +1,4 @@
-import type { Point } from "./project";
+import type { Point } from "./mercator";
 import type { Bounds } from "./spread";
 
 // Къде стои балончето спрямо значката, за да не излиза от картата (бялата карта на раздела).
