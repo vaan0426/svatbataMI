@@ -1,6 +1,7 @@
 import { t, tn } from "@/i18n";
 import type { ApiResult } from "@/lib/api";
 import type { MapData } from "@/lib/api/map";
+import { getEnv } from "@/lib/env";
 import { formatNumber } from "@/lib/format";
 import { searchHref } from "@/lib/routes";
 import { EmptyState } from "@/ui";
@@ -50,7 +51,7 @@ export function SearchMap({
           ? t("map.search.partOf", { shown: formatNumber(shown), total: formatNumber(total) })
           : tn("search.total", shown)}
       </p>
-      <FirmMap key={searchHref(filters)} data={points.data} search={{ town: filters.city, choiceMax }} />
+      <FirmMap key={searchHref(filters)} data={points.data} styleUrl={getEnv().mapStyleUrl} search={{ filters, choiceMax }} />
     </>
   );
 }

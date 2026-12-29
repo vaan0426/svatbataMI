@@ -1,19 +1,19 @@
 import type { MapData, MapFirm, MapTown } from "@/lib/api/map";
 import { categoryOf, type CategoryKey } from "@/lib/categories";
 
-import { placeOf, type Point } from "./project";
+import { placeOf, type Place } from "./mercator";
 
 // Кои фирми се показват и как се събират по градове. Без връзка със сървъра.
 
 export interface PlacedTown extends MapTown {
-  at: Point;
+  at: Place;
 }
 
 export interface PlacedFirm extends MapFirm {
   /** Видът, както го познава сайтът (непознат ключ → „Други“). */
   kind: CategoryKey;
-  /** Точното място в рисунката; null — показва се само по град. */
-  at: Point | null;
+  /** Точното място; null — показва се само по град. */
+  at: Place | null;
 }
 
 export interface Places {
@@ -22,8 +22,8 @@ export interface Places {
 }
 
 /**
- * Слага градовете и фирмите върху рисунката. Град извън нея (и фирмите му) не може да се
- * нарисува и отпада; фирма без свое място остава — в града си.
+ * Градовете и фирмите с местата им. Град извън картата (и фирмите му) не може да се покаже и
+ * отпада; фирма без свое място остава — в града си.
  */
 export function placeAll(data: MapData): Places {
   const towns = data.cities.flatMap((town) => {
@@ -57,10 +57,10 @@ export function gatherByTown(
 
 /** На точното си място и само по град. */
 export function splitByPlace(firms: readonly PlacedFirm[]): {
-  exact: Array<PlacedFirm & { at: Point }>;
+  exact: Array<PlacedFirm & { at: Place }>;
   byTown: PlacedFirm[];
 } {
-  const exact: Array<PlacedFirm & { at: Point }> = [];
+  const exact: Array<PlacedFirm & { at: Place }> = [];
   const byTown: PlacedFirm[] = [];
   for (const firm of firms) {
     if (firm.at) exact.push({ ...firm, at: firm.at });

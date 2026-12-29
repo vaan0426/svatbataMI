@@ -5,6 +5,7 @@ import { cache } from "react";
 import { t } from "@/i18n";
 import { errorMessage } from "@/i18n/errors";
 import { getBusiness } from "@/lib/api";
+import { getEnv } from "@/lib/env";
 import { firmHref } from "@/lib/routes";
 import { Container, ErrorState } from "@/ui";
 
@@ -65,6 +66,7 @@ export async function FirmScreen({ rawId, menusBelow }: { rawId: string; menusBe
       firm={result.data}
       menusBelow={menusBelow}
       inquiry={<FirmInquiryAction firm={firm} kind={category} isDemo={is_demo} />}
+      mapStyleUrl={getEnv().mapStyleUrl}
     />
   );
 }

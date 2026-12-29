@@ -1,52 +1,66 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { project } from "./project";
-import { kmBetween, MIN_VIEW_WIDTH, nearTown, TOWN_RADIUS_KM, toStage, townView, WHOLE_VIEW } from "./view";
+import { townCamera } from "./camera";
+import { boundsOf, inBox, nearTown, TOWN_RADIUS_KM, TOWN_ZOOM_EMPTY, townInView } from "./view";
 
-const inView = (view: { x: number; y: number; width: number; height: number }, point: { x: number; y: number }) =>
-  point.x > view.x && point.x < view.x + view.width && point.y > view.y && point.y < view.y + view.height;
-
-describe("приближаване към град", () => {
-  const centre = { x: 163, y: 336 };
-
-  it("всички точки са вътре, с поле, и изгледът пази съотношението на сцената", () => {
-    const points = [{ x: 159, y: 331 }, { x: 168, y: 342 }];
-    for (const aspect of [1000 / 658, 4 / 5]) {
-      const view = townView(centre, points, aspect);
-      expect(view.width / view.height).toBeCloseTo(aspect, 5);
-      for (const point of [centre, ...points]) expect(inView(view, point)).toBe(true);
-      expect(view.width).toBeLessThan(40);
-    }
-  });
-
-  it("град само с една фирма или без точни места не се увеличава безкрайно", () => {
-    expect(townView(centre, [], 1.5).width).toBe(MIN_VIEW_WIDTH);
-    expect(townView(centre, [centre], 1.5).width).toBe(MIN_VIEW_WIDTH);
-  });
-
-  it("точка от рисунката пада на вярното място върху сцената", () => {
-    expect(toStage({ x: 500, y: 328.85 }, WHOLE_VIEW, { width: 500, height: 328.85 })).toEqual({ x: 250, y: 164.425 });
-    // По-тясна сцена: един мащаб и по двете оси, рисунката е в средата.
-    expect(toStage({ x: 0, y: 0 }, WHOLE_VIEW, { width: 1000, height: 857.7 })).toEqual({ x: 0, y: 100 });
-  });
-});
+const sofia = { latitude: 42.6977, longitude: 23.3219 };
+const plovdiv = { latitude: 42.1354, longitude: 24.7453 };
 
 describe("кое е край града", () => {
-  const sofia = project(42.6977, 23.3219);
-
-  it("разстоянието от рисунката е в километри", () => {
-    // 0,1 градуса ширина са около 11 км; 0,1 градуса дължина на тази ширина — около 8 км.
-    expect(kmBetween(sofia, project(42.7977, 23.3219))).toBeCloseTo(11.1, 0);
-    expect(kmBetween(sofia, project(42.6977, 23.4219))).toBeCloseTo(8.2, 0);
-  });
+  const close = { latitude: 42.71, longitude: 23.34 };
+  const far = { latitude: 42.47, longitude: 23.58 };
 
   it("за приближаването се взимат фирмите край града; ако край него няма нито една — всички", () => {
-    const close = project(42.71, 23.34);
-    const far = project(42.47, 23.58);
-    expect(kmBetween(sofia, far)).toBeGreaterThan(TOWN_RADIUS_KM);
     expect(nearTown(sofia, [close, far])).toEqual([close]);
     expect(nearTown(sofia, [far])).toEqual([far]);
     expect(nearTown(sofia, [])).toEqual([]);
+    expect(TOWN_RADIUS_KM).toBe(10);
+  });
+
+  it("кутията около местата е в реда на библиотеката: [[запад, юг], [изток, север]]", () => {
+    expect(boundsOf([close, far])).toEqual([[23.34, 42.47], [23.58, 42.71]]);
+    expect(boundsOf([])).toBeNull();
+  });
+
+  it("в кутията или съвсем до нея", () => {
+    const box: [[number, number], [number, number]] = [[23, 42], [24, 43]];
+    expect(inBox(sofia, box)).toBe(true);
+    expect(inBox({ latitude: 42.5, longitude: 24.1 }, box)).toBe(true);
+    expect(inBox({ latitude: 42.5, longitude: 24.5 }, box)).toBe(false);
+    expect(inBox({ latitude: 41.5, longitude: 23.5 }, box)).toBe(false);
+  });
+});
+
+describe("градът пред очите", () => {
+  const towns = [{ slug: "sofia", at: sofia }, { slug: "plovdiv", at: plovdiv }];
+
+  it("отблизо е най-близкият до средата; отдалеч никой", () => {
+    expect(townInView(towns, { latitude: 42.2, longitude: 24.6 }, 12)?.slug).toBe("plovdiv");
+    expect(townInView(towns, { latitude: 42.7, longitude: 23.4 }, 9)?.slug).toBe("sofia");
+    expect(townInView(towns, sofia, 8.9)).toBeNull();
+    expect(townInView([], sofia, 12)).toBeNull();
+  });
+});
+
+describe("камерата за един град", () => {
+  const map = (zoom: number) => ({ cameraForBounds: vi.fn(() => ({ center: [23.3, 42.7] as [number, number], zoom })) });
+
+  it("не се приближава до вратата и не остава при кръгчетата", () => {
+    expect(townCamera(map(17), sofia, [sofia]).zoom).toBe(15);
+    expect(townCamera(map(6), sofia, [sofia]).zoom).toBe(9.5);
+    expect(townCamera(map(12), sofia, [sofia]).zoom).toBe(12);
+  });
+
+  it("само фирмите край центъра влизат в кутията", () => {
+    const fake = map(12);
+    townCamera(fake, sofia, [{ latitude: 42.71, longitude: 23.34 }, { latitude: 42.47, longitude: 23.58 }]);
+    expect(fake.cameraForBounds).toHaveBeenCalledWith([[23.34, 42.71], [23.34, 42.71]], expect.anything());
+  });
+
+  it("град без точни места се показва край центъра си", () => {
+    const fake = map(12);
+    expect(townCamera(fake, sofia, [])).toEqual({ center: [23.3219, 42.6977], zoom: TOWN_ZOOM_EMPTY });
+    expect(fake.cameraForBounds).not.toHaveBeenCalled();
   });
 });
