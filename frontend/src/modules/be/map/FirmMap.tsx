@@ -322,13 +322,10 @@ export function FirmMap({
 
       {places.firms.length === 0 ? (
         <p className="text-14 font-semibold text-muted">{t("map.noFirms")}</p>
-      ) : selected.length === 0 ? (
+      ) : selected.length === 0 && listedVisitors.length === 0 ? (
+        // Когато има само гостуващи, това вече го казва редът с броя над картата.
         <p className="text-14 font-semibold text-muted">
-          {listedVisitors.length > 0
-            ? t("coverage.search.noLocal", { city: townName(lockedTown!) })
-            : zoomed
-              ? t("map.noneOfKindInTown")
-              : t("map.noneOfKind")}
+          {zoomed ? t("map.noneOfKindInTown") : t("map.noneOfKind")}
         </p>
       ) : null}
 

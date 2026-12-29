@@ -307,7 +307,10 @@ describe("картата в търсенето — фирми от друг гр
 
   it("само гостуващи: казва го с думи и картата е в търсения град", async () => {
     await show({ filters, total: 1, visiting: 1, points: ok({ ...WITH_VISITOR, firms: [WITH_VISITOR.firms[1]!] }) });
-    expect(screen.getByText("Няма намерени фирми от Варна. Отдолу са тези, които идват от друг град.")).toBeInTheDocument();
+    // Едно изречение, не две едно под друго.
+    expect(screen.getAllByText(/Няма намерени/).map((item) => item.textContent)).toEqual([
+      "Няма намерени от Варна. Идват от друг град: 1.",
+    ]);
     expect(screen.queryByText("В този град още няма фирми от този вид.")).toBeNull();
     expect(fake.map.center).toEqual([27.9147, 43.2141]);
   });
