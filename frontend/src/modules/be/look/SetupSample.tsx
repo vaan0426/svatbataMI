@@ -3,16 +3,18 @@ import type { ReactNode } from "react";
 import { t } from "@/i18n";
 import type { City } from "@/lib/api/types";
 import { todayIso } from "@/lib/format";
-import { Badge } from "@/ui";
+import { Badge, Card } from "@/ui";
 
 import type { SetupAnswers } from "../../mg/setup/answers";
 import { SetupReview } from "../../mg/setup/SetupReview";
+import { StepTabs } from "../../mg/setup/StepTabs";
 import { DraftBrief } from "../home/DraftBrief";
 import { StartBlock } from "../home/StartBlock";
 import { WeddingBrief } from "../home/WeddingBrief";
 
 // Мостра на /vizia: поканата „Започнете да планирате своята сватба“ в двете си широчини, картата на
-// върналия се посетител, прегледът на отговорите и картата, която вижда влязла двойка. Данните
+// върналия се посетител, редът със стъпките над въпроса, прегледът на отговорите и картата, която
+// вижда влязла двойка. Данните
 // са примерни; мострите не изпращат нищо и нямат връзки. Така се виждат и с пробен профил,
 // а подредбата „на един ред“ иначе се вижда само в ден с двойка.
 
@@ -70,6 +72,12 @@ export function SetupSample() {
       </Sample>
       <Sample label={t("look.setupSample.returning")} className="max-w-[570px]">
         <DraftBrief answers={sampleAnswers()} cities={cities} today={today} sample={{ titleId: "setup-sample-returning" }} />
+      </Sample>
+      <Sample label={t("look.setupSample.steps")} className="max-w-[720px]">
+        <Card padding="none" className="gap-0! overflow-hidden">
+          <StepTabs open="gosti" answered={["kade", "byudzhet"]} sample />
+          <h3 className="p-5 text-26 sm:p-8 sm:text-34">{t("setup.questions.gosti")}</h3>
+        </Card>
       </Sample>
       <Sample label={t("look.setupSample.review")} className="max-w-[640px]">
         <SetupReview answers={sampleAnswers()} cities={cities} today={today} sample />

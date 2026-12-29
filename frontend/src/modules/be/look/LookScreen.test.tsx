@@ -79,7 +79,14 @@ describe("LookScreen (/vizia)", () => {
     render(<LookScreen />);
     const section = document.getElementById("nachalo") as HTMLElement;
     expect(within(section).getAllByRole("heading", { level: 3, name: t("home.start.title") })).toHaveLength(2);
-    expect(within(section).getAllByText(t("look.setupSample.mark"))).toHaveLength(5);
+    expect(within(section).getAllByText(t("look.setupSample.mark"))).toHaveLength(6);
+    // Редът със стъпките: шест, отворена е „Гости“, двете преди нея имат знак. Не е навигация.
+    const steps = within(section).getByText(t("setup.tabs.pregled")).closest("ol") as HTMLElement;
+    expect(within(steps).getAllByRole("listitem")).toHaveLength(6);
+    expect(steps.querySelectorAll('[aria-current="step"]')).toHaveLength(1);
+    expect(steps.querySelector('[aria-current="step"]')).toHaveTextContent(t("setup.rows.gosti"));
+    expect(within(steps).getAllByText(t("setup.tabs.answered"))).toHaveLength(2);
+    expect(within(section).queryByRole("navigation")).toBeNull();
     // Мостри на върналия се посетител и на прегледа на отговорите.
     expect(within(section).getByRole("heading", { level: 3, name: t("setup.returning.title") })).toBeInTheDocument();
     expect(within(section).getByText("Елена и Георги")).toBeInTheDocument();

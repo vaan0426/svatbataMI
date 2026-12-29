@@ -15,7 +15,8 @@ import { GOTO_FIELD, STEP_FORM_ID, stepName } from "./steps";
 // остава. Така е и без JavaScript. На прегледа няма форма и стъпките са обикновени връзки.
 // На телефон от 375 px шестте се събират на един ред; на по-тесен (и когато станат повече) редът се
 // плъзга в своята рамка и част от следващата стъпка се подава, за да личи, че има още.
-// Отделни адреси са, затова е навигация със списък, а не role="tablist".
+// Отделни адреси са, затова е навигация със списък, а не role="tablist". С sample (мострата на
+// /vizia) стъпките са само показани: не се натискат и не водят никъде.
 
 const icons: Record<SetupStep, SignName> = {
   kade: "place",
@@ -26,7 +27,16 @@ const icons: Record<SetupStep, SignName> = {
   pregled: "tasks",
 };
 
-export function StepTabs({ open, answered }: { open: SetupStep; answered: readonly SetupStep[] }) {
+export function StepTabs({
+  open,
+  answered,
+  sample = false,
+}: {
+  open: SetupStep;
+  answered: readonly SetupStep[];
+  sample?: boolean;
+}) {
+  const Frame = sample ? "div" : "nav";
   const strip = useRef<HTMLOListElement>(null);
   const pressed = useRef<SetupStep | null>(null);
 
@@ -43,25 +53,24 @@ export function StepTabs({ open, answered }: { open: SetupStep; answered: readon
   }, [open]);
 
   return (
-    <nav aria-label={t("setup.tabs.label")} className="relative">
-      {open === "pregled" ? null : (
+    <Frame aria-label={sample ? undefined : t("setup.tabs.label")} className="relative">
+      {sample || open === "pregled" ? null : (
         // Enter в поле натиска първия бутон на формата: без този би отворил първата стъпка, а не следващата.
         <button type="submit" form={STEP_FORM_ID} tabIndex={-1} aria-hidden="true" className="sr-only" />
       )}
       <ol ref={strip} className="flex overflow-x-auto bg-tint px-0.5 pt-2 [scrollbar-width:thin] sm:px-3 sm:pt-3">
         {SETUP_STEPS.map((step) => {
           const current = step === open;
+          const look = cx(
+            "flex w-full flex-col items-center gap-1.5 rounded-t-control px-0 pt-2.5 pb-2 text-12 no-underline focus-visible:-outline-offset-3 sm:pt-3 sm:text-14",
+            current ? "bg-surface font-extrabold text-main" : "font-semibold text-muted-strong",
+          );
           const shared = {
             "aria-current": current ? ("step" as const) : undefined,
             onClick: () => {
               pressed.current = step;
             },
-            className: cx(
-              "flex w-full flex-col items-center gap-1.5 rounded-t-control px-0 pt-2.5 pb-2 text-12 no-underline focus-visible:-outline-offset-3 sm:pt-3 sm:text-14",
-              current
-                ? "bg-surface font-extrabold text-main hover:text-main"
-                : "font-semibold text-muted-strong hover:text-main",
-            ),
+            className: cx(look, "hover:text-main"),
           };
           const content = (
             <>
@@ -79,7 +88,11 @@ export function StepTabs({ open, answered }: { open: SetupStep; answered: readon
           );
           return (
             <li key={step} className="min-w-[62px] flex-1 min-[340px]:min-w-[58px] min-[375px]:min-w-[56px]">
-              {open === "pregled" ? (
+              {sample ? (
+                <span aria-current={shared["aria-current"]} className={look}>
+                  {content}
+                </span>
+              ) : open === "pregled" ? (
                 <Link href={setupHref({ step })} prefetch={false} {...shared}>
                   {content}
                 </Link>
@@ -92,6 +105,6 @@ export function StepTabs({ open, answered }: { open: SetupStep; answered: readon
           );
         })}
       </ol>
-    </nav>
+    </Frame>
   );
 }
