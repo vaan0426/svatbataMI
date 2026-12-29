@@ -11,6 +11,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from apps.core.serializers import LARGEST_ID
+from apps.deals.services import conversation_closed
 from apps.directory.models import Business, City, ServiceCategory
 from apps.weddings.privacy import filter_visible
 
@@ -261,9 +262,14 @@ class FirmRecipientDetailSerializer(FirmRecipientSerializer):
 
     messages = MessageSerializer(many=True)
     offers = serializers.SerializerMethodField()
+    deal_cancelled = serializers.SerializerMethodField()
 
     class Meta(FirmRecipientSerializer.Meta):
-        fields = [*FirmRecipientSerializer.Meta.fields, "messages", "offers"]
+        fields = [*FirmRecipientSerializer.Meta.fields, "messages", "offers", "deal_cancelled"]
+
+    def get_deal_cancelled(self, recipient) -> bool:
+        """Отменена ли е сделката от този разговор: тогава тук нова оферта не се прави."""
+        return conversation_closed(recipient)
 
     def get_offers(self, recipient):
         context = {**self.context, "today": today_of(recipient.inquiry.wedding)}

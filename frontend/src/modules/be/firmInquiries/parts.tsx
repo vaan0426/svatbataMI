@@ -73,7 +73,7 @@ export function StatusBadges({ status, coupleWrote }: { status: FirmInquiryStatu
   );
 }
 
-function Fact({ label, value, className }: { label: string; value: string; className?: string }) {
+export function Fact({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
     <div className={cx("min-w-0 rounded-control bg-tint px-4 py-2", className)}>
       <dt className="text-13 font-bold text-muted">{label}</dt>

@@ -3,12 +3,16 @@ import { notFound } from "next/navigation";
 import { t } from "@/i18n";
 import { errorMessage } from "@/i18n/errors";
 import { getFirmInquiry } from "@/lib/api";
-import type { FirmInquiry, InquiryMessage } from "@/lib/api/firmInquiries";
+import type { FirmOfferState, InquiryMessage } from "@/lib/api/firmInquiries";
+import { todayIso } from "@/lib/format";
 import { DONE_PARAM, firmInquiriesHref, firmInquiryHref } from "@/lib/routes";
 import { ButtonLink, Card, cx, ErrorState, Notice } from "@/ui";
 
 import { idFromPath, requireOwnFirm } from "./access";
 import { DeclineStep } from "./DeclineStep";
+import { CHECK_PARAM, OFFER_ANCHOR, offersView } from "./offer";
+import { OfferSection } from "./OfferSection";
+import { offerStepScreen } from "./offerSteps";
 import { InquiryFacts, NotVisibleNote, ScreenHead, StatusBadges } from "./parts";
 import { ReplyForm } from "./ReplyForm";
 import {
@@ -23,9 +27,8 @@ import {
   STEP_PARAM,
 } from "./state";
 
-// Едно запитване (модул BE): какво пита двойката, разговорът по реда си, отговорът и —
-// като отделна стъпка — отказът. Имена, имейл и телефон на двойката тук няма.
-// Мястото на офертата (следващата точка) е между разговора и отказа.
+// Едно запитване (модул BE): какво пита двойката, разговорът по реда си, отговорът, офертата
+// и — като отделна стъпка — отказът. Имена, имейл и телефон на двойката тук няма.
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -48,7 +51,7 @@ function Message({ message }: { message: InquiryMessage }) {
 }
 
 /** Какво следва от отказа — изреченията над бутоните за потвърждение. */
-export function declineLines(inquiry: Pick<FirmInquiry, "offers">, canReply: boolean): string[] {
+export function declineLines(inquiry: { offers: FirmOfferState[] }, canReply: boolean): string[] {
   const lines = [t("firmInquiries.decline.told")];
   if (inquiry.offers.some((offer) => offer.status === "sent")) lines.push(t("firmInquiries.decline.sentOffer"));
   else if (inquiry.offers.some((offer) => offer.status === "draft")) lines.push(t("firmInquiries.decline.draftOffer"));
@@ -97,6 +100,16 @@ export async function InquiryScreen({ rawFirm, rawInquiry, query }: { rawFirm: s
     );
   }
 
+  const offerScreen = await offerStepScreen({
+    step: first(query[STEP_PARAM]),
+    check: first(query[CHECK_PARAM]) === "1",
+    own,
+    row: inquiry,
+  });
+  if (offerScreen) return offerScreen;
+
+  const offers = offersView(inquiry.offers);
+  const offerInSight = Boolean(offers.live ?? offers.accepted) || (canWrite && inquiry.status !== "declined");
   const declined = inquiry.status === "declined";
   const justDeclined = declined && first(query[DONE_PARAM]) === DECLINED_DONE;
 
@@ -109,6 +122,11 @@ export async function InquiryScreen({ rawFirm, rawInquiry, query }: { rawFirm: s
         demo={session.isDemo}
       >
         <StatusBadges status={inquiry.status} coupleWrote={coupleWaits(inquiry)} />
+        {offerInSight ? (
+          <a href={`#${OFFER_ANCHOR}`} className="inline-flex min-h-11 items-center self-start font-bold underline">
+            {t("firmInquiries.offer.jump")}
+          </a>
+        ) : null}
       </ScreenHead>
       {justDeclined ? <Notice tone="success">{t("firmInquiries.decline.done")}</Notice> : null}
       <NotVisibleNote own={own} />
@@ -146,6 +164,14 @@ export async function InquiryScreen({ rawFirm, rawInquiry, query }: { rawFirm: s
           <p className="text-14 text-muted">{t(session.isDemo ? "firmInquiries.reply.demo" : "firmInquiries.reply.unverified")}</p>
         ) : null}
       </section>
+
+      <OfferSection
+        firm={firm.id}
+        row={inquiry}
+        rights={{ canWrite, visible, demo: session.isDemo }}
+        today={todayIso()}
+        done={first(query[DONE_PARAM])}
+      />
 
       {mayDecline ? (
         <div className="flex flex-col items-start gap-2 border-t border-line pt-5">

@@ -1,5 +1,5 @@
 import { t, type MessageKey } from "@/i18n";
-import type { FirmInquiry, FirmInquiryRow, FirmInquiryStatus } from "@/lib/api/firmInquiries";
+import type { FirmInquiry, FirmInquiryRow, FirmInquiryStatus, FirmOfferState } from "@/lib/api/firmInquiries";
 import { formatDate, formatDateTime, SITE_TIME_ZONE } from "@/lib/format";
 import { DONE_PARAM, firmInquiryHref, stepHref } from "@/lib/routes";
 import type { BadgeTone } from "@/ui";
@@ -62,11 +62,11 @@ export function coupleWaits(inquiry: Pick<FirmInquiry, "status" | "messages">): 
 }
 
 /** Има ли приета оферта — тогава сървърът не дава да се откаже. */
-export function hasAcceptedOffer(inquiry: Pick<FirmInquiry, "status" | "offers">): boolean {
+export function hasAcceptedOffer(inquiry: { status: FirmInquiryStatus; offers: FirmOfferState[] }): boolean {
   return inquiry.status === "accepted" || inquiry.offers.some((offer) => offer.status === "accepted");
 }
 
-export function canDecline(inquiry: Pick<FirmInquiry, "status" | "offers">): boolean {
+export function canDecline(inquiry: { status: FirmInquiryStatus; offers: FirmOfferState[] }): boolean {
   return inquiry.status !== "declined" && !hasAcceptedOffer(inquiry);
 }
 

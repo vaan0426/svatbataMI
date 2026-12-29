@@ -22,12 +22,14 @@ const navigation = vi.hoisted(() => ({
   }),
 }));
 vi.mock("next/navigation", () => navigation);
-const api = vi.hoisted(() => ({ listFirmInquiries: vi.fn(), getFirmInquiry: vi.fn() }));
+const api = vi.hoisted(() => ({ listFirmInquiries: vi.fn(), getFirmInquiry: vi.fn(), getBusiness: vi.fn() }));
 vi.mock("@/lib/api", () => api);
 const session = vi.hoisted(() => ({ requireUser: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("@/lib/session", () => session);
 vi.mock("./actions", () => ({ sendReplyAction: vi.fn(), declineInquiryAction: vi.fn() }));
+vi.mock("./offerActions", () => ({ saveOfferAction: vi.fn(), sendOfferAction: vi.fn(), withdrawOfferAction: vi.fn() }));
 
+import { offer } from "./testing";
 import { InquiriesScreen } from "./InquiriesScreen";
 import { InquiryScreen } from "./InquiryScreen";
 
@@ -296,8 +298,8 @@ describe("едно запитване", () => {
   });
 
   it.each([
-    ["приета оферта", detail("accepted", { offers: [{ id: 1, status: "accepted" }] })],
-    ["нова версия след приета", detail("offer", { offers: [{ id: 2, status: "sent" }, { id: 1, status: "accepted" }] })],
+    ["приета оферта", detail("accepted", { offers: [offer({ status: "accepted" })] })],
+    ["нова версия след приета", detail("offer", { offers: [offer({ id: 2 }), offer({ id: 1, status: "accepted" })] })],
   ])("%s: не може да се откаже — и на стъпката в адреса", async (_name, data) => {
     api.getFirmInquiry.mockResolvedValue({ ok: true, data });
     await one({ stapka: "otkaz" });
@@ -321,7 +323,7 @@ describe("едно запитване", () => {
     ["sent", "firmInquiries.decline.sentOffer"],
     ["draft", "firmInquiries.decline.draftOffer"],
   ] as const)("с оферта (%s) отказът казва какво става с нея", async (status, key) => {
-    api.getFirmInquiry.mockResolvedValue({ ok: true, data: detail("offer", { offers: [{ id: 1, status }] }) });
+    api.getFirmInquiry.mockResolvedValue({ ok: true, data: detail("offer", { offers: [offer({ status })] }) });
     await one({ stapka: "otkaz" });
     expect(screen.getByText(t(key))).toBeInTheDocument();
   });
