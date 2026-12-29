@@ -300,6 +300,11 @@ export const PEOPLE_ADD_ANCHOR = "dobavete-hora";
 
 /** /moyata-svatba/osnovni-danni */
 export const basicsPath = `${routes.myWedding}/osnovni-danni`;
+/** Линия „setup-basics“: в адреса след „Избрахме дата“ — кога е натиснато (формата започва наново). */
+export const BASICS_CHOSEN_PARAM = "izbrana";
+export function basicsChosenHref(stamp: number): string {
+  return `${basicsPath}?${BASICS_CHOSEN_PARAM}=${stamp}`;
+}
 
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";

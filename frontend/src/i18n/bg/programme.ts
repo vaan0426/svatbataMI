@@ -203,4 +203,7 @@ export const programme = {
   count: {
     rows: plural("{count} ред", "{count} реда"),
   },
+
+  // Линия „setup-basics“: още няма един ден — възможни дни, период или сезони.
+  notChosen: "Денят на сватбата още не е избран: {when} Програмата се подрежда по часове и без него.",
 } as const;

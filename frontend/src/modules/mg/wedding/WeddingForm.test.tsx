@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
@@ -59,7 +59,8 @@ describe("WeddingForm: две изпращания едно след друго"
     expect((screen.getByLabelText(t("wedding.create.dateLabel")) as HTMLInputElement).value).toBe("2027-10-02");
 
     // Сменя само гостите — градът не трябва да се върне на София.
-    fireEvent.change(screen.getByLabelText(t("wedding.create.guestsLabel")), { target: { value: "90" } });
+    const guests = screen.getByRole("group", { name: t("wedding.ranges.guestsLegend") });
+    fireEvent.change(within(guests).getByLabelText(t("wedding.ranges.to")), { target: { value: "90" } });
     await submit();
     expect(actions.sent[1]).toMatchObject({ city: "plovdiv", date: "2027-10-02", expected_guests: "90" });
   });

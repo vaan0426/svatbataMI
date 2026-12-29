@@ -18,6 +18,7 @@ from apps.core.viewsets import BusinessScopedViewSet, WeddingScopedViewSet, find
 from apps.deals.models import Deal, DealVersion
 from apps.deals.visibility import visible_deals
 from apps.weddings.rights import Section
+from apps.weddings.when import when_of
 
 from . import services
 from .models import Inquiry, InquiryRecipient, Message, Offer, RecipientStatus, Side
@@ -106,7 +107,9 @@ class CoupleInquiryViewSet(
             request.data,
             context={"wedding": self.wedding, "user": request.user},
         )
-        data.setdefault("event_date", self.wedding.date)
+        # Само наистина избран ден: последният ден на месец не се праща на фирма като дата,
+        # а при възможни дни, период и сезони ден още няма.
+        data.setdefault("event_date", when_of(self.wedding).day)
         data.setdefault("guests_count", self.wedding.expected_guests or None)
         inquiry = services.send_inquiry(
             self.wedding, business_ids=data.pop("businesses"), **data

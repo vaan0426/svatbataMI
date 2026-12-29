@@ -1,10 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t, tn } from "@/i18n";
 import type { MeWedding, Wedding, WeddingRight } from "@/lib/api/types";
-import { formatDate, formatMoney } from "@/lib/format";
-import { basicsPath, isProtectedPath, routes } from "@/lib/routes";
+import { formatDate, formatDaysLeft, formatMoney } from "@/lib/format";
+import { BASICS_CHOSEN_PARAM, basicsPath, isProtectedPath, routes } from "@/lib/routes";
 import type { Session } from "@/lib/session";
 
 // „Основни данни“: блокът горе в „Моята сватба“ и страницата /moyata-svatba/osnovni-danni —
@@ -26,10 +26,11 @@ const api = vi.hoisted(() => ({ listWeddings: vi.fn(), getCities: vi.fn() }));
 vi.mock("@/lib/api", () => api);
 const session = vi.hoisted(() => ({ requireUser: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("@/lib/session", () => session);
-vi.mock("./actions", () => ({ createWeddingAction: vi.fn(), updateWeddingAction: vi.fn() }));
+vi.mock("./actions", () => ({ chooseDateAction: vi.fn(), createWeddingAction: vi.fn(), updateWeddingAction: vi.fn() }));
 
 import { BasicsBlock } from "./BasicsBlock";
 import { BasicsScreen } from "./BasicsScreen";
+import { WeddingHero } from "./WeddingHero";
 
 const WEDDING = {
   id: 7,
@@ -92,6 +93,12 @@ function makeSession(
     kind,
     isDemo,
   };
+}
+
+/** Полето „До“ в групата „от – до“ (гости или бюджет); null — групата я няма. */
+function upper(legend: "guestsLegend" | "budgetLegend") {
+  const group = screen.queryByRole("group", { name: t(`wedding.ranges.${legend}`) });
+  return group ? within(group).getByLabelText(t("wedding.ranges.to")) : null;
 }
 
 function weddings(...list: Wedding[]) {
@@ -159,8 +166,8 @@ describe("страницата „Основни данни“", () => {
     expect(screen.getByLabelText(t("wedding.create.titleLabel"), { exact: false })).toHaveValue("Елена и Георги");
     expect(screen.getByLabelText(t("wedding.create.dateLabel"))).toHaveValue("2099-09-24");
     expect(screen.getByLabelText(t("wedding.create.cityLabel"))).toHaveValue("sofia");
-    expect(screen.getByLabelText(t("wedding.create.guestsLabel"))).toHaveValue(120);
-    expect(screen.getByLabelText(t("wedding.create.budgetLabel"))).toHaveValue("18000");
+    expect(upper("guestsLegend")).toHaveValue("120");
+    expect(upper("budgetLegend")).toHaveValue("18000");
     expect(screen.getByRole("button", { name: t("wedding.edit.submit") })).toBeInTheDocument();
     expect(screen.queryByText(t("wedding.basics.unverified"))).toBeNull();
     expect(screen.getByRole("link", { name: t("tasks.back") })).toHaveAttribute("href", routes.myWedding);
@@ -183,7 +190,7 @@ describe("страницата „Основни данни“", () => {
   it("без право да сменя бюджета — полето му го няма", async () => {
     session.requireUser.mockResolvedValue(makeSession([me(["profile:read", "profile:write"])]));
     render(await BasicsScreen());
-    expect(screen.queryByLabelText(t("wedding.create.budgetLabel"))).toBeNull();
+    expect(upper("budgetLegend")).toBeNull();
     expect(screen.getByRole("button", { name: t("wedding.edit.submit") })).toBeInTheDocument();
   });
 
@@ -246,5 +253,65 @@ describe("страницата „Основни данни“", () => {
     session.getAccessToken.mockResolvedValue(null);
     await expect(BasicsScreen()).rejects.toThrow(`redirect:${routes.signIn}?next=`);
     expect(api.listWeddings).not.toHaveBeenCalled();
+  });
+});
+
+// Линия „setup-basics“: ден още не е избран.
+describe("„Основни данни“ без избран ден", () => {
+  const month: Wedding = { ...WEDDING, date: "2099-06-30", date_month_only: true, guests_from: 80, budget_from: "15000.00" };
+
+  it("месецът се чете като месец, гостите и бюджетът са „от – до“", () => {
+    render(<BasicsBlock wedding={month} me={me(COUPLE)} cityName="София" />);
+    expect(row(t("wedding.basics.rows.date"))).toBe("Юни 2099 г.");
+    expect(row(t("wedding.basics.rows.guests"))).toMatch(/^80\s–\s120\sгости$/);
+    expect(row(t("wedding.basics.rows.budget"))).toContain("–");
+    expect(screen.getByText(t("wedding.ranges.approximate"))).toBeInTheDocument();
+  });
+
+  it("помощникът не вижда и долната сума", () => {
+    render(<BasicsBlock wedding={month} me={me(HELPER, 7, "helper")} cityName="София" />);
+    expect(row(t("wedding.basics.rows.budget"))).toBeUndefined();
+    expect(screen.queryByText(/15\s?000/)).toBeNull();
+  });
+
+  it("горната част не брои дни до последния ден на месеца", () => {
+    render(<WeddingHero wedding={month} me={me(COUPLE)} cityName="София" now={new Date("2099-06-01T00:00:00Z")} />);
+    expect(screen.getByText("Юни 2099 г.")).toBeInTheDocument();
+    expect(screen.queryByText(formatDaysLeft(month.date, new Date("2099-06-01T00:00:00Z")) ?? "-")).toBeNull();
+    expect(screen.queryByText(t("wedding.ranges.passed"))).toBeNull();
+  });
+
+  it("минал месец е минала сватба, не „изберете нови дни“", () => {
+    render(<WeddingHero wedding={month} me={me(COUPLE)} cityName="София" now={new Date("2100-01-01T00:00:00Z")} />);
+    expect(screen.getByText(t("common.date.passed"))).toBeInTheDocument();
+    expect(screen.queryByText(t("wedding.ranges.passed"))).toBeNull();
+  });
+
+  it("след миналия месец не се подканя да се избере ден", async () => {
+    const past: Wedding = { ...month, date: "2000-06-30" };
+    const view = render(<BasicsBlock wedding={past} me={me(COUPLE)} cityName="София" />);
+    expect(screen.queryByText(t("wedding.ranges.approximate"))).toBeNull();
+    view.unmount();
+    weddings(past);
+    render(await BasicsScreen());
+    expect(screen.queryByRole("heading", { name: t("wedding.ranges.chosen.title") })).toBeNull();
+    expect(screen.queryByText(t("wedding.ranges.approximate"))).toBeNull();
+  });
+
+  it("двойката получава „Избрахме дата“; пробната — не", async () => {
+    weddings(month);
+    const view = render(await BasicsScreen());
+    expect(screen.getByRole("heading", { name: t("wedding.ranges.chosen.title") })).toBeInTheDocument();
+    view.unmount();
+    session.requireUser.mockResolvedValue(makeSession([me(COUPLE)], { isDemo: true }));
+    render(await BasicsScreen());
+    expect(screen.queryByRole("heading", { name: t("wedding.ranges.chosen.title") })).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("след избора пише кой ден е; при точна дата картата за избор я няма", async () => {
+    render(await BasicsScreen({ query: { [BASICS_CHOSEN_PARAM]: "1" } }));
+    expect(screen.getByText(t("wedding.ranges.chosen.done", { date: formatDate(WEDDING.date) ?? "" }))).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: t("wedding.ranges.chosen.title") })).toBeNull();
   });
 });

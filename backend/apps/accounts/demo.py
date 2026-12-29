@@ -136,6 +136,10 @@ WEDDING_DAYS_MIN_AHEAD = 60
 WEDDING_GUESTS = 120
 WEDDING_BUDGET = Decimal("18000.00")
 WEDDING_RESERVE_PERCENT = Decimal("10.00")
+# Линия „setup-basics“: долните числа на „от – до“, за да се вижда как изглежда. Датата
+# остава точна — върху нея са построени примерните оферти и програмата.
+WEDDING_GUESTS_FROM = 100
+WEDDING_BUDGET_FROM = Decimal("15000.00")
 
 # Видовете фирми с думата за описанието.
 KIND_WORDS = {
@@ -831,16 +835,29 @@ def _ensure_wedding(couple: User, today) -> tuple[bool, bool]:
             currency="EUR",
             budget_total=WEDDING_BUDGET,
             reserve_percent=WEDDING_RESERVE_PERCENT,
+            guests_from=WEDDING_GUESTS_FROM,
+            budget_from=WEDDING_BUDGET_FROM,
         )
         return True, False
     wedding = couple.weddings.filter(title=WEDDING_TITLE).order_by("pk").first()
     if wedding is None:
         return False, False
+    _ensure_sample_ranges(wedding)
     if wedding.date is not None and wedding.date >= today + timedelta(days=WEDDING_DAYS_MIN_AHEAD):
         return False, False
     wedding.date = wanted
     wedding.save(update_fields=["date", "updated_at"])
     return False, True
+
+
+def _ensure_sample_ranges(wedding) -> None:
+    """Пробна сватба отпреди „от – до“: долните числа се добавят, ако горните са примерните."""
+    if (wedding.guests_from, wedding.budget_from) != (None, None):
+        return
+    if (wedding.expected_guests, wedding.budget_total) != (WEDDING_GUESTS, WEDDING_BUDGET):
+        return
+    wedding.guests_from, wedding.budget_from = WEDDING_GUESTS_FROM, WEDDING_BUDGET_FROM
+    wedding.save(update_fields=["guests_from", "budget_from", "updated_at"])
 
 
 # --- Двете действия --------------------------------------------------------------------

@@ -89,6 +89,8 @@ SEEDED_NUMBERS = {
     "common_part_wait_days": 7,
     "deal_terms_version": 1,
     "deal_mark_letter_minutes": 60,
+    # Линия „setup-basics“: колко възможни дни за сватбата се назовават.
+    "wedding_date_choices_max": 5,
     # Изключвателите на модулите с фирми: всички са включени.
     "module_on_res": 1,
     "module_on_muz": 1,

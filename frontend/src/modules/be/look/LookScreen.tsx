@@ -49,6 +49,8 @@ import {
   cx,
 } from "@/ui";
 
+// Линия „setup-basics“: „кога“ и „от – до“ в сватбата.
+import { WhenSamples } from "../../mg/wedding/WhenSamples";
 import { MENU_ITEM_ACTIVE_CLASSES, MENU_ITEM_CLASSES } from "../frame/AccountMenu";
 import { CouplesPanel } from "../home/CouplesPanel";
 import { HomeHeadline } from "../home/HomeHeadline";
@@ -375,6 +377,7 @@ export function LookScreen({ page = 1 }: { page?: number }) {
         <CouplesPanel couples={sampleCouples()} sample className="pb-8" />
         <p className="text-14 font-bold">{t("look.coupleHeadline")}</p>
         <HomeHeadline as="h3" />
+        <WhenSamples />
       </Section>
 
       <Section id="dvizhenie" title="look.sections.motion" lead={t("look.motionLead")}>

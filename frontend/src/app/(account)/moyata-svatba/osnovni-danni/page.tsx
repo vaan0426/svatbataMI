@@ -8,6 +8,6 @@ export const metadata: Metadata = {
   title: t("wedding.edit.title"),
 };
 
-export default async function BasicsPage() {
-  return <BasicsScreen />;
+export default async function BasicsPage(props: PageProps<"/moyata-svatba/osnovni-danni">) {
+  return <BasicsScreen query={await props.searchParams} />;
 }

@@ -1,6 +1,7 @@
-import { t, tn } from "@/i18n";
+import { t } from "@/i18n";
 import type { Wedding } from "@/lib/api/types";
-import { formatDate, formatMoney } from "@/lib/format";
+
+import { budgetText, guestsText, needsDay, whenText } from "./when";
 
 // „Основни данни“ като редове за четене — блокът горе в „Моята сватба“ и страницата
 // „Основни данни“ показват едно и също. Празното се казва с думи. Редът за бюджета го има
@@ -18,28 +19,31 @@ export function BasicsRows({
 }) {
   const rows: Array<{ label: string; value: string | null }> = [
     { label: t("wedding.basics.rows.name"), value: wedding.title },
-    { label: t("wedding.basics.rows.date"), value: formatDate(wedding.date) },
+    { label: t("wedding.basics.rows.date"), value: whenText(wedding) },
     {
       label: t("wedding.basics.rows.city"),
       value: cityName ?? (wedding.city ? t("wedding.basics.cityUnnamed") : null),
     },
-    {
-      label: t("wedding.basics.rows.guests"),
-      value: wedding.expected_guests > 0 ? tn("common.count.guests", wedding.expected_guests) : null,
-    },
+    { label: t("wedding.basics.rows.guests"), value: guestsText(wedding) },
   ];
   if (showBudget) {
-    rows.push({ label: t("wedding.basics.rows.budget"), value: formatMoney(wedding.budget_total, wedding.currency) });
+    rows.push({
+      label: t("wedding.basics.rows.budget"),
+      value: budgetText(wedding.budget_from, wedding.budget_total, wedding.currency),
+    });
   }
 
   return (
-    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
-      {rows.map(({ label, value }) => (
-        <div key={label} className="min-w-0 [overflow-wrap:anywhere]">
-          <dt className="text-13 font-bold text-muted">{label}</dt>
-          <dd className={value ? "text-16 font-bold" : "text-16 text-muted"}>{value ?? t("wedding.basics.notSaid")}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+        {rows.map(({ label, value }) => (
+          <div key={label} className="min-w-0 [overflow-wrap:anywhere]">
+            <dt className="text-13 font-bold text-muted">{label}</dt>
+            <dd className={value ? "text-16 font-bold" : "text-16 text-muted"}>{value ?? t("wedding.basics.notSaid")}</dd>
+          </div>
+        ))}
+      </dl>
+      {needsDay(wedding) ? <p className="text-14 text-muted">{t("wedding.ranges.approximate")}</p> : null}
+    </>
   );
 }

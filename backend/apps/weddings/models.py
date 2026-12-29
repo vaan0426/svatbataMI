@@ -1,6 +1,7 @@
 """Сватбата: профилът ѝ, хората с достъп, списъкът със задачи и програмата на деня."""
 
 from calendar import monthrange
+from datetime import date
 from decimal import Decimal
 
 from django.conf import settings
@@ -24,6 +25,8 @@ from apps.core.services import country_time_zone
 from apps.directory.models import Business, City, ServiceCategory
 from apps.venues.models import HallLayout, Menu
 from config import modules
+
+from .when import DateForm, season_days
 
 
 def check_venue_choices(venue, layout, menu):
@@ -70,6 +73,13 @@ def last_day_of_month(day):
     return day.replace(day=monthrange(day.year, day.month)[1])
 
 
+# Полетата, които заедно казват кога е сватбата: settle_date ги държи в крак помежду им,
+# затова се записват заедно.
+WHEN_FIELDS = ("date", "date_month_only", "date_form", "date_choices", "date_from", "date_to")
+# От тези зависят сроковете на готовите задачи.
+DUE_DATE_FIELDS = ("date", "date_month_only", "date_form", "date_from", "date_to")
+
+
 class Wedding(TimeStamped):
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="weddings"
@@ -81,6 +91,16 @@ class Wedding(TimeStamped):
     # Стойност има и в самата база: докато се качва новата версия, старата още
     # прави сватби и не познава това поле.
     date_month_only = models.BooleanField(default=False, db_default=False)
+    # Още няма една дата: няколко възможни дни, период или сезони (виж when.py). Тогава `date`
+    # е празна. Стойности по подразбиране има и в самата база — по същата причина.
+    date_form = models.CharField(
+        max_length=8, choices=DateForm.choices, blank=True, default="", db_default=""
+    )
+    # Дните ("2027-06-12") или сезоните ("2027-summer"); за период е празно.
+    date_choices = models.JSONField(blank=True, default=list, db_default=[])
+    # Най-ранният и най-късният възможен ден, докато има варианти.
+    date_from = models.DateField(null=True, blank=True)
+    date_to = models.DateField(null=True, blank=True)
 
     country = models.CharField(max_length=2, validators=[validate_country], default=default_country)
     city = models.ForeignKey(
@@ -94,11 +114,15 @@ class Wedding(TimeStamped):
         null=True, blank=True, validators=[MinValueValidator(-180), MaxValueValidator(180)]
     )
 
+    # Гостите „от – до“: горното число е expected_guests и по него се смята; долното е по желание.
     expected_guests = models.PositiveIntegerField(default=0)
+    guests_from = models.PositiveIntegerField(null=True, blank=True)
     currency = models.CharField(
         max_length=3, validators=[validate_currency], default=default_currency
     )
     budget_total = money_field(null=True, blank=True)
+    # Долният край на бюджета „от – до“; горният е budget_total и с него се сравнява.
+    budget_from = money_field(null=True, blank=True)
     reserve_percent = models.DecimalField(
         max_digits=5,
         decimal_places=2,
@@ -122,30 +146,74 @@ class Wedding(TimeStamped):
 
     objects = WeddingQuerySet.as_manager()
 
+    class Meta:
+        constraints = [
+            # Вариантите имат и двата си края; без варианти краища няма.
+            models.CheckConstraint(
+                condition=Q(date_form="", date_from__isnull=True, date_to__isnull=True)
+                | (~Q(date_form="") & Q(date_from__isnull=False, date_to__isnull=False)),
+                name="wedding_variants_have_both_ends",
+            ),
+            # Или една дата, или варианти — никога двете.
+            models.CheckConstraint(
+                condition=Q(date_form="") | Q(date__isnull=True),
+                name="wedding_one_date_or_variants",
+            ),
+            models.CheckConstraint(
+                condition=Q(date_from__isnull=True) | Q(date_from__lte=F("date_to")),
+                name="wedding_days_in_order",
+            ),
+        ]
+
     def clean(self):
         check_venue_choices(self.venue, self.layout, self.menu)
 
     def settle_date(self):
-        """Изправя датата, когато е известен само месецът: последният му ден."""
+        """Изправя „кога“: една дата или варианти, никога двете.
+
+        Избрана дата маха вариантите. Когато е известен само месецът, датата е последният
+        му ден. Дните и сезоните се подреждат без повторения, а краищата идват от тях.
+        """
+        if self.date is not None:
+            self.date_form = ""
+        if not self.date_form:
+            self.date_choices, self.date_from, self.date_to = [], None, None
         if self.date is None:
             self.date_month_only = False
         elif self.date_month_only:
             self.date = last_day_of_month(self.date)
 
+        if self.date_form == DateForm.DATES:
+            self.date_choices = sorted({str(day) for day in self.date_choices})
+            days = [date.fromisoformat(day) for day in self.date_choices]
+            self.date_from, self.date_to = (days[0], days[-1]) if days else (None, None)
+        elif self.date_form == DateForm.SEASONS:
+            self.date_choices = sorted(set(self.date_choices), key=season_days)
+            days = [season_days(code) for code in self.date_choices]
+            self.date_from = min((first for first, _last in days), default=None)
+            self.date_to = max((last for _first, last in days), default=None)
+        elif self.date_form == DateForm.PERIOD:
+            self.date_choices = []
+
     def save(self, *args, **kwargs):
-        """Записът на сватбата; сменена дата мести и сроковете от готовите набори."""
+        """Записът на сватбата; сменено „кога“ мести и сроковете от готовите набори."""
         # Внася се тук, защото task_rows.py внася този файл.
         from .task_rows import recompute_due_dates
 
         self.settle_date()
         update_fields = kwargs.get("update_fields")
-        dates = {"date", "date_month_only"}
+        if update_fields is not None and set(WHEN_FIELDS) & set(update_fields):
+            # settle_date сменя и останалите: записано само едното, базата би ги отказала.
+            update_fields = kwargs["update_fields"] = {*update_fields, *WHEN_FIELDS}
         with transaction.atomic():
             before = None
-            if self.pk and (update_fields is None or dates & set(update_fields)):
-                before = Wedding.objects.filter(pk=self.pk).values_list(*sorted(dates)).first()
+            if self.pk and (update_fields is None or set(DUE_DATE_FIELDS) & set(update_fields)):
+                before = (
+                    Wedding.objects.filter(pk=self.pk).values_list(*DUE_DATE_FIELDS).first()
+                )
             super().save(*args, **kwargs)
-            if before is not None and before != (self.date, self.date_month_only):
+            after = tuple(getattr(self, name) for name in DUE_DATE_FIELDS)
+            if before is not None and before != after:
                 recompute_due_dates(self)
 
     @property
