@@ -308,11 +308,12 @@ function PlanningParts({ me }: { me: MeWedding | null }) {
  * Отговорите чакат в профила, а имейлът не е потвърден: форма няма, само бележка и изтриване.
  * others — на устройството има други (сменени след изпращането или нови): те не чакат.
  */
-function WaitingNotice({ others }: { others: boolean }) {
+function WaitingNotice({ others, onDevice }: { others: boolean; onDevice: boolean }) {
   return (
     <Notice title={t("answers.wedding.waitingTitle")} action={<ForgetAnswers />}>
       {t("answers.wedding.waitingText")}
       {others ? ` ${t("answers.wedding.waitingOther")}` : null}
+      {onDevice ? ` ${t("answers.wedding.alsoDevice")}` : null}
     </Notice>
   );
 }
@@ -321,6 +322,8 @@ function WaitingNotice({ others }: { others: boolean }) {
 async function waitingOffer(
   token: string,
   citySlugs: readonly string[] | null,
+  /** И на устройството има отговори: бутонът под бележката маха и тях. */
+  onDevice: boolean,
 ): Promise<{ prefill: Prefill | null; note: ReactNode }> {
   const stored = await getWeddingAnswers(token);
   if (!stored.ok) return { prefill: null, note: <Notice tone="warning">{t("answers.wedding.answersFailed")}</Notice> };
@@ -334,6 +337,7 @@ async function waitingOffer(
     note: (
       <Notice tone="warning" title={t("answers.wedding.offerTitle")} action={<ForgetAnswers />}>
         {t("answers.wedding.kept")}
+        {onDevice ? ` ${t("answers.wedding.alsoDevice")}` : null}
       </Notice>
     ),
   };
@@ -349,6 +353,7 @@ function deviceOffer({
   emailVerified,
   citySlugs,
   check = null,
+  waiting = false,
   anchor = "",
 }: {
   draft: SetupAnswers;
@@ -356,6 +361,8 @@ function deviceOffer({
   emailVerified: boolean;
   citySlugs: readonly string[] | null;
   check?: { field: string | null } | null;
+  /** И в профила чакат отговори: бутонът под бележката маха и тях. */
+  waiting?: boolean;
   /** Къде на страницата е формата (#…), когато не е най-горе. */
   anchor?: string;
 }): { prefill: Prefill | null; note: ReactNode } {
@@ -381,11 +388,14 @@ function deviceOffer({
   if (errors?.date && (values.date ?? "") < todayIso()) errors.date = t("wedding.ranges.chosen.past");
   let text = t(check ? "answers.wedding.check" : "answers.wedding.offerText");
   if (!emailVerified) text = t("answers.wedding.offerUnverified");
+  const name = draft.bride && draft.groom ? null : (draft.bride ?? draft.groom);
   return {
     prefill: { source: "device", values, errors },
     note: (
       <Notice tone={check && emailVerified ? "warning" : "info"} title={t("answers.wedding.offerTitle")} action={<ForgetAnswers />}>
         {text}
+        {name ? ` ${t("answers.wedding.oneName", { name })}` : null}
+        {waiting ? ` ${t("answers.wedding.alsoProfile")}` : null}
       </Notice>
     ),
   };
@@ -430,18 +440,18 @@ async function firstWedding({
     return (
       <>
         <PageHeader title={t("nav.pages.myWedding")} />
-        <WaitingNotice others={others} />
+        <WaitingNotice others={others} onDevice={draft !== null} />
       </>
     );
   }
   // При входа е поискал точно отговорите от устройството, а те не станаха сватба: показват се те,
   // не по-старите от профила.
   if (waiting && !(check && draft)) {
-    const { prefill, note } = await waitingOffer(token, citySlugs);
+    const { prefill, note } = await waitingOffer(token, citySlugs, draft !== null);
     return form(prefill, note);
   }
   if (!draft) return form(null);
-  const { prefill, note } = deviceOffer({ draft, wanted, emailVerified, citySlugs, check });
+  const { prefill, note } = deviceOffer({ draft, wanted, emailVerified, citySlugs, check, waiting });
   return form(prefill, note);
 }
 
@@ -515,12 +525,12 @@ export async function MyWeddingScreen({
   // Непотвърден имейл с чакащи отговори: сватбата ще стане сама, форма не се предлага.
   const extra = waiting && !verified ? null : createVariant;
   let offer: { prefill: Prefill | null; note: ReactNode } = { prefill: null, note: null };
-  if (extra && waiting) offer = await waitingOffer(token, citySlugs);
+  if (extra && waiting) offer = await waitingOffer(token, citySlugs, draft !== null);
   else if (extra && draft) offer = deviceOffer({ draft, wanted, emailVerified: verified, citySlugs, anchor: "#create-title" });
   const have = done === ANSWERS_HAVE_WEDDING;
   const saved = !have && (answers === "saved" || done === ANSWERS_SAVED);
   // Копието на устройството никога не се трие мълчаливо: казва се, че е там, без имена и суми (общо
-  // устройство). Другите бележки с „Изтрийте отговорите“ махат и него.
+  // устройство). Другите бележки с „Изтрийте отговорите“ махат и него и сами го казват.
   const onDevice = draft !== null && !waiting && !offer.note;
 
   return (
@@ -535,8 +545,13 @@ export async function MyWeddingScreen({
       {onDevice && !have ? (
         <Notice action={<ForgetAnswers />}>{t(saved ? "answers.wedding.stillHere" : "answers.wedding.onDevice")}</Notice>
       ) : null}
-      {waiting && !verified ? <WaitingNotice others={others} /> : null}
-      {waiting && verified && !extra ? <Notice action={<ForgetAnswers />}>{t("answers.wedding.leftover")}</Notice> : null}
+      {waiting && !verified ? <WaitingNotice others={others} onDevice={draft !== null} /> : null}
+      {waiting && verified && !extra ? (
+        <Notice action={<ForgetAnswers />}>
+          {t("answers.wedding.leftover")}
+          {draft ? ` ${t("answers.wedding.alsoDevice")}` : null}
+        </Notice>
+      ) : null}
 
       <WeddingHero wedding={wedding} me={me} cityName={cityName} />
 

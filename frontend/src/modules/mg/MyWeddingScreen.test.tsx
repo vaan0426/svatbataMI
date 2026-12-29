@@ -349,10 +349,77 @@ describe("„Моята сватба“ и отговорите за сватб�
     noWedding("waiting");
     onDevice({ ...ANSWERS, bride: "Поправена" }, true);
     const { container } = render(await MyWeddingScreen({ query: { gotovo: "proverete" } }));
-    expect(screen.getByText(t("answers.wedding.check"))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(t("answers.wedding.check")))).toBeInTheDocument();
     expect(screen.getByDisplayValue("Поправена и Иво")).toBeInTheDocument();
     expect(container.querySelector('input[name="from_answers"]')).toHaveValue("device");
     expect(api.getWeddingAnswers).not.toHaveBeenCalled();
+  });
+
+  describe("„Изтрийте отговорите“ маха и двете копия: бележката казва и за другото", () => {
+    const text = (container: HTMLElement) => container.textContent ?? "";
+    const forget = () => screen.getAllByRole("button", { name: t("answers.wedding.forget") });
+    const stored = { ok: true, data: { wedding: { title: "Стара" }, problems: {} } };
+
+    it.each([
+      ["сменени", false],
+      ["пратени (може да са от друга регистрация)", true],
+    ])("чакащите от профила във формата, а на устройството — %s", async (_name, sent) => {
+      noWedding("waiting");
+      api.getWeddingAnswers.mockResolvedValue(stored);
+      onDevice({ ...ANSWERS, bride: "Росица" }, false, sent);
+      const view = render(await MyWeddingScreen());
+      expect(text(view.container)).toContain(t("answers.wedding.alsoDevice"));
+      expect(view.container.innerHTML).not.toContain("Росица");
+      expect(forget()).toHaveLength(1);
+      view.unmount();
+      onDevice(null);
+      expect(text(render(await MyWeddingScreen()).container)).not.toContain(t("answers.wedding.alsoDevice"));
+    });
+
+    it("формата е от устройството, а в профила чакат други", async () => {
+      noWedding("waiting");
+      onDevice(ANSWERS, true);
+      const view = render(await MyWeddingScreen({ query: { gotovo: "proverete" } }));
+      expect(text(view.container)).toContain(t("answers.wedding.alsoProfile"));
+      view.unmount();
+      noWedding("");
+      const { container } = render(await MyWeddingScreen({ query: { gotovo: "proverete" } }));
+      expect(text(container)).not.toContain(t("answers.wedding.alsoProfile"));
+    });
+
+    it.each([
+      ["другият от двойката", "partner", true, "answers.wedding.leftover"],
+      ["поканен в чужда сватба", "helper", true, "answers.wedding.kept"],
+      ["непотвърден имейл", "helper", false, "answers.wedding.waitingText"],
+    ] as const)("%s", async (_name, role, verified, note) => {
+      const value = makeSession(role, false);
+      value.user.wedding_answers = "waiting";
+      value.user.email_verified = verified;
+      session.requireUser.mockResolvedValue(value);
+      api.getWeddingAnswers.mockResolvedValue(stored);
+      onDevice(ANSWERS);
+      const { container } = render(await MyWeddingScreen());
+      expect(text(container)).toContain(t(note));
+      expect(text(container)).toContain(t("answers.wedding.alsoDevice"));
+      expect(forget()).toHaveLength(1);
+    });
+
+    it("непотвърден имейл без друга сватба", async () => {
+      noWedding("waiting", { verified: false });
+      onDevice(ANSWERS);
+      expect(text(render(await MyWeddingScreen()).container)).toContain(t("answers.wedding.alsoDevice"));
+    });
+  });
+
+  it("само едното име: формата няма поле за него, затова бележката го казва", async () => {
+    noWedding("");
+    onDevice({ ...ANSWERS, groom: null }, true);
+    const view = render(await MyWeddingScreen({ query: { gotovo: "proverete" } }));
+    expect(view.container.textContent).toContain(t("answers.wedding.oneName", { name: "Ана" }));
+    view.unmount();
+    onDevice(ANSWERS, true);
+    const { container } = render(await MyWeddingScreen({ query: { gotovo: "proverete" } }));
+    expect(container.textContent).not.toContain("само едното име");
   });
 
   describe("чакат в профила, а човекът вече вижда сватба", () => {
@@ -374,7 +441,7 @@ describe("„Моята сватба“ и отговорите за сватб�
       draft.readSetupDraft.mockResolvedValue({ ...ANSWERS, bride: "Друга" });
       render(await MyWeddingScreen());
       expect(screen.getByRole("heading", { name: t("wedding.create.ownTitle") })).toBeInTheDocument();
-      expect(screen.getByText(t("answers.wedding.kept"))).toBeInTheDocument();
+      expect(screen.getByText(new RegExp(t("answers.wedding.kept")))).toBeInTheDocument();
       expect(screen.getByDisplayValue("Ана и Иво")).toBeInTheDocument();
       expect(screen.getByDisplayValue("2001-05-05")).toHaveAttribute("aria-invalid", "true");
       expect(forget()).toHaveLength(1);

@@ -185,7 +185,9 @@ describe("обещанията за отговорите", () => {
   it("непазените отговори: само за пратените, без измислена причина", () => {
     for (const key of ["expired", "expiredSignedIn"] as const) {
       const text = t(`answers.verify.${key}`);
-      expect(text).toContain("Отговорите, които изпратихте с регистрацията, не се пазят в профила ви.");
+      // Неутрално: собственикът на пощата може да не е този, който ги е пратил.
+      expect(text).toContain("Отговорите, изпратени с регистрацията, не се пазят в профила ви.");
+      expect(text).not.toContain("изпратихте");
       expect(text).not.toContain("време");
     }
   });
