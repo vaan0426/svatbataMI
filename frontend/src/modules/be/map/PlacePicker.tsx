@@ -24,6 +24,8 @@ import { TOWN_ZOOM_EMPTY } from "./view";
 export const PICKER_ZOOM = 16;
 /** За колко след първото докосване идва приближаването от двойно докосване. */
 const DOUBLE_TAP_MS = 800;
+/** Под тази разлика сървърът брои точката за непреместена (SAME_PLACE_DEGREES в places.py). */
+const SAME_PLACE_DEGREES = 0.000002;
 
 export interface PlacePickerProps {
   /** Адресът на стила на картата: getEnv().mapStyleUrl от страницата на сървъра. */
@@ -55,12 +57,20 @@ const valueOf = (latitude: number | null, longitude: number | null): Value =>
 /** Шест знака след точката (около 10 см) — колкото пази и сървърът. */
 const rounded = (number: number) => Math.round(number * 1_000_000) / 1_000_000;
 
-/** Направеното тук спрямо даденото от сървъра. `town` — кой град е бил избран тогава. */
+const samePlace = (first: Place, second: Place) =>
+  Math.abs(first.latitude - second.latitude) <= SAME_PLACE_DEGREES &&
+  Math.abs(first.longitude - second.longitude) <= SAME_PLACE_DEGREES;
+
+/**
+ * Направеното тук спрямо даденото от сървъра. `opened` — кой град е бил избран, когато полето е
+ * започнало; `town` — кой, когато точката е сменена.
+ */
 interface State {
   given: string;
   saved: unknown;
   value: Value;
   changed: boolean;
+  opened: string;
   town: string;
 }
 
@@ -86,7 +96,14 @@ export function PlacePicker({
 }: PlacePickerProps) {
   const given = `${latitude} ${longitude}`;
   const townKey = `${town.latitude} ${town.longitude}`;
-  const fresh = (): State => ({ given, saved, value: valueOf(latitude, longitude), changed: false, town: townKey });
+  const fresh = (): State => ({
+    given,
+    saved,
+    value: valueOf(latitude, longitude),
+    changed: false,
+    opened: townKey,
+    town: townKey,
+  });
   const [state, setState] = useState(fresh);
   // Сървърът е дал друго място (след запис): то заменя направеното тук.
   if (state.given !== given || state.saved !== saved) setState(fresh());
@@ -122,7 +139,11 @@ export function PlacePicker({
 
   function put(place: Place) {
     const value = { latitude: rounded(place.latitude), longitude: rounded(place.longitude) };
-    setState({ given, saved, value, changed: true, town: townKey });
+    const kept = valueOf(latitude, longitude);
+    // Записаната точка, върната на мястото си, не е нова: сървърът ще я махне при сменен адрес
+    // или град, затова полето се връща както е започнало и не обещава, че ще се запише.
+    if (kept && samePlace(kept, value)) setState((before) => ({ ...fresh(), opened: before.opened, town: before.opened }));
+    else setState((before) => ({ ...before, value, changed: true, town: townKey }));
   }
 
   const ready = street !== null && status === "ready";
@@ -169,6 +190,7 @@ export function PlacePicker({
     // Без карта или в пробния профил не се подканя за местене.
     if (!canPoint && !value) return t("map.picker.noPlace");
     if (!canPoint && source === "address") return t("map.picker.addressOnly");
+    if (!canPoint && source === "manual") return t("map.picker.manualOnly");
     if (!source && !byAddress) return t("map.picker.byHand.none");
     return t(`map.picker.bySource.${source || "none"}`);
   }

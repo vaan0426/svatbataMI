@@ -226,6 +226,54 @@ describe("полето за точката и градът на фирмата",
   });
 });
 
+describe("записаната точка, върната на същото място, не е нова", () => {
+  // Сървърът сравнява числата: непреместена точка пада при сменен адрес или град, затова
+  // екранът не бива да обещава, че ще се запише.
+  const KEEP =
+    "Точката е поставена от вас. Ако смените адреса или града, тя отпада: след записа я поставете отново.";
+
+  it("бутонът за средата върху записаната точка не казва, че тя е на ново място", async () => {
+    const user = userEvent.setup();
+    await show({ ...BASE, source: "manual" });
+    await user.click(center());
+    expect(screen.getByRole("status").textContent).toBe(KEEP);
+    expect(sent()).toEqual({ latitude: "42.69", longitude: "23.31" });
+  });
+
+  it("разлика под 0,000002 градуса е същата точка, по-голяма — нова", async () => {
+    await show({ ...BASE, latitude: 42.6900004, source: "address" });
+    act(() => fake.map.click(undefined, [23.310001, 42.69]));
+    expect(screen.getByRole("status").textContent).toBe("Мястото е намерено по адреса. Ако е накриво, преместете точката.");
+    expect(sent()).toEqual({ latitude: "42.6900004", longitude: "23.31" });
+    act(() => fake.map.click(undefined, [23.31001, 42.69]));
+    expect(screen.getByRole("status")).toHaveTextContent("Точката е на ново място.");
+  });
+
+  it("при друг град върната на старото си място точка пак отпада, а не „остана на мястото си“", async () => {
+    const user = userEvent.setup();
+    const view = await show({ ...BASE, source: "manual" });
+    view.rerender(<Form {...BASE} source="manual" town={VARNA} />);
+    // Преместена в новия град, после върната с посочване точно където беше.
+    act(() => fake.map.click(undefined, [27.91, 43.21]));
+    expect(screen.getByRole("status")).toHaveTextContent("Точката е на ново място.");
+    act(() => fake.map.click(undefined, [23.31, 42.69]));
+    expect(screen.getByRole("status").textContent).toBe("Сменихте града. Когато запазите промените, старата точка отпада.");
+    // Махната и върната — също.
+    await user.click(remove());
+    act(() => fake.map.click(undefined, [23.31, 42.69]));
+    expect(screen.getByRole("status")).toHaveTextContent("старата точка отпада");
+  });
+
+  it("бутонът преди смяната на града: после пак се казва, че старата точка отпада", async () => {
+    const user = userEvent.setup();
+    const view = await show({ ...BASE, source: "manual" });
+    await user.click(center());
+    view.rerender(<Form {...BASE} source="manual" town={VARNA} />);
+    expect(fake.map.center).toEqual([27.9147, 43.2141]);
+    expect(screen.getByRole("status").textContent).toBe("Сменихте града. Когато запазите промените, старата точка отпада.");
+  });
+});
+
 describe("полето за точката: какво се казва", () => {
   it("когато сървърът не търси по адреса, не се обещава, че той се изпраща или че мястото ще дойде от него", async () => {
     const user = userEvent.setup();

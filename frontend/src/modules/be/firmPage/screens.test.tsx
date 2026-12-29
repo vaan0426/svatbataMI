@@ -460,6 +460,15 @@ describe("Заети дни", () => {
     expect(screen.getByRole("button", { name: t("firmPage.busy.range.submit") })).toBeInTheDocument();
   });
 
+  it("бележката към деня не се обещава за „само“ вас: вижда я и главният администратор", async () => {
+    server("2027-06-10");
+    await show();
+    const said = screen.getByText(/Двойките не виждат бележката към деня/);
+    expect(said).toHaveTextContent("Виждате я вие и главният администратор на сайта.");
+    expect(screen.getByLabelText(t("firmPage.busy.range.note"))).toHaveAccessibleDescription("Двойките не я виждат. До 160 знака.");
+    expect(document.body).not.toHaveTextContent(/само вие/i);
+  });
+
   it("без предстоящ зает ден собственикът остава в текущия месец и вижда кога е следващият", async () => {
     await show();
     expect(heading()).toBe("Декември 2026 г.");

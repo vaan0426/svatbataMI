@@ -74,7 +74,8 @@ describe("картата с фирмите", () => {
     expect(within(towns()).getAllByRole("button")).toHaveLength(2);
     expect(screen.getByRole("link", { name: "Вижте ги като списък" })).toHaveAttribute("href", "/tarsene");
     expect(screen.getByRole("link", { name: "Вижте ги като списък" })).toHaveAttribute("data-prefetch", "false");
-    expect(screen.getByText(/Местата на фирмите идват от адресите им/)).toHaveTextContent(
+    // Мястото не идва само от адреса: фирмата (или екипът) може да е поставила точката на ръка.
+    expect(screen.getByText(/намерени по адреса им или са поставени на ръка/)).toHaveTextContent(
       // Примерната не се брои: мястото ѝ е измислено.
       "С отбелязано точно място са 2 фирми. Без отбелязано точно място е 1 фирма",
     );
@@ -458,7 +459,7 @@ describe("картата с фирмите", () => {
   it("само с примерни фирми под картата не се казва, че местата идват от адреси или са отбелязани точно", async () => {
     await show({ cities: SAMPLE.cities, firms: [firm(1, { is_demo: true }), firm(2, { is_demo: true, longitude: 23.34 })] });
     expect(screen.getByText(/Местата на примерните фирми са измислени\./)).toBeInTheDocument();
-    expect(screen.queryByText(/идват от адресите им/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/намерени по адреса им/)).not.toBeInTheDocument();
     expect(screen.queryByText(/точно място/)).not.toBeInTheDocument();
   });
 
