@@ -285,6 +285,32 @@ describe("полето за точката: какво се казва", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/^Точката е махната\. Ще изчезне от картата, когато запазите промените\.$/);
   });
 
+  it("поставена точка и адрес без номер: след махането не се обещава място от адреса", async () => {
+    const user = userEvent.setup();
+    await show({ ...BASE, source: "manual", reason: "no_number" });
+    expect(screen.queryByText(/адресът трябва да има улица и номер/)).toBeNull();
+    await user.click(remove());
+    expect(screen.getByRole("status").textContent).toContain("адресът трябва да има улица и номер");
+    expect(screen.getByRole("status").textContent).not.toContain("пак ще се вземе от адреса");
+  });
+
+  it("адрес без номер: казва се, че трябва улица и номер; с поставена точка вече не", async () => {
+    const user = userEvent.setup();
+    const text = /^За да намерим мястото, адресът трябва да има улица и номер\. Може и да поставите точката сами\.$/;
+    await show({ ...EMPTY, source: "", reason: "no_number" });
+    expect(screen.getByRole("status")).toHaveTextContent(text);
+    act(() => fake.map.click(undefined, [23.4, 42.7]));
+    expect(screen.getByRole("status")).not.toHaveTextContent(text);
+    // Поставена и махната: адресът пак няма номер.
+    await user.click(remove());
+    expect(screen.getByRole("status")).toHaveTextContent(text);
+  });
+
+  it("когато сървърът не търси по адреса, номерът не се иска", async () => {
+    await show({ ...EMPTY, source: "", reason: "no_number", byAddress: false });
+    expect(screen.getByRole("status")).not.toHaveTextContent("улица и номер");
+  });
+
   it.each([
     ["address", "Мястото е намерено по адреса. Ако е накриво, преместете точката."],
     ["manual", "Точката е поставена от вас."],
@@ -304,7 +330,7 @@ describe("полето за точката: какво се казва", () => {
 
   it("какво напуска сайта и чия е картата", async () => {
     await show();
-    expect(screen.getByText("За да намерим мястото, изпращаме адреса на фирмата до OpenStreetMap.")).toBeInTheDocument();
+    expect(screen.getByText("Адрес с улица и номер изпращаме до OpenStreetMap, за да намерим мястото.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /OpenStreetMap/ })).toBeInTheDocument();
     expect(screen.getByText(/зарежда от tiles\.example\.org/)).toBeInTheDocument();
   });

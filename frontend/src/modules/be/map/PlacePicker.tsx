@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { t } from "@/i18n";
-import type { PlaceSource } from "@/lib/api/firmPage";
+import type { PlaceReason, PlaceSource } from "@/lib/api/firmPage";
 import { Button, cx, Icon } from "@/ui";
 
 import { MapFrame } from "./MapFrame";
@@ -44,6 +44,8 @@ export interface PlacePickerProps {
   error?: string | null;
   /** Търси ли сървърът мястото по адреса; ако не — нищо не се обещава за адреса. */
   byAddress?: boolean;
+  /** Защо сървърът няма място по адреса: при "no_number" се казва, че трябва улица и номер. */
+  reason?: PlaceReason;
   /** Друга стойност след всеки успешен запис: полето започва наново и когато точката е същата. */
   saved?: unknown;
 }
@@ -92,6 +94,7 @@ export function PlacePicker({
   source,
   error,
   byAddress = true,
+  reason = "",
   saved,
 }: PlacePickerProps) {
   const given = `${latitude} ${longitude}`;
@@ -183,6 +186,9 @@ export function PlacePicker({
 
   /** Изречението за сегашното положение: какво е направено тук или откъде е точката. */
   function said(): string {
+    // Без номер в адреса мястото няма да дойде от него — казва се какво да се направи.
+    const numberless = byAddress && reason === "no_number";
+    if (numberless && canPoint && !value) return t("map.picker.needsNumber");
     if (changed && !value) return t(byAddress ? "map.picker.removed" : "map.picker.byHand.removed");
     if (changed) return t(state.town === townKey ? "map.picker.moved" : "map.picker.otherTown");
     if (value && state.town !== townKey) return t("map.picker.townChanged");

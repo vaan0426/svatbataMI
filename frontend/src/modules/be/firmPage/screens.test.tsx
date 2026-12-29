@@ -72,6 +72,7 @@ const PAGE: OwnerPage = {
   longitude: null,
   place_source: "",
   place_by_address: true,
+  place_reason: "",
   status: "draft",
   is_listed: false,
   submitted_at: null,
