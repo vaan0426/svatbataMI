@@ -42,6 +42,7 @@ export const nav = {
     inquiries: "Запитвания",
     newInquiry: "Ново запитване",
     inquiry: "Запитване",
+    offers: "Оферти",
   },
   pagination: {
     label: "Страници",

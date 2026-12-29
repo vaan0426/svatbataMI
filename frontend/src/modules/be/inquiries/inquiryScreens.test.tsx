@@ -252,15 +252,23 @@ describe("едно запитване", () => {
     expect(boxes()).toHaveLength(3);
   });
 
-  it("офертата е в частта на фирмата си с главното; сравнението и приемането са „Предстои“", async () => {
+  it("офертата е в частта на фирмата си с главното; приемането е на екрана с офертите", async () => {
     await open();
     const offer = part("Светлина");
     for (const text of ["1 200 €", "300 €", "1 август 2099 г.", "Осем часа снимане.", "Очакваме ви."]) {
       expect(offer).toHaveTextContent(text);
     }
     expect(offer).toHaveTextContent(t("inquiries.offer.status.sent"));
-    expect(offer).toHaveTextContent("предстои");
+    expect(within(offer).getByRole("link", { name: "Сравнете офертите и отговорете — Светлина" })).toHaveAttribute(
+      "href",
+      "/moyata-svatba/zapitvania/8/oferti",
+    );
     expect(within(offer).queryByRole("button", { name: /Приемете|Откажете/ })).toBeNull();
+    expect(screen.getByRole("link", { name: t("inquiries.compare.open") })).toHaveAttribute(
+      "href",
+      "/moyata-svatba/zapitvania/8/oferti",
+    );
+    expect(screen.getByText("Имате оферта от 1 фирма.")).toBeInTheDocument();
     expect(part("Кадър")).not.toHaveTextContent("1 200 €");
   });
 
@@ -285,6 +293,28 @@ describe("едно запитване", () => {
     for (const key of ["expired", "withdrawn", "accepted", "declined"] as const) {
       expect(screen.getByText(t(`inquiries.offer.status.${key}`))).toBeInTheDocument();
     }
+  });
+
+  it("бройката над бутона е на фирмите с оферта — оттеглените и заменените не я надуват", async () => {
+    api.getInquiry.mockResolvedValue({
+      ok: true,
+      data: {
+        ...INQUIRY,
+        recipients: [
+          recipient(21, 101, "Кадър", { offers: [OFFER] }),
+          recipient(22, 102, "Светлина", {
+            offers: [
+              { ...OFFER, id: 1, status: "withdrawn" },
+              { ...OFFER, id: 2, status: "withdrawn" },
+              { ...OFFER, id: 3 },
+            ],
+          }),
+          recipient(23, 103, "Старата камера", { status: "seen" }),
+        ],
+      },
+    });
+    await open();
+    expect(screen.getByText("Имате оферти от 2 фирми.")).toBeInTheDocument();
   });
 
   it("фирма, която вече не се показва: без връзка към страницата ѝ и казано защо", async () => {

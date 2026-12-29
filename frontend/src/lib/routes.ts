@@ -122,6 +122,17 @@ export function inquiryRefreshHref(inquiry: number, anchor: string, refreshed: b
 export function inquiriesPageHref(page: number): string {
   return page > 1 ? `${inquiriesPath}?page=${page}` : inquiriesPath;
 }
+/** Офертите по едно запитване една до друга: /moyata-svatba/zapitvania/8/oferti */
+export function inquiryOffersHref(inquiry: number): string {
+  return `${inquiryHref(inquiry)}/oferti`;
+}
+/** Отделните стъпки там: ?priemane=<оферта> и ?otkaz=<оферта>. */
+export const ACCEPT_STEP_PARAM = "priemane";
+export const DECLINE_STEP_PARAM = "otkaz";
+/** Коя оферта е приета или отказана току-що (до ?gotovo=): ?oferta=9 */
+export const OFFER_PARAM = "oferta";
+/** Кодът, с който сървърът е отказал приемането или отказа: ?greshka=offer_expired */
+export const REFUSAL_PARAM = "greshka";
 
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";

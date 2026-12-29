@@ -121,10 +121,10 @@ export async function missingOwnVenuePath(
   return layouts.some((item) => item.id === layout) ? null : NOT_FOUND_PATH;
 }
 
-// ——— Едно запитване на двойката (/moyata-svatba/zapitvania/<номер>) ———
+// ——— Едно запитване на двойката (/moyata-svatba/zapitvania/<номер> и …/<номер>/oferti) ———
 // Чуждо, измислено и по скрита задача на другия са едно и също: „Няма такава страница“ с 404.
 
-const OWN_INQUIRY_PATH = new RegExp(`^${inquiriesPath}/([^/]+)/?$`);
+const OWN_INQUIRY_PATH = new RegExp(`^${inquiriesPath}/([^/]+)(?:/oferti)?/?$`);
 
 /**
  * Адресът за „Няма такава страница“, ако запитването го няма в никоя сватба, чиито запитвания

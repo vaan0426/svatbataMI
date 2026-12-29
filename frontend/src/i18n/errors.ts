@@ -45,6 +45,11 @@ const CODE_KEYS: Record<string, MessageKey> = {
   limit_reached: "errors.limitReached",
   // Пробният профил е само за разглеждане: сървърът отказва всеки запис (403).
   demo_read_only: "errors.demoReadOnly",
+  offer_not_open: "errors.offerNotOpen",
+  offer_expired: "errors.offerExpired",
+  offer_incomplete: "errors.offerIncomplete",
+  firm_not_available: "errors.firmNotAvailable",
+  deal_cancelled: "errors.dealCancelled",
 };
 
 /** Полетата, чиито грешки не са за едно поле, а за цялата форма. */

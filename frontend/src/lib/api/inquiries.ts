@@ -67,6 +67,8 @@ export interface InquiryTask {
   id: number;
   title: string;
   is_private: boolean;
+  /** Фирмата от сайта, с която задачата е уговорена; цената в „Разходи“ е под нея. */
+  business: number | null;
 }
 
 /** GET /api/weddings/<id>/tasks/<номер>/ — чужда, липсваща и скрита задача са едно и също 404. */
@@ -162,5 +164,42 @@ export function postInquiryMessage(
     path: `${inquiryPath(wedding, inquiry)}recipients/${encodeURIComponent(String(recipient))}/messages/`,
     token,
     body: { text },
+  });
+}
+
+/**
+ * POST …/offers/<номер>/accept/ или decline/ — двойката приема или отказва изпратена и неизтекла
+ * оферта; отговорът е цялото запитване. Приемането прави сделката и пише на фирмата.
+ */
+export function decideOffer(
+  token: string,
+  wedding: number,
+  inquiry: number,
+  offer: number,
+  decision: "accept" | "decline",
+): Promise<ApiResult<InquiryDetail>> {
+  return api<InquiryDetail>({
+    method: "POST",
+    path: `${inquiryPath(wedding, inquiry)}offers/${encodeURIComponent(String(offer))}/${decision}/`,
+    token,
+  });
+}
+
+// ——— Вече направените сделки (за потвърждението преди приемане) ———
+
+/** Сделка на сватбата — само каквото екранът с офертите чете от реда ѝ. */
+export interface OfferDealRow {
+  id: number;
+  category: string;
+  stage: "agreed" | "cancelled";
+  business: { id: number; name: string };
+}
+
+/** GET /api/weddings/<id>/deals/ — сделките, които този човек вижда, по 20. */
+export function listDealsForOffers(token: string, wedding: number, page = 1): Promise<ApiResult<Paginated<OfferDealRow>>> {
+  return api<Paginated<OfferDealRow>>({
+    path: `/api/weddings/${encodeURIComponent(String(wedding))}/deals/`,
+    token,
+    query: { page: page > 1 ? page : undefined },
   });
 }

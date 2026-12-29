@@ -75,7 +75,7 @@ export function FirmPart({
         {sample ? <p className="text-14 text-muted">{t("inquiries.detail.sample")}</p> : null}
         {recipient.status === "declined" ? <p className="text-14 font-semibold">{t("inquiries.detail.declined")}</p> : null}
 
-        <OfferSummary offers={recipient.offers} id={`offers-${id}`} gone={gone} />
+        <OfferSummary offers={recipient.offers} id={`offers-${id}`} gone={gone} inquiry={inquiry} name={business.name} />
 
         <section aria-labelledby={`talk-${id}`} className="flex flex-col gap-3">
           <h3 id={`talk-${id}`} className="text-18 font-bold">

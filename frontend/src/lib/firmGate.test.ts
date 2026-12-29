@@ -220,6 +220,13 @@ describe("missingInquiryPath: едно запитване на двойката"
     expect(lookup).not.toHaveBeenCalled();
   });
 
+  it("офертите по запитване, което го няма, са същото 404", async () => {
+    expect(await missingInquiryPath("/moyata-svatba/zapitvania/8/oferti", "at", noHeaders, missing())).toBe(NOT_FOUND_PATH);
+    expect(await missingInquiryPath("/moyata-svatba/zapitvania/abc/oferti", "at", noHeaders, missing())).toBe(NOT_FOUND_PATH);
+    const found = server(() => ({ ok: true, data: {} }));
+    expect(await missingInquiryPath("/moyata-svatba/zapitvania/8/oferti/", "at", noHeaders, found)).toBeNull();
+  });
+
   it("боклук вместо номер → веднага 404, без сървъра", async () => {
     const lookup = missing();
     for (const path of ["/moyata-svatba/zapitvania/abc", "/moyata-svatba/zapitvania/0", "/moyata-svatba/zapitvania/%ZZ"]) {

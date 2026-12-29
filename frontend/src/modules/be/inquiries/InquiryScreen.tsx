@@ -1,10 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
-import { t } from "@/i18n";
+import { t, tn } from "@/i18n";
 import { errorMessage } from "@/i18n/errors";
-import { getInquiry } from "@/lib/api";
-import type { InquiryDetail } from "@/lib/api/inquiries";
-import type { MeWedding } from "@/lib/api/types";
 import { categoryLabel } from "@/lib/categories";
 import { formatDate, formatDateAndTime, formatNumber } from "@/lib/format";
 import {
@@ -13,14 +10,16 @@ import {
   INQUIRY_REFRESH_PARAM,
   inquiriesPath,
   inquiryHref,
+  inquiryOffersHref,
   parseFirmId,
   signInHref,
 } from "@/lib/routes";
 import { getAccessToken, requireUser } from "@/lib/session";
-import { Card, ErrorState, KindIcon, Notice, PageHeader } from "@/ui";
+import { ButtonLink, Card, ErrorState, KindIcon, Notice, PageHeader } from "@/ui";
 
 import { readerGate, writeBlock } from "./access";
 import { BackLink } from "./BackLink";
+import { findInquiry } from "./findInquiry";
 import { FirmPart } from "./FirmPart";
 import { loadFirmFacts } from "./firms";
 import { GateNote } from "./GateNote";
@@ -55,30 +54,23 @@ export async function InquiryScreen({
   const token = await getAccessToken();
   if (!token) redirect(signInHref(inquiryHref(id)));
 
-  // Почти винаги сватбата е една; при повече номерът се търси във всяка, която човекът чете.
-  let found: { wedding: MeWedding; inquiry: InquiryDetail } | null = null;
-  for (const wedding of gate.weddings) {
-    const result = await getInquiry(token, wedding.id, id);
-    if (result.ok) {
-      found = { wedding, inquiry: result.data };
-      break;
-    }
-    if (result.status !== 404) {
-      return (
-        <>
-          <PageHeader title={t("nav.pages.inquiry")} />
-          <ErrorState retryHref={inquiryHref(id)}>{errorMessage(result)}</ErrorState>
-        </>
-      );
-    }
+  const found = await findInquiry(token, gate.weddings, id);
+  if (!found.ok) {
+    return (
+      <>
+        <PageHeader title={t("nav.pages.inquiry")} />
+        <ErrorState retryHref={inquiryHref(id)}>{errorMessage(found.failure)}</ErrorState>
+      </>
+    );
   }
-  if (!found) notFound();
 
   const { wedding, inquiry } = found;
   const firms = await loadFirmFacts(inquiry.recipients.map((recipient) => recipient.business.id));
   const block = writeBlock(session, wedding);
   const sentTo = query[DONE_PARAM] === MESSAGE_SENT ? String(query[INQUIRY_RECIPIENT_PARAM]) : null;
   const sentOn = formatDateAndTime(inquiry.created_at);
+  // Фирми, не оферти: оттеглените и заменените не са отделни неща за сравнение.
+  const offering = inquiry.recipients.filter((recipient) => recipient.offers.length > 0).length;
   const facts: Array<[string, string]> = [
     [t("inquiries.detail.date"), formatDate(inquiry.event_date) ?? t("inquiries.detail.noDate")],
     [
@@ -119,6 +111,14 @@ export async function InquiryScreen({
         </dl>
       </Card>
 
+      {offering > 0 ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-16 font-bold">{tn("inquiries.compare.received", offering)}</p>
+          <ButtonLink href={inquiryOffersHref(inquiry.id)} prefetch={false} variant="quiet">
+            {t("inquiries.compare.open")}
+          </ButtonLink>
+        </div>
+      ) : null}
       <p className="rounded-control bg-lilac p-4 text-14 font-semibold">{t("inquiries.detail.separate")}</p>
       {block ? (
         <Notice tone={block === "unverified" ? "warning" : "info"}>

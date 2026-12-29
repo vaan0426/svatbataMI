@@ -1,10 +1,13 @@
+import Link from "next/link";
+
 import { t } from "@/i18n";
 import type { InquiryOffer } from "@/lib/api/inquiries";
 import { formatDate, formatDateAndTime, formatMoney } from "@/lib/format";
-import { Badge, ComingHint, type BadgeTone } from "@/ui";
+import { inquiryOffersHref } from "@/lib/routes";
+import { Badge, type BadgeTone } from "@/ui";
 
 // Офертите на една фирма вътре в нейната част: главното от всяка. Подреждането една до
-// друга, приемането и отказът идват със следващия екран — мястото им е отдолу.
+// друга, приемането и отказът са на екрана „Оферти“ — връзката към него е отдолу.
 
 function offerState(offer: InquiryOffer, gone: boolean): { tone: BadgeTone; label: string; shape?: "box" } {
   if (offer.status === "accepted") return { tone: "success", label: t("inquiries.offer.status.accepted") };
@@ -64,7 +67,20 @@ function OfferCard({ offer, gone }: { offer: InquiryOffer; gone: boolean }) {
   );
 }
 
-export function OfferSummary({ offers, id, gone }: { offers: InquiryOffer[]; id: string; gone: boolean }) {
+export function OfferSummary({
+  offers,
+  id,
+  gone,
+  inquiry,
+  name,
+}: {
+  offers: InquiryOffer[];
+  id: string;
+  gone: boolean;
+  inquiry: number;
+  /** Името на фирмата — за екранните четци, когато връзките са няколко. */
+  name: string;
+}) {
   if (offers.length === 0) return null;
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
@@ -76,9 +92,14 @@ export function OfferSummary({ offers, id, gone }: { offers: InquiryOffer[]; id:
           <OfferCard key={offer.id} offer={offer} gone={gone} />
         ))}
       </ul>
-      <p className="text-14 text-muted">
-        {t("inquiries.offer.compare")} <ComingHint />
-      </p>
+      <Link
+        href={inquiryOffersHref(inquiry)}
+        prefetch={false}
+        aria-label={`${t("inquiries.offer.compare")} — ${name}`}
+        className="inline-flex min-h-11 items-center self-start text-14 font-bold underline"
+      >
+        {t("inquiries.offer.compare")}
+      </Link>
     </section>
   );
 }
