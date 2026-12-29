@@ -5,10 +5,11 @@ import { errorMessage } from "@/i18n/errors";
 import { getCities, getWeddingBudget, listWeddings } from "@/lib/api";
 import type { MeWedding, WeddingBudget } from "@/lib/api/types";
 import { todayIso } from "@/lib/format";
-import { programmeHref, routes, signInHref } from "@/lib/routes";
+import { programmeHref, routes, signInHref, TASKS_PATH } from "@/lib/routes";
 import { getAccessToken, requireUser } from "@/lib/session";
 import { ButtonLink, Card, ErrorState, IconPad, KindIcon, Notice, PageHeader, type SelectOption } from "@/ui";
 
+import { SummaryBlock } from "./tasks/SummaryBlock";
 import { BudgetSummary } from "./wedding/BudgetSummary";
 import { weddingFormValues } from "./wedding/form";
 import { PlanBlock } from "./wedding/PlanBlock";
@@ -140,8 +141,16 @@ function PlanningParts({ me }: { me: MeWedding | null }) {
           icon={<IconPad name="tasks" />}
           title={t("wedding.parts.tasks.title")}
           text={t("wedding.parts.tasks.text")}
+          ready
           free
           noAccess={!hasRight(me, "tasks:read")}
+          action={
+            hasRight(me, "tasks:read") ? (
+              <ButtonLink href={TASKS_PATH} variant="quiet">
+                {t("tasks.open")}
+              </ButtonLink>
+            ) : null
+          }
         />
         <PlanningTile
           icon={<IconPad name="budget" />}
@@ -232,6 +241,8 @@ export async function MyWeddingScreen() {
   return (
     <div className="flex flex-col gap-8 pb-8">
       <WeddingHero wedding={wedding} me={me} cityName={cityName} />
+
+      {hasRight(me, "tasks:read") ? await SummaryBlock({ token, wedding: wedding.id }) : null}
 
       <PlanningParts me={me} />
 

@@ -76,6 +76,65 @@ export const PRINT_FOR_PARAM = "za";
 export const PRINT_FOR_GUESTS = "gosti";
 export const programmeGuestPrintHref = `${programmePrintHref}?${PRINT_FOR_PARAM}=${PRINT_FOR_GUESTS}`;
 
+// „Задачи“ на сватбата (модул MG). Филтрите и стъпките са в адреса — работят и без JavaScript.
+
+export const TASKS_PATH = `${routes.myWedding}/zadachi`;
+export const TASKS_SHOW_PARAM = "pokazhi";
+export const TASKS_LIST_PARAM = "spisak";
+export const TASKS_TURN_PARAM = "hod";
+/** „Моят план“: ?plan=moy — моят списък; ?plan=bulka и ?plan=mladozhenets — началните въпроси. */
+export const TASKS_PLAN_PARAM = "plan";
+/** Фирмата за задача: ?izbor=<задача> („Избрахме тази“, с &ime= и &firma=) и ?vpisvane=<задача>. */
+export const TASKS_CHOOSE_PARAM = "izbor";
+export const TASKS_TYPE_PARAM = "vpisvane";
+export const TASKS_FIRM_PARAM = "firma";
+export const TASKS_NAME_PARAM = "ime";
+
+export interface TasksHrefOptions {
+  /** Кое се показва: "sedmitsa", "prosrocheni", "gotovi"; нищо — всички. */
+  show?: string | null;
+  /** Чий списък: "obshti", "bulka", "mladozhenets"; нищо — всички. */
+  list?: string | null;
+  page?: number;
+  /** Номерът на задачата за стъпката „промяна“. */
+  edit?: number;
+  /** Номерът на задачата за потвърждението за триене. */
+  remove?: number;
+  /** Кодът на бележката „готово“ след записа. */
+  done?: string;
+  /** Кое поред действие е: всяко дава нов адрес, за да се види и второто еднакво. */
+  turn?: string;
+  /** Частта „Моят план“: "moy" или списъкът, за който са началните въпроси. */
+  plan?: string;
+  /** Номерът на задачата за стъпката „Избрахме тази“. */
+  choose?: number;
+  /** Номерът на задачата за стъпката „Впиши фирма“. */
+  typeIn?: number;
+  /** Избраната фирма от сайта, преди да е записана. */
+  firm?: number;
+  /** Търсеното име в „Избрахме тази“. */
+  name?: string;
+}
+
+/** Адрес на екрана „Задачи“: tasksHref({ show: "gotovi" }) → "/moyata-svatba/zadachi?pokazhi=gotovi" */
+export function tasksHref({ show, list, page, edit, remove, done, turn, plan, choose, typeIn, firm, name }: TasksHrefOptions = {}): string {
+  const params = new URLSearchParams();
+  if (plan) params.set(TASKS_PLAN_PARAM, plan);
+  if (show) params.set(TASKS_SHOW_PARAM, show);
+  if (list) params.set(TASKS_LIST_PARAM, list);
+  if (page && page > 1) params.set("page", String(page));
+  if (edit) params.set(EDIT_STEP_PARAM, String(edit));
+  if (remove) params.set(DELETE_STEP_PARAM, String(remove));
+  if (done) params.set(DONE_PARAM, done);
+  if (turn) params.set(TASKS_TURN_PARAM, turn);
+  if (choose) params.set(TASKS_CHOOSE_PARAM, String(choose));
+  if (typeIn) params.set(TASKS_TYPE_PARAM, String(typeIn));
+  if (firm) params.set(TASKS_FIRM_PARAM, String(firm));
+  if (name) params.set(TASKS_NAME_PARAM, name);
+  const query = params.toString();
+  return query ? `${TASKS_PATH}?${query}` : TASKS_PATH;
+}
+
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";
 export const DELETE_STEP_PARAM = "iztrivane";

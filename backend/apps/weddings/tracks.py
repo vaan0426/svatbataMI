@@ -102,6 +102,32 @@ def start_track(wedding, user, track: str, *, default_private: bool, conditions=
         open_common_part(wedding)
 
 
+def common_due_at(ready):
+    """Кога свършва чакането на втория: дните от core.Setting след първия готов.
+
+    `ready` са часовете на готовите списъци; None — без настройка не се чака по време.
+    """
+    days = get_setting(WAIT_SETTING)
+    return None if days is None or not ready else min(ready) + timedelta(days=days)
+
+
+def startable_tracks(wedding, user, rows: dict, mine) -> list[str]:
+    """Кои лични списъци start_track би дал на този човек; празно — нито един.
+
+    `rows` са редовете на младоженците по страна, а `mine` — редът на човека.
+    """
+    if not rights_for(wedding, user).is_couple:
+        return []
+    if mine is not None:
+        return [] if mine.track_ready_at else [mine.side]
+    return [
+        track.value
+        for track in PERSONAL_TRACKS
+        if (track not in rows or rows[track].user_id is None)
+        and not side_says_partners(wedding, user, track)
+    ]
+
+
 def open_common_part(wedding) -> bool:
     """Отваря общата част, ако ѝ е дошло времето; казва отворена ли е.
 
@@ -121,8 +147,8 @@ def open_common_part(wedding) -> bool:
     if not ready:
         return False
     if len(ready) < len(PERSONAL_TRACKS) and has_second_login(wedding):
-        days = get_setting(WAIT_SETTING)
-        if days is None or timezone.now() < min(ready) + timedelta(days=days):
+        due = common_due_at(ready)
+        if due is None or timezone.now() < due:
             return False
     with transaction.atomic():
         locked = Wedding.objects.select_for_update().get(pk=wedding.pk)
@@ -139,13 +165,20 @@ def track_state(wedding, user) -> dict:
     """Докъде са двата лични списъка — за екрана на този човек."""
     rows = {row.side: row for row in partner_rows(wedding)}
     mine = next((row for row in rows.values() if row.user_id == user.pk), None)
+    two_logins = has_second_login(wedding)
+    ready = [rows[t].track_ready_at for t in PERSONAL_TRACKS if t in rows]
+    waiting = wedding.common_opened_at is None and two_logins
     return {
         "my_track": mine.side if mine else None,
         # Само своя избор: чуждият не се казва.
         "default_private": mine.track_default_private if mine else None,
         # С един вход няма от кого да се скрие нищо — екранът го казва честно.
-        "two_logins": has_second_login(wedding),
+        "two_logins": two_logins,
         "common_opened_at": wedding.common_opened_at,
+        # Кога общата част се отваря сама; None — отворена е, не чака по време или никой не е готов.
+        "common_opens_at": common_due_at([at for at in ready if at]) if waiting else None,
+        # Кои лични списъци може да започне този човек — екранът не гадае кой е той.
+        "can_start": startable_tracks(wedding, user, rows, mine),
         "tracks": [
             {
                 "track": track.value,

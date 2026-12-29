@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
 import type { MeWedding, Wedding, WeddingRole } from "@/lib/api/types";
-import { programmeHref, programmePrintHref, routes } from "@/lib/routes";
+import { programmeHref, programmePrintHref, routes, tasksHref } from "@/lib/routes";
 import type { Session } from "@/lib/session";
 
 vi.mock("next/link", () => ({
@@ -25,6 +25,7 @@ const api = vi.hoisted(() => ({
   getProgrammeViewerTrack: vi.fn(),
   getCities: vi.fn(),
   getWeddingBudget: vi.fn(),
+  getTaskSummary: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
 const session = vi.hoisted(() => ({ requireUser: vi.fn(), getAccessToken: vi.fn() }));
@@ -114,6 +115,7 @@ beforeEach(() => {
   api.getProgrammeViewerTrack.mockResolvedValue({ ok: true, data: { my_track: "bride", two_logins: true } });
   api.getCities.mockResolvedValue({ ok: true, data: [] });
   api.getWeddingBudget.mockResolvedValue({ ok: false, status: 0 });
+  api.getTaskSummary.mockResolvedValue({ ok: false, status: 0, code: "unreachable" });
 });
 
 describe("кой отваря програмата", () => {
@@ -286,8 +288,12 @@ describe("стъпките", () => {
     await show({ promyana: "nov-red-3" });
     expect(screen.queryByRole("checkbox", { name: t("programme.hide.labelGroom") })).toBeNull();
     expect(screen.getByText(t("programme.hide.noTrack"))).toBeInTheDocument();
-    // Задачите още нямат екран — изречението не праща човека там, където не може да отиде.
-    expect(screen.getByText(t("programme.hide.noTrack")).textContent).toContain("предстои");
+    // Личният план се започва в „Задачи“ — връзката води право там.
+    expect(screen.getByText(t("programme.hide.noTrack")).textContent).not.toContain("предстои");
+    expect(screen.getByRole("link", { name: t("programme.hide.noTrackAction") })).toHaveAttribute(
+      "href",
+      tasksHref({ plan: "moy" }),
+    );
   });
 
   it("младоженецът крие от булката; с един вход това се казва", async () => {

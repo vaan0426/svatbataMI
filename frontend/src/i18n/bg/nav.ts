@@ -41,6 +41,7 @@ export const nav = {
     look: "Визия на сайта",
     programme: "Програма на деня",
     programmePrint: "Програма за печат",
+    tasks: "Задачи",
   },
   pagination: {
     label: "Страници",

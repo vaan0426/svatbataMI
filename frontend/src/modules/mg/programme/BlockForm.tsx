@@ -5,7 +5,7 @@ import { useActionState, useRef } from "react";
 import { t } from "@/i18n";
 import type { ProgrammeSide } from "@/lib/api/programme";
 import { initialFormState } from "@/lib/forms";
-import { programmeHref } from "@/lib/routes";
+import { programmeHref, tasksHref } from "@/lib/routes";
 import { ButtonLink, Checkbox, Field, Input, Notice, Select, SubmitButton, useFocusOnError, type SelectOption } from "@/ui";
 
 import { createBlockAction, updateBlockAction } from "./actions";
@@ -113,10 +113,15 @@ export function BlockForm({ mode, wedding, part, block, parts, initial, hide, le
             defaultChecked={value("hide") === "1"}
           />
         </div>
+      ) : hide.kind === "noTrack" ? (
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-14 text-muted">{t("programme.hide.noTrack")}</p>
+          <ButtonLink href={tasksHref({ plan: "moy" })} prefetch={false} variant="quiet">
+            {t("programme.hide.noTrackAction")}
+          </ButtonLink>
+        </div>
       ) : (
-        <p className="text-14 text-muted">
-          {t(hide.kind === "noTrack" ? "programme.hide.noTrack" : "programme.hide.unknown")}
-        </p>
+        <p className="text-14 text-muted">{t("programme.hide.unknown")}</p>
       )}
 
       <div className="flex flex-wrap gap-3">
