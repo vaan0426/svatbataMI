@@ -17,6 +17,7 @@ import { EMPTY_ANSWERS, isEmptyAnswers, type SetupFields } from "./answers";
 import { clearSetupDraft, readSetupDraft, writeSetupDraft } from "./draft";
 import { parseSetupForm, type ParsedSetup } from "./parse";
 import { signedInStart } from "./signedIn";
+import { GOTO_FIELD } from "./steps";
 
 // Действията на настройката без регистрация. Всяко приема пратеното като непроверено и само
 // пита кой вика: бисквитката с отговорите се пише само за човек без вход. Работят и без
@@ -58,7 +59,10 @@ export async function startSetupAction(previous: SetupFormState, formData: FormD
   redirect(searchFromSetup(typed, { withVenues: lists.kinds.some((kind) => kind.key === VENUE_KIND) }));
 }
 
-/** Един въпрос на /zapochnete: записва отговора и отваря следващия (или прегледа). */
+/**
+ * Един въпрос на /zapochnete: записва отговора и отваря следващия, прегледа или стъпката, която
+ * човекът е натиснал в реда отгоре („goto“).
+ */
 export async function saveStepAction(previous: SetupFormState, formData: FormData): Promise<SetupFormState> {
   const step = SETUP_STEPS.find((item) => item === formData.get("step"));
   if (!step || step === "pregled") redirect(setupHref());
@@ -78,9 +82,12 @@ export async function saveStepAction(previous: SetupFormState, formData: FormDat
   if ((saved || !isEmptyAnswers(answers)) && !(await writeSetupDraft(answers))) {
     return failed(previous, parsed.fields, t("setup.errors.full"));
   }
-  const next: SetupStep = formData.get("from") === "pregled" ? "pregled" : (SETUP_STEPS[SETUP_STEPS.indexOf(step) + 1] ?? "pregled");
+  const fromReview = formData.get("from") === "pregled";
+  const following: SetupStep = fromReview ? "pregled" : (SETUP_STEPS[SETUP_STEPS.indexOf(step) + 1] ?? "pregled");
+  const next = SETUP_STEPS.find((item) => item === formData.get(GOTO_FIELD)) ?? following;
   refresh();
-  redirect(setupHref({ step: next }));
+  // Натисната е самата отворена стъпка: остава и пътят обратно към прегледа.
+  redirect(setupHref({ step: next, fromReview: fromReview && next === step }));
 }
 
 /**

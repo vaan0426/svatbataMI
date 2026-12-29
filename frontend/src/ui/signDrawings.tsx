@@ -28,6 +28,7 @@ export const SIGN_NAMES = [
   "tasks",
   "inquiry",
   "page",
+  "names",
 ] as const;
 export type SignName = (typeof SIGN_NAMES)[number];
 
@@ -316,6 +317,19 @@ export const SIGN_DRAWINGS: Record<SignName, Drawing> = {
         <path d="M6.3 6.3h.01M8.8 6.3h.01" strokeWidth="2" />
         <rect className="fill-spot-sky" x="6.5" y="11.3" width="5" height="6" rx="1" />
         <path d="M14.3 12.3h3.2M14.3 16.3h3.2" />
+      </>
+    ),
+  },
+  names: {
+    tone: "rose",
+    blob: "b",
+    motion: "draw",
+    art: (
+      <>
+        <path d="M5 8l1.6-3.2a1.5 1.5 0 0 1 1.3-.8h8.2a1.5 1.5 0 0 1 1.3.8L19 8" />
+        <rect className="fill-surface" x="3" y="8" width="18" height="12.5" rx="1.8" />
+        <path className="fill-spot-rose" d="M12 15.6l-2.7-2.7a1.8 1.8 0 0 1 2.7-2.3 1.8 1.8 0 0 1 2.7 2.3z" />
+        <path d="M7.5 18h9" />
       </>
     ),
   },
