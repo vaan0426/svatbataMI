@@ -1,9 +1,18 @@
 // „Кога“ е сватбата и „от – до“ за гостите и бюджета — за всеки екран, който ги показва (модул MG).
 // Правилата са на сървъра (backend/apps/weddings/when.py); тук се четат записаните полета и се
 // правят думите. Ден на сватбата има само при „точна дата“: последният ден на месец не е ден.
-import { dictionary, t, tn } from "@/i18n";
+import { t, tn } from "@/i18n";
 import type { IsoDate, Money, Wedding } from "@/lib/api/types";
-import { formatAmount, formatDate, formatMoney, parseIsoDate, todayIso } from "@/lib/format";
+import {
+  formatAmount,
+  formatDate,
+  formatDayMonth,
+  formatDaysLeft,
+  formatMoney,
+  formatMonthYear,
+  parseIsoDate,
+  todayIso,
+} from "@/lib/format";
 
 export const WHEN_FORMS = ["exact", "month", "dates", "period", "seasons", "unknown"] as const;
 export type WhenForm = (typeof WHEN_FORMS)[number];
@@ -56,10 +65,6 @@ export function isUndecided(form: WhenForm): boolean {
   return form !== "exact" && form !== "unknown";
 }
 
-function monthName(month: number): string {
-  return dictionary.common.date.months[month - 1] ?? "";
-}
-
 function capitalized(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -72,31 +77,27 @@ function anyOf(items: string[]): string {
 
 /** "12, 19 или 26 юни 2027 г." — месецът и годината се пишат веднъж за своите дни. */
 function daysText(days: IsoDate[]): string | null {
-  const parts = days.map(parseIsoDate).filter((day) => day !== null);
-  if (parts.length === 0) return null;
+  const known = days.filter((day) => parseIsoDate(day) !== null);
+  if (known.length === 0) return null;
   return anyOf(
-    parts.map((day, index) => {
-      const next = parts[index + 1];
-      const sameYear = next !== undefined && next.year === day.year;
-      const sameMonth = sameYear && next.month === day.month;
-      let text = String(day.day);
-      if (!sameMonth) text += ` ${monthName(day.month)}`;
-      if (!sameYear) text += ` ${t("wedding.ranges.when.year", { year: day.year })}`;
-      return text;
+    known.map((day, index) => {
+      const next = known[index + 1];
+      if (next?.slice(0, 7) === day.slice(0, 7)) return String(Number(day.slice(8)));
+      return (next?.slice(0, 4) === day.slice(0, 4) ? formatDayMonth(day) : formatDate(day)) ?? "";
     }),
   );
 }
 
-/** Зимата започва през декември и свършва в следващата година: „2027/28“. */
+/** Зимата започва през декември и свършва в следващата година: „2027/2028“. */
 export function seasonYearText({ year, season }: SeasonCode): string {
-  return season === "winter" ? `${year}/${String((year + 1) % 100).padStart(2, "0")}` : String(year);
+  return season === "winter" ? `${year}/${year + 1}` : String(year);
 }
 
 export function seasonName(season: Season): string {
   return t(`wedding.ranges.when.seasonNames.${season}`);
 }
 
-/** "лято или есен 2027 г." */
+/** "лято или есен 2027" — без „г.“, както месецът (formatMonthYear). */
 function seasonsText(codes: string[]): string | null {
   const parts = codes.map(seasonCode).filter((code) => code !== null);
   if (parts.length === 0) return null;
@@ -105,7 +106,7 @@ function seasonsText(codes: string[]): string | null {
       const year = seasonYearText(code);
       const next = parts[index + 1];
       const last = next === undefined || seasonYearText(next) !== year;
-      return last ? `${seasonName(code.season)} ${t("wedding.ranges.when.year", { year })}` : seasonName(code.season);
+      return last ? `${seasonName(code.season)} ${year}` : seasonName(code.season);
     }),
   );
 }
@@ -116,7 +117,7 @@ function periodText(from: IsoDate | null | undefined, to: IsoDate | null | undef
   if (!first || !last) return null;
   let start = formatDate(from) ?? "";
   if (first.year === last.year) {
-    start = first.month === last.month ? String(first.day) : `${first.day} ${monthName(first.month)}`;
+    start = first.month === last.month ? String(first.day) : (formatDayMonth(from) ?? "");
   }
   return t("wedding.ranges.when.period", { from: start, to: formatDate(to) ?? "" });
 }
@@ -128,17 +129,29 @@ export function whenText(
   const form = whenForm(wedding);
   if (form === "unknown") return null;
   if (form === "exact") return formatDate(wedding.date);
-  if (form === "month") {
-    const day = parseIsoDate(wedding.date);
-    return day ? capitalized(`${monthName(day.month)} ${t("wedding.ranges.when.year", { year: day.year })}`) : null;
-  }
   const text =
-    form === "dates"
-      ? daysText(wedding.date_choices ?? [])
-      : form === "seasons"
-        ? seasonsText(wedding.date_choices ?? [])
-        : periodText(wedding.date_from, wedding.date_to);
+    form === "month"
+      ? formatMonthYear(wedding.date)
+      : form === "dates"
+        ? daysText(wedding.date_choices ?? [])
+        : form === "seasons"
+          ? seasonsText(wedding.date_choices ?? [])
+          : periodText(wedding.date_from, wedding.date_to);
   return text ? capitalized(text) : null;
+}
+
+/** Същото вътре в бележка: завършва с точка („Юни 2027.“, но „12 или 19 юни 2027 г.“). */
+export function whenSentence(wedding: Parameters<typeof whenText>[0]): string {
+  const text = whenText(wedding) ?? "";
+  return text === "" || text.endsWith(".") ? text : `${text}.`;
+}
+
+/**
+ * Оставащите дни — само до избран ден, никога до последния ден на месец или до вариант. Минал
+ * месец е минала сватба и се казва както при точна дата („мина“).
+ */
+export function weddingDaysLeft(wedding: MonthFields, now: Date = new Date()): string | null {
+  return whenForm(wedding) === "exact" || monthPassed(wedding, now) ? formatDaysLeft(wedding.date, now) : null;
 }
 
 /**

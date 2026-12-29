@@ -262,7 +262,7 @@ describe("„Основни данни“ без избран ден", () => {
 
   it("месецът се чете като месец, гостите и бюджетът са „от – до“", () => {
     render(<BasicsBlock wedding={month} me={me(COUPLE)} cityName="София" />);
-    expect(row(t("wedding.basics.rows.date"))).toBe("Юни 2099 г.");
+    expect(row(t("wedding.basics.rows.date"))).toBe("Юни 2099");
     expect(row(t("wedding.basics.rows.guests"))).toMatch(/^80\s–\s120\sгости$/);
     expect(row(t("wedding.basics.rows.budget"))).toContain("–");
     expect(screen.getByText(t("wedding.ranges.approximate"))).toBeInTheDocument();
@@ -276,7 +276,7 @@ describe("„Основни данни“ без избран ден", () => {
 
   it("горната част не брои дни до последния ден на месеца", () => {
     render(<WeddingHero wedding={month} me={me(COUPLE)} cityName="София" now={new Date("2099-06-01T00:00:00Z")} />);
-    expect(screen.getByText("Юни 2099 г.")).toBeInTheDocument();
+    expect(screen.getByText("Юни 2099")).toBeInTheDocument();
     expect(screen.queryByText(formatDaysLeft(month.date, new Date("2099-06-01T00:00:00Z")) ?? "-")).toBeNull();
     expect(screen.queryByText(t("wedding.ranges.passed"))).toBeNull();
   });

@@ -1,15 +1,16 @@
-import { t, tn } from "@/i18n";
-import type { MeWedding, ProgrammeWedding, WeddingRole } from "@/lib/api";
-import { formatDate, formatDaysLeft, formatMonthYear } from "@/lib/format";
+import { t } from "@/i18n";
+import type { MeWedding, Wedding, WeddingRole } from "@/lib/api";
 import { routes, searchHref } from "@/lib/routes";
 
 import { isActiveWedding } from "../../mg/wedding/plan";
+import { guestsText, weddingDaysLeft, whenPassed, whenText } from "../../mg/wedding/when";
 
 import { BriefCard } from "./BriefCard";
 
 // Сватбата накратко горе на началната страница: името, датата, градът и гостите. Сумата на
 // бюджета и имената на кумовете нарочно ги няма: страницата често е отворена пред други хора.
-// Коя сватба се показва, решава HomePanel със същата функция като другите екрани.
+// Коя сватба се показва, решава HomePanel със същата функция като другите екрани. „Кога“ и
+// гостите са със същите думи като в „Моята сватба“ (mg/wedding/when.ts).
 
 const chip = "rounded-full bg-tint px-3 py-1 text-14 font-semibold text-ink";
 
@@ -33,7 +34,7 @@ export function WeddingBrief({
   now,
   sample,
 }: {
-  wedding: Pick<ProgrammeWedding, "title" | "date" | "date_month_only" | "city" | "expected_guests">;
+  wedding: Pick<Wedding, "title" | "city" | "expected_guests" | "guests_from"> & Parameters<typeof whenText>[0];
   me: Pick<MeWedding, "my_role"> | null;
   /** Името на града на български; null — не е избран или списъкът с градовете не се зареди. */
   cityName: string | null;
@@ -41,11 +42,9 @@ export function WeddingBrief({
   now?: Date;
   sample?: { titleId: string };
 }) {
-  // Знае се само месецът: датата е последният му ден и не се показва, нито оставащите дни.
-  const monthOnly = wedding.date_month_only === true;
-  const date = monthOnly ? formatMonthYear(wedding.date) : formatDate(wedding.date);
   const passed = !isActiveWedding(wedding, now);
-  const left = monthOnly || passed ? null : formatDaysLeft(wedding.date, now);
+  const left = passed ? null : weddingDaysLeft(wedding, now);
+  const guests = guestsText(wedding);
   // Избран град без име (списъкът не дойде) не се пише като „не е избран“.
   const city = wedding.city ? cityName : t("wedding.summary.cityUnknown");
 
@@ -59,10 +58,11 @@ export function WeddingBrief({
       sample={sample}
     >
       <ul className="flex flex-wrap gap-2">
-        <li className={chip}>{date ?? t("wedding.summary.dateUnknown")}</li>
+        <li className={chip}>{whenText(wedding) ?? t("wedding.summary.dateUnknown")}</li>
         {left ? <li className={chip}>{left}</li> : null}
+        {whenPassed(wedding, now) ? <li className={chip}>{t("wedding.ranges.passed")}</li> : null}
         {city ? <li className={chip}>{city}</li> : null}
-        {wedding.expected_guests > 0 ? <li className={chip}>{tn("common.count.guests", wedding.expected_guests)}</li> : null}
+        {guests ? <li className={chip}>{guests}</li> : null}
       </ul>
       {passed ? <p className="text-14 font-semibold text-ink">{t("home.mine.passed")}</p> : null}
       <RoleLine role={me?.my_role} />

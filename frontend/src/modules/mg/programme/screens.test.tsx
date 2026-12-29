@@ -267,7 +267,7 @@ describe("самата програма", () => {
     // Линия „setup-basics“: варианти за деня.
     [
       { ...WEDDING, date: null, date_form: "seasons", date_choices: ["2099-summer"] },
-      t("programme.notChosen", { when: "Лято 2099 г." }),
+      t("programme.notChosen", { when: "Лято 2099." }),
     ],
   ])("без точна дата казва какво липсва", async (wedding, text) => {
     api.listWeddings.mockResolvedValue(list(wedding as Wedding));

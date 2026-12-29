@@ -245,7 +245,6 @@ export const wedding = {
         unknown: "Още не знаем",
       },
       or: " или ",
-      year: "{year} г.",
       period: "между {from} и {to}",
       seasonNames: { spring: "пролет", summer: "лято", autumn: "есен", winter: "зима" },
       month: "Месец",

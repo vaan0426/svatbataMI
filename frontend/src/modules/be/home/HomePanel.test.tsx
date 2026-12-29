@@ -302,10 +302,31 @@ describe("HomePanel: двойка", () => {
     expect(server.listWeddings).toHaveBeenCalledTimes(1);
   });
 
-  it("знае се само месецът: „септември 2099“, без последния ден и без оставащи дни", async () => {
+  it.each([
+    ["няколко дати", { date_form: "dates", date_choices: ["2099-06-12", "2099-06-19"] }, "12 или 19 юни 2099 г."],
+    ["период", { date_form: "period", date_from: "2099-05-01", date_to: "2099-06-30" }, "Между 1 май и 30 юни 2099 г."],
+    ["сезон", { date_form: "seasons", date_choices: ["2099-summer"] }, "Лято 2099"],
+  ])("%s: казаното от двойката, а не „датата още не е избрана“, и без оставащи дни", async (_name, when, words) => {
+    signedIn(me({ weddings: [meWedding()] }), { ...WEDDING, date: null, guests_from: 80, ...when });
+    await show();
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent?.replace(/\u00a0/g, " "))).toEqual([
+      words,
+      "Пловдив",
+      "80 – 120 гости",
+    ]);
+  });
+
+  it("всички възможни дати са минали: казва да се изберат нови", async () => {
+    const when = { date: null, date_form: "dates", date_choices: ["2020-06-12", "2020-06-19"], date_to: "2020-06-19" };
+    signedIn(me({ weddings: [meWedding()] }), { ...WEDDING, ...when });
+    await show();
+    expect(screen.getByText(t("wedding.ranges.passed"))).toBeInTheDocument();
+  });
+
+  it("знае се само месецът: „Септември 2099“, без последния ден и без оставащи дни", async () => {
     signedIn(me({ weddings: [meWedding()] }), { ...WEDDING, date: "2099-09-30", date_month_only: true });
     const { container } = await show();
-    expect(screen.getByText("септември 2099")).toBeInTheDocument();
+    expect(screen.getByText("Септември 2099")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/30 септември|остава/);
   });
 

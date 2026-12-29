@@ -25,7 +25,17 @@ import { chooseDateAction } from "./actions";
 import { ChooseDate } from "./ChooseDate";
 import { whenFailureState } from "./failure";
 import { parseWeddingForm, weddingFormValues } from "./form";
-import { budgetText, guestsText, monthPassed, needsDay, whenForm, whenPassed, whenText } from "./when";
+import {
+  budgetText,
+  guestsText,
+  monthPassed,
+  needsDay,
+  weddingDaysLeft,
+  whenForm,
+  whenPassed,
+  whenSentence,
+  whenText,
+} from "./when";
 import { WhenFields } from "./WhenFields";
 import { WhenSamples } from "./WhenSamples";
 
@@ -59,7 +69,7 @@ function errorsOf(entries: Array<[string, string]>) {
 describe("„кога“ с думи", () => {
   it.each([
     ["точна дата", { ...NOTHING, date: "2099-06-12" }, "exact", formatDate("2099-06-12")],
-    ["само месец", MONTH, "month", "Юни 2099 г."],
+    ["само месец", MONTH, "month", "Юни 2099"],
     ["възможни дни", DATES, "dates", "12 или 19 юни 2099 г."],
     [
       "дни в два месеца и две години",
@@ -77,11 +87,29 @@ describe("„кога“ с думи", () => {
       "сезони",
       { ...NOTHING, date_form: "seasons" as const, date_choices: ["2099-summer", "2099-autumn"] },
       "seasons",
-      "Лято или есен 2099 г.",
+      "Лято или есен 2099",
     ],
   ])("%s", (_name, wedding, form, text) => {
     expect(whenForm(wedding)).toBe(form);
     expect(whenText(wedding)?.replace(/\u00a0/g, " ")).toBe(text?.replace(/\u00a0/g, " "));
+  });
+
+  it("зимата е с двете си години, а всеки сезон — със своята", () => {
+    const winter = { ...NOTHING, date_form: "seasons" as const, date_choices: ["2098-autumn", "2098-winter"] };
+    expect(whenText(winter)).toBe("Есен 2098 или зима 2098/2099");
+  });
+
+  it("в бележка завършва с една точка", () => {
+    expect(whenSentence(MONTH)).toBe("Юни 2099.");
+    expect(whenSentence(DATES)).toBe("12 или 19 юни 2099 г.");
+    expect(whenSentence(NOTHING)).toBe("");
+  });
+
+  it("оставащи дни има само до избран ден; последният ден на месеца не е такъв", () => {
+    const now = new Date("2099-06-02T12:00:00Z");
+    expect(weddingDaysLeft({ ...NOTHING, date: "2099-06-12" }, now)).toBe("остават 10 дни");
+    for (const wedding of [MONTH, DATES, NOTHING]) expect(weddingDaysLeft(wedding, now)).toBeNull();
+    expect(weddingDaysLeft(MONTH, new Date("2099-07-01T12:00:00Z"))).toBe("мина");
   });
 
   it("още нищо не е казано", () => {
@@ -315,6 +343,6 @@ describe("примерите на „Визия“", () => {
       expect(terms).toContain(t(`wedding.ranges.when.kinds.${kind}`));
     }
     const month = screen.getByText(t("wedding.ranges.when.kinds.month")).parentElement as HTMLElement;
-    expect(within(month).getByText("Юни 2028 г.")).toBeInTheDocument();
+    expect(within(month).getByText("Юни 2028")).toBeInTheDocument();
   });
 });

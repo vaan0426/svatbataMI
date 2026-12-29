@@ -1,9 +1,8 @@
 import { t } from "@/i18n";
 import type { MeWedding, Wedding } from "@/lib/api/types";
-import { formatDaysLeft } from "@/lib/format";
 
 import { planCard } from "./plan";
-import { guestsText, monthPassed, whenForm, whenPassed, whenText } from "./when";
+import { guestsText, weddingDaysLeft, whenPassed, whenText } from "./when";
 
 // Горната част на „Моята сватба“: името (единственото h1), датата с оставащите дни,
 // градът, броят гости и картата „Вашият план“ — без цена. Бяла карта с тънка рамка.
@@ -21,10 +20,7 @@ export function WeddingHero({
   now?: Date;
 }) {
   const date = whenText(wedding);
-  // Оставащи дни се броят само до избран ден — не до последния ден на месец или до вариант.
-  // Минал месец е минала сватба и се казва както при точна дата.
-  const left =
-    whenForm(wedding) === "exact" || monthPassed(wedding, now) ? formatDaysLeft(wedding.date, now) : null;
+  const left = weddingDaysLeft(wedding, now);
   const passed = whenPassed(wedding, now);
   const guests = guestsText(wedding);
   const plan = planCard(me?.plan);

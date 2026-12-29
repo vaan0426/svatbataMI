@@ -450,8 +450,8 @@ describe("изборът в търсенето", () => {
 // Линия „setup-basics“: сватба само с месец — в полето за дата не отива последният му ден.
 describe("ново запитване за сватба без избран ден", () => {
   it.each([
-    ["само месец", { date: "2099-06-30", date_month_only: true, date_form: "" }, "Юни 2099 г."],
-    ["сезони", { date: null, date_month_only: false, date_form: "seasons", date_choices: ["2099-summer"] }, "Лято 2099 г."],
+    ["само месец", { date: "2099-06-30", date_month_only: true, date_form: "" }, "Юни 2099."],
+    ["сезони", { date: null, date_month_only: false, date_form: "seasons", date_choices: ["2099-summer"] }, "Лято 2099."],
   ])("%s: полето е празно и под него пише кога", async (_name, when, text) => {
     api.getWedding.mockResolvedValue({
       ok: true,

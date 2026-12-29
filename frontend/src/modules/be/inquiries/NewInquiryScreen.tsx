@@ -16,7 +16,7 @@ import {
 import { getAccessToken, requireUser } from "@/lib/session";
 import { ErrorState, PageHeader } from "@/ui";
 
-import { isUndecided, whenForm, whenText } from "../../mg/wedding/when";
+import { isUndecided, whenForm, whenSentence } from "../../mg/wedding/when";
 
 import { inquiryGate } from "./access";
 import { parseFirmIds } from "./choice";
@@ -95,7 +95,7 @@ export async function NewInquiryScreen({ query }: { query: Record<string, string
         firms={firms}
         max={limits.firms_per_inquiry}
         date={form === "exact" ? (date ?? "") : ""}
-        dateNote={isUndecided(form) ? t("inquiries.dateNotChosen", { when: whenText(wedding.data) ?? "" }) : undefined}
+        dateNote={isUndecided(form) ? t("inquiries.dateNotChosen", { when: whenSentence(wedding.data) }) : undefined}
         guests={guests > 0 ? String(guests) : ""}
         today={todayIso()}
         task={linked}
