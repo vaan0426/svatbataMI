@@ -183,6 +183,7 @@ export const look = {
       offer: "Оферта",
       tasks: "Задачи",
       inquiry: "Запитване",
+      names: "Имена",
       page: "Страница на фирмата",
     },
   },

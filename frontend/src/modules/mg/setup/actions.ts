@@ -15,6 +15,7 @@ import { EMPTY_ANSWERS, isEmptyAnswers, type SetupFields } from "./answers";
 import { clearSetupDraft, readSetupDraft, writeSetupDraft } from "./draft";
 import { parseSetupForm, type ParsedSetup } from "./parse";
 import { signedInStart } from "./signedIn";
+import { GOTO_FIELD } from "./steps";
 
 // Действията на настройката без регистрация. Всяко приема пратеното като непроверено и само
 // пита кой вика: бисквитката с отговорите се пише само за човек без вход. Работят и без
@@ -55,9 +56,13 @@ export async function saveStepAction(previous: SetupFormState, formData: FormDat
   if ((saved || !isEmptyAnswers(answers)) && !(await writeSetupDraft(answers))) {
     return failed(previous, parsed.fields, t("setup.errors.full"));
   }
-  const next: SetupStep = formData.get("from") === "pregled" ? "pregled" : (SETUP_STEPS[SETUP_STEPS.indexOf(step) + 1] ?? "pregled");
+  const fromReview = formData.get("from") === "pregled";
+  const following: SetupStep = fromReview ? "pregled" : (SETUP_STEPS[SETUP_STEPS.indexOf(step) + 1] ?? "pregled");
+  // Натиснатата стъпка в реда отгоре („goto“) е преди следващата по ред; записът по-горе е същият.
+  const next = SETUP_STEPS.find((item) => item === formData.get(GOTO_FIELD)) ?? following;
   refresh();
-  redirect(setupHref({ step: next }));
+  // Натисната е самата отворена стъпка: остава и пътят обратно към прегледа.
+  redirect(setupHref({ step: next, fromReview: fromReview && next === step }));
 }
 
 /**

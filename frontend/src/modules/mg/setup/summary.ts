@@ -1,5 +1,6 @@
 import { formatInteger, t, tn } from "@/i18n";
 import type { City } from "@/lib/api/types";
+import type { SetupStep } from "@/lib/routes";
 
 import { lastDayOfMonth, seasonName, whenText as weddingWhenText } from "../wedding/when";
 
@@ -77,4 +78,19 @@ export function cityText({ city }: SetupAnswers, cities: readonly City[] | null)
 export function namesText({ bride, groom }: SetupAnswers): string | null {
   if (bride && groom) return t("setup.values.names", { bride, groom });
   return bride ?? groom;
+}
+
+/** Отговорът на всеки въпрос с думи — за прегледа и за знака при отговорените стъпки. */
+export function answerTexts(
+  answers: SetupAnswers,
+  cities: readonly City[] | null,
+  today: string,
+): Record<Exclude<SetupStep, "pregled">, string | null> {
+  return {
+    kade: cityText(answers, cities),
+    byudzhet: budgetText(answers),
+    gosti: guestsText(answers),
+    koga: whenText(answers, today),
+    imena: namesText(answers),
+  };
 }

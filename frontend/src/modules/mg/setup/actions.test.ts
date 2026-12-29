@@ -81,6 +81,33 @@ describe("въпросите на /zapochnete", () => {
     );
   });
 
+  it.each(["kade", "byudzhet", "imena", "pregled"])("натисната стъпка %s: записва отворения въпрос и отваря нея", async (to) => {
+    saved({ city: "plovdiv" });
+    const sent = form([["step", "gosti"], ["guests_from", ""], ["guests_to", "90"], ["goto", to]]);
+    expect(await target(saveStepAction({}, sent))).toBe(`/zapochnete?stapka=${to}`);
+    expect(written()).toEqual([{ ...EMPTY_ANSWERS, city: "plovdiv", guestsTo: 90 }]);
+    expect(next.refresh).toHaveBeenCalled();
+  });
+
+  it("натисната стъпка при грешка: човекът остава, вижда я и нищо не е записано", async () => {
+    const state = await saveStepAction({}, form([["step", "gosti"], ["guests_from", "200"], ["guests_to", "100"], ["goto", "kade"]]));
+    expect(state.fieldErrors).toEqual({ guests_to: t("setup.errors.upsideDown") });
+    expect(state.fields).toMatchObject({ guests_from: "200", guests_to: "100" });
+    expect(jar.set).not.toHaveBeenCalled();
+    expect(next.redirect).not.toHaveBeenCalled();
+  });
+
+  it("въпрос, отворен от прегледа: друга стъпка отваря нея, а самата отворена пази пътя обратно", async () => {
+    const sent = (to: string) => form([["step", "kade"], ["city", "plovdiv"], ["from", "pregled"], ["goto", to]]);
+    expect(await target(saveStepAction({}, sent("koga")))).toBe("/zapochnete?stapka=koga");
+    expect(await target(saveStepAction({}, sent("kade")))).toBe("/zapochnete?stapka=kade&ot=pregled");
+  });
+
+  it("непозната стъпка в „goto“ се брои за „Напред“", async () => {
+    const sent = form([["step", "kade"], ["city", "plovdiv"], ["goto", "https://zlo.example"]]);
+    expect(await target(saveStepAction({}, sent))).toBe("/zapochnete?stapka=byudzhet");
+  });
+
   it("въпрос без отговор не записва нищо; изчистен единствен отговор маха бисквитката", async () => {
     expect(await target(saveStepAction({}, form([["step", "kade"], ["city", ""]])))).toBe("/zapochnete?stapka=byudzhet");
     expect(jar.set).not.toHaveBeenCalled();
