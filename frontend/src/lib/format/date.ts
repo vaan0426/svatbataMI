@@ -102,3 +102,11 @@ export function formatDaysLeft(value: IsoDate | null | undefined, now: Date = ne
   if (days === 1) return t("common.date.tomorrow");
   return tn("common.date.daysLeft", days);
 }
+
+// Линия setup-home.
+/** "2027-09-30" → "септември 2027": когато се знае само месецът, денят не се показва. */
+export function formatMonthYear(value: IsoDate | null | undefined): string | null {
+  const parts = parseIsoDate(value);
+  if (!parts) return null;
+  return t("common.date.monthYear", { month: monthName(parts.month), year: parts.year });
+}

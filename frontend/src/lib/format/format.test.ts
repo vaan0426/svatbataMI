@@ -10,6 +10,7 @@ import {
   formatDayMonth,
   formatDaysLeft,
   formatMoney,
+  formatMonthYear,
   formatNumber,
   formatPriceRange,
   parseIsoDate,
@@ -88,5 +89,18 @@ describe("бройки", () => {
     expect(formatCount(21, "common.count.guests")).toBe("21 гости");
     expect(formatCount(1200, "common.count.firms")).toBe(`1${S}200 фирми`);
     expect(formatNumber(12000)).toBe(`12${S}000`);
+  });
+});
+
+// Линия setup-home.
+describe("formatMonthYear", () => {
+  it("месецът и годината, без деня", () => {
+    expect(formatMonthYear("2027-09-30")).toBe("септември 2027");
+    expect(formatMonthYear("2027-01-31")).toBe("януари 2027");
+  });
+
+  it("липсваща или невалидна дата → null", () => {
+    expect(formatMonthYear(null)).toBeNull();
+    expect(formatMonthYear("2027-02-30")).toBeNull();
   });
 });

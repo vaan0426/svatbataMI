@@ -43,7 +43,8 @@ const ACTIONS: MessageKey[] = [
   "auth.reset.submit",
   "auth.reset.askAgain",
   "auth.banner.resend",
-  "home.plate.submit",
+  "home.setup.submit",
+  "home.setup.submitAll",
   "home.invite.action",
   "search.filters.submit",
   "search.filters.clear",
@@ -56,6 +57,21 @@ const ACTIONS: MessageKey[] = [
   // Линия „setup-basics“.
   "wedding.basics.change",
   "wedding.basics.noWedding.action",
+  // Линия setup-home: бутоните на картата на влезлия.
+  "home.mine.continue",
+  "home.mine.findFirms",
+  "home.mine.create",
+  "home.mine.searchDirect",
+  // Линия setup-home: настройката без регистрация.
+  "setup.actions.save",
+  "setup.actions.skip",
+  "setup.actions.change",
+  "setup.actions.restart",
+  "setup.actions.see",
+  "setup.actions.seeAll",
+  "setup.actions.allQuestions",
+  "setup.returning.continue",
+  "setup.returning.change",
 ];
 
 describe("текстовете в речника", () => {
@@ -88,7 +104,6 @@ describe("текстовете в речника", () => {
     expect(t("nav.planner")).toBe(t("nav.pages.myWedding"));
     expect(t("nav.terms")).toBe(t("nav.pages.terms"));
     expect(t("nav.privacy")).toBe(t("nav.pages.privacy"));
-    expect(t("home.plate.kind")).toBe(t("search.filters.kind"));
     expect(t("wedding.budget.paid")).not.toBe(t("plan.paid"));
     expect(t("plan.free")).toBe("Безплатно");
   });

@@ -31,6 +31,8 @@ import { wedding } from "./bg/wedding";
 import { firmInquiries } from "./bg/firmInquiries";
 import { firmPage } from "./bg/firmPage";
 import { report } from "./bg/report";
+// Линия setup-home.
+import { setup } from "./bg/setup";
 
 export { plural, type Plural } from "./plural";
 
@@ -65,6 +67,8 @@ export const dictionary = {
   firmPage,
   report,
   favourites,
+  // Линия setup-home.
+  setup,
 } as const;
 
 export type Dictionary = typeof dictionary;

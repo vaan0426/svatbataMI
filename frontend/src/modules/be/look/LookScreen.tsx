@@ -67,6 +67,8 @@ import {
   type Swatch,
 } from "./palette";
 import { sampleCouples } from "./sampleCouples";
+// Линия setup-home: мострата на картата за началото.
+import { SetupSample } from "./SetupSample";
 
 // /vizia — цялата визия на една страница, за „да“ или „сменете“ от собственика (модул FE;
 // екранът е в be/look, защото FE няма папка). Тук И САМО ТУК се виждат съкращенията на модулите.
@@ -97,6 +99,8 @@ const SECTIONS: Array<{ id: string; title: MessageKey }> = [
   { id: "logo", title: "look.sections.logo" },
   { id: "moduli", title: "look.sections.modules" },
   { id: "shirini", title: "look.sections.layout" },
+  // Линия setup-home.
+  { id: "nachalo", title: "look.sections.setup" },
 ];
 
 const PAGING_TOTAL = 12;
@@ -757,6 +761,10 @@ export function LookScreen({ page = 1 }: { page?: number }) {
             </li>
           ))}
         </ul>
+      </Section>
+
+      <Section id="nachalo" title="look.sections.setup" lead={t("look.setupLead")}>
+        <SetupSample />
       </Section>
     </Container>
   );

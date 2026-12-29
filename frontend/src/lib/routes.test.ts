@@ -18,12 +18,30 @@ import {
   searchBackHref,
   searchBackValue,
   searchHref,
+  setupHref,
+  setupPath,
   signInHref,
   stepHref,
   taskHref,
   tasksHref,
   withSearchBack,
 } from "./routes";
+
+// Линия setup-home.
+describe("въпросите без регистрация", () => {
+  it("един адрес със стъпките в него; отговорите не влизат", () => {
+    expect(setupPath).toBe("/zapochnete");
+    expect(setupHref()).toBe("/zapochnete");
+    expect(setupHref({ step: "koga" })).toBe("/zapochnete?stapka=koga");
+    expect(setupHref({ step: "kade", fromReview: true })).toBe("/zapochnete?stapka=kade&ot=pregled");
+    expect(setupHref({ done: "iztrito" })).toBe("/zapochnete?gotovo=iztrito");
+  });
+
+  it("публична страница: без вход и без връщане от нея", () => {
+    expect(isProtectedPath(setupPath)).toBe(false);
+    expect(isGuestOnlyPath(setupPath)).toBe(false);
+  });
+});
 
 describe("адресите", () => {
   it("пътищата от таблицата на спецификацията", () => {

@@ -47,6 +47,8 @@ export const common = {
     passed: "мина",
     daysLeft: plural("остава {count} ден", "остават {count} дни"),
     withTime: "{date}, {time} ч.",
+    // Линия setup-home: когато се знае само месецът на сватбата.
+    monthYear: "{month} {year}",
   },
   count: {
     guests: plural("{count} гост", "{count} гости"),
