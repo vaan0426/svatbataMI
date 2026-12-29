@@ -177,6 +177,8 @@ describe("след успех", () => {
     api.withdrawPageChange.mockResolvedValue({ ok: true, data: { ...page, change_withdrawn: false } });
     const again = (await run(savePlaceAction, { firm: "5", step: "withdraw" })) as FormState;
     expect(again.message).toBe(t("firmPage.page.done.nothingWaits"));
+    // Бележката стои над полетата: сегашните данни са долу.
+    expect(again.message).toContain("В полетата долу");
   });
 
   it("пробният профил не отказва нищо", async () => {

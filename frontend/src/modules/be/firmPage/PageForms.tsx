@@ -10,7 +10,7 @@ import { Field, Input, Notice, Select, SubmitButton, Textarea, useFocusOnError }
 import { saveDetailsAction, savePlaceAction } from "./actions";
 import { ADDRESS_MAX, NAME_MAX, PHONE_MAX, WEBSITE_MAX } from "./form";
 import { useShowSuccess } from "../firmInquiries/useShowSuccess";
-import { PlacePicker, type PlacePickerProps } from "../map/PlacePicker";
+import { PlacePicker, type PlacePickerProps, type WaitingPlace } from "../map/PlacePicker";
 
 // Двете форми на „Страница на фирмата“. Работят и без JavaScript (Server Actions) и остават на
 // екрана след запис — бележката стои над полетата на своята форма.
@@ -44,7 +44,7 @@ export function PlaceForm({
   venue,
   approved,
   change = "",
-  placeWaits = false,
+  placeWaits,
   pin,
 }: {
   firm: number;
@@ -57,7 +57,7 @@ export function PlaceForm({
   /** Има ли чакаща или върната промяна. */
   change?: "" | ChangeState;
   /** Чака нов град или адрес: точката във формата е за него. */
-  placeWaits?: boolean;
+  placeWaits?: WaitingPlace;
   /** Точката на картата, както сървърът я е записал. */
   pin: Pick<PlacePickerProps, "styleUrl" | "latitude" | "longitude" | "source" | "byAddress" | "reason">;
 }) {

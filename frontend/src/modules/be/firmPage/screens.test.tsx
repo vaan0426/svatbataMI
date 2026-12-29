@@ -417,6 +417,27 @@ describe("Промяна, която чака преглед", () => {
     expect(all.indexOf(t("firmPage.page.place.withdraw"))).toBeGreaterThan(all.indexOf(t("firmPage.page.place.submitCheck")));
   });
 
+  it.each([
+    ["нов адрес", { fields: ["address"], address: "ул. Нова 2" }, "address"],
+    ["само нов град", { fields: ["city"], address: "ул. Липа 1" }, "town"],
+    ["нов град без адрес", { fields: ["city"], address: "" }, "noAddress"],
+  ] as const)("чака без точка (%s): полето за точката казва вярното", async (_name, over, key) => {
+    page({
+      ...APPROVED,
+      place_by_address: true,
+      change: { ...CHANGE, ...over, fields: [...over.fields], latitude: null, longitude: null },
+    });
+    await show();
+    expect(screen.getByText(t(`map.picker.waitsForCheck.${key}`))).toBeInTheDocument();
+  });
+
+  it("уводът не казва, че попълненото веднага се вижда", async () => {
+    page(APPROVED);
+    await show();
+    expect(screen.getByText(/новото име, град и адрес излизат след преглед от екипа/)).toBeInTheDocument();
+    expect(screen.queryByText(/Каквото попълните тук/)).toBeNull();
+  });
+
   it("върната: причината, отказаното и формата със сегашните данни", async () => {
     page({
       ...APPROVED,

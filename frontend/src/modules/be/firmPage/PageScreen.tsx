@@ -9,7 +9,7 @@ import { Card, ComingSoon, Notice } from "@/ui";
 
 import { requireOwnFirm } from "../deals/firm/access";
 import { FirmPhoto } from "../firm/FirmPhoto";
-import { PlacePicker } from "../map/PlacePicker";
+import { PlacePicker, type WaitingPlace } from "../map/PlacePicker";
 
 import { ChangeNotice } from "./ChangeNotice";
 import { detailsValues, placeValues } from "./form";
@@ -87,7 +87,13 @@ export async function PageScreen({ rawFirm }: { rawFirm: string }) {
   const waiting = change?.state === "waiting" ? change : null;
   // Градът от чакащата промяна също трябва да е в списъка: формата го показва.
   if (waiting && !towns.some((town) => town.slug === waiting.city.slug)) towns.unshift(waiting.city);
-  const placeWaits = waiting?.moves_place ?? false;
+  const placeWaits: WaitingPlace | undefined = !waiting?.moves_place
+    ? undefined
+    : !waiting.address.trim()
+      ? "noAddress"
+      : waiting.fields.includes("address")
+        ? "address"
+        : "town";
   // Точката: собственикът я мести във формата, а пробният профил само гледа къде стои фирмата.
   const pin = {
     styleUrl: getEnv().mapStyleUrl,
