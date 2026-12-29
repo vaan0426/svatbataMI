@@ -264,7 +264,10 @@ describe("самата програма", () => {
 
   it.each([
     [{ ...WEDDING, date: null }, t("programme.noDate")],
-    [{ ...WEDDING, date_month_only: true }, t("programme.monthOnly")],
+    [
+      { ...WEDDING, date: "2099-09-30", date_month_only: true },
+      "Сватбата е през септември 2099, денят още не се знае. Програмата се подрежда по часове и без него.",
+    ],
     // Линия „setup-basics“: варианти за деня.
     [
       { ...WEDDING, date: null, date_form: "seasons", date_choices: ["2099-summer"] },
