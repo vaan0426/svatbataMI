@@ -1,4 +1,3 @@
-from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
@@ -14,19 +13,10 @@ from apps.core.exceptions import Denied
 from apps.core.permissions import IsVerifiedEmail, IsWeddingMember
 from apps.plans.services import keep_package_rules
 
+from .create import ActiveWeddingExists, create_wedding
 from .models import Wedding
 from .rights import Section, rights_for
 from .serializers import WeddingSerializer
-
-
-class PersonalAccountRequired(Denied):
-    default_code = "personal_account_required"
-    default_detail = _("Only a personal account can create a wedding.")
-
-
-class ActiveWeddingExists(Denied):
-    default_code = "active_wedding_exists"
-    default_detail = _("You already have a wedding that has not passed yet.")
 
 
 class WeddingViewSet(viewsets.ModelViewSet):
@@ -51,18 +41,8 @@ class WeddingViewSet(viewsets.ModelViewSet):
         )
 
     def perform_create(self, serializer):
-        """Сватба прави само личен профил и само една действаща наведнъж."""
-        user = self.request.user
-        if not user.is_personal:
-            raise PersonalAccountRequired()
-        with transaction.atomic():
-            # Редът на човека се заключва, за да не минат две заявки в една
-            # и съща секунда покрай проверката.
-            get_user_model().objects.select_for_update().get(pk=user.pk)
-            new = Wedding(owner=user, **serializer.validated_data)
-            if new.is_active and Wedding.objects.has_active(user):
-                raise ActiveWeddingExists()
-            serializer.save(owner=user)
+        """Сватба прави само личен профил и само една действаща наведнъж (create.py)."""
+        create_wedding(self.request.user, serializer)
 
     def perform_update(self, serializer):
         """Промяна на профила от двойката.
