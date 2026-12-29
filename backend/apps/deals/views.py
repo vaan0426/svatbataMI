@@ -6,6 +6,7 @@
 вноските са на същите две страни: двойката и този, който управлява фирмата.
 """
 
+from django.db.models import Prefetch
 from django.utils.translation import gettext_lazy as _
 from rest_framework import mixins, status
 from rest_framework.permissions import IsAuthenticated
@@ -19,7 +20,7 @@ from apps.inquiries.models import Side
 from apps.weddings.rights import Section
 
 from . import services
-from .models import Deal
+from .models import Deal, DealVersion
 from .serializers import (
     CancelSerializer,
     CoupleDealDetailSerializer,
@@ -107,7 +108,10 @@ class CoupleDealViewSet(WeddingScopedViewSet, DealActions):
 
     def get_queryset(self):
         rows = visible_deals(self.request.user, self.wedding, super().get_queryset())
-        return self.with_parts(rows)
+        # `hidden_from_partner` reads the inquiries and their tasks: loaded once for all rows.
+        versions = DealVersion.objects.select_related("offer__recipient__inquiry__task")
+        rows = rows.prefetch_related(Prefetch("versions", queryset=versions))
+        return self.with_parts(rows).select_related("recipient__inquiry__task")
 
     def cancel(self, request, *args, **kwargs):
         # Отменят само двамата, дори някой ден и помощник да вижда раздела.

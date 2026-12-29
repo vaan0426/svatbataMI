@@ -17,7 +17,7 @@ from apps.inquiries.serializers import BusinessNameSerializer, CityNameSerialize
 
 from .models import Deal, DealPayment, DealStage, DealVersion, Instalment
 from .totals import CENT, current_instalments, left_of, marked_on, versions_of
-from .tracks import tracks_of
+from .tracks import loaded_inquiries, tracks_of
 
 REASON_MAX_LENGTH = 2000
 
@@ -207,7 +207,7 @@ class CoupleDealSerializer(DealRowSerializer):
         ]
 
     def get_hidden_from_partner(self, deal) -> bool:
-        return bool(tracks_of(deal))
+        return bool(tracks_of(deal, loaded_inquiries(deal)))
 
 
 class CoupleDealDetailSerializer(CardFields, CoupleDealSerializer):

@@ -291,7 +291,7 @@ class FirmRecipientDetailSerializer(FirmRecipientSerializer):
 
     def _last_version(self, recipient) -> DealVersion | None:
         versions = DealVersion.objects.filter(offer__recipient=recipient)
-        return versions.order_by("-id").first()
+        return versions.select_related("deal").order_by("-id").first()
 
     def get_deal(self, recipient) -> int | None:
         """The deal from this conversation: the one of its latest version."""
@@ -301,10 +301,7 @@ class FirmRecipientDetailSerializer(FirmRecipientSerializer):
     def get_deal_replaced(self, recipient) -> bool:
         """Whether an offer from another conversation is now in force in that deal."""
         version = self._last_version(recipient)
-        if version is None:
-            return False
-        later = DealVersion.objects.filter(deal=version.deal_id, number__gt=version.number)
-        return later.exists()
+        return version is not None and version.deal.recipient_id != recipient.pk
 
     def get_offers(self, recipient):
         context = {**self.context, "today": today_of(recipient.inquiry.wedding)}

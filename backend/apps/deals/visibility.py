@@ -25,12 +25,13 @@ def visible_deals(user, wedding, queryset):
     """
     inquiries = Inquiry.objects.filter(wedding=wedding)
     seen = visible_inquiries(user, wedding, inquiries).values("pk")
-    from_hidden = DealVersion.objects.filter(
-        offer__recipient__inquiry__in=inquiries.exclude(pk__in=seen)
-    )
+    hidden = inquiries.exclude(pk__in=seen)
+    from_hidden = DealVersion.objects.filter(offer__recipient__inquiry__in=hidden)
     # `private_of` пази скритото и след изтриването на задачата, дори офертата
     # или запитването после да бъдат изтрити.
-    queryset = queryset.exclude(pk__in=from_hidden.values("deal_id")).alias(
+    queryset = queryset.exclude(pk__in=from_hidden.values("deal_id"))
+    # The conversation it points to counts too, even if its offer has been deleted.
+    queryset = queryset.exclude(recipient__inquiry__in=hidden).alias(
         track=F("private_of"),
         is_private=ExpressionWrapper(~Q(private_of=""), output_field=BooleanField()),
     )

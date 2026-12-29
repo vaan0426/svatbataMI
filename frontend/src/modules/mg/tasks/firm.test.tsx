@@ -308,6 +308,29 @@ describe("фирмата на реда", () => {
       expect(sentLink(MUSIC)).toHaveLength(0);
       expect(link(MUSIC, "askName")).not.toBeNull();
     });
+
+    it("reads five pages at most; a page that fails keeps what the earlier ones said", async () => {
+      signIn({ rights: READS });
+      const more = (id: number) => ({ ok: true, data: { count: 200, next: "?page=n", previous: null, results: [sent(id, 1)] } });
+      for (const id of [16, 15, 14, 13, 12, 11]) api.listInquiries.mockResolvedValueOnce(more(id));
+      const view = await show();
+      expect(api.listInquiries).toHaveBeenCalledTimes(5);
+      expect(sentLink(MUSIC)).toHaveLength(5);
+      view.unmount();
+      api.listInquiries.mockReset();
+      api.listInquiries.mockResolvedValueOnce(more(16)).mockResolvedValueOnce({ ok: false, status: 500 });
+      await show();
+      expect(api.listInquiries).toHaveBeenCalledTimes(2);
+      expect(sentLink(MUSIC)).toHaveLength(1);
+    });
+
+    it("an inquiry of a task that is not in the list shows nowhere", async () => {
+      signIn({ rights: READS });
+      api.listInquiries.mockResolvedValue(page([sent(9, 777)]));
+      await show();
+      expect(document.body.innerHTML).not.toContain("/moyata-svatba/zapitvania/9");
+      expect(screen.queryByText(/777/)).toBeNull();
+    });
   });
 
   it("задача без вид и без фирма на страницата → разходите не се питат", async () => {
