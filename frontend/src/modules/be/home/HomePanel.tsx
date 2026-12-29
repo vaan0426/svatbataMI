@@ -61,7 +61,9 @@ async function coupleBrief({ weddings: mine, isDemo }: Session) {
   const [list, cities] = await Promise.all([token ? listWeddings(token) : null, getCities()]);
   if (!list?.ok) {
     const only = mine.length === 1 ? mine[0] : undefined;
-    return <UnloadedWeddingBrief title={only?.title ?? null} role={only?.my_role} isDemo={isDemo} />;
+    // Помощник във всичките си сватби — и без избрана сватба тя не е „вашата“.
+    const role = mine.every((wedding) => wedding.my_role === "helper") ? "helper" : only?.my_role;
+    return <UnloadedWeddingBrief title={only?.title ?? null} role={role} isDemo={isDemo} />;
   }
   // Същият избор на сватба като в „Моята сватба“ и „Задачи“.
   const picked = pickWedding(mine, list.data.results);

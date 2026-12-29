@@ -398,6 +398,14 @@ describe("HomePanel: двойка", () => {
     expect(container.textContent).not.toMatch(/Чужда|Моя(?! сватба)/);
   });
 
+  it("списъкът не дойде, а човекът само помага в две сватби: никоя не е „вашата“", async () => {
+    signedIn(me({ weddings: [meWedding("helper", 1, "Едната"), meWedding("helper", 2, "Другата")] }));
+    server.listWeddings.mockResolvedValue({ ok: false, status: 0, code: "unreachable" });
+    const { container } = await show();
+    expect(screen.getByRole("heading", { name: "Сватба, в която помагате" })).toBeInTheDocument();
+    expect(container.textContent).not.toContain("Вашата сватба");
+  });
+
   it("без сватба: пътят към нея и „Търсете направо“; сватби не се четат", async () => {
     signedIn(me());
     const { container } = await show();

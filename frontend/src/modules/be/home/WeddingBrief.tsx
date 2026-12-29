@@ -86,7 +86,7 @@ export function UnloadedWeddingBrief({
   return (
     <BriefCard
       eyebrow={title ? eyebrowFor(role) : undefined}
-      title={title ?? t("home.mine.eyebrow")}
+      title={title ?? eyebrowFor(role)}
       action={{ href: routes.myWedding, label: t("home.mine.continue") }}
       more={{ href: routes.search, label: t("home.mine.findFirms") }}
       isDemo={isDemo}
