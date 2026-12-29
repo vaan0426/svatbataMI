@@ -8,7 +8,7 @@ import { routes } from "@/lib/routes";
 import { firstPageFor, getSession } from "@/lib/session";
 import { ButtonLink, Notice } from "@/ui";
 
-import { readDraftToSave } from "../../mg/setup/draft";
+import { draftWasSent, readDraftToSave } from "../../mg/setup/draft";
 
 import { AuthShell, AuthSwitch } from "./AuthShell";
 import { PASSWORD_CHANGED_NOTICE } from "./authForms";
@@ -123,7 +123,8 @@ export function RegisterScreen({
 /** /proveri-poshtata — след регистрация. Имейлът идва от кратката бисквитка, не от адреса. */
 export async function CheckEmailScreen() {
   const email = await readPendingEmail();
-  const answers = await readDraftToSave();
+  // Само когато отговорите наистина са тръгнали с тази регистрация, не при самото желание.
+  const answers = (await readDraftToSave()) !== null && (await draftWasSent());
   return (
     <AuthShell title={t("nav.pages.checkEmail")}>
       <MailOff about="register" />

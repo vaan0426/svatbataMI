@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({ getSiteStatus: vi.fn(), getCategories: vi.fn() }
 vi.mock("@/lib/api", () => api);
 vi.mock("@/lib/session", () => ({ getSession: vi.fn(), firstPageFor: vi.fn() }));
 vi.mock("./pendingEmail", () => ({ readPendingEmail: vi.fn() }));
+const draft = vi.hoisted(() => ({ readDraftToSave: vi.fn(), draftWasSent: vi.fn() }));
+vi.mock("../../mg/setup/draft", () => draft);
 // Пробният вход се проверява отделно (DemoSignIn); тук — празен.
 vi.mock("./DemoSignIn", () => ({ DemoSignIn: () => null }));
 
@@ -32,7 +34,7 @@ const actions = vi.hoisted(() => ({
 }));
 vi.mock("./actions", () => actions);
 
-import { MailOffNotice, RegisterScreen, SignInScreen } from "./AuthScreens";
+import { CheckEmailScreen, MailOffNotice, RegisterScreen, SignInScreen } from "./AuthScreens";
 import { RegisterForm } from "./RegisterForm";
 import { ResendForm } from "./ResendForm";
 
@@ -310,6 +312,24 @@ describe("/registracia с отговори за сватбата", () => {
     // И когато човекът върне „За сватба“ в същата форма.
     fireEvent.click(screen.getByRole("radio", { name: new RegExp(t("auth.register.kindPersonal")) }));
     expect(screen.queryByText(t("answers.register.keep"))).toBeNull();
+  });
+});
+
+describe("„Проверете пощата“ и отговорите за сватбата", () => {
+  it.each([
+    ["пратени току-що", true, true, true],
+    // Регистрирал се е без тях, а после е натиснал „Запазете“ или „Влезте“.
+    ["само поискани, непратени", true, false, false],
+    ["пратени, без прясно желание", false, true, false],
+  ])("%s", async (_name, asked, sent, promised) => {
+    api.getSiteStatus.mockResolvedValue({ demo: false, mail: true });
+    draft.readDraftToSave.mockResolvedValue(asked ? { city: "ruse" } : null);
+    draft.draftWasSent.mockResolvedValue(sent);
+    const page = await CheckEmailScreen();
+    await act(async () => {
+      render(page);
+    });
+    expect(screen.queryByText(t("answers.checkEmail")) !== null).toBe(promised);
   });
 });
 
