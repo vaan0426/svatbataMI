@@ -384,6 +384,28 @@ export function parseSearchFilters(
   };
 }
 
+// steps: накъде водят трите прозореца на „Как работи“ — търсенето по градове и началото на
+// планирането („Разглеждате“ води направо към routes.search).
+
+/** „Търсене по град“, после по вид фирма. Без ?city= — градовете. */
+export const searchByTown = `${routes.search}/po-grad`;
+/** ?city=vsichki — видовете фирми без град („Всички градове“). */
+export const ALL_TOWNS = "vsichki";
+
+/** byTownHref() — градовете; byTownHref("varna") — видовете фирми за Варна. */
+export function byTownHref(city?: string | null): string {
+  return city ? `${searchByTown}?${new URLSearchParams({ city }).toString()}` : searchByTown;
+}
+
+/**
+ * Откъде започва планирането. Специалната страница за настройване на сватбата още я няма; щом
+ * я има, нейният адрес идва тук (само този ред). Днес — регистрацията: влязъл човек тя сама
+ * праща към първата му страница (redirectIfSignedIn → firstPageFor).
+ */
+export function planStartHref(): string {
+  return routes.register;
+}
+
 /** Адрес на входа с връщане след него: signInHref("/profil") → "/vhod?next=%2Fprofil" */
 export function signInHref(next?: string | null): string {
   if (!next) return routes.signIn;

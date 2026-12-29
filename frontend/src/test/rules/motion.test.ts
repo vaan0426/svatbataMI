@@ -108,3 +108,16 @@ describe("екраните ползват само познатите класо
     expect(other).toEqual([]);
   });
 });
+
+// steps: прозорците на „Как работи“ мърдат и при фокус и натискане — само без настройката.
+describe("steps: прозорците на „Как работи“", () => {
+  it("преместването при фокус и натискане е само за хора без настройка за по-малко движение", () => {
+    const start = CSS.indexOf("@media (prefers-reduced-motion: no-preference) {");
+    expect(start).toBeGreaterThan(-1);
+    const inside = blockAt(CSS, start);
+    for (const state of ["focus-visible", "active"]) {
+      expect(inside).toContain(`:root:not([data-motion="off"]) .motion-window:${state}`);
+    }
+    expect(CSS.match(/\.motion-window:/g)).toHaveLength(2);
+  });
+});

@@ -81,3 +81,41 @@ describe("LegalPlaceholder", () => {
     expect(screen.getByText(/преди сайтът да отвори за истинско ползване/)).toBeInTheDocument();
   });
 });
+
+// steps: всеки прозорец на „Как работи“ е една връзка към своята страница.
+describe("HowItWorks: живите прозорци", () => {
+  const WINDOWS = [
+    { title: "Търсите", action: "Към търсенето", href: "/tarsene/po-grad" },
+    { title: "Разглеждате", action: "Към всички фирми", href: "/tarsene" },
+    { title: "Планирате", action: "Към планирането", href: "/registracia" },
+  ];
+
+  it("три връзки в номериран списък — по една на стъпка, с ясно име и действие под текста", () => {
+    render(<HowItWorks />);
+    const items = screen.getByRole("list").querySelectorAll(":scope > li");
+    expect(screen.getByRole("list").tagName).toBe("OL");
+    expect(items).toHaveLength(3);
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+    WINDOWS.forEach(({ title, action, href }, index) => {
+      const link = screen.getByRole("link", { name: `${title} ${action}` });
+      expect(link).toHaveAttribute("href", href);
+      // Целият прозорец е връзката: картинката, номерът, заглавието и текстът са вътре в нея.
+      expect(items[index]).toContainElement(link);
+      expect(link.querySelector("svg")).not.toBeNull();
+      expect(link).toHaveTextContent(String(index + 1));
+      expect(link.querySelector("h3")?.textContent).toBe(title);
+      expect(link).toHaveAccessibleDescription(link.querySelector("p")?.textContent ?? "");
+      expect(link.querySelector("a, button, input")).toBeNull();
+      // Оживява при посочване и при фокус с клавиатурата (globals.css).
+      expect(link).toHaveClass("motion-lift", "motion-window");
+    });
+  });
+
+  // „Всяка страница“ след „в списък“ се четеше като страниците на списъка с резултатите.
+  it("„Разглеждате“ казва чия е страницата — на всяка фирма, не на списъка", () => {
+    render(<HowItWorks />);
+    expect(screen.getByRole("link", { name: "Разглеждате Към всички фирми" })).toHaveAccessibleDescription(
+      "Виждате всички фирми в списък или на карта. Страницата на всяка фирма показва посоченото от нея.",
+    );
+  });
+});
