@@ -266,7 +266,15 @@ describe("самата програма", () => {
 
   it.each([
     [{ ...WEDDING, date: null }, t("programme.noDate")],
-    [{ ...WEDDING, date_month_only: true }, t("programme.monthOnly")],
+    [
+      { ...WEDDING, date: "2099-09-30", date_month_only: true },
+      "Месецът на сватбата е септември 2099, а денят не е посочен. Програмата се подрежда по часове и без него.",
+    ],
+    // Минал месец: изречението не твърди, че сватбата предстои.
+    [
+      { ...WEDDING, date: "2025-03-31", date_month_only: true },
+      "Месецът на сватбата е март 2025, а денят не е посочен. Програмата се подрежда по часове и без него.",
+    ],
     // Линия „setup-basics“: варианти за деня.
     [
       { ...WEDDING, date: null, date_form: "seasons", date_choices: ["2099-summer"] },

@@ -121,6 +121,71 @@ describe("картата се зарежда чак когато мястото 
   });
 });
 
+describe("бутонът „Спрете движението“", () => {
+  const stopMotion = () => document.documentElement.setAttribute("data-motion", "off");
+  afterEach(() => document.documentElement.removeAttribute("data-motion"));
+
+  const target = { center: [25, 42] as [number, number], zoom: 9 };
+  const box: [[number, number], [number, number]] = [[22, 41], [28, 44]];
+
+  it("без него движенията от кода остават плавни", async () => {
+    render(<Stage />);
+    await settle();
+    const map = fake.map;
+    for (const move of [() => map.easeTo(target), () => map.flyTo(target), () => map.fitBounds(box)]) {
+      move();
+      expect(map.lastMove?.animate).toBeUndefined();
+    }
+    expect(map.options.fadeDuration).toBe(300);
+  });
+
+  it("натиснат при отворена карта: easeTo, flyTo и fitBounds стават мигновени; пуснат — пак плавни", async () => {
+    render(<Stage />);
+    await settle();
+    const map = fake.map;
+    stopMotion();
+    for (const move of [() => map.easeTo(target), () => map.flyTo(target), () => map.fitBounds(box, { animate: true })]) {
+      move();
+      expect(map.lastMove?.animate).toBe(false);
+      map.lastMove = null;
+    }
+    document.documentElement.removeAttribute("data-motion");
+    map.easeTo(target);
+    expect(map.lastMove).toEqual(target);
+  });
+
+  it("натиснат по време на полет — картата спира веднага; след махането ѝ никой не я пипа", async () => {
+    const { unmount } = render(<Stage />);
+    await settle();
+    const map = fake.map;
+    expect(map.stops).toBe(0);
+    await act(async () => stopMotion());
+    expect(map.stops).toBe(1);
+    unmount();
+    document.documentElement.removeAttribute("data-motion");
+    await act(async () => stopMotion());
+    expect(map.stops).toBe(1);
+  });
+
+  it("плъзгането след пускане не продължава и не прескача", async () => {
+    render(<Stage />);
+    await settle();
+    const map = fake.map;
+    const before = { center: map.center, zoom: map.zoom };
+    stopMotion();
+    map.easeTo({ center: [30, 45], zoom: 12, freezeElevation: true });
+    expect(map.lastMove).toEqual({ animate: false });
+    expect({ center: map.center, zoom: map.zoom }).toEqual(before);
+  });
+
+  it("натиснат преди картата — имената не се появяват плавно", async () => {
+    stopMotion();
+    render(<Stage />);
+    await settle();
+    expect(fake.map.options.fadeDuration).toBe(0);
+  });
+});
+
 describe("когато картата не може да се зареди", () => {
   it("браузър без WebGL", async () => {
     fake.failCreate = true;

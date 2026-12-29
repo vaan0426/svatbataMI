@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from "react";
 
 import { t } from "@/i18n";
+import { motionStopped } from "@/lib/motion";
 import { cx, IconButton } from "@/ui";
 
 // Смяната на двойките на деня — единственото тук, което работи в браузъра. Самите двойки идват
@@ -15,9 +16,6 @@ export const TURN_MS = 6000;
 
 const CALM = "(prefers-reduced-motion: reduce)";
 const calmQuery = () => (typeof window.matchMedia === "function" ? window.matchMedia(CALM) : null);
-
-/** Бутонът „Спрете движението“: признакът на <html> тук само се чете. */
-const stopped = () => document.documentElement.dataset.motion === "off";
 
 function watchCalm(onChange: () => void): () => void {
   const query = calmQuery();
@@ -34,7 +32,7 @@ function watchCalm(onChange: () => void): () => void {
 function useCalm(): boolean {
   return useSyncExternalStore(
     watchCalm,
-    () => stopped() || (calmQuery()?.matches ?? true),
+    () => motionStopped() || (calmQuery()?.matches ?? true),
     () => true,
   );
 }

@@ -6,9 +6,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { SRC, sourceFiles } from "../files";
+
+// Бавна проба: чете много файлове и при натоварен компютър минава над 5 секунди. Само за този файл.
+vi.setConfig({ testTimeout: 30_000 });
 
 const CYRILLIC = /[\u0400-\u04FF]/;
 

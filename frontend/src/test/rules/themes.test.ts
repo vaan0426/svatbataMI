@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { dictionary } from "@/i18n";
 import { CATEGORY_MODULE } from "@/lib/categories";
@@ -14,6 +14,9 @@ import { THEME_KEYS, themeOfModule } from "@/lib/themes";
 
 import { baseColors, colorDeclarations, contrast, CSS, luminance } from "../colors";
 import { SRC, sourceFiles } from "../files";
+
+// Бавна проба: чете много файлове и при натоварен компютър минава над 5 секунди. Само за този файл.
+vi.setConfig({ testTimeout: 30_000 });
 
 type Tokens = Map<string, string>;
 
