@@ -1,14 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { City } from "@/lib/api/types";
-import { openCategories } from "@/lib/categories";
-
 import { LegalPlaceholder } from "../legal/LegalPlaceholder";
 
 import { CouplePlans } from "./CouplePlans";
 import { couplePlan } from "./plans";
-import { CityList, FirmsInvite, HowItWorks, KindCards } from "./sections";
+import { FirmsInvite, HowItWorks } from "./sections";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -17,49 +14,6 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
-
-const city = (slug: string, name: string, business_count: number): City => ({
-  slug,
-  name,
-  name_en: slug,
-  country: "BG",
-  latitude: 0,
-  longitude: 0,
-  business_count,
-});
-
-describe("KindCards", () => {
-  it("всеки вид води към търсенето по него", () => {
-    render(<KindCards kinds={openCategories()} />);
-    expect(screen.getAllByRole("link")).toHaveLength(21);
-    expect(screen.getByRole("link", { name: "Кетъринг" })).toHaveAttribute("href", "/tarsene?category=catering");
-    expect(screen.queryByRole("link", { name: "Винарни" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ресторанти" })).toHaveAttribute("href", "/tarsene?category=venue");
-  });
-});
-
-describe("CityList", () => {
-  it("бройката фирми; град без фирми го казва и не е връзка", () => {
-    render(<CityList cities={[city("sofia", "София", 8), city("ruse", "Русе", 0), city("varna", "Варна", 1)]} />);
-    expect(screen.getByRole("link", { name: /София/ })).toHaveAttribute("href", "/tarsene?city=sofia");
-    expect(screen.getByText("8 фирми")).toBeInTheDocument();
-    expect(screen.getByText("1 фирма")).toBeInTheDocument();
-    expect(screen.getByText("Още няма фирми")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Русе/ })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Фирмите тепърва се записват/)).not.toBeInTheDocument();
-  });
-
-  it("всички празни — казва го направо", () => {
-    render(<CityList cities={[city("sofia", "София", 0)]} />);
-    expect(screen.getByText(/Фирмите тепърва се записват/)).toBeInTheDocument();
-  });
-
-  it("без списък — спокойна грешка с „Опитайте пак“", () => {
-    render(<CityList cities={null} />);
-    expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Опитайте пак" })).toHaveAttribute("href", "/");
-  });
-});
 
 describe("CouplePlans", () => {
   // Думите на собственика (решено от водещия): нищо изпуснато. Готови са търсенето и исканията на оферти —

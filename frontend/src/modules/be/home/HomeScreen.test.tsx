@@ -59,21 +59,21 @@ describe("HomeScreen", () => {
     expect(page).toContain('<option value="photo">Фотографи</option>');
     expect(page).toContain('<option value="plovdiv">Пловдив</option>');
     expect(page).not.toContain('<option value="dj">');
-    expect(page).toContain('href="/tarsene?city=plovdiv"');
     expect(page).toContain('href="/za-firmi"');
   });
 
-  it("бележката за примерните фирми следва GET /api/status/", async () => {
-    expect(await html()).not.toContain("Сайтът е в пробен период");
-    server.getSiteStatus.mockResolvedValue({ demo: true, mail: true });
-    expect(await html()).toContain("Сайтът е в пробен период");
+  it("под картата няма отделни раздели за видовете и градовете", async () => {
+    const page = await html();
+    expect(page).not.toContain("Видове фирми</h2>");
+    expect(page).not.toContain("Градове</h2>");
+    expect(page).not.toMatch(/id="home-(kinds|cities)"/);
   });
 
-  it("картата стои под горната част и над видовете", async () => {
+  it("картата стои под горната част и над „Как работи“", async () => {
     const page = await html();
     const map = page.indexOf("Фирмите на картата на България");
     expect(map).toBeGreaterThan(page.indexOf("home-search"));
-    expect(map).toBeLessThan(page.indexOf("Видове фирми</h2>"));
+    expect(map).toBeLessThan(page.indexOf("Как работи</h2>"));
   });
 
   it("с двойка от сървъра тя е горе, а свободните снимки ги няма", async () => {

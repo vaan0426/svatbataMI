@@ -1,18 +1,14 @@
 import Image from "next/image";
-import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { t, tn } from "@/i18n";
-import type { City } from "@/lib/api/types";
-import type { Category } from "@/lib/categories";
-import { routes, searchHref } from "@/lib/routes";
-import { ButtonLink, Container, cx, ErrorState, Icon, KindTile, Polaroid, RoseCorner, SectionHeading } from "@/ui";
+import { t } from "@/i18n";
+import { routes } from "@/lib/routes";
+import { ButtonLink, Container, cx, Polaroid, RoseCorner, SectionHeading } from "@/ui";
 
 import { LookPicture, PlanPicture, SearchPicture, StepsPath, StepTurn, Wave } from "./drawings";
 import { freePhoto } from "./freePhotos";
 
-// Разделите на началната страница под горната част. Без връзка със сървъра:
-// данните (видове, градове) идват отвън, за да се проверяват с проби.
+// Разделите на началната страница под горната част. Без връзка със сървъра.
 
 /** Раздел с h2 и кратък увод. */
 export function HomeSection({
@@ -37,62 +33,6 @@ export function HomeSection({
         {children}
       </Container>
     </section>
-  );
-}
-
-/** Мрежата на видовете: по три на телефон и по седем на компютър — 21-те вида пълнят редовете. */
-export const KIND_GRID = "grid grid-cols-2 gap-3 min-[380px]:grid-cols-3 sm:grid-cols-4 sm:gap-4 lg:grid-cols-7";
-
-/** Видовете фирми като плочки: иконата на вида и името; водят към търсенето. */
-export function KindCards({ kinds }: { kinds: readonly Category[] }) {
-  return (
-    <ul className={KIND_GRID}>
-      {kinds.map((kind, index) => (
-        <li key={kind.key}>
-          <KindTile kind={kind.key} href={searchHref({ category: kind.key })} order={index} />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Градовете с броя одобрени фирми. Град без фирми го казва направо и не е връзка. */
-export function CityList({ cities }: { cities: readonly City[] | null }) {
-  if (cities === null) return <ErrorState retryHref={routes.home} />;
-  const allEmpty = cities.every((city) => city.business_count === 0);
-  return (
-    <div className="flex flex-col gap-4">
-      {allEmpty ? <p className="max-w-lead text-16 text-muted">{t("home.cities.allEmpty")}</p> : null}
-      <ul className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3">
-        {cities.map((city) => {
-          const count = city.business_count > 0 ? tn("common.count.firms", city.business_count) : t("home.cities.none");
-          const inner = (
-            <>
-              <span className="flex min-w-0 items-center gap-2.5 font-bold">
-                <Icon name="place" className="size-6 text-icon" />
-                {city.name}
-              </span>
-              <span className="text-14 text-muted">{count}</span>
-            </>
-          );
-          const box = "flex min-h-13 items-center justify-between gap-3 rounded-card px-4 py-3";
-          return (
-            <li key={city.slug}>
-              {city.business_count > 0 ? (
-                <Link
-                  href={searchHref({ city: city.slug })}
-                  className={`motion-nudge ${box} bg-surface text-ink no-underline shadow-card hover:text-main`}
-                >
-                  {inner}
-                </Link>
-              ) : (
-                <div className={`${box} border border-dashed border-line-strong text-ink`}>{inner}</div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
   );
 }
 
