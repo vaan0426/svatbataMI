@@ -9,7 +9,7 @@ import { freePhoto } from "./freePhotos";
 import { HeroPanel } from "./HeroPanel";
 import { HomeEyebrow, HomeLead, HomeTitle } from "./HomeHeadline";
 
-// Горната част в ден без сватба (образец „Home A — empty“): заглавието и търсачката вляво,
+// Горната част в ден без сватба (образец „Home A — empty“): заглавието и картата за началото вляво,
 // свободни снимки в рамки вдясно, а долу — редът за бъдещето с „Предстои“ (не е бутон).
 
 function PhotoCollage() {

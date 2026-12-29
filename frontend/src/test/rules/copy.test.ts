@@ -43,7 +43,8 @@ const ACTIONS: MessageKey[] = [
   "auth.reset.submit",
   "auth.reset.askAgain",
   "auth.banner.resend",
-  "home.plate.submit",
+  "home.setup.submit",
+  "home.setup.submitAll",
   "home.invite.action",
   "search.filters.submit",
   "search.filters.clear",
@@ -85,7 +86,6 @@ describe("текстовете в речника", () => {
     expect(t("nav.planner")).toBe(t("nav.pages.myWedding"));
     expect(t("nav.terms")).toBe(t("nav.pages.terms"));
     expect(t("nav.privacy")).toBe(t("nav.pages.privacy"));
-    expect(t("home.plate.kind")).toBe(t("search.filters.kind"));
     expect(t("wedding.budget.paid")).not.toBe(t("plan.paid"));
     expect(t("plan.free")).toBe("Безплатно");
   });

@@ -53,13 +53,40 @@ describe("HomeScreen", () => {
     expect(page.match(/<h1/g)).toHaveLength(1);
   });
 
-  it("търсачката е с видовете и градовете от сървъра и води към /tarsene", async () => {
+  it("на мястото на търсачката е картата за началото: градове от сървъра, дата и гости към /tarsene", async () => {
     const page = await html();
+    expect(page).toContain("Започнете със своята сватба");
     expect(page).toMatch(/<form[^>]*action="\/tarsene"/);
-    expect(page).toContain('<option value="photo">Фотографи</option>');
     expect(page).toContain('<option value="plovdiv">Пловдив</option>');
-    expect(page).not.toContain('<option value="dj">');
+    expect(page).toContain('name="free_on"');
+    expect(page).toContain('name="seats"');
+    expect(page).toContain('<input type="hidden" name="category" value="venue"/>');
+    // Изборът на вид фирма вече не е горе — остава на картата и в търсенето.
+    expect(page).not.toMatch(/<select[^>]*name="category"/);
+    expect(page).not.toContain("Търсене на фирми</");
     expect(page).toContain('href="/za-firmi"');
+  });
+
+  it("заглавието и снимките излизат, без да чакат картата за началото", async () => {
+    // Сървърът още не е отговорил с градовете: страницата вече тече, картата е сива.
+    server.getCities.mockReturnValue(new Promise(() => {}));
+    const stream = await renderToReadableStream(<HomeScreen />);
+    const reader = stream.getReader();
+    const decoder = new TextDecoder();
+    // Обвивката идва на парчета: чете се, докато стигне до „Как работи“ под картата.
+    let first = "";
+    while (!first.includes("Как работи</h2>")) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      first += decoder.decode(value, { stream: true }).replaceAll("<!-- -->", "");
+    }
+    await reader.cancel();
+    expect(first).toContain("Ръцете на двойка с халки");
+    expect(first).toContain("Започнете със своята сватба");
+    expect(first).not.toContain('name="city"');
+    // Без JavaScript тази сива карта остава: в нея има обикновена форма към търсенето.
+    expect(first).toMatch(/<noscript><form[^>]*action="\/tarsene"/);
+    expect(first.match(/<h1/g)).toHaveLength(1);
   });
 
   it("под картата няма отделни раздели за видовете и градовете", async () => {
