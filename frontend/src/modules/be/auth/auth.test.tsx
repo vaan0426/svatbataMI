@@ -166,6 +166,13 @@ describe("обещанията за отговорите", () => {
     expect(t(`answers.${screenName}.hint`)).toContain(seen);
   });
 
+  it("писмото: едно и също за свободен и зает имейл, с пътя за който вече има профил", () => {
+    expect(t("answers.checkEmail")).toContain(
+      "Ако вече имате профил с този имейл, отговорите не влизат в него оттук: влезте в профила си от това устройство и ги запазете.",
+    );
+    expect(t("answers.checkEmail")).not.toContain("няма да дойде");
+  });
+
   it("писмото не обещава отговорите завинаги, а без писма входът не се премълчава", () => {
     expect(t("answers.checkEmail")).toContain("ограничено време");
     expect(t("answers.block.lettersOff")).toContain("освен ако влезете");

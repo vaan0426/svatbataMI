@@ -103,14 +103,14 @@ function CreateWeddingSection({
   emailVerified: boolean;
   variant: CreateVariant;
   prefill?: Prefill | null;
-  /** Бележката за отговорите — под заглавието на страницата. */
+  /** Бележката за отговорите — под заглавието на страницата или на частта за още една сватба. */
   note?: ReactNode;
 }) {
   const withHeader = variant === "first";
   return (
     <>
       {withHeader ? <PageHeader title={t("nav.pages.myWedding")} lead={t("wedding.create.lead")} /> : null}
-      {note ? <div className="mb-5">{note}</div> : null}
+      {withHeader && note ? <div className="mb-5">{note}</div> : null}
       <section aria-labelledby="create-title" className="flex flex-col gap-4">
         {withHeader ? (
           <h2 id="create-title" className="text-26">
@@ -124,6 +124,7 @@ function CreateWeddingSection({
             <p className="text-14 text-muted">
               {variant === "own" ? t("wedding.create.ownText") : t("wedding.create.passedText")}
             </p>
+            {note}
           </>
         )}
         {emailVerified ? null : <Notice tone="warning">{t("wedding.create.unverified")}</Notice>}
@@ -296,6 +297,37 @@ function PlanningParts({ me }: { me: MeWedding | null }) {
   );
 }
 
+/** Отговорите чакат в профила, а имейлът не е потвърден: форма няма, само бележка и изтриване. */
+function WaitingNotice() {
+  return (
+    <Notice title={t("answers.wedding.waitingTitle")} action={<ForgetAnswers />}>
+      {t("answers.wedding.waitingText")}
+    </Notice>
+  );
+}
+
+/** Отговорите, които чакат в профила: попълнена форма, какво пречи днес и как се изтриват. */
+async function waitingOffer(
+  token: string,
+  citySlugs: readonly string[] | null,
+): Promise<{ prefill: Prefill | null; note: ReactNode }> {
+  const stored = await getWeddingAnswers(token);
+  if (!stored.ok) return { prefill: null, note: <Notice tone="warning">{t("answers.wedding.answersFailed")}</Notice> };
+  if (!stored.data.wedding) return { prefill: null, note: null };
+  const values = formValuesFromInput(stored.data.wedding, citySlugs);
+  const errors = fieldTexts(stored.data.problems, values.when);
+  // „Проверете датата“ не казва защо: за минал ден се казва направо.
+  if (errors.date && (values.date ?? "") < todayIso()) errors.date = t("wedding.ranges.chosen.past");
+  return {
+    prefill: { values, errors },
+    note: (
+      <Notice tone="warning" title={t("answers.wedding.offerTitle")} action={<ForgetAnswers />}>
+        {t("answers.wedding.kept")}
+      </Notice>
+    ),
+  };
+}
+
 /** Още няма сватба, а има отговори — в профила или на устройството. */
 async function firstWedding({
   token,
@@ -329,27 +361,13 @@ async function firstWedding({
     return (
       <>
         <PageHeader title={t("nav.pages.myWedding")} />
-        <Notice title={t("answers.wedding.waitingTitle")} action={<ForgetAnswers />}>
-          {t("answers.wedding.waitingText")}
-        </Notice>
+        <WaitingNotice />
       </>
     );
   }
   if (waiting) {
-    const stored = await getWeddingAnswers(token);
-    if (!stored.ok || !stored.data.wedding) {
-      return form(null, stored.ok ? null : <Notice tone="warning">{t("answers.wedding.answersFailed")}</Notice>);
-    }
-    const values = formValuesFromInput(stored.data.wedding, citySlugs);
-    const errors = fieldTexts(stored.data.problems, values.when);
-    // „Проверете датата“ не казва защо: за минал ден се казва направо.
-    if (errors.date && (values.date ?? "") < todayIso()) errors.date = t("wedding.ranges.chosen.past");
-    return form(
-      { values, errors },
-      <Notice tone="warning" title={t("answers.wedding.offerTitle")} action={<ForgetAnswers />}>
-        {t("answers.wedding.kept")}
-      </Notice>,
-    );
+    const { prefill, note } = await waitingOffer(token, citySlugs);
+    return form(prefill, note);
   }
   if (!draft) return form(null);
   const values = formValuesFromAnswers(draft, citySlugs);
@@ -418,13 +436,23 @@ export async function MyWeddingScreen({
     ownsAnActive: session.weddings.some((item) => item.my_role === "owner" && isActiveWedding({ date: item.date })),
   });
 
-  const prefill =
-    createVariant && draft ? { values: formValuesFromAnswers(draft, cityOptions?.map((c) => c.value) ?? null) } : null;
+  // Отговорите в профила може още да чакат, макар че човекът вече вижда сватба (например е поканен
+  // в чужда): той пак ги вижда и може да ги изтрие.
+  const waiting = answers === "waiting";
+  const verified = session.user.email_verified;
+  const citySlugs = cityOptions?.map((city) => city.value) ?? null;
+  // Непотвърден имейл с чакащи отговори: сватбата ще стане сама, форма не се предлага.
+  const extra = waiting && !verified ? null : createVariant;
+  let offer: { prefill: Prefill | null; note: ReactNode } = { prefill: null, note: null };
+  if (extra && waiting) offer = await waitingOffer(token, citySlugs);
+  else if (extra && draft) offer = { prefill: { values: formValuesFromAnswers(draft, citySlugs) }, note: null };
 
   return (
     <div className="flex flex-col gap-8 pb-8">
       {done !== ANSWERS_HAVE_WEDDING && (answers === "saved" || done === ANSWERS_SAVED) ? <SavedNote canHide={answers === "saved"} /> : null}
       {done === ANSWERS_HAVE_WEDDING ? <Notice>{t("answers.wedding.haveWedding")}</Notice> : null}
+      {waiting && !verified ? <WaitingNotice /> : null}
+      {waiting && verified && !extra ? <Notice action={<ForgetAnswers />}>{t("answers.wedding.leftover")}</Notice> : null}
 
       <WeddingHero wedding={wedding} me={me} cityName={cityName} />
 
@@ -457,12 +485,13 @@ export async function MyWeddingScreen({
         <PlanBlock plan={me?.plan} />
       </section>
 
-      {createVariant ? (
+      {extra ? (
         <CreateWeddingSection
           cityOptions={cityOptions}
-          emailVerified={session.user.email_verified}
-          variant={createVariant}
-          prefill={prefill}
+          emailVerified={verified}
+          variant={extra}
+          prefill={offer.prefill}
+          note={offer.note}
         />
       ) : null}
     </div>

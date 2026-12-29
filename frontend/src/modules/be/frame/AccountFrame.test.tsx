@@ -39,6 +39,7 @@ function makeSession(user: Partial<MeUser> = {}, isDemo = false): Session {
       account_kind: "personal",
       role: "couple",
       firm_kind: "",
+      wedding_answers: "",
       phone: "",
       country: "",
       language: "bg",

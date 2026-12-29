@@ -296,6 +296,25 @@ describe("отговорите за сватбата при регистраци
     expect(api.register).not.toHaveBeenCalled();
   });
 
+  it("вече няма какво да се запази: не се регистрира, отметката пада и се иска допълване", async () => {
+    draft.readSetupDraft.mockResolvedValue({ ...answers, city: null, guestsFrom: 80, guestsTo: null, groom: null });
+    const state = await registerAction(initialFormState, form(ticked));
+    expect(state.message).toBe(t("answers.register.incomplete"));
+    expect(state.values?.keep_answers).toBe("");
+    expect(JSON.stringify(state)).not.toContain("Ана");
+    expect(api.register).not.toHaveBeenCalled();
+    expect(draft.markDraftSent).not.toHaveBeenCalled();
+  });
+
+  it("за фирма с отметка от друг раздел: точният вид тръгва, отговорите — не", async () => {
+    await expect(
+      registerAction(initialFormState, form({ ...ticked, account_kind: "business", firm_kind: "dj" })),
+    ).rejects.toThrow("REDIRECT:/proveri-poshtata");
+    expect(api.register.mock.calls[0]![0]).toMatchObject({ account_kind: "business", firm_kind: "dj" });
+    expect(api.register.mock.calls[0]![0]).not.toHaveProperty("wedding");
+    expect(draft.markDraftSent).not.toHaveBeenCalled();
+  });
+
   it("отказани от сървъра: казва се, отметката пада, а отговорите не влизат в състоянието", async () => {
     api.register.mockResolvedValue({ ok: false, status: 400, fieldErrors: { wedding: ["wedding_answers_refused"] } });
     const state = await registerAction(initialFormState, form(ticked));

@@ -102,7 +102,7 @@ export function RegisterScreen({
   return (
     <AuthShell
       title={t("nav.pages.register")}
-      lead={t("auth.register.lead")}
+      lead={t(withAnswers ? "answers.register.lead" : "auth.register.lead")}
       aside={
         <AuthSwitch question={t("auth.register.haveAccount")}>
           <Link href={routes.signIn}>{t("auth.register.toSignIn")}</Link>

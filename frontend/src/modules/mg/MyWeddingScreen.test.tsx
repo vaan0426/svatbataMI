@@ -65,6 +65,7 @@ function makeSession(role: MeWedding["my_role"], isDemo: boolean): Session {
       account_kind: "personal",
       role: "couple",
       firm_kind: "",
+      wedding_answers: "",
       phone: "",
       country: "",
       language: "",
@@ -269,6 +270,49 @@ describe("„Моята сватба“ и отговорите за сватб�
     expect(screen.getByDisplayValue("Ана и Иво")).toBeInTheDocument();
     expect(screen.getByDisplayValue("2001-05-05")).toHaveAttribute("aria-invalid", "true");
     expect(screen.queryByText("passed")).toBeNull();
+  });
+
+  describe("чакат в профила, а човекът вече вижда сватба", () => {
+    const seesWedding = (role: MeWedding["my_role"], verified = true) => {
+      const value = makeSession(role, false);
+      value.user.wedding_answers = "waiting";
+      value.user.email_verified = verified;
+      session.requireUser.mockResolvedValue(value);
+      api.getWeddingAnswers.mockResolvedValue({
+        ok: true,
+        data: { wedding: { title: "Ана и Иво", date: "2001-05-05" }, problems: { date: ["passed"] } },
+      });
+    };
+    const forget = () => screen.getAllByRole("button", { name: t("answers.wedding.forget") });
+
+    it("поканен в чужда: формата за своя е попълнена и отговорите могат да се изтрият", async () => {
+      seesWedding("helper");
+      // Чакащите в профила печелят пред тези на устройството.
+      draft.readSetupDraft.mockResolvedValue({ ...ANSWERS, bride: "Друга" });
+      render(await MyWeddingScreen());
+      expect(screen.getByRole("heading", { name: t("wedding.create.ownTitle") })).toBeInTheDocument();
+      expect(screen.getByText(t("answers.wedding.kept"))).toBeInTheDocument();
+      expect(screen.getByDisplayValue("Ана и Иво")).toBeInTheDocument();
+      expect(screen.getByDisplayValue("2001-05-05")).toHaveAttribute("aria-invalid", "true");
+      expect(forget()).toHaveLength(1);
+    });
+
+    it("другият от двойката (нова сватба не му се предлага): бележка и изтриване, без форма", async () => {
+      seesWedding("partner");
+      render(await MyWeddingScreen());
+      expect(screen.getByText(t("answers.wedding.leftover"))).toBeInTheDocument();
+      expect(forget()).toHaveLength(1);
+      expect(screen.queryByRole("button", { name: t("wedding.create.submit") })).toBeNull();
+      expect(api.getWeddingAnswers).not.toHaveBeenCalled();
+    });
+
+    it("непотвърден имейл: сватбата ще стане сама, форма няма", async () => {
+      seesWedding("helper", false);
+      render(await MyWeddingScreen());
+      expect(screen.getByText(t("answers.wedding.waitingText"))).toBeInTheDocument();
+      expect(forget()).toHaveLength(1);
+      expect(screen.queryByRole("button", { name: t("wedding.create.submit") })).toBeNull();
+    });
   });
 
   it("не се заредиха: обикновената форма и бележка", async () => {

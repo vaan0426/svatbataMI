@@ -54,10 +54,15 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
       return { ok: false, message: t("answers.register.gone"), values: { ...read.values, keep_answers: "" } };
     }
     const cities = await getCities();
-    input.wedding = weddingFromAnswers(answers, {
+    const { input: wedding, savable } = weddingFromAnswers(answers, {
       today: todayIso(),
       citySlugs: cities.ok ? cities.data.map((city) => city.slug) : null,
-    }).input;
+    });
+    // Сменени са в друг раздел, след като формата е отворена: сватба само с готово име не се прави.
+    if (!savable) {
+      return { ok: false, message: t("answers.register.incomplete"), values: { ...read.values, keep_answers: "" } };
+    }
+    input.wedding = wedding;
   }
 
   const result = await register(input);

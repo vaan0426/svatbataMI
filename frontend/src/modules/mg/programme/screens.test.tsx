@@ -89,6 +89,7 @@ function signedIn(role: WeddingRole, extra: { isDemo?: boolean; verified?: boole
       account_kind: kind,
       role: "couple",
       firm_kind: "",
+      wedding_answers: "",
       phone: "",
       country: "",
       language: "",

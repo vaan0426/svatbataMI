@@ -282,6 +282,37 @@ describe("/registracia: откъде идва списъкът с видовет
   });
 });
 
+describe("/registracia с отговори за сватбата", () => {
+  beforeEach(() => {
+    api.getSiteStatus.mockResolvedValue({ demo: false, mail: true });
+    api.getCategories.mockResolvedValue({ ok: true, data: [{ key: "dj", is_open: true }] });
+  });
+  const open = (props: Parameters<typeof RegisterScreen>[0]) =>
+    act(async () => {
+      render(<RegisterScreen {...props} />);
+    });
+
+  it("краткото въведение и отметката; за фирми не се пита нищо", async () => {
+    await open({ withAnswers: true });
+    expect(screen.getByText(t("answers.register.lead"))).toBeInTheDocument();
+    expect(screen.queryByText(t("auth.register.lead"))).toBeNull();
+    expect(screen.getByRole("checkbox", { name: t("answers.register.keep") })).toBeChecked();
+    expect(api.getCategories).not.toHaveBeenCalled();
+  });
+
+  it("за фирма: точният вид, без отметка и без обещание за отговорите", async () => {
+    await open({ defaultKind: "business" });
+    expect(screen.getByText(t("auth.register.lead"))).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: t("kinds.dj") })).toBeInTheDocument();
+    for (const key of ["answers.register.keep", "answers.register.hint", "answers.register.lead"] as const) {
+      expect(screen.queryByText(t(key))).toBeNull();
+    }
+    // И когато човекът върне „За сватба“ в същата форма.
+    fireEvent.click(screen.getByRole("radio", { name: new RegExp(t("auth.register.kindPersonal")) }));
+    expect(screen.queryByText(t("answers.register.keep"))).toBeNull();
+  });
+});
+
 describe("RegisterForm без скриптове", () => {
   it("докато списъкът идва, трите общи групи стоят в noscript — изборът не липсва", () => {
     const html = renderToString(<RegisterForm defaultKind="business" firmKinds={new Promise(() => {})} />);

@@ -14,7 +14,8 @@ import type { QuestionStep } from "./StepForm";
 import { answerTexts } from "./summary";
 
 // Прегледът: всички отговори с „Променете“ до всеки, какво отсява ресторантите (казано направо),
-// златният бутон към тях и „Започнете отначало“. С sample (мострата на /vizia) не води никъде.
+// бутонът към тях и „Започнете отначало“. Златен е той, освен когато блокът за запазване предлага
+// регистрация: тогава златният е там, а този — плътният сливов. С sample (мострата на /vizia) не води никъде.
 
 const change = "inline-flex min-h-11 shrink-0 items-center text-14 font-bold text-link underline";
 
@@ -25,6 +26,7 @@ export function SetupReview({
   withVenues = true,
   sample = false,
   save,
+  saveFirst = false,
 }: {
   answers: SetupAnswers;
   cities: readonly City[] | null;
@@ -33,6 +35,8 @@ export function SetupReview({
   sample?: boolean;
   /** Блокът „Запазете отговорите в профил“ (SaveBlock) — под отговорите. */
   save?: ReactNode;
+  /** Златният бутон е в блока за запазване: „Вижте ресторантите“ става второто действие. */
+  saveFirst?: boolean;
 }) {
   const values = answerTexts(answers, cities, today);
   // На страницата картата е около целия преглед (SetupScreen); мострата си носи своя.
@@ -76,6 +80,7 @@ export function SetupReview({
           <ButtonLink
             href={searchFromSetup(answers, { withVenues, today })}
             prefetch={false}
+            variant={saveFirst ? "accent" : "primary"}
             size="lg"
             className="w-full sm:w-auto sm:self-start"
           >

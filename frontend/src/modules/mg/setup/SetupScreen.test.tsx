@@ -229,6 +229,27 @@ describe("/zapochnete: прегледът", () => {
     expect(source).toContain(t("answers.block.signIn"));
   });
 
+  it("един златен и най-много един плътен сливов бутон: регистрацията, а без нея — ресторантите", async () => {
+    // Класовете на двата бутона, както ги дава buttonClasses.
+    const gold = /<(a|button)[^>]*class="[^"]*\bbg-gold\b[^"]*"[^>]*>([^<]*(?:<span>)?[^<]*)/g;
+    const plum = /<(a|button)[^>]*class="[^"]*\bbg-main\b[^"]*"[^>]*>([^<]*(?:<span>)?[^<]*)/g;
+    const names = (source: string, look: RegExp) => [...source.matchAll(look)].map((match) => match[2]!.replace("<span>", ""));
+    saved();
+    const withLetters = await html();
+    expect(names(withLetters, gold)).toEqual([t("answers.block.action")]);
+    expect(names(withLetters, plum)).toEqual([t("setup.actions.see")]);
+    // Няма какво да се запази: бутон за регистрация няма и златният пак е ресторантите.
+    saved({ ...EMPTY_ANSWERS, guestsFrom: 80 });
+    const nothing = await html();
+    expect(names(nothing, gold)).toEqual([t("setup.actions.see")]);
+    expect(names(nothing, plum)).toEqual([]);
+    server.lettersAreSent.mockResolvedValue(false);
+    saved();
+    const noLetters = await html();
+    expect(names(noLetters, gold)).toEqual([t("setup.actions.see")]);
+    expect(names(noLetters, plum)).toEqual([]);
+  });
+
   it("след изтриване казва, че отговорите ги няма", async () => {
     const source = await html({ done: "iztrito" });
     expect(source).toContain(t("setup.review.cleared"));
