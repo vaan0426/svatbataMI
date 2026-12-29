@@ -9,6 +9,7 @@ import { formatDate } from "@/lib/format";
 import { programmeHref, programmePrintHref, routes } from "@/lib/routes";
 import { ButtonLink, Card, EmptyState, ErrorState, Icon, Notice, PageHeader } from "@/ui";
 
+import { whenText } from "../wedding/when";
 import { requireProgramme } from "./access";
 import { BlockForm, type HideChoice } from "./BlockForm";
 import { DeleteStep } from "./DeleteStep";
@@ -205,7 +206,9 @@ function DateNote({ wedding, canWrite }: { wedding: ProgrammeWedding; canWrite: 
         ) : null
       }
     >
-      {t(wedding.date ? "programme.monthOnly" : "programme.noDate")}
+      {wedding.date_form
+        ? t("programme.notChosen", { when: whenText(wedding) ?? "" })
+        : t(wedding.date ? "programme.monthOnly" : "programme.noDate")}
     </Notice>
   );
 }

@@ -264,6 +264,11 @@ describe("самата програма", () => {
   it.each([
     [{ ...WEDDING, date: null }, t("programme.noDate")],
     [{ ...WEDDING, date_month_only: true }, t("programme.monthOnly")],
+    // Линия „setup-basics“: варианти за деня.
+    [
+      { ...WEDDING, date: null, date_form: "seasons", date_choices: ["2099-summer"] },
+      t("programme.notChosen", { when: "Лято 2099 г." }),
+    ],
   ])("без точна дата казва какво липсва", async (wedding, text) => {
     api.listWeddings.mockResolvedValue(list(wedding as Wedding));
     await show();

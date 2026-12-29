@@ -446,3 +446,24 @@ describe("изборът в търсенето", () => {
     expect(window.location.search).toBe("?city=sofia");
   });
 });
+
+// Линия „setup-basics“: сватба само с месец — в полето за дата не отива последният му ден.
+describe("ново запитване за сватба без избран ден", () => {
+  it.each([
+    ["само месец", { date: "2099-06-30", date_month_only: true, date_form: "" }, "Юни 2099 г."],
+    ["сезони", { date: null, date_month_only: false, date_form: "seasons", date_choices: ["2099-summer"] }, "Лято 2099 г."],
+  ])("%s: полето е празно и под него пише кога", async (_name, when, text) => {
+    api.getWedding.mockResolvedValue({
+      ok: true,
+      data: { id: 4, title: "Мария и Иван", expected_guests: 120, ...when },
+    });
+    const { container } = await openForm({ firmi: "12" });
+    expect(container.querySelector<HTMLInputElement>('input[name="event_date"]')?.value).toBe("");
+    expect(container.textContent).toContain(`Денят на сватбата още не е избран: ${text}`);
+  });
+
+  it("точна дата: денят е попълнен, както досега", async () => {
+    const { container } = await openForm({ firmi: "12" });
+    expect(container.querySelector<HTMLInputElement>('input[name="event_date"]')?.value).toBe("2099-09-04");
+  });
+});

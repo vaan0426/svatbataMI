@@ -48,12 +48,14 @@ export interface NewInquiryFormProps {
   /** Датата и броят гости от сватбата; "" — още ги няма. */
   date: string;
   guests: string;
+  /** Датата още не е избрана (месец, възможни дни, период, сезон): какво пише под полето. */
+  dateNote?: string;
   today: string;
   task: LinkedTask | null;
   taskMissing: boolean;
 }
 
-export function NewInquiryForm({ wedding, firms, max, date, guests, today, task, taskMissing }: NewInquiryFormProps) {
+export function NewInquiryForm({ wedding, firms, max, date, guests, dateNote, today, task, taskMissing }: NewInquiryFormProps) {
   const [state, action] = useActionState(sendInquiryAction, initialFormState);
   const [removed, setRemoved] = useState<readonly number[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
@@ -195,7 +197,7 @@ export function NewInquiryForm({ wedding, firms, max, date, guests, today, task,
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={t("inquiries.form.date")}
-            hint={date ? t("inquiries.form.dateFromWedding") : t("inquiries.form.dateMissing")}
+            hint={dateNote ?? (date ? t("inquiries.form.dateFromWedding") : t("inquiries.form.dateMissing"))}
             error={errors.event_date}
           >
             <Input name="event_date" type="date" min={today} defaultValue={value("event_date", date)} />

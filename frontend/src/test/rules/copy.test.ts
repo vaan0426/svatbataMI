@@ -53,6 +53,9 @@ const ACTIONS: MessageKey[] = [
   "profile.password.link",
   "firmHome.list.view",
   "states.retry",
+  // Линия „setup-basics“.
+  "wedding.basics.change",
+  "wedding.basics.noWedding.action",
 ];
 
 describe("текстовете в речника", () => {

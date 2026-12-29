@@ -1,8 +1,9 @@
-import { t, tn } from "@/i18n";
+import { t } from "@/i18n";
 import type { MeWedding, Wedding } from "@/lib/api/types";
-import { formatDate, formatDaysLeft } from "@/lib/format";
+import { formatDaysLeft } from "@/lib/format";
 
 import { planCard } from "./plan";
+import { guestsText, monthPassed, whenForm, whenPassed, whenText } from "./when";
 
 // Горната част на „Моята сватба“: името (единственото h1), датата с оставащите дни,
 // градът, броят гости и картата „Вашият план“ — без цена. Бяла карта с тънка рамка.
@@ -19,8 +20,13 @@ export function WeddingHero({
   cityName: string | null;
   now?: Date;
 }) {
-  const date = formatDate(wedding.date);
-  const left = formatDaysLeft(wedding.date, now);
+  const date = whenText(wedding);
+  // Оставащи дни се броят само до избран ден — не до последния ден на месец или до вариант.
+  // Минал месец е минала сватба и се казва както при точна дата.
+  const left =
+    whenForm(wedding) === "exact" || monthPassed(wedding, now) ? formatDaysLeft(wedding.date, now) : null;
+  const passed = whenPassed(wedding, now);
+  const guests = guestsText(wedding);
   const plan = planCard(me?.plan);
   const role =
     me?.my_role === "partner"
@@ -47,12 +53,13 @@ export function WeddingHero({
             <>
               <li className={chip}>{date}</li>
               {left ? <li className={chip}>{left}</li> : null}
+              {passed ? <li className={chip}>{t("wedding.ranges.passed")}</li> : null}
             </>
           ) : (
             <li className={chip}>{t("wedding.summary.dateUnknown")}</li>
           )}
           <li className={chip}>{cityName ?? t("wedding.summary.cityUnknown")}</li>
-          {wedding.expected_guests > 0 ? <li className={chip}>{tn("common.count.guests", wedding.expected_guests)}</li> : null}
+          {guests ? <li className={chip}>{guests}</li> : null}
         </ul>
         {role ? <p className="text-14 text-muted">{role}</p> : null}
       </div>

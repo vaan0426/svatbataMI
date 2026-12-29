@@ -257,7 +257,9 @@ class WeddingApiTests(APITestCase):
                 wedding.delete()
 
     def test_the_couple_sees_the_money_in_the_profile(self):
-        self.assertEqual(BUDGET_FIELDS, ("budget_total", "reserve_percent", "venue_paid"))
+        self.assertEqual(
+            BUDGET_FIELDS, ("budget_total", "budget_from", "reserve_percent", "venue_paid")
+        )
         wedding = self.wedding_with(MemberPreset.PARTNER)
         for user in (self.couple, self.stranger):
             with self.subTest(user=user.email):

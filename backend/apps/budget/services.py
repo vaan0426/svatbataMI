@@ -70,6 +70,8 @@ class BudgetSummary:
     paid: Decimal
     remaining: Decimal
     budget_total: Decimal | None
+    # Долният край на бюджета „от – до“ — само за показване; сравнява се с горния.
+    budget_from: Decimal | None
     over_budget: bool
     # Редовете, от които е сметнато `services`: само тези, които човекът вижда.
     lines: tuple = ()
@@ -283,6 +285,7 @@ def summarize(wedding, user=None) -> BudgetSummary:
         paid=paid,
         remaining=max(total - paid, ZERO),
         budget_total=wedding.budget_total,
+        budget_from=wedding.budget_from,
         over_budget=wedding.budget_total is not None and total > wedding.budget_total,
         lines=tuple(lines),
         deals=totals_for(wedding, user),
