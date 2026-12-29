@@ -349,7 +349,8 @@ class CoverageScope(models.TextChoices):
 class BusinessCoverage(models.Model):
     """Докъде работи фирмата, както тя сама е казала. Без ред — само в своя град.
 
-    Чете се и се записва само през coverage.py.
+    Чете се и се записва само през coverage.py (изключение са само примерните фирми —
+    _sync_coverage в apps/accounts/demo.py).
     """
 
     business = models.OneToOneField(Business, on_delete=models.CASCADE, related_name="coverage")
