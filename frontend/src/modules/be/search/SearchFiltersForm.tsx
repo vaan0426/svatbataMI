@@ -4,7 +4,7 @@ import { t } from "@/i18n";
 import type { City } from "@/lib/api/types";
 import type { Category } from "@/lib/categories";
 import { todayIso } from "@/lib/format";
-import { routes, searchHref } from "@/lib/routes";
+import { routes, SEARCH_VIEW_PARAM, searchHref } from "@/lib/routes";
 import { Button, ButtonLink, Checkbox, Field, Input, Notice, Select } from "@/ui";
 
 import { hasAnyFilter, MAX_QUERY_LENGTH, VENUE_KIND, type InvalidNumbers, type SearchQuery } from "./filters";
@@ -34,6 +34,7 @@ export function SearchFiltersForm({
   // не би пуснал формата, докато човек не я смени).
   const today = todayIso();
   const minDate = filters.free_on && filters.free_on < today ? undefined : today;
+  // Изборът „Карта“ (скритото поле долу) остава и след ново търсене.
   return (
     // key: при ново търсене формата се прави наново със стойностите от адреса.
     <Form
@@ -74,12 +75,13 @@ export function SearchFiltersForm({
           </Field>
         </div>
       </KindAwareFields>
+      {filters.view ? <input type="hidden" name={SEARCH_VIEW_PARAM} value={filters.view} /> : null}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" size="lg" className="min-w-[160px]">
           {t("search.filters.submit")}
         </Button>
         {hasAnyFilter(filters) ? (
-          <ButtonLink href={routes.search} variant="quiet" size="lg">
+          <ButtonLink href={searchHref({ view: filters.view })} variant="quiet" size="lg">
             {t("search.filters.clear")}
           </ButtonLink>
         ) : null}

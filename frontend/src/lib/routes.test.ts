@@ -44,6 +44,15 @@ describe("адресите", () => {
     expect(searchHref({ city: "", page: 3 })).toBe("/tarsene?page=3");
   });
 
+  it("„Карта“ в търсенето: един параметър накрая, пази се с филтрите; друга стойност е списък", () => {
+    expect(searchHref({ view: "karta" })).toBe("/tarsene?izgled=karta");
+    expect(searchHref({ city: "sofia", page: 2, view: "karta" })).toBe("/tarsene?city=sofia&page=2&izgled=karta");
+    expect(searchHref({ city: "sofia", view: null })).toBe("/tarsene?city=sofia");
+    expect(parseSearchFilters({ izgled: "karta" }).view).toBe("karta");
+    expect(parseSearchFilters({ izgled: "drug" }).view).toBeUndefined();
+    expect(parseSearchFilters({}).view).toBeUndefined();
+  });
+
   it("чете филтрите от searchParams", () => {
     expect(parseSearchFilters({ city: "varna", page: "2", q: ["a", "b"] })).toEqual({
       city: "varna",

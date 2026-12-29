@@ -6,6 +6,7 @@ export * from "./endpoints";
 export * from "./venues";
 export * from "./programme";
 export * from "./tasks";
+export * from "./map";
 export { api } from "./client";
 export type { ApiFailure, ApiResult, ApiSuccess, CacheMode } from "./core";
 export type * from "./types";

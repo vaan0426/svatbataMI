@@ -4,6 +4,7 @@ import { t } from "@/i18n";
 import { getCouplesOfTheDay, getSiteStatus, searchBusinesses } from "@/lib/api";
 import { DemoNotice, Skeleton } from "@/ui";
 
+import { HomeMap, HomeMapSkeleton } from "../map/HomeMap";
 import { loadSearchLists } from "../search/lists";
 
 import { CouplePlans } from "./CouplePlans";
@@ -70,6 +71,11 @@ export async function HomeScreen() {
           </Suspense>
         }
       />
+      <HomeSection id="home-map" title={t("map.title")} lead={t("map.lead")} ornament={false}>
+        <Suspense fallback={<HomeMapSkeleton />}>
+          <HomeMap />
+        </Suspense>
+      </HomeSection>
       <HomeSection id="home-kinds" title={t("home.kinds.title")} lead={t("home.kinds.lead")}>
         <Suspense fallback={<GridSkeleton count={21} grid={KIND_GRID} item="h-[152px]" />}>
           <LoadedKinds />

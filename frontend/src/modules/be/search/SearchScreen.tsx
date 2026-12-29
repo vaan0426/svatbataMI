@@ -2,13 +2,17 @@ import type { ReactNode } from "react";
 
 import { tn, t } from "@/i18n";
 import { errorMessage } from "@/i18n/errors";
-import { routes, searchHref, type SearchFilters } from "@/lib/routes";
+import { getMapPoints } from "@/lib/api";
+import { searchHref, type SearchFilters } from "@/lib/routes";
 import { ButtonLink, Container, DemoNotice, EmptyState, ErrorState, PageHeader, pageCount, Pagination } from "@/ui";
+
+import { SearchMap } from "../map/SearchMap";
 
 import { cityName, cleanFilters, hasAnyFilter, hasVenueFilter, searchTitle, VENUE_KIND } from "./filters";
 import { FirmCard } from "./FirmCard";
 import { loadSearchLists, loadSearchPage } from "./lists";
 import { IgnoredFiltersNotice, SearchFiltersForm } from "./SearchFiltersForm";
+import { ViewSwitch } from "./ViewSwitch";
 
 // Търсенето на фирми (/tarsene): филтри, бройка, карти и страници — всичко на сървъра.
 // Сървърът спи или не отговаря → спокоен текст и „Опитайте пак“.
@@ -61,7 +65,7 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
         title={emptyTitle}
         action={
           filtered ? (
-            <ButtonLink href={routes.search} variant="quiet">
+            <ButtonLink href={searchHref({ view: filters.view })} variant="quiet">
               {t("search.filters.clear")}
             </ButtonLink>
           ) : undefined
@@ -70,6 +74,8 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
         {emptyText}
       </EmptyState>
     );
+  } else if (filters.view) {
+    body = <SearchMap filters={filters} total={result.data.count} points={await getMapPoints(filters)} />;
   } else {
     const { count, results } = result.data;
     body = (
@@ -105,6 +111,7 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
           <h2 id="search-results" className="sr-only">
             {t("search.results")}
           </h2>
+          <ViewSwitch filters={filters} />
           {body}
         </section>
       </div>

@@ -12,6 +12,7 @@ import { home } from "./bg/home";
 import { kinds } from "./bg/kinds";
 import { legal } from "./bg/legal";
 import { look } from "./bg/look";
+import { map } from "./bg/map";
 import { modules } from "./bg/modules";
 import { nav } from "./bg/nav";
 import { plan } from "./bg/plan";
@@ -47,6 +48,7 @@ export const dictionary = {
   look,
   programme,
   tasks,
+  map,
 } as const;
 
 export type Dictionary = typeof dictionary;

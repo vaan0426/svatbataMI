@@ -135,6 +135,15 @@ export function tasksHref({ show, list, page, edit, remove, done, turn, plan, ch
   return query ? `${TASKS_PATH}?${query}` : TASKS_PATH;
 }
 
+/** Подробностите за една фирма за балончето на картата (не е страница): /karta/firma/12 */
+export function mapFirmHref(id: number): string {
+  return `/karta/firma/${encodeURIComponent(String(id))}`;
+}
+
+/** „Списък / Карта“ в търсенето: изборът стои в адреса (?izgled=karta). Без него — списък. */
+export const SEARCH_VIEW_PARAM = "izgled";
+export const SEARCH_MAP_VIEW = "karta";
+
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";
 export const DELETE_STEP_PARAM = "iztrivane";
@@ -182,6 +191,8 @@ export interface SearchFilters {
   garden?: string | null;
   /** Само за ресторантите: "1" — с паркинг. */
   parking?: string | null;
+  /** Изгледът на резултатите: "karta" — на картата; без него — списък. */
+  view?: typeof SEARCH_MAP_VIEW | null;
 }
 
 const SEARCH_KEYS = ["city", "category", "q", "free_on"] as const;
@@ -198,6 +209,7 @@ export function searchHref(filters: SearchFilters = {}): string {
   if (typeof filters.page === "number" && Number.isInteger(filters.page) && filters.page > 1) {
     params.set("page", String(filters.page));
   }
+  if (filters.view === SEARCH_MAP_VIEW) params.set(SEARCH_VIEW_PARAM, SEARCH_MAP_VIEW);
   const query = params.toString();
   return query ? `${routes.search}?${query}` : routes.search;
 }
@@ -223,6 +235,7 @@ export function parseSearchFilters(
     price_to: first("price_to") ?? undefined,
     garden: first("garden") ?? undefined,
     parking: first("parking") ?? undefined,
+    view: first(SEARCH_VIEW_PARAM) === SEARCH_MAP_VIEW ? SEARCH_MAP_VIEW : undefined,
   };
 }
 

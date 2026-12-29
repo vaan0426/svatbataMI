@@ -71,6 +71,38 @@ class CityListView(PublicMixin, generics.ListAPIView):
         return cities.order_by("id")
 
 
+def matching(businesses, params: dict):
+    """Филтрите на търсенето (проверени от BusinessSearchSerializer) върху фирмите.
+
+    Един и същ отсев за списъка и за картата, за да дават едни и същи фирми.
+    Разстоянието (lat, lon, radius_km) не е тук: то нарежда и мери, прилага го
+    викащият с near().
+    """
+    if "q" in params:
+        businesses = businesses.filter(name__icontains=params["q"])
+    if "city" in params:
+        businesses = businesses.filter(city__slug=params["city"])
+    if "category" in params:
+        businesses = businesses.filter(category=params["category"])
+    if "module" in params:
+        businesses = businesses.filter(category__in=categories_of(params["module"]))
+    if "free_on" in params:
+        businesses = businesses.free_on(params["free_on"])
+    if "seats" in params:
+        # „Има ли място за толкова гости“: най-голямата подредба ги побира.
+        # Малката подредба не е долна граница — зала за 200 побира и 150.
+        businesses = businesses.filter(venue_facts__seats_max__gte=params["seats"])
+    if "price_to" in params:
+        businesses = businesses.filter(
+            venue_facts__price_per_person_from__lte=params["price_to"]
+        )
+    if params.get("garden"):
+        businesses = businesses.filter(venue_facts__has_garden=True)
+    if params.get("parking"):
+        businesses = businesses.filter(venue_facts__has_parking=True)
+    return businesses
+
+
 class BusinessListView(PublicMixin, generics.ListAPIView):
     """Сватбената търсачка.
 
@@ -92,28 +124,7 @@ class BusinessListView(PublicMixin, generics.ListAPIView):
             .select_related("city", "venue_facts")
             .prefetch_related("photos")
         )
-        if "q" in params:
-            businesses = businesses.filter(name__icontains=params["q"])
-        if "city" in params:
-            businesses = businesses.filter(city__slug=params["city"])
-        if "category" in params:
-            businesses = businesses.filter(category=params["category"])
-        if "module" in params:
-            businesses = businesses.filter(category__in=categories_of(params["module"]))
-        if "free_on" in params:
-            businesses = businesses.free_on(params["free_on"])
-        if "seats" in params:
-            # „Има ли място за толкова гости“: най-голямата подредба ги побира.
-            # Малката подредба не е долна граница — зала за 200 побира и 150.
-            businesses = businesses.filter(venue_facts__seats_max__gte=params["seats"])
-        if "price_to" in params:
-            businesses = businesses.filter(
-                venue_facts__price_per_person_from__lte=params["price_to"]
-            )
-        if params.get("garden"):
-            businesses = businesses.filter(venue_facts__has_garden=True)
-        if params.get("parking"):
-            businesses = businesses.filter(venue_facts__has_parking=True)
+        businesses = matching(businesses, params)
         if "lat" in params:
             return businesses.near(params["lat"], params["lon"], params["radius_km"])
         return businesses.order_by("name", "id")
@@ -126,3 +137,72 @@ class BusinessDetailView(PublicMixin, generics.RetrieveAPIView):
         .select_related("city", "venue_facts")
         .prefetch_related("photos", "packages")
     )
+
+
+# Картата на сайта е на България (рисунката ѝ е в frontend/src/modules/be/map).
+MAP_COUNTRY = "BG"
+
+
+class BusinessMapView(PublicMixin, APIView):
+    """GET /api/businesses/map/ — точките за картата, всичките в един лек отговор.
+
+    Само фирмите, които младоженците виждат (approved()), в градовете в България,
+    и само това, което картата рисува: номер, име, вид, град, място и знакът за
+    примерна фирма. Без телефон, имейл, описание и цени — тях сайтът пита за една
+    фирма, когато човек я посочи. Мястото е или двойка числа, или нищо: фирма с
+    само едно от двете е без място и се показва по град. „cities“ са градовете на
+    тези фирми с техните центрове, в реда на списъка с градове.
+
+    Приема същите параметри като търсачката (GET /api/businesses/) и тогава дава
+    точно намерените от нея фирми (в България), без страници — за „Карта“ в
+    търсенето на сайта. Сгрешен параметър е 400, както там.
+    """
+
+    def get(self, request):
+        search = BusinessSearchSerializer(data=request.query_params)
+        search.is_valid(raise_exception=True)
+        params = search.validated_data
+        businesses = matching(
+            Business.objects.approved().filter(city__country=MAP_COUNTRY), params
+        )
+        if "lat" in params:
+            near = businesses.near(params["lat"], params["lon"], params["radius_km"])
+            businesses = businesses.filter(pk__in=[business.pk for business in near])
+        rows = (
+            businesses.order_by("name", "id")
+            .values(
+                "id",
+                "name",
+                "category",
+                "latitude",
+                "longitude",
+                "is_demo",
+                "city_id",
+                "city__slug",
+                "city__name",
+                "city__latitude",
+                "city__longitude",
+            )
+        )
+        cities = {}
+        firms = []
+        for row in rows:
+            cities[row["city_id"]] = {
+                "slug": row["city__slug"],
+                "name": row["city__name"],
+                "latitude": row["city__latitude"],
+                "longitude": row["city__longitude"],
+            }
+            placed = row["latitude"] is not None and row["longitude"] is not None
+            firms.append(
+                {
+                    "id": row["id"],
+                    "name": row["name"],
+                    "category": row["category"],
+                    "city": row["city__slug"],
+                    "latitude": row["latitude"] if placed else None,
+                    "longitude": row["longitude"] if placed else None,
+                    "is_demo": row["is_demo"],
+                }
+            )
+        return Response({"cities": [cities[key] for key in sorted(cities)], "firms": firms})

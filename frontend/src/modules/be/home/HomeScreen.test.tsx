@@ -9,6 +9,7 @@ const server = vi.hoisted(() => ({
   getSiteStatus: vi.fn(),
   searchBusinesses: vi.fn(),
   getCouplesOfTheDay: vi.fn(),
+  getMapPoints: vi.fn(),
 }));
 vi.mock("@/lib/api", () => server);
 vi.mock("next/form", () => ({
@@ -39,6 +40,7 @@ beforeEach(() => {
   server.getSiteStatus.mockResolvedValue({ demo: false, mail: true });
   server.searchBusinesses.mockResolvedValue({ ok: true, data: { count: 0, next: null, previous: null, results: [] } });
   server.getCouplesOfTheDay.mockResolvedValue([]);
+  server.getMapPoints.mockResolvedValue({ ok: true, data: { cities: [], firms: [] } });
 });
 
 describe("HomeScreen", () => {
@@ -65,6 +67,13 @@ describe("HomeScreen", () => {
     expect(await html()).not.toContain("Сайтът е в пробен период");
     server.getSiteStatus.mockResolvedValue({ demo: true, mail: true });
     expect(await html()).toContain("Сайтът е в пробен период");
+  });
+
+  it("картата стои под горната част и над видовете", async () => {
+    const page = await html();
+    const map = page.indexOf("Фирмите на картата на България");
+    expect(map).toBeGreaterThan(page.indexOf("home-search"));
+    expect(map).toBeLessThan(page.indexOf("Видове фирми</h2>"));
   });
 
   it("с двойка от сървъра тя е горе, а свободните снимки ги няма", async () => {

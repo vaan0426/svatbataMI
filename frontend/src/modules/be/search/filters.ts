@@ -3,7 +3,7 @@ import type { CategoryOption, City } from "@/lib/api/types";
 import { categoryOf, isCategoryKey, openCategories, type Category } from "@/lib/categories";
 import { parseIsoDate } from "@/lib/format";
 import { isModuleCode } from "@/lib/modules";
-import type { SearchFilters } from "@/lib/routes";
+import { SEARCH_MAP_VIEW, type SearchFilters } from "@/lib/routes";
 
 // Помощници на търсенето — без връзка със сървъра, за да се проверяват с проби.
 
@@ -41,6 +41,8 @@ export interface SearchQuery {
   price_to?: string;
   garden?: "1";
   parking?: "1";
+  /** „Карта“ вместо списъка; не е филтър и не отсява нищо. */
+  view?: typeof SEARCH_MAP_VIEW;
 }
 
 /** Числата, които човекът е написал, но сървърът не би приел — за да се покажат под полетата. */
@@ -101,6 +103,7 @@ export function cleanFilters(
   const q = raw.q ? raw.q.slice(0, MAX_QUERY_LENGTH) : null;
   const page = typeof raw.page === "number" && Number.isInteger(raw.page) && raw.page > 1 ? raw.page : 1;
   const filters: SearchQuery = { city, category, q, free_on: freeOn, page };
+  if (raw.view === SEARCH_MAP_VIEW) filters.view = SEARCH_MAP_VIEW;
   const invalid: InvalidNumbers = {};
   if (category === VENUE_KIND) {
     const limits = { seats: MAX_SEATS, price_to: MAX_PRICE_TO } as const;

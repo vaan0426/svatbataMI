@@ -1,11 +1,27 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ getCities: vi.fn(), getCategories: vi.fn(), searchBusinesses: vi.fn() }));
+const api = vi.hoisted(() => ({
+  getCities: vi.fn(),
+  getCategories: vi.fn(),
+  searchBusinesses: vi.fn(),
+  getMapPoints: vi.fn(),
+}));
 vi.mock("@/lib/api", () => api);
 vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
+  default: ({
+    href,
+    children,
+    prefetch,
+    scroll,
+    ...rest
+  }: {
+    href: string;
+    children: React.ReactNode;
+    prefetch?: boolean;
+    scroll?: boolean;
+  }) => (
+    <a href={href} data-prefetch={String(prefetch)} data-scroll={String(scroll)} {...rest}>
       {children}
     </a>
   ),
@@ -36,13 +52,19 @@ const FIRM = {
   is_demo: false,
 };
 
+const MAP = {
+  cities: [{ slug: "sofia", name: "София", latitude: 42.6977, longitude: 23.3219 }],
+  firms: [{ id: 7, name: "Липите", category: "venue", city: "sofia", latitude: 42.69, longitude: 23.31, is_demo: false }],
+};
+
 beforeEach(() => {
   api.getCities.mockResolvedValue({ ok: true, data: [] });
   api.getCategories.mockResolvedValue({
     ok: true,
     data: [{ value: "venue", key: "venue", label: "Venue", module: "RES", is_open: true }],
   });
-  api.searchBusinesses.mockResolvedValue(found(0));
+  api.searchBusinesses.mockReset().mockResolvedValue(found(0));
+  api.getMapPoints.mockReset().mockResolvedValue({ ok: true, data: MAP });
 });
 
 describe("SearchScreen — празен резултат при ресторантите", () => {
@@ -87,5 +109,66 @@ describe("SearchScreen — празен резултат при ресторан
       "href",
       "/tarsene?category=venue&seats=100&garden=1&page=2",
     );
+  });
+});
+
+describe("SearchScreen — „Списък / Карта“", () => {
+  const views = () => within(screen.getByRole("navigation", { name: "Изглед на резултатите" }));
+
+  it("по начало е списъкът: картите на фирмите, без заявка за картата; „Карта“ пази филтрите и страницата", async () => {
+    api.searchBusinesses.mockResolvedValue(found(45, [FIRM]));
+    render(await SearchScreen({ raw: { category: "venue", seats: "100", garden: "1", page: 2 } }));
+    expect(screen.getByRole("heading", { name: "Липите" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Карта на България" })).not.toBeInTheDocument();
+    expect(api.getMapPoints).not.toHaveBeenCalled();
+    expect(views().getByRole("link", { name: "Списък" })).toHaveAttribute("aria-current", "true");
+    const map = views().getByRole("link", { name: "Карта" });
+    expect(map).toHaveAttribute("href", "/tarsene?category=venue&seats=100&garden=1&page=2&izgled=karta");
+    expect(map).not.toHaveAttribute("aria-current");
+  });
+
+  it("„Карта“: същите филтри отиват към точките, картите на фирмите и страниците ги няма", async () => {
+    api.searchBusinesses.mockResolvedValue(found(45, [FIRM]));
+    render(await SearchScreen({ raw: { category: "venue", seats: "100", garden: "1", page: 3, view: "karta" } }));
+    expect(api.getMapPoints).toHaveBeenCalledWith(
+      expect.objectContaining({ category: "venue", seats: "100", garden: "1", city: null, q: null }),
+    );
+    // Картата е за всички намерени: от списъка се пита само колко са.
+    expect(api.searchBusinesses).toHaveBeenCalledWith(expect.objectContaining({ page: 1 }));
+    expect(screen.getByRole("group", { name: "Карта на България" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Липите" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: /Страници/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/Показани са 1 от 45 фирми на картата/)).toBeInTheDocument();
+    expect(views().getByRole("link", { name: "Карта" })).toHaveAttribute("aria-current", "true");
+    expect(views().getByRole("link", { name: "Списък" })).toHaveAttribute(
+      "href",
+      "/tarsene?category=venue&seats=100&garden=1&page=3",
+    );
+  });
+
+  it("новото търсене и „Изчистете филтрите“ остават на картата", async () => {
+    api.searchBusinesses.mockResolvedValue(found(1, [FIRM]));
+    const { container } = render(await SearchScreen({ raw: { q: "Липите", view: "karta", page: 1 } }));
+    expect(container.querySelector('form input[type="hidden"][name="izgled"]')).toHaveValue("karta");
+    expect(screen.getByRole("link", { name: "Изчистете филтрите" })).toHaveAttribute("href", "/tarsene?izgled=karta");
+    cleanup();
+    const list = render(await SearchScreen({ raw: { q: "Липите", page: 1 } }));
+    expect(list.container.querySelector('input[name="izgled"]')).toBeNull();
+  });
+
+  it("нищо не отговаря: същото честно обяснение, без празна карта и без заявка за нея", async () => {
+    render(await SearchScreen({ raw: { category: "venue", seats: "900", view: "karta", page: 1 } }));
+    expect(screen.getByText("Няма ресторанти по тези филтри")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Карта на България" })).not.toBeInTheDocument();
+    expect(api.getMapPoints).not.toHaveBeenCalled();
+    for (const link of screen.getAllByRole("link", { name: "Изчистете филтрите" })) {
+      expect(link).toHaveAttribute("href", "/tarsene?izgled=karta");
+    }
+    expect(views().getByRole("link", { name: "Списък" })).toHaveAttribute("href", "/tarsene?category=venue&seats=900");
+  });
+
+  it("връзките на превключвателя не се теглят предварително", async () => {
+    render(await SearchScreen({ raw: { page: 1 } }));
+    for (const link of views().getAllByRole("link")) expect(link).toHaveAttribute("data-prefetch", "false");
   });
 });
