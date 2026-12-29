@@ -26,7 +26,7 @@ vi.mock("next/cache", () => ({ refresh: next.refresh }));
 vi.mock("next/navigation", () => ({ redirect: next.redirect }));
 
 import { EMPTY_ANSWERS, type SetupAnswers } from "./answers";
-import { clearSetupAction, saveStepAction, startSetupAction } from "./actions";
+import { clearSetupAction, saveStepAction } from "./actions";
 import { decodeDraft, encodeDraft } from "./draft";
 
 const signedOut = { status: "signed-out" };
@@ -54,77 +54,12 @@ const saved = (answers: Partial<SetupAnswers>) => {
   jar.values.sm_su = encodeDraft({ ...EMPTY_ANSWERS, ...answers });
 };
 
-const CARD: Array<[string, string]> = [
-  ["city", "plovdiv"],
-  ["when", "unknown"],
-  ["guests_from", "80"],
-  ["guests_to", "120"],
-  ["budget_from", ""],
-  ["budget_to", "15000"],
-];
-
 beforeEach(() => {
   vi.clearAllMocks();
   jar.values = {};
   session.getSessionState.mockResolvedValue(signedOut);
   server.getCities.mockResolvedValue({ ok: true, data: [{ slug: "plovdiv", name: "Пловдив" }] });
   server.getCategories.mockResolvedValue({ ok: true, data: [{ value: "venue", label: "Venue", module: "RES", is_open: true }] });
-});
-
-describe("картата на началната страница", () => {
-  it("посетител: записва, опреснява и отваря ресторантите", async () => {
-    expect(await target(startSetupAction({}, form(CARD)))).toBe("/tarsene?city=plovdiv&category=venue&seats=120");
-    expect(written()).toEqual([{ ...EMPTY_ANSWERS, city: "plovdiv", guestsFrom: 80, guestsTo: 120, budgetTo: 15000 }]);
-    expect(next.refresh.mock.invocationCallOrder[0]).toBeLessThan(next.redirect.mock.invocationCallOrder[0] as number);
-  });
-
-  it("бюджетът и другото, което не отсява, не влизат в адреса", async () => {
-    const to = await target(
-      startSetupAction({}, form([["when", "seasons"], ["season", "summer"], ["budget_to", "15000"]])),
-    );
-    expect(to).toBe("/tarsene?category=venue");
-  });
-
-  it("„Вижте всички въпроси“: записва и отваря /zapochnete", async () => {
-    expect(await target(startSetupAction({}, form([...CARD, ["next", "questions"]])))).toBe("/zapochnete");
-    expect(written()).toHaveLength(1);
-  });
-
-  it("имената, записани по-рано, остават", async () => {
-    saved({ bride: "Елена" });
-    await target(startSetupAction({}, form(CARD)));
-    expect(written()[0]).toMatchObject({ bride: "Елена", city: "plovdiv" });
-  });
-
-  it("празна карта: продължава, без да записва и без да трие", async () => {
-    saved({ bride: "Елена" });
-    const empty = form([["city", ""], ["when", "unknown"], ["guests_from", ""], ["guests_to", ""], ["budget_from", ""], ["budget_to", ""]]);
-    expect(await target(startSetupAction({}, empty))).toBe("/tarsene?category=venue");
-    expect(jar.set).not.toHaveBeenCalled();
-  });
-
-  it("сгрешени граници: грешка под полето, нищо записано, написаното остава", async () => {
-    const state = await startSetupAction({}, form([["guests_from", "200"], ["guests_to", "100"]]));
-    expect(state.fieldErrors).toEqual({ guests_to: t("setup.errors.upsideDown") });
-    expect(state.message).toBe(t("errors.checkFields"));
-    expect(state.fields).toMatchObject({ guests_from: "200", guests_to: "100" });
-    expect(state.attempt).toBe(1);
-    expect(jar.set).not.toHaveBeenCalled();
-    expect(next.redirect).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["влязла двойка", signedIn("personal")],
-    ["пробната двойка", signedIn("personal", true)],
-    ["фирма", signedIn("business")],
-    ["пробен ресторант", signedIn("business", true)],
-    ["неясен вход", unavailable],
-  ])("%s: търси, но не пише нищо на устройството", async (_name, state) => {
-    session.getSessionState.mockResolvedValue(state);
-    saved({ guestsTo: 500, bride: "Друга" });
-    expect(await target(startSetupAction({}, form(CARD)))).toBe("/tarsene?city=plovdiv&category=venue&seats=120");
-    expect(jar.set).not.toHaveBeenCalled();
-  });
 });
 
 describe("въпросите на /zapochnete", () => {
@@ -187,17 +122,10 @@ describe("въпросите на /zapochnete", () => {
 });
 
 describe("„Започнете отначало“", () => {
-  it.each([
-    ["home", "/"],
-    ["", "/zapochnete?gotovo=iztrito"],
-  ])("трие отговорите и се връща (%s)", async (from, to) => {
+  it("трие отговорите и се връща при въпросите", async () => {
     saved({ city: "plovdiv" });
-    expect(await target(clearSetupAction(form([["from", from]])))).toBe(to);
+    expect(await target(clearSetupAction())).toBe("/zapochnete?gotovo=iztrito");
     expect(jar.set).toHaveBeenCalledWith("sm_su", "", expect.objectContaining({ maxAge: 0 }));
     expect(next.refresh).toHaveBeenCalled();
-  });
-
-  it("не приема чужд адрес за връщане", async () => {
-    expect(await target(clearSetupAction(form([["from", "https://zlo.example"]])))).toBe("/zapochnete?gotovo=iztrito");
   });
 });

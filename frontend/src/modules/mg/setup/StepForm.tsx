@@ -98,13 +98,7 @@ export function StepForm({
               defaultValue={fields.when || "unknown"}
               error={errors.when}
             />
-            <WhenDetails
-              kinds={["seasons", "date", "dates", "period", "month"]}
-              fields={fields}
-              errors={errors}
-              today={today}
-              dateCount={LIMITS.dates}
-            />
+            <WhenDetails fields={fields} errors={errors} today={today} />
           </div>
         ) : null}
 

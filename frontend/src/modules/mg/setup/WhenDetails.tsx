@@ -4,15 +4,13 @@ import { useId } from "react";
 
 import { t } from "@/i18n";
 import { formatMonthYear } from "@/lib/format";
-import { cx, Field, Input, Select } from "@/ui";
+import { Field, Input, Select } from "@/ui";
 
-import { LIMITS, SEASONS, seasonYears, type SetupFields, type WhenKind } from "./answers";
+import { LIMITS, SEASONS, seasonYears, type SetupFields } from "./answers";
 
 // Подробностите под „Кога“. Всички са във формата; вижда се само избраното — с CSS
 // (globals.css: [data-when] и [data-when-detail]), без JavaScript. В браузър без :has() се
 // виждат всички, всеки с етикета си; действието чете само избрания вариант.
-
-type DetailKind = Exclude<WhenKind, "unknown">;
 
 const block = "flex min-w-0 flex-col gap-2";
 const columns = "grid gap-3 @min-[400px]:grid-cols-2";
@@ -23,15 +21,13 @@ interface DetailProps {
   errors: Record<string, string>;
   /** Днес — най-ранният ден за избор. */
   today: string;
-  /** Мястото на блока в мрежата на картата. */
-  place?: string;
 }
 
-function Seasons({ fields, errors, today, place }: DetailProps) {
+function Seasons({ fields, errors, today }: DetailProps) {
   const id = `s${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const years = seasonYears(today).map(String);
   return (
-    <div data-when-detail="seasons" className={cx(block, place)}>
+    <div data-when-detail="seasons" className={block}>
       <fieldset className="flex min-w-0 flex-col">
         <legend className="mb-1.5 text-13 font-bold text-muted">{t("setup.when.seasons")}</legend>
         <div className="flex flex-wrap gap-x-5">
@@ -75,9 +71,9 @@ function Seasons({ fields, errors, today, place }: DetailProps) {
   );
 }
 
-function ExactDate({ fields, errors, today, place }: DetailProps) {
+function ExactDate({ fields, errors, today }: DetailProps) {
   return (
-    <div data-when-detail="date" className={cx(block, place)}>
+    <div data-when-detail="date" className={block}>
       <Field label={t("setup.when.date")} error={errors.date} className="max-w-[260px]">
         <Input name="date" type="date" min={today} defaultValue={fields.date} />
       </Field>
@@ -85,12 +81,12 @@ function ExactDate({ fields, errors, today, place }: DetailProps) {
   );
 }
 
-/** Няколко възможни дати: три на картата, пет на страницата с въпросите. */
-function Days({ fields, errors, today, place, count }: DetailProps & { count: number }) {
+/** Няколко възможни дати. */
+function Days({ fields, errors, today }: DetailProps) {
   return (
-    <div data-when-detail="dates" className={cx(block, place)}>
-      <div className={cx(columns, count === LIMITS.cardDates && "@min-[520px]:grid-cols-3")}>
-        {Array.from({ length: count }, (_, index) => (
+    <div data-when-detail="dates" className={block}>
+      <div className={columns}>
+        {Array.from({ length: LIMITS.dates }, (_, index) => (
           <Field key={index} label={t("setup.when.day", { number: index + 1 })} error={errors[`day_${index}`]}>
             <Input name="day" type="date" min={today} defaultValue={fields.day[index] ?? ""} className="min-w-0" />
           </Field>
@@ -101,9 +97,9 @@ function Days({ fields, errors, today, place, count }: DetailProps & { count: nu
   );
 }
 
-function Period({ fields, errors, today, place }: DetailProps) {
+function Period({ fields, errors, today }: DetailProps) {
   return (
-    <div data-when-detail="period" className={cx(block, place)}>
+    <div data-when-detail="period" className={block}>
       <div className={columns}>
         <Field label={t("setup.when.periodFrom")} error={errors.period_from}>
           <Input name="period_from" type="date" min={today} defaultValue={fields.period_from} className="min-w-0" />
@@ -117,7 +113,7 @@ function Period({ fields, errors, today, place }: DetailProps) {
 }
 
 /** Месецът е един списък („юни 2027“): полето за месец на браузъра не работи навсякъде. */
-function Month({ fields, errors, today, place }: DetailProps) {
+function Month({ fields, errors, today }: DetailProps) {
   const year = Number(today.slice(0, 4));
   const first = Number(today.slice(5, 7)) - 1;
   const months = Array.from({ length: 12 * (LIMITS.yearsAhead + 1) - first }, (_, index) => {
@@ -126,7 +122,7 @@ function Month({ fields, errors, today, place }: DetailProps) {
     return { value, label: formatMonthYear(`${value}-01`) ?? value };
   });
   return (
-    <div data-when-detail="month" className={cx(block, place)}>
+    <div data-when-detail="month" className={block}>
       <Field label={t("setup.when.month")} error={errors.month} className="max-w-[260px]">
         <Select name="month" placeholder={t("setup.when.monthUnknown")} options={months} defaultValue={fields.month} />
       </Field>
@@ -134,22 +130,14 @@ function Month({ fields, errors, today, place }: DetailProps) {
   );
 }
 
-export function WhenDetails({
-  kinds,
-  dateCount,
-  ...shared
-}: DetailProps & {
-  /** Кои варианти предлага формата. */
-  kinds: readonly DetailKind[];
-  dateCount: number;
-}) {
+export function WhenDetails(props: DetailProps) {
   return (
     <>
-      {kinds.includes("seasons") ? <Seasons {...shared} /> : null}
-      {kinds.includes("date") ? <ExactDate {...shared} /> : null}
-      {kinds.includes("dates") ? <Days {...shared} count={dateCount} /> : null}
-      {kinds.includes("period") ? <Period {...shared} /> : null}
-      {kinds.includes("month") ? <Month {...shared} /> : null}
+      <Seasons {...props} />
+      <ExactDate {...props} />
+      <Days {...props} />
+      <Period {...props} />
+      <Month {...props} />
     </>
   );
 }
