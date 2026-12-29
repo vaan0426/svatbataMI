@@ -179,6 +179,8 @@ export async function FavouritesScreen({ query }: { query: FavouritesQuery }) {
         <p className="text-14 font-semibold [overflow-wrap:anywhere]">{t("favourites.list.wedding", { title: wedding.title })}</p>
       ) : null}
       {rows.length === 0 ? (
+        // Празният списък не значи, че човекът няма любими: ред с фирма, която сайтът не показва в
+        // момента, не идва от сървъра и се връща заедно с нея. Затова изречението за това е и тук.
         <EmptyState
           title={t("favourites.list.empty.title")}
           action={
@@ -187,7 +189,8 @@ export async function FavouritesScreen({ query }: { query: FavouritesQuery }) {
             </CarryingLink>
           }
         >
-          {t("favourites.list.empty.text")}
+          <p>{t("favourites.list.empty.text")}</p>
+          <p className="mt-2">{t("favourites.list.shownOnly")}</p>
         </EmptyState>
       ) : (
         <>

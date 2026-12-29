@@ -187,7 +187,10 @@ describe("„Любими“", () => {
   it("празно: обяснение и път към търсенето", async () => {
     api.listFavourites.mockResolvedValue({ ok: true, data: [] });
     await show();
-    expect(screen.getByText("Още нямате любими")).toBeInTheDocument();
+    expect(screen.getByText("Тук няма любими за показване")).toBeInTheDocument();
+    // Сървърът не дава редовете на скритите от сайта фирми: екранът не твърди, че няма любими.
+    expect(screen.getByText("Тук излизат само фирмите, които сайтът показва в момента.")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Още нямате/);
     expect(screen.getByRole("link", { name: "Към търсенето" })).toHaveAttribute("href", "/tarsene");
   });
 

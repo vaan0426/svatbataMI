@@ -14,8 +14,9 @@ import { firmPlan } from "../home/plans";
 // сделките си, а ресторантът въвежда и залите, менютата и условията си. Казваме направо кое има и
 // кое предстои (без срокове, без обещание, че някой ще пише на фирмата, и без измислен адрес за връзка).
 // Докато сайтът не праща писма, регистрацията не може да се довърши — казва се тук, преди формата.
-// „Регистрация за фирма“ и „Вход“ са за посетител: влязлата фирма има една връзка към „Моята
-// фирма“, а личният профил — изречение, че страницата е за фирми. Когато сървърът не каже кой е
+// „Регистрация за фирма“, „Вход“ и стъпките за регистрация („Какво можете да направите сега“) са
+// за посетител: влязлата фирма има една връзка към „Моята фирма“, а личният профил — изречение, че
+// страницата е за фирми. Плановете и „Предстои“ виждат всички. Когато сървърът не каже кой е
 // влязъл, страницата е както за посетител.
 
 export async function ForFirmsScreen() {
@@ -55,32 +56,43 @@ export async function ForFirmsScreen() {
         </div>
       </section>
 
-      <section aria-labelledby="firm-join" className="flex flex-col gap-4">
-        <h2 id="firm-join" className="text-26 sm:text-34">
-          {t("forFirms.join.title")}
-        </h2>
-        {mail || viewer !== "visitor" ? null : <Notice tone="warning">{t("auth.mailOff.register")}</Notice>}
-        <Notice>{t("forFirms.join.now")}</Notice>
-        <ol className="grid gap-4 md:grid-cols-3">
-          {steps.map((step, index) => (
-            <li key={step.id}>
-              <Card className="h-full">
-                <span aria-hidden="true" className="font-display text-21 italic text-main">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <h3 className="font-sans text-18 font-bold">{step.title}</h3>
-                <p className="text-14 text-muted">{step.text}</p>
-              </Card>
-            </li>
-          ))}
-        </ol>
-        <ComingSoon module="BE" sign="photos" title={t("forFirms.join.soon.title")} headingLevel={3}>
-          {t("forFirms.join.soon.text")}
-        </ComingSoon>
-      </section>
+      {viewer === "visitor" ? (
+        <section aria-labelledby="firm-join" className="flex flex-col gap-4">
+          <h2 id="firm-join" className="text-26 sm:text-34">
+            {t("forFirms.join.title")}
+          </h2>
+          {mail ? null : <Notice tone="warning">{t("auth.mailOff.register")}</Notice>}
+          <Notice>{t("forFirms.join.now")}</Notice>
+          <ol className="grid gap-4 md:grid-cols-3">
+            {steps.map((step, index) => (
+              <li key={step.id}>
+                <Card className="h-full">
+                  <span aria-hidden="true" className="font-display text-21 italic text-main">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <h3 className="font-sans text-18 font-bold">{step.title}</h3>
+                  <p className="text-14 text-muted">{step.text}</p>
+                </Card>
+              </li>
+            ))}
+          </ol>
+          <Soon headingLevel={3} />
+        </section>
+      ) : (
+        <Soon headingLevel={2} />
+      )}
 
       {viewer === "visitor" ? <JoinCard mail={mail} /> : null}
     </Container>
+  );
+}
+
+/** Какво още предстои за фирмите — за всеки, който отвори страницата. */
+function Soon({ headingLevel }: { headingLevel: 2 | 3 }) {
+  return (
+    <ComingSoon module="BE" sign="photos" title={t("forFirms.join.soon.title")} headingLevel={headingLevel}>
+      {t("forFirms.join.soon.text")}
+    </ComingSoon>
   );
 }
 

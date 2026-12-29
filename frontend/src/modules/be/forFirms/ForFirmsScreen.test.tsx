@@ -23,6 +23,16 @@ const show = async () => render(await ForFirmsScreen());
 const signedIn = (kind: "business" | "personal", isDemo = false) =>
   session.getSessionState.mockResolvedValue({ status: "signed-in", session: { kind, isDemo } });
 
+/** Влязлият не вижда стъпките за регистрация; плановете и „Предстои“ остават. */
+function noRegistrationSteps() {
+  expect(screen.queryByRole("heading", { name: t("forFirms.join.title") })).toBeNull();
+  expect(screen.queryByText(t("forFirms.join.register.title"))).toBeNull();
+  expect(screen.queryByText(t("forFirms.join.now"))).toBeNull();
+  expect(document.querySelector("ol")).toBeNull();
+  expect(screen.getByRole("heading", { name: t("forFirms.plans.title") })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 2, name: t("forFirms.join.soon.title") })).toBeInTheDocument();
+}
+
 beforeEach(() => {
   session.getSessionState.mockResolvedValue({ status: "signed-out" });
   api.getSiteStatus.mockResolvedValue({ demo: false, demo_venue: false, mail: true });
@@ -89,6 +99,7 @@ describe("ForFirmsScreen (/za-firmi)", () => {
       ]);
       // Предупреждението е за регистрацията, а тя тук не се предлага.
       expect(screen.queryByText(t("auth.mailOff.register"))).toBeNull();
+      noRegistrationSteps();
       view.unmount();
     }
   });
@@ -98,7 +109,7 @@ describe("ForFirmsScreen (/za-firmi)", () => {
     await show();
     expect(screen.queryAllByRole("link")).toEqual([]);
     expect(screen.getByText(/Тази страница е за фирми/)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: t("forFirms.plans.title") })).toBeInTheDocument();
+    noRegistrationSteps();
   });
 
   it("сървърът не казва кой е влязъл — страницата е както за посетител", async () => {
