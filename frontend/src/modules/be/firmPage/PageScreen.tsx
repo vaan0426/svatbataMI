@@ -88,6 +88,7 @@ export async function PageScreen({ rawFirm }: { rawFirm: string }) {
     longitude: page.longitude,
     source: page.place_source,
     byAddress: page.place_by_address,
+    reason: page.place_reason,
   };
 
   return (

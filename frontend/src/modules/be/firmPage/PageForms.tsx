@@ -52,7 +52,7 @@ export function PlaceForm({
   /** Одобрена страница: смяната на име, град или адрес я връща за проверка. */
   approved: boolean;
   /** Точката на картата, както сървърът я е записал. */
-  pin: Pick<PlacePickerProps, "styleUrl" | "latitude" | "longitude" | "source" | "byAddress">;
+  pin: Pick<PlacePickerProps, "styleUrl" | "latitude" | "longitude" | "source" | "byAddress" | "reason">;
 }) {
   const { action, formRef, value, note, errors, saved } = useSaveForm(savePlaceAction, initial);
   // Избраният град, още преди записа: картата под адреса отива при него.

@@ -285,6 +285,23 @@ describe("полето за точката: какво се казва", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/^Точката е махната\. Ще изчезне от картата, когато запазите промените\.$/);
   });
 
+  it("адрес без номер: казва се, че трябва улица и номер; с поставена точка вече не", async () => {
+    const user = userEvent.setup();
+    const text = /^За да намерим мястото, адресът трябва да има улица и номер\. Може и да поставите точката сами\.$/;
+    await show({ ...EMPTY, source: "", reason: "no_number" });
+    expect(screen.getByRole("status")).toHaveTextContent(text);
+    act(() => fake.map.click(undefined, [23.4, 42.7]));
+    expect(screen.getByRole("status")).not.toHaveTextContent(text);
+    // Поставена и махната: адресът пак няма номер.
+    await user.click(remove());
+    expect(screen.getByRole("status")).toHaveTextContent(text);
+  });
+
+  it("когато сървърът не търси по адреса, номерът не се иска", async () => {
+    await show({ ...EMPTY, source: "", reason: "no_number", byAddress: false });
+    expect(screen.getByRole("status")).not.toHaveTextContent("улица и номер");
+  });
+
   it.each([
     ["address", "Мястото е намерено по адреса. Ако е накриво, преместете точката."],
     ["manual", "Точката е поставена от вас."],
