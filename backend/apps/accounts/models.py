@@ -98,6 +98,12 @@ class User(AbstractUser):
     role = models.CharField(
         _("role"), max_length=16, choices=Role.choices, default=Role.COUPLE, blank=True
     )
+    # Само подсказка: точният вид фирма (ServiceCategory), казан при регистрация
+    # на профил за фирма; празно = не е казан. По него сайтът избира вида в „Нова
+    # фирма“ и цвета, докато фирма още няма. Не дава права и не решава нищо.
+    firm_kind = models.CharField(
+        _("kind of firm said at registration"), max_length=16, blank=True, db_default=""
+    )
     phone = models.CharField(_("phone"), max_length=32, blank=True)
     country = models.CharField(
         _("country"), max_length=2, blank=True, validators=[validate_country]

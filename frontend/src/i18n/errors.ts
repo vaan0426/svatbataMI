@@ -69,11 +69,13 @@ const CODE_KEYS: Record<string, MessageKey> = {
   favourite_has_note: "errors.favouriteHasNote",
 };
 
-/** Отказ, който стои на самото поле като код, а не като изречение: точката на фирмата. */
+/** Отказ, който стои на самото поле като код, а не като изречение: точката и видът на фирмата. */
 const FIELD_CODE_KEYS: Record<string, MessageKey> = {
   place_incomplete: "errors.placeIncomplete",
   place_outside_country: "errors.placeOutsideCountry",
   place_too_far: "errors.placeTooFar",
+  firm_kind_not_offered: "errors.firmKindNotOffered",
+  firm_kind_business_only: "errors.firmKindBusinessOnly",
 };
 
 /** Полетата, чиито грешки не са за едно поле, а за цялата форма. */

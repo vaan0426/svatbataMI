@@ -29,6 +29,17 @@ const goodPersonal = {
 };
 
 describe("readRegisterForm", () => {
+  it("за фирма пътува точният вид, без обща подсказка; при личен профил — нищо", () => {
+    const business = readRegisterForm(form({ ...goodPersonal, account_kind: "business", firm_kind: "dj", role: "venue" }));
+    expect(business.ok && business.input).toMatchObject({ account_kind: "business", firm_kind: "dj" });
+    expect(business.ok && business.input.role).toBeUndefined();
+    const personal = readRegisterForm(form({ ...goodPersonal, firm_kind: "dj" }));
+    expect(personal.ok && personal.input.role).toBe("couple");
+    expect(personal.ok && personal.input).not.toHaveProperty("firm_kind");
+    const unknown = readRegisterForm(form({ ...goodPersonal, account_kind: "business", firm_kind: "spaceship" }));
+    expect(unknown.ok).toBe(false);
+  });
+
   it("личен профил: роля couple, език bg, паролата както е написана", () => {
     const read = readRegisterForm(form(goodPersonal));
     expect(read.ok).toBe(true);
@@ -51,7 +62,7 @@ describe("readRegisterForm", () => {
   it("фирма: ролята е задължителна и се изпраща", () => {
     const missing = readRegisterForm(form({ ...goodPersonal, account_kind: "business" }));
     expect(missing.ok).toBe(false);
-    if (!missing.ok) expect(missing.state.fieldErrors?.role).toBe(t("auth.register.roleRequired"));
+    if (!missing.ok) expect(missing.state.fieldErrors?.firm_kind).toBe(t("auth.register.roleRequired"));
 
     const read = readRegisterForm(form({ ...goodPersonal, account_kind: "business", role: "agency", first_name: " Ива " }));
     expect(read.ok).toBe(true);

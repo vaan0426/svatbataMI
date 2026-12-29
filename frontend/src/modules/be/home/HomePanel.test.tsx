@@ -101,6 +101,7 @@ function me({
       email_verified: true,
       account_kind: kind,
       role: kind === "business" ? "venue" : "couple",
+      firm_kind: "",
       phone: "+359 88 111 2222",
       country: "",
       language: "",

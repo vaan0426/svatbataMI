@@ -47,6 +47,7 @@ describe("profileFormValues и languageOptions", () => {
       email_verified: true,
       account_kind: "personal",
       role: "couple",
+      firm_kind: "",
       phone: "",
       country: "",
       language: "",

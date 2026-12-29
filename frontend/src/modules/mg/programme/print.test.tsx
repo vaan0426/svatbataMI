@@ -76,7 +76,7 @@ const GUESTS: ProgrammePrint = {
 function signedIn(extra: { isDemo?: boolean; kind?: "personal" | "business" } = {}): Session {
   const kind = extra.kind ?? "personal";
   return {
-    user: { id: 1, email: "x@primer.bg", names: { first_name: "", last_name: "" }, is_staff: false, email_verified: true, account_kind: kind, role: "couple", phone: "", country: "", language: "", is_demo: extra.isDemo ?? false },
+    user: { id: 1, email: "x@primer.bg", names: { first_name: "", last_name: "" }, is_staff: false, email_verified: true, account_kind: kind, role: "couple", firm_kind: "", phone: "", country: "", language: "", is_demo: extra.isDemo ?? false },
     weddings: [],
     businesses: [],
     plan: null,

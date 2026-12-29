@@ -59,7 +59,8 @@ class UserAdmin(DjangoUserAdmin):
     list_filter = ("account_kind", "role", "is_active", "is_staff")
     search_fields = ("email", "first_name", "last_name")
     # Какво е приел човекът и кога — записва се при регистрацията, не се пише.
-    readonly_fields = ("terms_accepted_at", "privacy_version")
+    # Видът фирма от регистрацията е само за справка — и той не се пише.
+    readonly_fields = ("terms_accepted_at", "privacy_version", "firm_kind")
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         (
@@ -68,6 +69,7 @@ class UserAdmin(DjangoUserAdmin):
                 "fields": (
                     "account_kind",
                     "role",
+                    "firm_kind",
                     "first_name",
                     "last_name",
                     "phone",

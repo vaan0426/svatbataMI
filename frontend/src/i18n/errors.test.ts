@@ -60,6 +60,14 @@ describe("грешките на сървъра → български текст
     expect(t(key)).not.toMatch(/[a-z_]/i);
   });
 
+  it.each([
+    ["firm_kind_not_offered", "errors.firmKindNotOffered"],
+    ["firm_kind_business_only", "errors.firmKindBusinessOnly"],
+  ] as const)("видът фирма при регистрацията: кодът %s става наш текст", (code, key) => {
+    const failure = toFailure(400, { firm_kind: [code] });
+    expect(describeError(failure, "register")).toEqual({ message: t("errors.checkFields"), fields: { firm_kind: t(key) } });
+  });
+
   it("друг отказ за точката не показва думите на сървъра", () => {
     const failure = toFailure(400, { latitude: ["A valid number is required."] });
     expect(describeError(failure, "firmPage").fields.latitude).toBe(t("errors.byContext.firmPage.latitude"));
