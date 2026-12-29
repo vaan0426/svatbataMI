@@ -28,6 +28,7 @@ export type ErrorContext =
   | "firmPage"
   | "firmPackage"
   | "busyDates"
+  | "coverage"
   | "report";
 
 export interface ErrorTexts {
@@ -62,6 +63,7 @@ const CODE_KEYS: Record<string, MessageKey> = {
   page_hidden: "errors.pageHidden",
   page_incomplete: "errors.pageIncomplete",
   package_limit_reached: "errors.packageLimitReached",
+  coverage_fixed_place: "coverage.form.fixed",
   // „Любими“.
   favourites_full: "errors.favouritesFull",
   cannot_hide: "errors.cannotHideFavourite",
@@ -76,6 +78,8 @@ const FIELD_CODE_KEYS: Record<string, MessageKey> = {
   place_too_far: "errors.placeTooFar",
   firm_kind_not_offered: "errors.firmKindNotOffered",
   firm_kind_business_only: "errors.firmKindBusinessOnly",
+  coverage_towns_empty: "errors.coverageTownsEmpty",
+  coverage_town_unknown: "errors.coverageTownUnknown",
 };
 
 /** Полетата, чиито грешки не са за едно поле, а за цялата форма. */

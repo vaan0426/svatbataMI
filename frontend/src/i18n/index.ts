@@ -4,6 +4,7 @@ import { isPlural, type Plural } from "./plural";
 import { auth } from "./bg/auth";
 import { brand } from "./bg/brand";
 import { common } from "./bg/common";
+import { coverage } from "./bg/coverage";
 import { deals } from "./bg/deals";
 import { favourites } from "./bg/favourites";
 import { errors } from "./bg/errors";
@@ -40,6 +41,7 @@ export const dictionary = {
   brand,
   nav,
   common,
+  coverage,
   states,
   errors,
   kinds,

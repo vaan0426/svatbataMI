@@ -1,0 +1,56 @@
+import { t } from "@/i18n";
+import type { OwnerCoverage } from "@/lib/api/coverage";
+import type { ApiResult } from "@/lib/api/core";
+import { Card } from "@/ui";
+
+import { Facts } from "../firmPage/parts";
+
+import { CoverageForm } from "./CoverageForm";
+import { coverageValues } from "./form";
+import { coverageWords } from "./words";
+
+// „Къде работите“ на „Страница на фирмата“. Когато обхватът не дойде, останалата страница си
+// работи. Дали видът изобщо пътува, казва сървърът (can_choose).
+
+export function CoverageSection({
+  firm,
+  writes,
+  result,
+  cities,
+}: {
+  firm: number;
+  writes: boolean;
+  result: ApiResult<OwnerCoverage>;
+  cities: ReadonlyArray<{ slug: string; name: string }>;
+}) {
+  let body;
+  if (!result.ok) {
+    body = <p className="text-16 text-muted">{t("coverage.form.loadFailed")}</p>;
+  } else if (!result.data.can_choose) {
+    body = <p className="max-w-prose text-16">{t("coverage.form.fixed")}</p>;
+  } else {
+    const { scope, towns, own_town: own } = result.data;
+    const others = cities.filter((city) => city.slug !== own.slug);
+    if (!writes) {
+      const names = [own.name, ...others.filter((city) => towns.includes(city.slug)).map((city) => city.name)];
+      body = <Facts rows={[[t("coverage.form.legend"), coverageWords(scope, names)]]} />;
+    } else if (others.length === 0) {
+      // Списъкът с градовете не се е заредил: без него изборът би изтрил отметнатите.
+      body = <p className="text-16 text-muted">{t("coverage.form.loadFailed")}</p>;
+    } else {
+      body = <CoverageForm firm={firm} initial={coverageValues(result.data)} ownTown={own.name} towns={others} />;
+    }
+  }
+  const lead = writes && result.ok && result.data.can_choose;
+  return (
+    <section aria-labelledby="coverage-title" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h2 id="coverage-title" className="text-26">
+          {t("coverage.form.title")}
+        </h2>
+        {lead ? <p className="max-w-prose text-14 text-muted">{t("coverage.form.lead")}</p> : null}
+      </div>
+      <Card className="max-w-3xl">{body}</Card>
+    </section>
+  );
+}

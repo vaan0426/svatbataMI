@@ -294,10 +294,31 @@ export interface BusinessPackage {
 }
 
 /** GET /api/businesses/<id>/ */
+/** Докъде работи фирмата: само в своя град, в избрани градове или в цяла България. */
+export type CoverageScope = "town" | "towns" | "country";
+
+export interface CoverageTown {
+  slug: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface FirmCoverage {
+  scope: CoverageScope;
+  /** Градовете от обхвата; своят град на фирмата е първи. */
+  towns: CoverageTown[];
+}
+
 export interface BusinessDetail extends BusinessListItem {
   photos: BusinessPhoto[];
   packages: BusinessPackage[];
+  /** null — видът не пътува (ресторант, зала); по-стар сървър не го праща. */
+  coverage?: FirmCoverage | null;
 }
+
+/** Отговорът на търсенето; visiting_count — колко от намерените идват от друг град. */
+export type SearchResults = Paginated<BusinessListItem> & { visiting_count?: number };
 
 /** Филтрите на GET /api/businesses/ */
 export interface BusinessSearchParams {
@@ -313,6 +334,8 @@ export interface BusinessSearchParams {
   seats?: string | number | null;
   /** Само ресторанти с куверт до толкова. */
   price_to?: string | number | null;
+  /** "1" — с city: и фирмите, които идват в града отдругаде. Не е в адреса на страницата. */
+  visiting?: "1" | null;
   /** "1" — само с градина. */
   garden?: string | null;
   /** "1" — само с паркинг. */

@@ -28,12 +28,14 @@ const api = vi.hoisted(() => ({
   getCities: vi.fn(),
   getCategories: vi.fn(),
   getSiteStatus: vi.fn(),
+  getOwnerCoverage: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
 // Картата под адреса: тук без WebGL (виж src/test/streetMap.ts).
 vi.mock("../map/maplibre", () => import("@/test/streetMap"));
 const session = vi.hoisted(() => ({ requireUser: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("@/lib/session", () => session);
+vi.mock("../coverage/actions", () => ({ saveCoverageAction: vi.fn() }));
 vi.mock("./actions", () => ({
   createFirmAction: vi.fn(),
   submitFirmAction: vi.fn(),
@@ -138,6 +140,10 @@ beforeEach(() => {
     ],
   });
   api.listOwnerPackages.mockResolvedValue({ ok: true, data: [] });
+  api.getOwnerCoverage.mockResolvedValue({
+    ok: true,
+    data: { can_choose: true, scope: "town", towns: [], own_town: { slug: "sofia", name: "София" } },
+  });
   api.getSiteStatus.mockResolvedValue({ demo: false, demo_venue: false, mail: true });
 });
 

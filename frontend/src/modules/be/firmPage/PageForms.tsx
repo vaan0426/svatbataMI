@@ -16,7 +16,7 @@ import { PlacePicker, type PlacePickerProps } from "../map/PlacePicker";
 
 type SaveAction = (prev: FormState, formData: FormData) => Promise<FormState>;
 
-function useSaveForm(save: SaveAction, initial: Record<string, string>) {
+export function useSaveForm(save: SaveAction, initial: Record<string, string>) {
   const [state, action] = useActionState(save, initialFormState);
   const formRef = useRef<HTMLFormElement>(null);
   useFocusOnError(formRef, state);

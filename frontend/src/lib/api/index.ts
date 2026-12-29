@@ -13,6 +13,7 @@ export * from "./inquiries";
 export * from "./budget";
 export * from "./people";
 export * from "./firmPage";
+export * from "./coverage";
 export * from "./reports";
 export * from "./favourites";
 export { api } from "./client";

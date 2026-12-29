@@ -1,5 +1,5 @@
 import { t } from "@/i18n";
-import { getCities, getOwnerPage } from "@/lib/api";
+import { getCities, getOwnerCoverage, getOwnerPage } from "@/lib/api";
 import type { OwnerPage } from "@/lib/api/firmPage";
 import { categoryOf } from "@/lib/categories";
 import { getEnv } from "@/lib/env";
@@ -7,6 +7,7 @@ import { formatMoney, formatPriceRange } from "@/lib/format";
 import { firmHref, firmPageHref, firmStepsHref } from "@/lib/routes";
 import { Card, ComingSoon, Notice } from "@/ui";
 
+import { CoverageSection } from "../coverage/CoverageSection";
 import { requireOwnFirm } from "../deals/firm/access";
 import { FirmPhoto } from "../firm/FirmPhoto";
 import { PlacePicker } from "../map/PlacePicker";
@@ -66,7 +67,11 @@ function Photos({ page }: { page: OwnerPage }) {
 
 export async function PageScreen({ rawFirm }: { rawFirm: string }) {
   const { session, firm, token, canWrite, unverified } = await requireOwnFirm(rawFirm);
-  const [result, cities] = await Promise.all([getOwnerPage(token, firm.id), getCities()]);
+  const [result, cities, coverage] = await Promise.all([
+    getOwnerPage(token, firm.id),
+    getCities(),
+    getOwnerCoverage(token, firm.id),
+  ]);
   if (!result.ok) {
     return (
       <LoadFailed failure={result} title={t("firmPage.pages.page")} eyebrow={firm.name} retryHref={firmPageHref(firm.id)} />
@@ -159,6 +164,8 @@ export async function PageScreen({ rawFirm }: { rawFirm: string }) {
           )}
         </Card>
       </section>
+
+      <CoverageSection firm={page.id} writes={writes} result={coverage} cities={towns} />
 
       <Photos page={page} />
     </div>
