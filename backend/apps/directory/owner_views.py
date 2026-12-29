@@ -60,11 +60,17 @@ class IsBusinessAccount(BasePermission):
         return True
 
 
-def page_answer(business_id, *, code: int = status.HTTP_200_OK, sent_for_check: bool = False):
+def page_answer(
+    business_id,
+    *,
+    code: int = status.HTTP_200_OK,
+    sent_for_check: bool = False,
+    change_withdrawn: bool = False,
+):
     """Страницата, прочетена наново след записа."""
     businesses = Business.objects.select_related("city").prefetch_related("photos")
     business = find_or_404(businesses, business_id)
-    context = {"sent_for_check": sent_for_check}
+    context = {"sent_for_check": sent_for_check, "change_withdrawn": change_withdrawn}
     return Response(OwnerPageSerializer(business, context=context).data, status=code)
 
 
@@ -87,7 +93,8 @@ class MyBusinessesView(APIView):
 
 
 class OwnerPageViewSet(BusinessScopedViewSet):
-    """Страницата на фирмата: гледане, промяна, триене на чернова и изпращане."""
+    """Страницата на фирмата: гледане, промяна, отказ от чакаща промяна, триене на
+    чернова и изпращане."""
 
     # Нужен е и на OPTIONS: без него заявката за описанието на адреса пада.
     serializer_class = OwnerPageSerializer
@@ -98,8 +105,14 @@ class OwnerPageViewSet(BusinessScopedViewSet):
 
     def partial_update(self, request, **kwargs):
         changes = read_body(OwnerPageChangeSerializer, request, self.business, partial=True)
-        sent = owner_page.save_page(request.user, self.business.pk, changes)
-        return page_answer(self.business.pk, sent_for_check=sent)
+        saved = owner_page.save_page(request.user, self.business.pk, changes)
+        return page_answer(
+            self.business.pk, sent_for_check=saved.sent, change_withdrawn=saved.withdrawn
+        )
+
+    def withdraw(self, request, **kwargs):
+        withdrawn = owner_page.withdraw_change(request.user, self.business.pk)
+        return page_answer(self.business.pk, change_withdrawn=withdrawn)
 
     def destroy(self, request, **kwargs):
         owner_page.delete_draft(request.user, self.business.pk)

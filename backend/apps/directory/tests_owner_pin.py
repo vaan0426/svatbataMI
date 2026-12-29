@@ -86,6 +86,8 @@ class OwnerPinTests(PinData):
         self.assertEqual(self.everything(), before)
 
     def test_the_pin_is_checked_against_the_town_of_the_same_request(self):
+        # Чернова: на одобрена новият град чака (tests_page_changes.py).
+        self.put("draft")
         self.assertEqual(self.pin(PLOVDIV).json(), {"latitude": ["place_too_far"]})
         response = self.pin(PLOVDIV, city="plovdiv")
         self.assertEqual(response.status_code, 200, response.content)
@@ -110,6 +112,7 @@ class OwnerPinTests(PinData):
         self.assertEqual(self.place(), (*HERE, PlaceSource.MANUAL))
 
     def test_a_new_address_or_town_drops_the_old_pin_but_not_a_new_one(self):
+        self.put("draft")
         self.pin(HERE)
         self.assertEqual(self.pin(HERE, address="ул. Друга 2").status_code, 200)
         self.assertEqual(self.place(), NOWHERE)
@@ -177,6 +180,8 @@ class OwnerPinAndLookUpTests(PinData):
             patcher = mock.patch(target, **extra)
             setattr(self, target.rsplit(".", 1)[1], patcher.start())
             self.addCleanup(patcher.stop)
+        # Чернова: на одобрена новият адрес чака и се търси чак след одобрението.
+        self.put("draft")
 
     def save(self, **body):
         with self.captureOnCommitCallbacks(execute=True):

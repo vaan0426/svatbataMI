@@ -141,7 +141,13 @@ class TeamGroupsTests(TestCase):
     def test_moderator_opens_only_businesses_cities_and_users(self):
         self.assertEqual(
             self.open_lists(self.moderator),
-            {"directory.business", "directory.city", "accounts.user", "core.report"},
+            {
+                "directory.business",
+                "directory.pagechange",
+                "directory.city",
+                "accounts.user",
+                "core.report",
+            },
         )
 
     def test_billing_opens_only_plans_entitlements_weddings_and_businesses(self):
@@ -153,6 +159,7 @@ class TeamGroupsTests(TestCase):
                 "plans.entitlement",
                 "weddings.wedding",
                 "directory.business",
+                "directory.pagechange",
             },
         )
 

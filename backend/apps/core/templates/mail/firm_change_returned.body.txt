@@ -1,0 +1,12 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% blocktranslate %}The team did not accept the change of the name, town or address of your firm “{{ firm }}”.{% endblocktranslate %}
+
+{% translate "Your page stays as it was, with the details approved earlier." %}
+
+{% translate "Why:" %}
+
+{{ reason }}
+
+{% translate "You can change them again in “My firm” on the site." %}
+{% endautoescape %}

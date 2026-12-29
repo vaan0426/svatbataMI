@@ -39,6 +39,7 @@ urlpatterns += [
         {"get": "retrieve", "patch": "partial_update", "delete": "destroy"},
         "owner-page",
     ),
+    firm("page/change/", OwnerPageViewSet, {"delete": "withdraw"}, "owner-page-change"),
     firm("submit/", OwnerPageViewSet, {"post": "submit"}, "owner-page-submit"),
     firm("packages/", OwnerPackageViewSet, {"get": "list", "post": "create"}, "owner-package-list"),
     firm(

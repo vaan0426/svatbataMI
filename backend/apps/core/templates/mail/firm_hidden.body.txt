@@ -2,7 +2,9 @@
 
 {% blocktranslate %}The team hid the page of your firm “{{ firm }}”.{% endblocktranslate %}
 
-{% translate "Couples do not see it." %}
+{% translate "Couples do not see it." %}{% if change_dropped %}
+
+{% translate "The change of the name, town or address that was waiting is dropped." %}{% endif %}
 
 {% translate "Why:" %}
 

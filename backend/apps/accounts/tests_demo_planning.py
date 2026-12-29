@@ -338,12 +338,12 @@ class OthersTests(PlanningCase):
 
         self.assertTrue(OutsideFirm.objects.exists())
         self.assertEqual(outside_firms.suggested(), [])
-        self.assertEqual(numbers(), [0, 0, 0, 0])
+        self.assertEqual(numbers(), [0, 0, 0, 0, 0])
         # Истинските се броят както досега.
         real = Wedding.objects.create(owner=boss, title="Истинска")
         make_inquiry(real, self.firm)
         OutsideFirm.objects.create(wedding=real, name="Златар", city="София")
-        self.assertEqual(numbers(), [0, 0, 1, 1])
+        self.assertEqual(numbers(), [0, 0, 0, 1, 1])
 
 
 # --- Кога се прави ----------------------------------------------------------------------
