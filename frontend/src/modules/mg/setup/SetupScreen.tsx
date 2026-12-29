@@ -88,8 +88,10 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
   // „Запазете отговорите в профил“ — само на прегледа и само когато има какво да се запази.
   let save: ReactNode = null;
   let saveFirst = false;
+  let sent = false;
   if (step === "pregled" && draft) {
-    const [letters, toSave, sent] = await Promise.all([lettersAreSent(), readDraftToSave(), draftWasSent()]);
+    const [letters, toSave] = await Promise.all([lettersAreSent(), readDraftToSave()]);
+    sent = await draftWasSent();
     const citySlugs = lists.cities?.map((city) => city.slug) ?? null;
     saveFirst = offersRegistration(draft, letters, { today, citySlugs });
     save = (
@@ -123,7 +125,7 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
             <h1 id={titleId} className="text-26 sm:text-34">
               {step === "pregled" ? t("setup.review.title") : t(`setup.questions.${step}`)}
             </h1>
-            {step === "pregled" ? <p className="text-pretty text-16 text-muted">{t("setup.review.lead")}</p> : null}
+            {step === "pregled" ? <p className="text-pretty text-16 text-muted">{t(sent ? "answers.block.sentLead" : "setup.review.lead")}</p> : null}
           </div>
           {step === "pregled" ? (
             <SetupReview

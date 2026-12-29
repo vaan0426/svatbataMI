@@ -209,6 +209,9 @@ describe("/zapochnete: прегледът", () => {
     jar.values.sm_su = encodeDraft(FULL, Date.now(), undefined, true);
     const source = await html();
     expect(source).toContain(t("answers.block.sent"));
+    // Не са вече само на устройството.
+    expect(source).toContain(t("answers.block.sentLead"));
+    expect(source).not.toContain(t("setup.review.lead"));
     expect(source).not.toContain(t("answers.block.moves"));
   });
 

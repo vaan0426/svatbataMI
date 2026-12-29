@@ -54,7 +54,7 @@ export function SaveBlock({
         {letters && savable ? (
           <form action={saveToProfileAction}>
             <input type="hidden" name="to" value="register" />
-            <button type="submit" className={buttonClasses("primary", "lg", false, "w-full sm:w-auto")}>
+            <button type="submit" className={buttonClasses("primary", "lg", false, "w-full py-2.5 sm:w-auto")}>
               {t("answers.block.action")}
             </button>
           </form>
