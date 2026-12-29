@@ -56,6 +56,71 @@ describe("StepForm (един въпрос)", () => {
     expect(css).not.toContain('[name="when"] option');
   });
 
+  // „Назад“ и „Пропуснете“ записват: бутони на същата форма са, а не връзки (решение на собственика).
+  it.each([
+    ["kade", null, "byudzhet"],
+    ["byudzhet", "kade", "gosti"],
+    ["gosti", "byudzhet", "koga"],
+    ["koga", "gosti", "imena"],
+    ["imena", "koga", "pregled"],
+  ] as const)("%s: „Назад“ и „Пропуснете“ изпращат формата с накъде да се отиде", (step, back, skip) => {
+    const { container } = show(step);
+    const form = container.querySelector("form") as HTMLFormElement;
+    expect(screen.queryByRole("link")).toBeNull();
+    for (const [name, to] of [
+      ["Назад", back],
+      ["Пропуснете", skip],
+    ] as const) {
+      const button = screen.queryByRole("button", { name }) as HTMLButtonElement | null;
+      if (to === null) {
+        expect(button).toBeNull();
+        continue;
+      }
+      expect(button).toHaveAttribute("type", "submit");
+      expect(button).toHaveAttribute("name", "goto");
+      expect(button).toHaveAttribute("value", to);
+      expect(button?.form).toBe(form);
+    }
+    // Редът за клавиатурата и Enter: „Напред“ е първият бутон и не казва накъде.
+    const buttons = [...form.querySelectorAll<HTMLButtonElement>('button[type="submit"]')];
+    expect(buttons.map((button) => button.textContent)).toEqual(["Напред", ...(back ? ["Назад"] : []), "Пропуснете"]);
+    expect(buttons[0]).not.toHaveAttribute("name");
+  });
+
+  it.each([
+    ["Назад", "byudzhet"],
+    ["Пропуснете", "koga"],
+  ])("„%s“ праща написаното заедно с накъде; при грешка човекът остава на въпроса", async (name, to) => {
+    actions.saveStepAction.mockImplementation(
+      async (): Promise<SetupFormState> => ({
+        ok: false,
+        message: t("errors.checkFields"),
+        fieldErrors: { guests_to: t("setup.errors.upsideDown") },
+        fields: { ...EMPTY_FIELDS, guests_from: "150", guests_to: "100" },
+        attempt: 1,
+      }),
+    );
+    show("gosti");
+    fireEvent.change(field("от"), { target: { value: "150" } });
+    fireEvent.change(field("до"), { target: { value: "100" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name }));
+    });
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(t("errors.checkFields")));
+    const sent = actions.saveStepAction.mock.calls[0]?.[1] as FormData;
+    expect(Object.fromEntries(sent)).toEqual({ step: "gosti", guests_from: "150", guests_to: "100", goto: to });
+    expect(field("до")).toHaveFocus();
+    expect(field("до").value).toBe("100");
+  });
+
+  it("отворен от прегледа: „Запазете“ записва, а „Към прегледа“ остава връзка без запис", () => {
+    render(<StepForm step="gosti" initial={EMPTY_FIELDS} cities={[]} today="2026-12-29" fromReview labelledBy="vapros" />);
+    expect(screen.getByRole("button", { name: "Запазете" })).not.toHaveAttribute("name");
+    expect(screen.getByRole("link", { name: "Към прегледа" })).toHaveAttribute("href", "/zapochnete?stapka=pregled");
+    expect(screen.queryByRole("button", { name: "Назад" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Пропуснете" })).toBeNull();
+  });
+
   it("отказ: грешката е под полето и вързана с него, написаното остава, фокусът отива там", async () => {
     actions.saveStepAction.mockImplementation(
       async (): Promise<SetupFormState> => ({

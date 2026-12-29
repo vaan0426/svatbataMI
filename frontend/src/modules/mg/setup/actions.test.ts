@@ -103,6 +103,27 @@ describe("въпросите на /zapochnete", () => {
     expect(await target(saveStepAction({}, sent("kade")))).toBe("/zapochnete?stapka=kade&ot=pregled");
   });
 
+  // „Назад“ и „Пропуснете“ пращат „goto“ с предишната и следващата стъпка.
+  it.each([
+    ["„Назад“", "byudzhet"],
+    ["„Пропуснете“", "koga"],
+  ])("%s записва написаното и отваря %s", async (_name, to) => {
+    saved({ city: "plovdiv" });
+    const sent = form([["step", "gosti"], ["guests_from", "80"], ["guests_to", "120"], ["goto", to]]);
+    expect(await target(saveStepAction({}, sent))).toBe(`/zapochnete?stapka=${to}`);
+    expect(written()).toEqual([{ ...EMPTY_ANSWERS, city: "plovdiv", guestsFrom: 80, guestsTo: 120 }]);
+  });
+
+  it.each([
+    ["kade", [["city", ""]], "byudzhet"],
+    ["gosti", [["guests_from", ""], ["guests_to", ""]], "koga"],
+    ["koga", [["when", "unknown"]], "imena"],
+    ["imena", [["bride", ""], ["groom", ""]], "pregled"],
+  ] as Array<[string, Array<[string, string]>, string]>)("„Пропуснете“ на празния въпрос %s не е грешка", async (step, fields, to) => {
+    expect(await target(saveStepAction({}, form([["step", step], ...fields, ["goto", to]])))).toBe(`/zapochnete?stapka=${to}`);
+    expect(jar.set).not.toHaveBeenCalled();
+  });
+
   it("непозната стъпка в „goto“ се брои за „Напред“", async () => {
     const sent = form([["step", "kade"], ["city", "plovdiv"], ["goto", "https://zlo.example"]]);
     expect(await target(saveStepAction({}, sent))).toBe("/zapochnete?stapka=byudzhet");

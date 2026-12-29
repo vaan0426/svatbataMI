@@ -11,17 +11,20 @@ import { cx, Field, Input, Notice, RadioCards, Select, SubmitButton, useFocusOnE
 import { saveStepAction, type SetupFormState } from "./actions";
 import { LIMITS, WHEN_KINDS, type SetupFields } from "./answers";
 import { RangeFields } from "./RangeFields";
-import { STEP_FORM_ID } from "./steps";
+import { GOTO_FIELD, STEP_FORM_ID } from "./steps";
 import { WhenDetails } from "./WhenDetails";
 
 // Един въпрос от настройката. Server Action записва отговора и отваря следващия; работи и без
-// JavaScript. Всеки въпрос може да остане празен („Напред“) или да се прескочи без запис
-// („Пропуснете“). Отворен от прегледа, „Запазете“ се връща там. Формата изпращат и стъпките над
-// нея (StepTabs).
+// JavaScript. „Напред“, „Назад“, „Пропуснете“ и стъпките над формата (StepTabs) я изпращат по един и
+// същи начин, затова написаното не се губи мълчаливо; „Назад“ и „Пропуснете“ само изглеждат като
+// връзки и казват накъде с полето „goto“. Всеки въпрос може да остане празен. Отворен от прегледа,
+// „Запазете“ се връща там, а връзката „Към прегледа“ не записва — тя е за отказ от промяната.
 
 export type QuestionStep = Exclude<SetupStep, "pregled">;
 
 const quiet = "inline-flex min-h-11 items-center text-14 font-bold text-link underline hover:text-link-hover";
+// Бутон, който изглежда като тихата връзка: и показалецът, и разстоянието на чертата са като при връзка.
+const quietButton = cx(quiet, "cursor-pointer underline-offset-3");
 
 export function StepForm({
   step,
@@ -130,13 +133,13 @@ export function StepForm({
         ) : (
           <>
             {previous ? (
-              <Link href={setupHref({ step: previous })} className={quiet}>
+              <button type="submit" name={GOTO_FIELD} value={previous} className={quietButton}>
                 {t("setup.actions.back")}
-              </Link>
+              </button>
             ) : null}
-            <Link href={setupHref({ step: next })} className={cx(quiet, "ml-auto")}>
+            <button type="submit" name={GOTO_FIELD} value={next} className={cx(quietButton, "ml-auto")}>
               {t("setup.actions.skip")}
-            </Link>
+            </button>
           </>
         )}
       </div>
