@@ -1678,3 +1678,28 @@ msgstr "Пробна сватба: направени са задачите, п�
 #: apps/accounts/management/commands/seed_demo.py
 msgid "Some demo inquiries were not sent (a limit or a hidden firm): %(tasks)s"
 msgstr "Някои примерни запитвания не са пратени (ограничение или скрита фирма): %(tasks)s"
+
+# --- favourites: „Любими“ (BE) ---
+#: apps/favourites/services.py
+msgid "You have the most favourites a wedding can keep. Remove one to add another."
+msgstr "Стигнахте най-многото любими за една сватба. Махнете някоя, за да добавите нова."
+
+#: apps/favourites/services.py
+msgid "Only the one who added a business can hide it or show it, and only after starting their own plan."
+msgstr "Фирма може да скрие или да покаже само този, който я е добавил, и то след като е пуснал своя план."
+
+#: apps/favourites/services.py
+msgid "This business is already in that list."
+msgstr "Тази фирма вече е в този списък."
+
+#: apps/favourites/serializers.py
+msgid "This business cannot be added to favourites."
+msgstr "Тази фирма не може да се добави в любими."
+
+#: apps/favourites/serializers.py
+msgid "Choose one of your tasks."
+msgstr "Изберете една от вашите задачи."
+
+#: apps/favourites/services.py
+msgid "This business has a note now. Open it before removing it."
+msgstr "Към тази фирма вече има бележка. Отворете я, преди да я махнете."

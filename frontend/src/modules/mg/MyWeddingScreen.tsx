@@ -5,7 +5,7 @@ import { errorMessage } from "@/i18n/errors";
 import { getCities, getWeddingBudget, listWeddings } from "@/lib/api";
 import type { MeWedding, WeddingBudget } from "@/lib/api/types";
 import { todayIso } from "@/lib/format";
-import { coupleDealsPath, inquiriesPath, programmeHref, routes, signInHref, TASKS_PATH } from "@/lib/routes";
+import { coupleDealsPath, favouritesPath, inquiriesPath, programmeHref, routes, signInHref, TASKS_PATH } from "@/lib/routes";
 import { getAccessToken, requireUser } from "@/lib/session";
 import { ButtonLink, Card, ErrorState, IconPad, KindIcon, Notice, PageHeader, type SelectOption } from "@/ui";
 
@@ -114,6 +114,21 @@ function PlanningParts({ me }: { me: MeWedding | null }) {
             <ButtonLink href={routes.search} variant="quiet">
               {t("wedding.parts.search.action")}
             </ButtonLink>
+          }
+        />
+        <PlanningTile
+          icon={<IconPad name="favourite" />}
+          title={t("favourites.title")}
+          text={t("favourites.tile.text")}
+          ready
+          free
+          noAccess={!hasRight(me, "inquiries:read")}
+          action={
+            hasRight(me, "inquiries:read") ? (
+              <ButtonLink href={favouritesPath} prefetch={false} variant="quiet">
+                {t("favourites.tile.action")}
+              </ButtonLink>
+            ) : null
           }
         />
         <PlanningTile

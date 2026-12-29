@@ -8,6 +8,9 @@ import { getBusiness } from "@/lib/api";
 import { firmHref } from "@/lib/routes";
 import { Container, ErrorState } from "@/ui";
 
+import { Heart } from "../favourites/Heart";
+import { loadHearts } from "../favourites/hearts";
+import { HeartsProvider } from "../favourites/HeartsProvider";
 import { FirmInquiryAction } from "../inquiries/FirmInquiryAction";
 
 import { FirmView } from "./FirmView";
@@ -59,12 +62,17 @@ export async function FirmScreen({ rawId, menusBelow }: { rawId: string; menusBe
       </Container>
     );
   }
-  const { id: firm, category, is_demo } = result.data;
+  const { id: firm, name, category, is_demo } = result.data;
   return (
     <FirmView
       firm={result.data}
       menusBelow={menusBelow}
       inquiry={<FirmInquiryAction firm={firm} kind={category} isDemo={is_demo} />}
+      heart={
+        <HeartsProvider hearts={loadHearts()}>
+          <Heart firm={firm} name={name} warnShared />
+        </HeartsProvider>
+      }
     />
   );
 }

@@ -149,3 +149,13 @@ describe("FirmCard — ресторант с куверт, но без цено�
     expect(screen.queryByText("Без посочена цена")).not.toBeInTheDocument();
   });
 });
+
+describe("FirmCard — мястото отдолу", () => {
+  it("каквото е подадено, стои в картата; без него няма нищо ново", () => {
+    const view = render(<FirmCard firm={firm()} footer={<button type="button">Сърце</button>} />);
+    expect(screen.getByRole("button", { name: "Сърце" })).toBeInTheDocument();
+    view.unmount();
+    render(<FirmCard firm={firm()} />);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});

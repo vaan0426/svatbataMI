@@ -19,6 +19,8 @@ from apps.deals import services as deals
 from apps.deals.models import Deal, DealPayment, DealVersion, ImmutableError, Instalment
 from apps.directory.models import Business, BusinessStatus, CategoryPolicy
 from apps.directory.testing import make_business
+from apps.favourites import demo as favourites_demo
+from apps.favourites.models import Favourite
 from apps.guests.models import Guest
 from apps.inquiries import services as inquiries
 from apps.inquiries.models import Inquiry, InquiryRecipient, OfferStatus
@@ -504,3 +506,95 @@ class RemovalTests(TestCase):
         deal = make_deal(wedding, Business.objects.get(name=demo.DEMO_VENUE_FIRM), real)
         self.assertEqual(deal.versions.get().offer.status, OfferStatus.ACCEPTED)
         self.assertEqual([letter.to for letter in django_mail.outbox], [[real.email]])
+
+
+# --- Любимите на пробната двойка --------------------------------------------------------
+
+
+class TrialFavouriteTests(PlanningCase):
+    """Примерните „Любими“ (apps/favourites/demo.py): има какво да се разгледа, и само това."""
+
+    def setUp(self):
+        self.enter(self.couple)
+
+    def rows(self) -> dict:
+        return {row["business"]["name"]: row for row in self.read(self.base + "favourites/")}
+
+    def test_the_sample_list(self):
+        rows = self.rows()
+        self.assertEqual(len(rows), 7)
+        self.assertTrue(all(row["business"]["is_demo"] for row in rows.values()))
+        hidden = [name for name, row in rows.items() if row["is_private"]]
+        self.assertEqual(hidden, ["Примерен салон за рокли „Дантела“"])
+        noted = sorted(name for name, row in rows.items() if row["note"])
+        self.assertEqual(len(noted), 3)
+        self.assertIn("Примерно фото студио „Светлина“", noted)
+        asked = sorted(name for name, row in rows.items() if row["asked"])
+        self.assertEqual(
+            asked,
+            sorted(
+                [
+                    demo.DEMO_VENUE_FIRM,
+                    "Примерна зала „Бялата роза“",
+                    "Примерно фото студио „Светлина“",
+                    "Примерен фотограф „Миг“",
+                ]
+            ),
+        )
+        self.assertEqual(len(self.read(self.base + "favourites/marks/")), 7)
+
+    def test_nothing_of_it_can_be_changed(self):
+        row = self.rows()[demo.DEMO_VENUE_FIRM]
+        one = f"{self.base}favourites/{row['id']}/"
+        firm = make_business(make_user("nov@example.com"), "Нова", "photo")
+        before = everything()
+        for response in (
+            self.client.post(self.base + "favourites/", {"business": firm.pk}, format="json"),
+            self.client.patch(one, {"note": "x"}, format="json"),
+            self.client.delete(one),
+        ):
+            self.assertEqual(response.status_code, 403)
+            self.assertEqual(response.json()["code"], "demo_read_only")
+        self.assertEqual(everything(), before)
+
+    def test_the_trial_restaurant_does_not_see_them(self):
+        self.enter(self.restaurant)
+        for url in ("favourites/", "favourites/marks/"):
+            self.assertEqual(self.client.get(self.base + url).status_code, 404)
+
+
+class TrialFavouriteMakingTests(TestCase):
+    def test_a_wedding_that_has_its_planning_gets_them_on_the_next_run(self):
+        demo.seed()
+        Favourite.objects.all().delete()
+        self.assertIs(demo.seed().planning_made, False)
+        self.assertEqual(trial_wedding().favourites.count(), 7)
+
+    def test_what_is_there_is_left_alone(self):
+        demo.seed()
+        kept = Favourite.objects.order_by("pk").first()
+        Favourite.objects.exclude(pk=kept.pk).delete()
+        demo.seed()
+        self.assertEqual(list(Favourite.objects.all()), [kept])
+
+    def test_a_firm_that_is_not_shown_is_simply_missing(self):
+        demo.seed()
+        Favourite.objects.all().delete()
+        Business.objects.filter(name=demo.DEMO_VENUE_FIRM).update(status=BusinessStatus.HIDDEN)
+        CategoryPolicy.objects.filter(category="dress").update(is_open=False)
+        self.assertIs(favourites_demo.ensure(trial_wedding().owner), True)
+        self.assertEqual(trial_wedding().favourites.count(), 5)
+
+    def test_without_her_own_list_the_surprise_is_not_made_at_all(self):
+        # Общ ред за роклята би я показал на другия.
+        seed_without_planning()
+        names = set(Business.objects.filter(
+            pk__in=trial_wedding().favourites.values("business_id")
+        ).values_list("name", flat=True))
+        self.assertEqual(len(names), 6)
+        self.assertNotIn("Примерен салон за рокли „Дантела“", names)
+
+    def test_removing_the_sample_data_takes_them(self):
+        demo.seed()
+        demo.remove()
+        self.assertFalse(Favourite.objects.exists())

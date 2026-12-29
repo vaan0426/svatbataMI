@@ -260,6 +260,19 @@ export const OFFER_PARAM = "oferta";
 /** Кодът, с който сървърът е отказал приемането или отказа: ?greshka=offer_expired */
 export const REFUSAL_PARAM = "greshka";
 
+// „Любими“ на двойката (BE). Под „Моята сватба“ са, затова искат вход.
+
+/** Списъкът „Любими“: /moyata-svatba/lyubimi */
+export const favouritesPath = `${routes.myWedding}/lyubimi`;
+/** Котвата на един ред в „Любими“. */
+export const favouriteRowId = (favourite: number): string => `lyubima-${favourite}`;
+/** „Любими“ при един ред: /moyata-svatba/lyubimi#lyubima-7. `list` носи избора и задачата от адреса. */
+export function favouriteHref(favourite: number, list: string = favouritesPath): string {
+  return `${list}#${favouriteRowId(favourite)}`;
+}
+/** Котвата на една фирма в резултатите от търсенето — за връщане след вход. */
+export const searchResultId = (firm: number): string => `rezultat-${firm}`;
+
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";
 export const DELETE_STEP_PARAM = "iztrivane";

@@ -50,6 +50,11 @@ const CODE_KEYS: Record<string, MessageKey> = {
   offer_incomplete: "errors.offerIncomplete",
   firm_not_available: "errors.firmNotAvailable",
   deal_cancelled: "errors.dealCancelled",
+  // „Любими“.
+  favourites_full: "errors.favouritesFull",
+  cannot_hide: "errors.cannotHideFavourite",
+  already_in_list: "errors.favouriteAlreadyInList",
+  favourite_has_note: "errors.favouriteHasNote",
 };
 
 /** Полетата, чиито грешки не са за едно поле, а за цялата форма. */
