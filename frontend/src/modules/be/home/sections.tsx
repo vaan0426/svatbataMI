@@ -1,10 +1,9 @@
 import Image from "next/image";
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { t } from "@/i18n";
 import { planStartHref, routes, searchByTown } from "@/lib/routes";
-import { ButtonLink, Container, cx, Icon, Polaroid, RoseCorner, SectionHeading } from "@/ui";
+import { ButtonLink, Container, CurtainLink, cx, Icon, Polaroid, RoseCorner, SectionHeading } from "@/ui";
 
 import { LookPicture, PlanPicture, SearchPicture, StepsPath, StepTurn, Wave } from "./drawings";
 import { freePhoto } from "./freePhotos";
@@ -49,7 +48,8 @@ const STEPS = [
  * Как работи — три стъпки с картинки в розов раздел с вълнисти краища. На компютър са една до
  * друга, средната малко по-ниско; на телефон картинката и текстът си сменят страната.
  * Всяка стъпка е един прозорец — една връзка към своята страница. Оживяването при посочване и
- * при фокус е само CSS (globals.css и drawings.tsx).
+ * при фокус е само CSS (globals.css и drawings.tsx). След натискане пада завесата с цветчетата
+ * (ui/Curtain.tsx), докато дойде страницата.
  */
 export function HowItWorks() {
   return (
@@ -67,9 +67,10 @@ export function HowItWorks() {
                 // Отстъпите навън и навътре са равни: в покой стъпката стои, както стоеше без картата.
                 return (
                   <li key={step.id} className={cx(swapped && "lg:pt-9")}>
-                    <Link
+                    <CurtainLink
                       href={step.href}
                       prefetch={step.prefetch}
+                      starting={t(`home.steps.${step.id}.starting`)}
                       aria-labelledby={`${ids.title} ${ids.action}`}
                       aria-describedby={ids.text}
                       className={cx(
@@ -105,7 +106,7 @@ export function HowItWorks() {
                           <Icon name="arrow" className="size-[18px]" />
                         </span>
                       </div>
-                    </Link>
+                    </CurtainLink>
                     {index < STEPS.length - 1 ? <StepTurn flip={swapped} /> : null}
                   </li>
                 );

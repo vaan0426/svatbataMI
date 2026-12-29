@@ -3,6 +3,7 @@ import { Manrope, Marck_Script, Playfair_Display } from "next/font/google";
 
 import { t } from "@/i18n";
 import { getEnv } from "@/lib/env";
+import { Curtain } from "@/ui/Curtain";
 
 import "./globals.css";
 
@@ -55,7 +56,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="bg" className={`${manrope.variable} ${playfair.variable} ${marck.variable}`}>
-      <body className="flex min-h-dvh flex-col antialiased">{children}</body>
+      <body className="flex min-h-dvh flex-col antialiased">{children}<Curtain /></body>
     </html>
   );
 }

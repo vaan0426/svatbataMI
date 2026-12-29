@@ -502,3 +502,17 @@ body:has([data-theme-area][data-theme="team"]) {
   :root:not([data-motion="off"]) .motion-window:focus-visible { box-shadow: var(--shadow-lift); transform: translateY(-6px); }
   :root:not([data-motion="off"]) .motion-window:active { transform: translateY(-2px) scale(0.99); }
 }
+
+/*
+  steps: завесата между прозорците на „Как работи“ и тяхната страница (src/ui/Curtain.tsx) —
+  въртящите се цветчета, появяването и избледняването. JavaScript само я показва и скрива.
+*/
+@keyframes motion-veil {
+  from { opacity: 0.35; }
+}
+@keyframes motion-spin {
+  to { transform: rotate(360deg); }
+}
+.motion-veil { animation: motion-veil 0.2s ease-out; }
+.motion-spin { animation: motion-spin var(--motion-time, 3s) linear infinite; }
+.motion-fade { transition: opacity 0.3s ease; }
