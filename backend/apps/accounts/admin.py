@@ -8,7 +8,11 @@
 from django.contrib import admin
 from django.contrib.auth.admin import GroupAdmin as DjangoGroupAdmin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
-from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
+from django.contrib.auth.forms import (
+    AdminPasswordChangeForm,
+    AdminUserCreationForm,
+    UserChangeForm,
+)
 from django.contrib.auth.models import Group
 from django.utils.translation import gettext_lazy as _
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
@@ -41,8 +45,23 @@ class UserEditForm(UserChangeForm):
         fields = "__all__"
 
 
+class UserPasswordForm(AdminPasswordChangeForm):
+    """Нова парола от екипа.
+
+    На непотвърден профил маха чакащите отговори за сватба, както „нова парола“
+    (services.set_new_password): може да ги е пратил друг, със своята парола, а
+    новата ще потвърди имейла.
+    """
+
+    def save(self, commit=True):
+        if not self.user.email_verified:
+            self.user.wedding_answers = None
+        return super().save(commit=commit)
+
+
 @admin.register(User)
 class UserAdmin(DjangoUserAdmin):
+    change_password_form = UserPasswordForm
     add_form = UserAddForm
     form = UserEditForm
     ordering = ("email",)

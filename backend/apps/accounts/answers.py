@@ -8,9 +8,9 @@
 броено от регистрацията (date_joined); 0 — не се пазят. Часовник няма: старите
 не се четат и се трият при всяка регистрация, при всяко качване
 (sweep_wedding_answers) и с purge_unverified_accounts. На мястото на изтрити
-чакащи отговори остава само {"expired": true} — без лични данни, за да чуе
-човекът при потвърждаването, че вече не се пазят. Същата отметка се записва и
-когато срокът е 0.
+чакащи отговори в непотвърден профил остава само {"expired": true} — без лични
+данни, за да чуе човекът при потвърждаването, че вече не се пазят. Същата
+отметка се записва и когато срокът е 0.
 
 До отговорите стои „agreed“ — съгласието (terms_accepted_at) на регистрацията,
 която ги е пратила. Друга регистрация го сменя, затова отговори с чуждо „agreed“
@@ -22,6 +22,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -32,12 +33,15 @@ from .models import User
 
 KEEP_DAYS_KEY = "wedding_answers_keep_days"
 KEEP_DAYS_DEFAULT = 30  # само ако редът липсва в базата
+# По-голямо число (грешка при писане в таблото) излиза от календара и би спряло
+# всяка регистрация.
+KEEP_DAYS_MOST = 3650
 
 logger = logging.getLogger(__name__)
 
 
 def keep_days() -> int:
-    return max(get_setting(KEEP_DAYS_KEY, KEEP_DAYS_DEFAULT) or 0, 0)
+    return min(max(get_setting(KEEP_DAYS_KEY, KEEP_DAYS_DEFAULT) or 0, 0), KEEP_DAYS_MOST)
 
 
 def _cutoff():
@@ -72,7 +76,12 @@ def _is_foreign(user) -> bool:
 
 
 def waiting(user) -> dict | None:
-    """Чакащите отговори; None — няма, станали са сватба, стари са или са чужди."""
+    """Чакащите отговори; None — няма, станали са сватба, стари са или са чужди.
+
+    Профил, който екипът е направил фирмен, няма отговори за сватба.
+    """
+    if not user.is_personal:
+        return None
     stored = user.wedding_answers
     if not stored or "wedding" not in stored or _is_foreign(user) or not _fresh(user):
         return None
@@ -80,7 +89,9 @@ def waiting(user) -> dict | None:
 
 
 def state(user) -> str:
-    """„“, „waiting“ или „saved“ — за /api/auth/me/."""
+    """„“, „waiting“ или „saved“ — за /api/auth/me/. За фирмен профил — винаги „“."""
+    if not user.is_personal:
+        return ""
     if waiting(user) is not None:
         return "waiting"
     stored = user.wedding_answers or {}
@@ -138,12 +149,19 @@ def make_wedding(user) -> str | None:
 
 
 def sweep(*, dry_run: bool = False) -> int:
-    """Трие отговорите, чакали по-дълго от срока; връща колко реда са."""
+    """Трие отговорите, чакали по-дълго от срока; връща колко реда са.
+
+    Отметката „вече не се пазят“ остава само до потвърждаването: в потвърден
+    профил никой не я чете.
+    """
     rows = User.objects.filter(wedding_answers__isnull=False)
     if keep_days() > 0:
         rows = rows.filter(date_joined__lt=_cutoff())
-    pending = rows.filter(wedding_answers__has_key="wedding")
-    done = rows.filter(wedding_answers__has_key="saved")
+    waits = Q(wedding_answers__has_key="wedding")
+    pending = rows.filter(waits, email_verified_at=None)
+    done = rows.filter(
+        Q(wedding_answers__has_key="saved") | waits & Q(email_verified_at__isnull=False)
+    )
     if dry_run:
         return pending.count() + done.count()
     return pending.update(wedding_answers={"expired": True}) + done.update(wedding_answers=None)

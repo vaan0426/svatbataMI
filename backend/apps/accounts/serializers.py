@@ -73,7 +73,12 @@ class RegisterSerializer(serializers.Serializer):
     language = serializers.CharField(max_length=8, required=False, allow_blank=True)
     accept_terms = serializers.BooleanField(write_only=True)
     # Отговорите на въпросите за сватбата — по желание.
-    wedding = serializers.DictField(required=False, allow_null=True, write_only=True)
+    wedding = serializers.DictField(
+        required=False,
+        allow_null=True,
+        write_only=True,
+        error_messages={"not_a_dict": ANSWERS_REFUSED},
+    )
 
     def validate_wedding(self, value):
         # Преди да се търси имейлът: отказът е еднакъв за свободен и за зает.

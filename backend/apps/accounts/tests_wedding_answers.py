@@ -212,6 +212,13 @@ class RegistrationWithAnswersTests(AnswersTestCase):
                     self.assertEqual(response.json(), REFUSED)
         self.assertFalse(User.objects.filter(email="nov@example.com").exists())
 
+    def test_answers_that_are_not_an_object_are_refused_with_the_same_code(self):
+        for bad in ("Калина", ["Калина"], 5, False):
+            with self.subTest(bad=bad):
+                response = self.register(wedding=bad)
+                self.assertEqual((response.status_code, response.json()), (400, REFUSED))
+        self.assertFalse(User.objects.exists())
+
     def test_unknown_and_foreign_fields_are_not_stored(self):
         foreign = {"venue": 1, "owner": 1, "country": "RO", "latitude": 1, "venue_paid": True}
         self.register(wedding=self.wedding(**foreign))
@@ -326,6 +333,45 @@ class ConfirmingTests(AnswersTestCase):
         ):
             self.assertEqual(self.confirm().json()["wedding"], "saved")
 
+    def test_a_rehash_does_not_bring_the_old_password_back_over_a_new_registration(self):
+        first = "parola-na-parviya-1"
+        self.register(password=first, wedding=self.wedding(title="Първи човек"))
+        old = hashers.PBKDF2PasswordHasher().encode(first, "starasol123456789", iterations=1)
+        User.objects.update(password=old)
+        real = User.set_password
+        done = []
+
+        def registered_meanwhile(user, raw):
+            # Точно преди да се запише подновеният отпечатък на старата парола.
+            if not done:
+                done.append(True)
+                self.register(wedding=self.wedding(title="Втори човек"))
+            real(user, raw)
+
+        with (
+            self.settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.PBKDF2PasswordHasher"]),
+            mock.patch.object(User, "set_password", registered_meanwhile),
+        ):
+            # И второто натискане на същата връзка не минава.
+            for _ in range(2):
+                self.assertEqual(self.confirm(password=first).status_code, 400)
+            self.assertTrue(done)
+            user = User.objects.get()
+            self.assertFalse(user.email_verified)
+            self.assertFalse(Wedding.objects.exists())
+            self.assertTrue(user.check_password(PASSWORD))
+            self.assertEqual(self.confirm().json()["wedding"], "saved")
+        self.assertEqual(Wedding.objects.get().title, "Втори човек")
+
+    def test_a_registration_with_another_consent_is_not_confirmed(self):
+        # Същият отпечатък на паролата, но съгласието е на друга регистрация.
+        self.register(wedding=self.wedding())
+        read = User.objects.get()
+        User.objects.update(terms_accepted_at=timezone.now() + timedelta(seconds=1))
+        with self.assertRaises(services.ChangedMeanwhile):
+            services.confirm_email(read)
+        self.assertFalse(User.objects.get().email_verified)
+
     def test_a_day_that_passed_meanwhile_keeps_the_answers_and_confirms_the_email(self):
         self.register(wedding=self.wedding())
         user = User.objects.get()
@@ -369,6 +415,29 @@ class ConfirmingTests(AnswersTestCase):
         self.assertEqual(self.client.post(RESET_CONFIRM, data, format="json").status_code, 200)
         self.assertIsNone(self.stored())
         self.assertFalse(Wedding.objects.exists())
+
+    def set_password_in_the_admin(self, user):
+        boss = User.objects.create_superuser(email="boss@example.com", password=PASSWORD)
+        self.client.force_login(boss)
+        new = "Nova-parola-2027"
+        data = {"password1": new, "password2": new, "usable_password": "true"}
+        page = self.client.post(f"/admin/accounts/user/{user.pk}/password/", data)
+        self.assertEqual(page.status_code, 302)
+        self.client.logout()
+        return new
+
+    def test_a_password_set_by_the_team_throws_waiting_answers_away(self):
+        # Чужд човек „подхвърля“ сватба, а екипът дава на собственика нова парола.
+        self.register(wedding=self.wedding())
+        new = self.set_password_in_the_admin(User.objects.get())
+        self.assertIsNone(self.stored())
+        self.assertEqual(set(self.confirm(password=new).json()), {"detail"})
+        self.assertFalse(Wedding.objects.exists())
+
+    def test_a_password_set_by_the_team_keeps_the_answers_of_a_confirmed_profile(self):
+        user = self.waiting_user()
+        self.set_password_in_the_admin(user)
+        self.assertIn("wedding", self.stored(user.email))
 
     def test_a_new_password_keeps_the_answers_of_a_confirmed_profile(self):
         user = self.waiting_user()
@@ -416,6 +485,19 @@ class OwnAnswersTests(AnswersTestCase):
         self.client.delete(ANSWERS)
         self.assertEqual(self.client.get(ME).json()["user"]["wedding_answers"], "")
 
+    def test_a_profile_changed_to_business_by_the_team_shows_no_answers(self):
+        self.register(wedding=self.wedding())
+        User.objects.update(account_kind="business", role="vendor")
+        for confirmed in (False, True):
+            with self.subTest(confirmed=confirmed):
+                if confirmed:
+                    self.assertEqual(set(self.confirm().json()), {"detail"})
+                self.signed_in(User.objects.get())
+                self.assertEqual(self.client.get(ANSWERS).json(), {"wedding": None, "problems": {}})
+                self.assertEqual(self.client.get(ME).json()["user"]["wedding_answers"], "")
+                self.client.force_authenticate(None)
+        self.assertFalse(Wedding.objects.exists())
+
     def test_a_wedding_made_by_hand_clears_the_waiting_answers(self):
         owner = self.waiting_user()
         self.signed_in(owner)
@@ -449,9 +531,9 @@ class ConfirmedWhileRegisteringTests(AnswersTestCase):
 
 
 class KeepingTests(AnswersTestCase):
-    def aged(self, email, days):
+    def aged(self, email, days, **more):
         joined = timezone.now() - timedelta(days=days)
-        return self.waiting_user(email, date_joined=joined)
+        return self.waiting_user(email, date_joined=joined, **{"verified": False, **more})
 
     def test_old_answers_are_ignored_and_deleted_by_the_next_registration(self):
         old = self.aged("star@example.com", 31)
@@ -475,6 +557,26 @@ class KeepingTests(AnswersTestCase):
         self.assert_said_expired()
         self.register(email="bez@example.com")
         self.assertIsNone(self.stored("bez@example.com"))
+
+    def test_a_confirmed_profile_is_left_without_a_mark(self):
+        # Отметката е за потвърждаването; след него никой не я чете и не я маха.
+        kept = self.aged("potvarden@example.com", 31, verified=True)
+        waiting = self.aged("chakasht@example.com", 31)
+        self.assertEqual(answers.sweep(), 2)
+        self.assertIsNone(self.stored(kept.email))
+        self.assertEqual(self.stored(waiting.email), EXPIRED)
+
+    def test_a_far_too_large_number_of_days_stops_nothing(self):
+        user = self.waiting_user()
+        for days in (740_000, 1_000_000, 2_147_483_647):
+            with self.subTest(days=days):
+                set_number("wedding_answers_keep_days", days)
+                email = f"nov{days}@example.com"
+                self.assertEqual(self.register(email=email).status_code, 201)
+                self.signed_in(User.objects.get(pk=user.pk))
+                shown = self.client.get(ME)
+                self.assertEqual(shown.json()["user"]["wedding_answers"], "waiting")
+                self.client.force_authenticate(None)
 
     def late(self):
         self.register(wedding=self.wedding())

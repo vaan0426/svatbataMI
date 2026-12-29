@@ -229,12 +229,16 @@ def confirm_email(user) -> str | None:
     """Потвърждава имейла и прави сватбата от чакащите отговори, в една транзакция.
 
     `user` е профилът с паролата, която току-що е проверена. Ако междувременно
-    друга регистрация е сменила паролата (а с нея и отговорите) —
+    друга регистрация е сменила паролата или съгласието (а с тях и отговорите) —
     ChangedMeanwhile. Връща каквото answers.make_wedding.
     """
     with transaction.atomic():
         locked = User.objects.select_for_update().filter(pk=user.pk).first()
-        if locked is None or locked.password != user.password:
+        if (
+            locked is None
+            or locked.password != user.password
+            or locked.terms_accepted_at != user.terms_accepted_at
+        ):
             raise ChangedMeanwhile
         if locked.email_verified:
             return None
