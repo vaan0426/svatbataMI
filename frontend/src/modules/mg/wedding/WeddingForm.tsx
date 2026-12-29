@@ -76,9 +76,20 @@ export function WeddingForm({ mode, weddingId, initial, cityOptions, showBudget,
       ? [...cityOptions, { value: city, label: city }]
       : cityOptions;
 
+  // „Основни данни“ пита за мястото с думите от въпросите без регистрация.
+  const edit = mode === "edit";
   const cityField = cities ? (
-    <Field label={t("wedding.create.cityLabel")} error={errors.city}>
-      <Select name="city" options={cities} placeholder={t("wedding.create.cityNone")} defaultValue={city} />
+    <Field
+      label={t(edit ? "setup.city.label" : "wedding.create.cityLabel")}
+      hint={edit ? t("setup.city.hintLong") : undefined}
+      error={errors.city}
+    >
+      <Select
+        name="city"
+        options={cities}
+        placeholder={t(edit ? "setup.city.unknown" : "wedding.create.cityNone")}
+        defaultValue={city}
+      />
     </Field>
   ) : (
     <Notice tone="warning">{t("wedding.create.citiesFailed")}</Notice>
@@ -128,7 +139,10 @@ export function WeddingForm({ mode, weddingId, initial, cityOptions, showBudget,
           ) : null}
         </div>
       ) : (
+        // Редът е като във въпросите без регистрация: къде, бюджет, гости, кога.
         <>
+          <div className="grid gap-4 sm:grid-cols-2">{cityField}</div>
+          <RangeFields value={value} errors={errors} showBudget={showBudget} />
           <WhenFields
             key={WHEN_VALUES.map(value).join("|")}
             value={value}
@@ -136,8 +150,6 @@ export function WeddingForm({ mode, weddingId, initial, cityOptions, showBudget,
             maxDays={Number(value("date_choices_max")) || DATE_CHOICES_DEFAULT}
             today={today ?? todayIso()}
           />
-          <div className="grid gap-4 sm:grid-cols-2">{cityField}</div>
-          <RangeFields value={value} errors={errors} showBudget={showBudget} />
         </>
       )}
 

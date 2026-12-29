@@ -14,7 +14,8 @@ import {
   todayIso,
 } from "@/lib/format";
 
-export const WHEN_FORMS = ["exact", "month", "dates", "period", "seasons", "unknown"] as const;
+// Редът е като във въпросите без регистрация (WHEN_KINDS в mg/setup/answers.ts).
+export const WHEN_FORMS = ["unknown", "seasons", "exact", "dates", "period", "month"] as const;
 export type WhenForm = (typeof WHEN_FORMS)[number];
 
 export const SEASONS = ["spring", "summer", "autumn", "winter"] as const;

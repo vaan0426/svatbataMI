@@ -49,13 +49,13 @@ describe("WeddingForm: две изпращания едно след друго"
         showBudget={false}
       />,
     );
-    const city = screen.getByLabelText(t("wedding.create.cityLabel")) as HTMLSelectElement;
+    const city = screen.getByLabelText(t("setup.city.label")) as HTMLSelectElement;
     fireEvent.change(city, { target: { value: "plovdiv" } });
     fireEvent.change(screen.getByLabelText(t("wedding.create.dateLabel")), { target: { value: "2027-10-02" } });
 
     await submit();
     expect(actions.sent[0]).toMatchObject({ city: "plovdiv", date: "2027-10-02" });
-    expect((screen.getByLabelText(t("wedding.create.cityLabel")) as HTMLSelectElement).value).toBe("plovdiv");
+    expect((screen.getByLabelText(t("setup.city.label")) as HTMLSelectElement).value).toBe("plovdiv");
     expect((screen.getByLabelText(t("wedding.create.dateLabel")) as HTMLInputElement).value).toBe("2027-10-02");
 
     // Сменя само гостите — градът не трябва да се върне на София.
@@ -101,7 +101,7 @@ describe("WeddingForm: две изпращания едно след друго"
         showBudget={false}
       />,
     );
-    expect((screen.getByLabelText(t("wedding.create.cityLabel")) as HTMLSelectElement).value).toBe("bansko");
+    expect((screen.getByLabelText(t("setup.city.label")) as HTMLSelectElement).value).toBe("bansko");
     await submit();
     expect(actions.sent[0]?.city).toBe("bansko");
   });

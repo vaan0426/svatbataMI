@@ -6,6 +6,7 @@ import { budgetText, guestsText, needsDay, whenText } from "./when";
 // „Основни данни“ като редове за четене — блокът горе в „Моята сватба“ и страницата
 // „Основни данни“ показват едно и също. Празното се казва с думи. Редът за бюджета го има
 // само за човек с право да гледа сметката (сървърът и без това не праща сумата на другите).
+// Редът е като във въпросите без регистрация: къде, бюджет, гости, кога.
 
 export function BasicsRows({
   wedding,
@@ -19,12 +20,10 @@ export function BasicsRows({
 }) {
   const rows: Array<{ label: string; value: string | null }> = [
     { label: t("wedding.basics.rows.name"), value: wedding.title },
-    { label: t("wedding.basics.rows.date"), value: whenText(wedding) },
     {
       label: t("wedding.basics.rows.city"),
       value: cityName ?? (wedding.city ? t("wedding.basics.cityUnnamed") : null),
     },
-    { label: t("wedding.basics.rows.guests"), value: guestsText(wedding) },
   ];
   if (showBudget) {
     rows.push({
@@ -32,6 +31,10 @@ export function BasicsRows({
       value: budgetText(wedding.budget_from, wedding.budget_total, wedding.currency),
     });
   }
+  rows.push(
+    { label: t("wedding.basics.rows.guests"), value: guestsText(wedding) },
+    { label: t("wedding.basics.rows.date"), value: whenText(wedding) },
+  );
 
   return (
     <>

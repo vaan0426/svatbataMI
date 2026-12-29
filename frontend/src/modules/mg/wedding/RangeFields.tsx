@@ -5,7 +5,7 @@ import { useId } from "react";
 import { t } from "@/i18n";
 import { Field, Input } from "@/ui";
 
-// Гостите и бюджетът „от – до“ в „Основни данни“. Горното число (expected_guests, budget_total)
+// Бюджетът и гостите „от – до“ в „Основни данни“. Горното число (expected_guests, budget_total)
 // е същото както досега; долното е по желание. Без право върху бюджета — само гостите.
 
 interface RangeProps {
@@ -50,14 +50,6 @@ export function RangeFields({
 }) {
   return (
     <>
-      <Range
-        legend={t("wedding.ranges.guestsLegend")}
-        hint={t("wedding.ranges.guestsHint")}
-        low={{ name: "guests_from", value: value("guests_from") }}
-        high={{ name: "expected_guests", value: value("expected_guests") }}
-        errors={errors}
-        inputMode="numeric"
-      />
       {showBudget ? (
         <Range
           legend={t("wedding.ranges.budgetLegend")}
@@ -68,6 +60,14 @@ export function RangeFields({
           inputMode="decimal"
         />
       ) : null}
+      <Range
+        legend={t("wedding.ranges.guestsLegend")}
+        hint={t("wedding.ranges.guestsHint")}
+        low={{ name: "guests_from", value: value("guests_from") }}
+        high={{ name: "expected_guests", value: value("expected_guests") }}
+        errors={errors}
+        inputMode="numeric"
+      />
     </>
   );
 }

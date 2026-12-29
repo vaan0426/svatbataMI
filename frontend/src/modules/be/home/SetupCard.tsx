@@ -14,8 +14,8 @@ import { VENUE_KIND } from "../search/filters";
 
 import { CardFoot, cardGrid, cardRow, directClasses, Plate, PlateTitle, SETUP_TITLE_ID } from "./SetupPanel";
 
-// Картата „Започнете със своята сватба“ за посетител, който още не е отговарял: къде, кога,
-// гости и бюджет. Всичко може да остане празно. Server Action записва отговорите на
+// Картата „Започнете със своята сватба“ за посетител, който още не е отговарял: къде, бюджет,
+// гости и кога — както на /zapochnete. Всичко може да остане празно. Server Action записва отговорите на
 // устройството и отваря ресторантите, които отговарят (или всички въпроси). Подрежда се по
 // собствената си широчина: в тясна колона въпросите са един под друг, до снимките — по два, в
 // ден с двойка — по четири. Имена тук не се питат.
@@ -43,8 +43,8 @@ export function SetupCard({
   const errors = state.fieldErrors ?? {};
   const submitLabel = t(withVenues ? "setup.actions.see" : "setup.actions.seeAll");
 
-  // key: след грешка полетата се показват наново с написаното. На широка карта подробностите
-  // за „Кога“ са под четирите въпроса (order), а в реда на Tab — веднага след „Кога“.
+  // key: след грешка полетата се показват наново с написаното. Подробностите за „Кога“ са
+  // веднага след него — и на екрана, и в реда на Tab.
   const content: ReactNode = (
     <>
       {state.message ? (
@@ -66,6 +66,16 @@ export function SetupCard({
             defaultValue={fields.city}
           />
         </Field>
+        <RangeFields
+          legend={t("setup.budget.label")}
+          from={{ name: "budget_from", value: fields.budget_from, error: errors.budget_from }}
+          to={{ name: "budget_to", value: fields.budget_to, error: errors.budget_to }}
+        />
+        <RangeFields
+          legend={t("setup.guests.label")}
+          from={{ name: "guests_from", value: fields.guests_from, error: errors.guests_from }}
+          to={{ name: "guests_to", value: fields.guests_to, error: errors.guests_to }}
+        />
         <Field label={t("setup.when.label")} error={errors.when}>
           <Select
             name="when"
@@ -79,19 +89,9 @@ export function SetupCard({
           errors={errors}
           today={today}
           dateCount={LIMITS.cardDates}
-          place={cx(cardRow, "@min-[800px]:order-1")}
+          place={cardRow}
         />
-        <RangeFields
-          legend={t("setup.guests.label")}
-          from={{ name: "guests_from", value: fields.guests_from, error: errors.guests_from }}
-          to={{ name: "guests_to", value: fields.guests_to, error: errors.guests_to }}
-        />
-        <RangeFields
-          legend={t("setup.budget.label")}
-          from={{ name: "budget_from", value: fields.budget_from, error: errors.budget_from }}
-          to={{ name: "budget_to", value: fields.budget_to, error: errors.budget_to }}
-        />
-        <div className={cx(cardRow, "flex flex-wrap items-center gap-x-5 gap-y-1 @min-[800px]:order-2")}>
+        <div className={cx(cardRow, "flex flex-wrap items-center gap-x-5 gap-y-1")}>
           {sample ? (
             <Button size="lg" className="w-full @min-[440px]:w-auto">
               {submitLabel}

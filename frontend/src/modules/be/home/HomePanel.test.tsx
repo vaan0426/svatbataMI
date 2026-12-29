@@ -208,7 +208,7 @@ describe("HomePanel: върнал се посетител", () => {
     saved();
     const { container } = await show();
     expect(screen.getByRole("heading", { level: 2, name: "Вашата сватба дотук" })).toHaveAttribute("id", "home-search");
-    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent?.replace(/\u00a0/g, " "))).toEqual([
       "Лято 2099",
       "Пловдив",
       "80 – 120 гости",

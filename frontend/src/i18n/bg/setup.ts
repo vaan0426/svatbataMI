@@ -1,7 +1,8 @@
 import { plural } from "../plural";
 
 // Въпросите за сватбата без регистрация (/zapochnete), картата горе на началната страница и
-// прегледът на отговорите. Четат се с t("setup.<ключ>").
+// прегледът на отговорите. Четат се с t("setup.<ключ>"). „Основни данни“ пита същото със същите
+// думи и в същия ред (wedding.basics.rows, wedding.ranges) — сменят се заедно.
 export const setup = {
   metaTitle: "Започнете със своята сватба",
   eyebrow: "Започнете със своята сватба",
@@ -63,13 +64,12 @@ export const setup = {
     date: "Дата",
     day: "Възможна дата {number}",
     daysHint: "Стига една. При повече от една дата ресторантите не се отсяват по ден.",
-    periodFrom: "От дата",
-    periodTo: "До дата",
+    periodFrom: "Най-ранен ден",
+    periodTo: "Най-късен ден",
     month: "Месец",
     monthUnknown: "Още не знаем",
   },
   seasonNames: { spring: "Пролет", summer: "Лято", autumn: "Есен", winter: "Зима" },
-  seasonWords: { spring: "пролет", summer: "лято", autumn: "есен", winter: "зима" },
   names: {
     bride: "Малко име на булката",
     groom: "Малко име на младоженеца",
@@ -103,14 +103,11 @@ export const setup = {
     cleared: "Изтрихме отговорите от това устройство.",
   },
   values: {
-    between: "{from} – {to}",
     upTo: "до {to}",
     from: "от {from}",
     money: "{amount} €",
     guests: plural("{amount} гост", "{amount} гости"),
     either: "{some} или {last}",
-    period: "между {from} и {to}",
-    seasons: "{seasons} {year}",
     seasonsNoYear: "{seasons} (годината още не е ясна)",
     names: "{bride} и {groom}",
     cityChosen: "Избран град",
@@ -141,8 +138,8 @@ export const setup = {
     datePassed: "Тази дата вече мина. Изберете друга.",
     dateFar: "Тази дата е твърде далеч. Проверете годината.",
     tooManyDates: "Възможните дати са най-много пет.",
-    periodOpen: "Попълнете и двата края на периода.",
-    periodUpsideDown: "Краят на периода не може да е преди началото.",
+    periodOpen: "Напишете и двата дни на периода.",
+    periodUpsideDown: "Най-късният ден не може да е преди най-ранния.",
     season: "Изберете сезон от предложените.",
     seasonMissing: "Отбележете поне един сезон.",
     seasonPassed: "Този сезон вече мина. Изберете друга година.",

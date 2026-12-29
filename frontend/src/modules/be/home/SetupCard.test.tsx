@@ -50,7 +50,16 @@ describe("SetupCard (пълната карта на посетителя)", () =
     expect(field("Година")).toHaveAccessibleDescription("Зимата започва през декември на избраната година.");
   });
 
-  it("къде, кога, гости и бюджет с български етикети; без имена; един златен бутон", () => {
+  it("редът е като във въпросите: къде, бюджет, гости, кога; подробностите са веднага след „Кога“", () => {
+    const { container } = show();
+    const names = [...container.querySelectorAll("input, select")].map((item) => item.getAttribute("name"));
+    expect([...new Set(names)]).toEqual([
+      ...["city", "budget_from", "budget_to", "guests_from", "guests_to", "when"],
+      ...["season", "year", "day", "period_from", "period_to", "category"],
+    ]);
+  });
+
+  it("къде, бюджет, гости и кога с български етикети; без имена; един златен бутон", () => {
     const { container } = show();
     expect(screen.getByRole("form", { name: t("home.setup.title") })).toBeInTheDocument();
     expect(field("Къде ще е сватбата")).toHaveAccessibleDescription("Село или хижа? Изберете близък град.");
@@ -129,7 +138,7 @@ describe("SetupCard (пълната карта на посетителя)", () =
     expect(screen.getByRole("alert")).toHaveTextContent(t("errors.checkFields"));
     expect(field("Къде ще е сватбата").value).toBe("plovdiv");
     expect(field("Кога").value).toBe("period");
-    expect(field("От дата").value).toBe("2027-05-01");
+    expect(field("Най-ранен ден").value).toBe("2027-05-01");
   });
 
   it("мострата не изпраща и не води никъде", () => {

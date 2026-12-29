@@ -26,8 +26,8 @@ describe("отговорите с думи", () => {
   it.each<[SetupWhen, string | null]>([
     [{ kind: "unknown" }, null],
     [{ kind: "date", date: "2027-06-12" }, "12 юни 2027 г."],
-    [{ kind: "dates", dates: ["2027-06-12", "2027-06-19", "2027-06-26"] }, "12 юни 2027 г., 19 юни 2027 г. или 26 юни 2027 г."],
-    [{ kind: "period", from: "2027-05-01", to: "2027-06-30" }, "Между 1 май 2027 г. и 30 юни 2027 г."],
+    [{ kind: "dates", dates: ["2027-06-12", "2027-06-19", "2027-06-26"] }, "12, 19 или 26 юни 2027 г."],
+    [{ kind: "period", from: "2027-05-01", to: "2027-06-30" }, "Между 1 май и 30 юни 2027 г."],
     [{ kind: "month", month: "2027-06" }, "Юни 2027"],
     [{ kind: "seasons", seasons: ["summer", "autumn"], year: 2027 }, "Лято или есен 2027"],
     [{ kind: "seasons", seasons: ["spring"], year: null }, "Пролет (годината още не е ясна)"],
@@ -37,7 +37,7 @@ describe("отговорите с думи", () => {
     [{ kind: "seasons", seasons: ["winter"], year: 2026 }, "Зима 2026/2027"],
     [{ kind: "seasons", seasons: ["winter"], year: 2027 }, "Зима 2027/2028"],
     [{ kind: "seasons", seasons: ["summer", "winter"], year: 2027 }, "Лято 2027 или зима 2027/2028"],
-    [{ kind: "seasons", seasons: ["spring", "autumn", "winter"], year: 2027 }, "Пролет 2027, есен 2027 или зима 2027/2028"],
+    [{ kind: "seasons", seasons: ["spring", "autumn", "winter"], year: 2027 }, "Пролет, есен 2027 или зима 2027/2028"],
     [{ kind: "seasons", seasons: ["winter"], year: null }, "Зима (годината още не е ясна)"],
   ])("кога: %o", (when, words) => {
     expect(whenText(answers({ when }), today)).toBe(words);

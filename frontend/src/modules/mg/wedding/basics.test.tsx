@@ -165,7 +165,7 @@ describe("страницата „Основни данни“", () => {
     expect(screen.getByRole("heading", { level: 1, name: t("wedding.edit.title") })).toBeInTheDocument();
     expect(screen.getByLabelText(t("wedding.create.titleLabel"), { exact: false })).toHaveValue("Елена и Георги");
     expect(screen.getByLabelText(t("wedding.create.dateLabel"))).toHaveValue("2099-09-24");
-    expect(screen.getByLabelText(t("wedding.create.cityLabel"))).toHaveValue("sofia");
+    expect(screen.getByLabelText(t("setup.city.label"))).toHaveValue("sofia");
     expect(upper("guestsLegend")).toHaveValue("120");
     expect(upper("budgetLegend")).toHaveValue("18000");
     expect(screen.getByRole("button", { name: t("wedding.edit.submit") })).toBeInTheDocument();

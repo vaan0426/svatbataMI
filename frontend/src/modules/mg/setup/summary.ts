@@ -1,18 +1,20 @@
 import { formatInteger, t, tn } from "@/i18n";
 import type { City } from "@/lib/api/types";
-import { formatDate, formatMonthYear } from "@/lib/format";
+
+import { lastDayOfMonth, seasonName, whenText as weddingWhenText } from "../wedding/when";
 
 import { isPastWhen, type SetupAnswers, type SetupWhen } from "./answers";
 
 // Отговорите с думи — за прегледа на /zapochnete и за краткия ред на началната страница.
-// null значи, че въпросът е пропуснат. Сумата на бюджета е само за прегледа.
+// null значи, че въпросът е пропуснат. Сумата на бюджета е само за прегледа. „Кога“ се казва със
+// същата функция като на записаната сватба: двете места не могат да се разминат.
 
 /** „от 80 до 120“, „до 120“ или „от 80“. */
 function between(from: number | null, to: number | null): string | null {
   if (from !== null && to !== null) {
     return from === to
       ? formatInteger(from)
-      : t("setup.values.between", { from: formatInteger(from), to: formatInteger(to) });
+      : t("wedding.ranges.range", { from: formatInteger(from), to: formatInteger(to) });
   }
   if (to !== null) return t("setup.values.upTo", { to: formatInteger(to) });
   return from === null ? null : t("setup.values.from", { from: formatInteger(from) });
@@ -35,30 +37,24 @@ function either(values: readonly string[]): string {
   return t("setup.values.either", { some: values.slice(0, -1).join(", "), last: values[values.length - 1] as string });
 }
 
+/** Отговорът във вида, в който го пази сватбата: последният ден на месец, кодовете на сезоните. */
 function whenWords(when: SetupWhen): string | null {
+  const empty = { date: null, date_month_only: false };
   switch (when.kind) {
     case "date":
-      return formatDate(when.date);
+      return weddingWhenText({ ...empty, date: when.date });
     case "dates":
-      return either(when.dates.map((date) => formatDate(date) ?? date));
+      return weddingWhenText({ ...empty, date_form: "dates", date_choices: [...when.dates] });
     case "period":
-      return t("setup.values.period", { from: formatDate(when.from) ?? when.from, to: formatDate(when.to) ?? when.to });
-    case "month":
-      return formatMonthYear(`${when.month}-01`);
+      return weddingWhenText({ ...empty, date_form: "period", date_from: when.from, date_to: when.to });
+    case "month": {
+      const [year, month] = when.month.split("-").map(Number);
+      return weddingWhenText({ date: lastDayOfMonth(year as number, month as number), date_month_only: true });
+    }
     case "seasons": {
-      const { year } = when;
-      const words = when.seasons.map((season) => t(`setup.seasonWords.${season}`));
-      if (year === null) return t("setup.values.seasonsNoYear", { seasons: either(words) });
-      if (!when.seasons.includes("winter")) return t("setup.values.seasons", { seasons: either(words), year });
-      // Зимата минава в следващата година: пише се с двете, а всеки друг сезон — със своята.
-      return either(
-        when.seasons.map((season, index) =>
-          t("setup.values.seasons", {
-            seasons: words[index] as string,
-            year: season === "winter" ? `${year}/${year + 1}` : year,
-          }),
-        ),
-      );
+      const { year, seasons } = when;
+      if (year === null) return t("setup.values.seasonsNoYear", { seasons: either(seasons.map(seasonName)) });
+      return weddingWhenText({ ...empty, date_form: "seasons", date_choices: seasons.map((season) => `${year}-${season}`) });
     }
     default:
       return null;
