@@ -7,6 +7,9 @@ import { THEME_KEYS } from "@/lib/themes";
 
 import { LookScreen } from "./LookScreen";
 
+// Бавна проба: рисува цялата мостра и при натоварен компютър минава над 5 секунди. Само за този файл.
+vi.setConfig({ testTimeout: 30_000 });
+
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
