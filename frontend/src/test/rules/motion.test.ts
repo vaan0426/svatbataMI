@@ -1,6 +1,7 @@
 // @vitest-environment node
 // Правило: движението е само украса. Едно правило prefers-reduced-motion спира всеки клас с
-// анимация, без анимация нищо не е скрито, а анимациите са само в globals.css (без JavaScript).
+// анимация, същото прави и бутонът в долната лента (:root[data-motion="off"]), без анимация нищо
+// не е скрито, а анимациите са само в globals.css (без JavaScript).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -24,8 +25,17 @@ function blockAt(css: string, index: number): string {
 
 const REDUCED = [...CSS.matchAll(/@media \(prefers-reduced-motion: reduce\)/g)].map((match) => blockAt(CSS, match.index));
 const KEYFRAMES = [...CSS.matchAll(/@keyframes ([\w-]+)/g)].map((match) => ({ name: match[1] ?? "", body: blockAt(CSS, match.index) }));
-/** Стиловете без кадрите и без правилото за по-малко движение. */
-const RULES = [...KEYFRAMES.map((frames) => frames.body), ...REDUCED].reduce((css, body) => css.replace(body, ""), CSS);
+/** Правилото на бутона „Спрете движението“: списъкът със селектори и тялото му. */
+const OFF = [...CSS.matchAll(/(:root\[data-motion="off"\][^{}]*)\{([^{}]*)\}/g)].map((match) => ({
+  whole: match[0],
+  selectors: (match[1] ?? "").split(",").map((selector) => selector.trim()),
+  body: match[2] ?? "",
+}));
+/** Стиловете без кадрите и без двете правила, които спират всичко. */
+const RULES = [...KEYFRAMES.map((frames) => frames.body), ...REDUCED, ...OFF.map((rule) => rule.whole)].reduce(
+  (css, body) => css.replace(body, ""),
+  CSS,
+);
 const ANIMATED = [...RULES.matchAll(/([^{};]+)\{([^{}]*\banimation\s*:[^{}]*)\}/g)].map((match) => ({
   selector: (match[1] ?? "").trim(),
   body: match[2] ?? "",
@@ -51,6 +61,37 @@ describe("по-малко движение", () => {
     }
     // В слоя base е !important на правилото — той е по-силен и от класовете извън слоевете.
     expect(CSS.indexOf("@layer base")).toBeLessThan(CSS.indexOf("prefers-reduced-motion: reduce"));
+  });
+
+  it("бутонът в долната лента спира точно същото: едно правило за всеки елемент", () => {
+    expect(OFF).toHaveLength(1);
+    const { selectors, body } = OFF[0] ?? { selectors: [], body: "" };
+    const off = ':root[data-motion="off"]';
+    expect(selectors).toEqual([off, `${off} *`, `${off} *::before`, `${off} *::after`]);
+    const declarations = (css: string) => [...css.matchAll(/([\w-]+)\s*:\s*([^;{}]+);/g)].map((match) => `${match[1]}: ${match[2]}`);
+    expect(declarations(body)).toEqual([
+      "animation: none !important",
+      "transition: none !important",
+      "scroll-behavior: auto !important",
+    ]);
+    expect(declarations(body)).toEqual(declarations(REDUCED[0] ?? ""));
+    // И двете са в слоя base — там !important е по-силно от класовете извън слоевете.
+    const base = blockAt(CSS, CSS.indexOf("@layer base"));
+    expect(base).toContain(OFF[0]?.whole ?? "?");
+    expect(base).toContain("prefers-reduced-motion: reduce");
+  });
+
+  it("преместването при посочване не важи и след спиране с бутона", () => {
+    const hover = /@media \(hover: hover\) and \(prefers-reduced-motion: no-preference\)/.exec(CSS);
+    const selectors = [...blockAt(CSS, hover?.index ?? 0).matchAll(/([^{}]+)\{[^{}]*\}/g)].map((match) => (match[1] ?? "").trim());
+    expect(selectors.length).toBeGreaterThanOrEqual(7);
+    for (const selector of selectors) expect(selector.startsWith(':root:not([data-motion="off"]) '), selector).toBe(true);
+  });
+
+  it("признакът data-motion се пише само от основната рамка; кодът иначе само го чете", () => {
+    const writes = /data-motion\s*=|dataset\.motion\s*=(?!=)|(?:set|toggle|remove)Attribute\(\s*["']data-motion/;
+    const writers = sourceFiles("").filter((file) => writes.test(readFileSync(join(SRC, file), "utf8")));
+    expect(writers).toEqual(["app/layout.tsx"]);
   });
 
   it("преместването при посочване е само за хора без тази настройка", () => {

@@ -24,7 +24,8 @@ export type ErrorContext =
   | "dish"
   | "terms"
   | "search"
-  | "demo";
+  | "demo"
+  | "report";
 
 export interface ErrorTexts {
   /** Общото изречение над формата. */

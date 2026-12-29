@@ -256,3 +256,22 @@ describe("missingInquiryPath: едно запитване на двойката"
     expect(helper).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("missingFirmPath: сигналът за фирма (/firmi/<номер>/dokladvai)", () => {
+  it("пита за същата фирма и дава 404 за липсваща и за боклук", async () => {
+    const lookup = lookupAnswering({ ok: false, status: 404 });
+    expect(await missingFirmPath("/firmi/99999/dokladvai", noHeaders, lookup)).toBe(NOT_FOUND_PATH);
+    expect(lookup.mock.calls[0]?.[0].path).toBe("/api/businesses/99999/");
+    expect(await missingFirmPath("/firmi/abc/dokladvai", noHeaders, lookup)).toBe(NOT_FOUND_PATH);
+    expect(lookup).toHaveBeenCalledTimes(1);
+  });
+
+  it("фирмата я има — страницата минава", async () => {
+    const lookup = lookupAnswering({ ok: true, data: {} });
+    expect(await missingFirmPath("/firmi/12/dokladvai", noHeaders, lookup)).toBeNull();
+    expect(await missingFirmPath("/firmi/12/dokladvai/", noHeaders, lookup)).toBeNull();
+    expect(lookup.mock.calls.map(([request]) => request.path)).toEqual(["/api/businesses/12/", "/api/businesses/12/"]);
+    expect(await missingFirmPath("/firmi/12/dokladvai/oshte", noHeaders, lookup)).toBeNull();
+    expect(lookup).toHaveBeenCalledTimes(2);
+  });
+});

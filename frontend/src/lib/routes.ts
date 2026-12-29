@@ -28,6 +28,16 @@ export function firmHref(id: number | string): string {
   return `/firmi/${encodeURIComponent(String(id))}`;
 }
 
+// Сигнал за фирма (BE).
+
+/** Последната част на адреса на сигнала; чете я и проверката за 404 (lib/firmGate.ts). */
+export const FIRM_REPORT_SEGMENT = "dokladvai";
+
+/** „Докладвайте“ за една фирма: /firmi/12/dokladvai */
+export function firmReportHref(id: number): string {
+  return `${firmHref(id)}/${FIRM_REPORT_SEGMENT}`;
+}
+
 /** Номерът на фирма от адреса: само цели положителни числа (до 9 цифри); иначе null. */
 export function parseFirmId(value: string): number | null {
   if (!/^\d{1,9}$/.test(value)) return null;

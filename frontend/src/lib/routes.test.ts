@@ -4,6 +4,7 @@ import {
   firmHallHref,
   firmHallsHref,
   firmHref,
+  firmReportHref,
   firmLayoutHref,
   isGuestOnlyPath,
   isProtectedPath,
@@ -132,5 +133,11 @@ describe("назад към същото търсене (?ot=)", () => {
     expect(withSearchBack("/firmi/7?zadacha=1", "")).toBe("/firmi/7?zadacha=1&ot=");
     expect(withSearchBack("/firmi/7", null)).toBe("/firmi/7");
     expect(withSearchBack("/firmi/7", "q=x".padEnd(600, "x"))).toBe("/firmi/7");
+  });
+});
+
+describe("сигнал за фирма", () => {
+  it("адресът е под страницата на фирмата", () => {
+    expect(firmReportHref(12)).toBe("/firmi/12/dokladvai");
   });
 });

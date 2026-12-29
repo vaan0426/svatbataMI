@@ -4,6 +4,8 @@ import { t } from "@/i18n";
 import { routes } from "@/lib/routes";
 import { Container, Rings, RoseSprig } from "@/ui";
 
+import { MotionSwitch } from "./MotionSwitch";
+
 /** Долната лента: марката, нарисувана клонка (само на широк екран) и връзките към условията и поверителността. */
 export function SiteFooter() {
   const links = [
@@ -13,7 +15,7 @@ export function SiteFooter() {
   ];
   return (
     <footer className="mt-auto text-14 text-muted-strong">
-      <Container className="flex flex-col items-center gap-2 pb-7 pt-5 md:flex-row md:justify-between md:gap-6">
+      <Container className="flex flex-col items-center gap-2 pb-7 pt-5 md:flex-row md:flex-wrap md:justify-between md:gap-x-6">
         <p className="flex flex-wrap items-center justify-center gap-x-2.5">
           <Rings />
           <span className="font-display text-21 font-bold text-brand">{t("brand.name")}</span>
@@ -31,6 +33,7 @@ export function SiteFooter() {
             ))}
           </ul>
         </nav>
+        <MotionSwitch />
       </Container>
     </footer>
   );

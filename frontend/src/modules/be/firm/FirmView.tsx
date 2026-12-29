@@ -6,6 +6,7 @@ import { formatNumber, formatPriceRange } from "@/lib/format";
 import { searchHref } from "@/lib/routes";
 import { Card, Container, DemoMark, DemoNotice, KindChip, PageHeader } from "@/ui";
 
+import { ReportFirmLink } from "../report/ReportFirmLink";
 
 import { BackToResults } from "./BackToResults";
 import { FirmPhoto } from "./FirmPhoto";
@@ -166,6 +167,7 @@ export function FirmView({
               ) : null}
             </dl>
           </Card>
+          <ReportFirmLink firm={firm.id} />
         </aside>
       </div>
     </Container>

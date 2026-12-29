@@ -28,6 +28,7 @@ export function useCarried(): Carried {
  * Към фирма и обратно към резултатите. Без предварително теглене (таванът на заявките).
  *
  * back="start" — връзка от резултатите към фирма: запомня търсенето в ?ot=.
+ * back="keep" — между страницата на фирма и сигнала за нея: ?ot= от адреса остава.
  */
 export function CarryingLink({
   href,
@@ -36,13 +37,18 @@ export function CarryingLink({
   children,
 }: {
   href: string;
-  back?: "start";
+  back?: "start" | "keep";
   className?: string;
   children: ReactNode;
 }) {
   const params = useSearchParams();
   const carried = readCarried(params);
-  const from = back === "start" ? searchBackValue(params?.toString() ?? "") : null;
+  const from =
+    back === "start"
+      ? searchBackValue(params?.toString() ?? "")
+      : back === "keep"
+        ? params?.get(SEARCH_BACK_PARAM)
+        : null;
   return (
     <Link href={withSearchBack(withCarried(href, carried), from)} prefetch={false} className={className}>
       {children}

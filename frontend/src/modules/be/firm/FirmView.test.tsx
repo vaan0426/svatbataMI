@@ -236,3 +236,20 @@ describe("пакетите, когато под страницата има ме
     expect(screen.getByText("Фирмата още няма пакети.")).toBeInTheDocument();
   });
 });
+
+describe("FirmView — „Докладвайте“", () => {
+  it("стои на всяка фирма, и на примерната, и носи избора, задачата и търсенето", () => {
+    navigation.params = new URLSearchParams("izbrani=venue.12&zadacha=7&ot=city%3Dsofia");
+    render(<FirmView firm={detail()} />);
+    expect(screen.getByRole("link", { name: "Докладвайте тази фирма" })).toHaveAttribute(
+      "href",
+      "/firmi/12/dokladvai?izbrani=venue.12&zadacha=7&ot=city%3Dsofia",
+    );
+    navigation.params = new URLSearchParams();
+  });
+
+  it("без нищо в адреса връзката е чиста", () => {
+    render(<FirmView firm={detail({ is_demo: false })} />);
+    expect(screen.getByRole("link", { name: "Докладвайте тази фирма" })).toHaveAttribute("href", "/firmi/12/dokladvai");
+  });
+});
