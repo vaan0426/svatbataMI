@@ -12,6 +12,7 @@ import { CarryingLink } from "../inquiries/CarriedLinks";
 import { ChoiceCheckbox } from "../inquiries/SearchChoice";
 
 import { formatKm } from "./filters";
+import { VisitingBadge } from "./visiting";
 
 // Карта на фирма в резултатите: снимка, име (връзка към страницата), вид, адресът с
 // града (градът — веднъж, както на страницата на фирмата), за ресторант — места, куверт, градина и паркинг, цена, „Свободна на …“ (когато се търси по дата) и „Примерна фирма“.
@@ -23,6 +24,7 @@ export function FirmCard({
   freeOn,
   choiceMax,
   fromSearch = true,
+  visitingFrom,
   footer,
 }: {
   firm: BusinessListItem;
@@ -31,6 +33,8 @@ export function FirmCard({
   choiceMax?: number;
   /** Картата е резултат от търсене и страницата на фирмата връща към него (?ot=); в „Любими“ — не. */
   fromSearch?: boolean;
+  /** Фирмата е от друг град и идва в търсения: името на нейния град. */
+  visitingFrom?: string;
   /** Най-долу в картата: сърцето „Добавете в любими“ или какво пази редът в „Любими“. */
   footer?: ReactNode;
 }) {
@@ -55,6 +59,7 @@ export function FirmCard({
             </CarryingLink>
           </h3>
           {firm.is_demo ? <DemoMark /> : null}
+          {visitingFrom ? <VisitingBadge city={visitingFrom} /> : null}
         </div>
         <p className="text-14 text-muted">{where.join(" \u00b7 ")}</p>
         {venue ? <VenueLine facts={venue} /> : null}

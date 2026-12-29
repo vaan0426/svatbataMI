@@ -10,6 +10,7 @@ import { searchHref } from "@/lib/routes";
 import { buttonClasses, Chip, DemoNotice, Field, Icon, KindIcon, Select } from "@/ui";
 
 import { inCity, type SearchQuery } from "../search/filters";
+import { VisitingHead } from "../search/visiting";
 
 import { townCamera } from "./camera";
 import { FirmRows, TownRows } from "./MapLists";
@@ -77,9 +78,15 @@ export function FirmMap({
   const zoomed = places.towns.find((item) => item.slug === town) ?? null;
   const ofKind = selectFirms(places.firms, kind, null);
   const selected = selectFirms(ofKind, null, zoomed?.slug ?? null);
-  const { exact, byTown } = splitByPlace(selected);
+  // Търсене в един град: фирмите от другаде, които идват в него. Стоят си на своето място.
+  const visitors = lockedTown ? ofKind.filter((firm) => firm.city !== lockedTown) : [];
+  // Техният списък стои под местните, докато картата е на търсения град.
+  const listedVisitors = zoomed && zoomed.slug === lockedTown ? visitors : [];
+  const described = [...selected, ...listedVisitors];
+  const { exact } = splitByPlace(selected);
+  const all = splitByPlace(described);
   // Местата на примерните фирми са измислени: за адреси и точни места се говори само за истинските.
-  const real = exact.filter((firm) => !firm.is_demo).length;
+  const real = all.exact.filter((firm) => !firm.is_demo).length;
   // Значките на съседен град също се виждат, затова отворената се търси сред всички от вида.
   const open = ofKind.find((firm) => firm.id === openId) ?? null;
   const townGroups = gatherByTown(places.towns, ofKind);
@@ -215,6 +222,14 @@ export function FirmMap({
     if (street) lookAt(street.map, next, true);
   }
 
+  function backToTown() {
+    if (!lockedTown) return;
+    setTown(lockedTown);
+    setOpenId(null);
+    setQuiet(false);
+    if (street) lookAt(street.map, lockedTown, true);
+  }
+
   function close() {
     if (openId !== null) focusNext.current = { target: `${opener.current}-${openId}` };
     setOpenId(null);
@@ -296,13 +311,24 @@ export function FirmMap({
       {places.firms.length === 0 ? (
         <p className="text-14 font-semibold text-muted">{t("map.noFirms")}</p>
       ) : selected.length === 0 ? (
-        <p className="text-14 font-semibold text-muted">{zoomed ? t("map.noneOfKindInTown") : t("map.noneOfKind")}</p>
+        <p className="text-14 font-semibold text-muted">
+          {listedVisitors.length > 0
+            ? t("coverage.search.noLocal", { city: townName(lockedTown!) })
+            : zoomed
+              ? t("map.noneOfKindInTown")
+              : t("map.noneOfKind")}
+        </p>
       ) : null}
 
       <div className="-mx-2 flex flex-col gap-3 sm:mx-auto sm:w-full sm:max-w-[960px]">
         {zoomed ? (
           <div className="flex flex-wrap items-center justify-between gap-2 px-2 sm:px-0">
             <h3 className="font-display text-21 font-semibold text-main">{zoomed.name}</h3>
+            {visitors.length > 0 && status === "ready" ? (
+              <button type="button" className={buttonClasses("quiet", "md", false, "cursor-pointer")} onClick={backToTown}>
+                {t("coverage.search.back", { city: townName(lockedTown!) })}
+              </button>
+            ) : null}
             {townLocked ? null : (
               <button
                 type="button"
@@ -353,6 +379,7 @@ export function FirmMap({
               stageRef={stageRef}
               cardRef={cardRef}
               choiceMax={search?.choiceMax}
+              visitingFrom={lockedTown && open.city !== lockedTown ? townName(open.city) : undefined}
               onClose={close}
               onDragAway={() => {
                 // Фокусът се мести само ако е бил в балончето или никъде: бутонът за
@@ -394,6 +421,21 @@ export function FirmMap({
         </section>
       ) : null}
 
+      {listedVisitors.length > 0 ? (
+        <section aria-labelledby="map-visiting" className="flex flex-col gap-2">
+          <VisitingHead id="map-visiting" />
+          <FirmRows
+            firms={listedVisitors}
+            live={live}
+            openId={open?.id ?? null}
+            noteFor={(firm) =>
+              t(firm.at ? "coverage.search.rowNote" : "coverage.search.rowNoteNoPlace", { city: townName(firm.city) })
+            }
+            onChoose={(id) => choose(id, "row")}
+          />
+        </section>
+      ) : null}
+
       {!zoomed && selected.length > 0 ? (
         <section aria-labelledby="map-towns" className="flex flex-col gap-2">
           <h3 id="map-towns" className="text-16 font-bold">
@@ -415,15 +457,15 @@ export function FirmMap({
       ) : null}
 
       <div className="flex max-w-prose flex-col gap-1 text-13 text-muted">
-        {selected.length > 0 ? (
+        {described.length > 0 ? (
           <p>
             {[
               real > 0 ? t("map.note.places") : null,
               real > 0 ? tn("map.note.exact", real) : null,
-              byTown.length > 0 ? tn("map.note.byTown", byTown.length) : null,
+              all.byTown.length > 0 ? tn("map.note.byTown", all.byTown.length) : null,
               farAway > 0 ? tn("map.note.far", farAway) : null,
               sameSpot ? t("map.note.spread") : null,
-              selected.some((firm) => firm.is_demo) ? t("map.note.demo") : null,
+              described.some((firm) => firm.is_demo) ? t("map.note.demo") : null,
             ]
               .filter(Boolean)
               .join(" ")}
@@ -431,7 +473,7 @@ export function FirmMap({
         ) : null}
         <MapSource styleUrl={styleUrl} />
       </div>
-      {selected.some((firm) => firm.is_demo) ? <DemoNotice /> : null}
+      {described.some((firm) => firm.is_demo) ? <DemoNotice /> : null}
     </div>
   );
 }

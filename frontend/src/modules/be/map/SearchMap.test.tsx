@@ -266,3 +266,38 @@ describe("сърцето в балончето на картата", () => {
     expect(within(screen.getByRole("dialog")).queryByText(/любими/i)).not.toBeInTheDocument();
   });
 });
+
+describe("картата в търсенето — фирми от друг град", () => {
+  const town = (slug: string, name: string, latitude: number, longitude: number) => ({ slug, name, latitude, longitude });
+  const WITH_VISITOR: MapData = {
+    cities: [town("sofia", "София", 42.6977, 23.3219), town("varna", "Варна", 43.2141, 27.9147)],
+    firms: [
+      firm(9, { name: "Море", city: "varna", latitude: 43.21, longitude: 27.92 }),
+      firm(1, { name: "Липите", city: "sofia", latitude: 42.69, longitude: 23.32 }),
+    ],
+  };
+  const filters: SearchQuery = { ...QUERY, city: "varna" };
+
+  it("отворена е в търсения град; гостуващата е изброена отделно, стои си на мястото и има път назад", async () => {
+    const user = userEvent.setup();
+    await show({ filters, total: 2, visiting: 1, points: ok(WITH_VISITOR) });
+    expect(screen.getByText("От Варна: 1. Идват от друг град: 1.")).toBeInTheDocument();
+    expect(fake.map.center[0]).toBeCloseTo(27.92, 6);
+    expect(within(screen.getByRole("region", { name: "Фирмите във Варна" })).queryByText("Липите")).toBeNull();
+    const visitors = screen.getByRole("region", { name: "Идват от друг град" });
+    await user.click(within(visitors).getByRole("button", { name: "Ресторант Липите, идва от София" }));
+    expect(within(screen.getByRole("dialog")).getByText("Идва от София")).toBeInTheDocument();
+    expect(fake.map.center[0]).toBeCloseTo(23.32, 6);
+    await user.click(screen.getByRole("button", { name: "Върнете картата към Варна" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(fake.map.center[0]).toBeCloseTo(27.92, 6);
+  });
+
+  it("само гостуващи: казва го с думи и картата е в търсения град", async () => {
+    await show({ filters, total: 1, visiting: 1, points: ok({ ...WITH_VISITOR, firms: [WITH_VISITOR.firms[1]!] }) });
+    expect(screen.getByText("Няма намерени фирми от Варна. Отдолу са тези, които идват от друг град.")).toBeInTheDocument();
+    expect(screen.queryByText("В този град още няма фирми от този вид.")).toBeNull();
+    expect(fake.map.center).toEqual([27.9147, 43.2141]);
+  });
+});
+

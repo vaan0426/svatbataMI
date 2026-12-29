@@ -27,5 +27,7 @@ describe("адресът на точките за картата", () => {
     expect(query).not.toHaveProperty("page");
     expect(query).not.toHaveProperty("view");
     expect(query.city).toBe("varna");
+    await getMapPoints({ city: "varna", visiting: "1" });
+    expect(client.api).toHaveBeenLastCalledWith(expect.objectContaining({ query: { city: "varna", visiting: "1" } }));
   });
 });
