@@ -11,11 +11,13 @@ import { cx, Field, Input, Notice, RadioCards, Select, SubmitButton, useFocusOnE
 import { saveStepAction, type SetupFormState } from "./actions";
 import { LIMITS, WHEN_KINDS, type SetupFields } from "./answers";
 import { RangeFields } from "./RangeFields";
+import { STEP_FORM_ID } from "./steps";
 import { WhenDetails } from "./WhenDetails";
 
 // Един въпрос от настройката. Server Action записва отговора и отваря следващия; работи и без
 // JavaScript. Всеки въпрос може да остане празен („Напред“) или да се прескочи без запис
-// („Пропуснете“). Отворен от прегледа, „Запазете“ се връща там.
+// („Пропуснете“). Отворен от прегледа, „Запазете“ се връща там. Формата изпращат и стъпките над
+// нея (StepTabs).
 
 export type QuestionStep = Exclude<SetupStep, "pregled">;
 
@@ -49,7 +51,7 @@ export function StepForm({
 
   // key на полетата: след грешка се показват наново с написаното.
   return (
-    <form ref={formRef} action={action} noValidate aria-labelledby={labelledBy} className="flex flex-col gap-5">
+    <form id={STEP_FORM_ID} ref={formRef} action={action} noValidate aria-labelledby={labelledBy} className="flex flex-col gap-5">
       <input type="hidden" name="step" value={step} />
       {fromReview ? <input type="hidden" name="from" value="pregled" /> : null}
       {state.message ? <Notice tone="error">{state.message}</Notice> : null}
@@ -57,7 +59,7 @@ export function StepForm({
       <div key={state.attempt ?? 0} className="@container flex flex-col gap-4">
         {step === "kade" ? (
           cities ? (
-            <Field label={t("setup.city.label")} hint={t("setup.city.hintLong")} error={errors.city} className="[&>p:not([id$=error])]:order-last">
+            <Field label={t("setup.city.label")} hideLabel hint={t("setup.city.hintLong")} error={errors.city} className="[&>p:not([id$=error])]:order-last">
               <Select
                 name="city"
                 placeholder={t("setup.city.unknown")}
@@ -98,13 +100,7 @@ export function StepForm({
               defaultValue={fields.when || "unknown"}
               error={errors.when}
             />
-            <WhenDetails
-              kinds={["seasons", "date", "dates", "period", "month"]}
-              fields={fields}
-              errors={errors}
-              today={today}
-              dateCount={LIMITS.dates}
-            />
+            <WhenDetails fields={fields} errors={errors} today={today} />
           </div>
         ) : null}
 

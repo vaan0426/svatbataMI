@@ -67,7 +67,7 @@ import {
   type Swatch,
 } from "./palette";
 import { sampleCouples } from "./sampleCouples";
-// Линия setup-home: мострата на картата за началото.
+// Линия setup-home: мострата на поканата за началото.
 import { SetupSample } from "./SetupSample";
 
 // /vizia — цялата визия на една страница, за „да“ или „сменете“ от собственика (модул FE;

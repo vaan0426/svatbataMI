@@ -75,22 +75,29 @@ describe("LookScreen (/vizia)", () => {
     expect(screen.getByText(t("nav.pagination.current", { page: 3, total: 12 }))).toBeInTheDocument();
   });
 
-  it("картата за началото: мостри със знак „Пример“, които не изпращат нищо и не водят никъде", () => {
+  it("поканата за началото: мостри със знак „Пример“, които не изпращат нищо и не водят никъде", () => {
     render(<LookScreen />);
     const section = document.getElementById("nachalo") as HTMLElement;
-    expect(within(section).getAllByRole("heading", { level: 3, name: t("home.setup.title") })).toHaveLength(2);
-    expect(within(section).getAllByText(t("look.setupSample.mark"))).toHaveLength(5);
+    expect(within(section).getAllByRole("heading", { level: 3, name: t("home.start.title") })).toHaveLength(2);
+    expect(within(section).getAllByText(t("look.setupSample.mark"))).toHaveLength(6);
+    // Редът със стъпките: шест, отворена е „Гости“, двете преди нея имат знак. Не е навигация.
+    const steps = within(section).getByText(t("setup.tabs.pregled")).closest("ol") as HTMLElement;
+    expect(within(steps).getAllByRole("listitem")).toHaveLength(6);
+    expect(steps.querySelectorAll('[aria-current="step"]')).toHaveLength(1);
+    expect(steps.querySelector('[aria-current="step"]')).toHaveTextContent(t("setup.rows.gosti"));
+    expect(within(steps).getAllByText(t("setup.tabs.answered"))).toHaveLength(2);
+    expect(within(section).queryByRole("navigation")).toBeNull();
     // Мостри на върналия се посетител и на прегледа на отговорите.
     expect(within(section).getByRole("heading", { level: 3, name: t("setup.returning.title") })).toBeInTheDocument();
     expect(within(section).getByText("Елена и Георги")).toBeInTheDocument();
     // Последната мостра е картата на влязла двойка.
     expect(within(section).getByRole("heading", { level: 3, name: t("look.setupSample.names") })).toBeInTheDocument();
     expect(within(section).getByText(t("home.mine.continue")).closest("a, button")).toBeNull();
-    expect(section.querySelectorAll("form, a, button[type='submit']")).toHaveLength(0);
-    // Мострите не повтарят id-то на картата от началната страница.
-    expect(document.getElementById("home-search")).toBeNull();
-    // Горе вече няма търсачка: и обяснението за деня с двойка говори за картата.
-    expect(t("look.coupleHeadline")).toContain(t("home.setup.title"));
+    expect(section.querySelectorAll("form, input, select, a, button")).toHaveLength(0);
+    // Мострите не повтарят id-то на поканата от началната страница.
+    expect(document.getElementById("home-start")).toBeNull();
+    // Горе няма търсачка: и обяснението за деня с двойка говори за поканата.
+    expect(t("look.coupleHeadline")).toContain(t("home.start.title"));
     expect(document.body.textContent).not.toContain("под търсачката");
   });
 
