@@ -24,11 +24,9 @@ export function budgetText({ budgetFrom, budgetTo }: SetupAnswers): string | nul
 }
 
 export function guestsText({ guestsFrom, guestsTo }: SetupAnswers): string | null {
-  const count = between(guestsFrom, guestsTo);
-  if (count === null) return null;
-  // „1 гост“, „до 120 гости“, „80 – 120 гости“.
-  const only = guestsTo ?? guestsFrom;
-  return count === "1" && only === 1 ? tn("common.count.guests", 1) : t("setup.values.guests", { count });
+  const amount = between(guestsFrom, guestsTo);
+  // Думата е според числото пред нея: „до 1 гост“, „от 80 гости“, „80 – 120 гости“.
+  return amount === null ? null : tn("setup.values.guests", guestsTo ?? guestsFrom ?? 0, { amount });
 }
 
 /** „a, b или c“. */

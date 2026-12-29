@@ -18,6 +18,9 @@ describe("отговорите с думи", () => {
     expect(guestsText(answers({ guestsFrom: 80 }))).toBe("от 80 гости");
     expect(guestsText(answers({ guestsFrom: 80, guestsTo: 80 }))).toBe("80 гости");
     expect(guestsText(answers({ guestsFrom: 1, guestsTo: 1 }))).toBe("1 гост");
+    expect(guestsText(answers({ guestsTo: 1 }))).toBe("до 1 гост");
+    expect(guestsText(answers({ guestsFrom: 1 }))).toBe("от 1 гост");
+    expect(plain(guestsText(answers({ guestsFrom: 1, guestsTo: 120 })))).toBe("1 – 120 гости");
   });
 
   it.each<[SetupWhen, string | null]>([

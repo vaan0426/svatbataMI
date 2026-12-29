@@ -1,3 +1,5 @@
+import { plural } from "../plural";
+
 // Въпросите за сватбата без регистрация (/zapochnete), картата горе на началната страница и
 // прегледът на отговорите. Четат се с t("setup.<ключ>").
 export const setup = {
@@ -105,7 +107,7 @@ export const setup = {
     upTo: "до {to}",
     from: "от {from}",
     money: "{amount} €",
-    guests: "{count} гости",
+    guests: plural("{amount} гост", "{amount} гости"),
     either: "{some} или {last}",
     period: "между {from} и {to}",
     seasons: "{seasons} {year}",
