@@ -6,7 +6,7 @@ import { errorMessage } from "@/i18n/errors";
 import { getTask, getTrackState, getWeddingBudget } from "@/lib/api";
 import type { WeddingBudgetFull } from "@/lib/api/budget";
 import type { BudgetLine } from "@/lib/api/tasks";
-import { BUDGET_ADD_ANCHOR, BUDGET_PATH, budgetHref, routes, taskHref, tasksHref } from "@/lib/routes";
+import { basicsPath, BUDGET_ADD_ANCHOR, BUDGET_PATH, budgetHref, routes, taskHref, tasksHref } from "@/lib/routes";
 import { categoryLabel } from "@/lib/categories";
 import { formatMoney } from "@/lib/format";
 import { ButtonLink, Card, EmptyState, ErrorState, KindIcon, Notice, type SelectOption } from "@/ui";
@@ -187,7 +187,7 @@ export async function BudgetScreen({ query }: { query: Query }) {
       ) : null}
       {unverified ? <Notice tone="warning">{t("budget.unverified")}</Notice> : null}
 
-      <BudgetCard budget={budget} changeHref={canEditBudget ? `${routes.myWedding}#edit-title` : null} />
+      <BudgetCard budget={budget} changeHref={canEditBudget ? basicsPath : null} />
 
       {lines.length > 0 ? (
         <LineGroups lines={lines} groups={budget.groups} currency={budget.currency} canWrite={canWrite} />

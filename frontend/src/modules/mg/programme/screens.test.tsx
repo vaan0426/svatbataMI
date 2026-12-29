@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
 import type { MeWedding, Wedding, WeddingRole } from "@/lib/api/types";
-import { programmeHref, programmePrintHref, routes, tasksHref } from "@/lib/routes";
+import { basicsPath, programmeHref, programmePrintHref, routes, tasksHref } from "@/lib/routes";
 import type { Session } from "@/lib/session";
 
 vi.mock("next/link", () => ({
@@ -273,7 +273,7 @@ describe("самата програма", () => {
     api.listWeddings.mockResolvedValue(list(wedding as Wedding));
     await show();
     expect(screen.getByText(text)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: t("programme.setDate") })).toHaveAttribute("href", routes.myWedding);
+    expect(screen.getByRole("link", { name: t("programme.setDate") })).toHaveAttribute("href", basicsPath);
   });
 });
 

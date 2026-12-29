@@ -5,7 +5,7 @@ import { t, tn } from "@/i18n";
 import { errorMessage } from "@/i18n/errors";
 import { getPeople } from "@/lib/api";
 import type { PeopleList as People } from "@/lib/api/people";
-import { PEOPLE_ADD_ANCHOR, peoplePath, routes } from "@/lib/routes";
+import { basicsPath, PEOPLE_ADD_ANCHOR, peoplePath, routes } from "@/lib/routes";
 import { buttonClasses, ButtonLink, Card, EmptyState, ErrorState, Icon, Notice, PageHeader, PlanMark } from "@/ui";
 
 import { findPeopleWedding } from "./access";
@@ -93,7 +93,7 @@ function MoreThanExpected({ data, canEditWedding }: { data: People; canEditWeddi
       action={
         canEditWedding ? (
           <Link
-            href={`${routes.myWedding}#edit-title`}
+            href={basicsPath}
             prefetch={false}
             className="inline-flex min-h-11 items-center font-bold underline"
           >
