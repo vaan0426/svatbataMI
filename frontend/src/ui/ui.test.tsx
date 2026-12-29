@@ -280,13 +280,12 @@ describe("марката и повърхностите при тема по ро
     const { container } = render(<Logo />);
     const word = screen.getByText("svatbata", { exact: false, selector: "span.font-display" });
     expect(word.className.split(" ")).toContain("text-brand");
-    expect(container.querySelectorAll("circle")[1]?.getAttribute("class")).toBe("stroke-brand");
-    // Старото златно на халката: новото златно е за бутоните.
-    expect(container.querySelectorAll("circle")[0]?.getAttribute("class")).toBe("stroke-brand-gold");
+    // Двете халки ги няма: пред името стои знакът и в логото няма друга рисунка.
+    expect(container.querySelector("svg")).toBeNull();
     expect(container.innerHTML).not.toMatch(/(text|stroke|fill)-main/);
   });
 
-  it("под името стои знакът XORA CORE — цял и квадратен, без изрязване и заобляне", () => {
+  it("пред името стои знакът XORA CORE — цял и квадратен, без подложка, изрязване и заобляне", () => {
     render(<Logo href={null} />);
     const sign = screen.getByAltText(t("brand.makerSign"));
     expect(decodeURIComponent(sign.getAttribute("src") ?? "")).toContain(MAKER_SIGN.src);
@@ -294,18 +293,24 @@ describe("марката и повърхностите при тема по ро
     const classes = sign.className.split(" ");
     expect(classes).toContain("aspect-square");
     expect(classes).toContain("object-contain");
-    // Нищо, което реже, заобля, засенчва или преоцветява картинката.
-    expect(classes.filter((name) => /^(rounded|object-cover|shadow|opacity|grayscale|invert|mix-blend)/.test(name))).toEqual([]);
-    // Работното заглавие вече не стои под името.
+    // Нищо, което реже, заобля, засенчва, преоцветява или слага фон под картинката.
+    expect(classes.filter((name) => /^(rounded|object-cover|shadow|opacity|grayscale|invert|mix-blend|bg-)/.test(name))).toEqual([]);
+    // Знакът е преди името, не под него.
+    const word = screen.getByText("svatbata", { exact: false, selector: "span.font-display" });
+    expect(sign.compareDocumentPosition(word) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect((sign.parentElement?.className ?? "").split(" ")).not.toContain("flex-col");
+    // Работното заглавие не стои при името.
     expect(screen.queryByText(t("brand.tagline"))).toBeNull();
   });
 
-  it("файлът на знака е този на собственика: квадрат 1254 на 1254 точки", () => {
+  it("файлът на знака е квадрат с прозрачен фон", () => {
     const file = readFileSync(join(process.cwd(), "public", MAKER_SIGN.src));
-    // PNG: широчината и височината са в първия блок (IHDR), от 16-ия байт.
+    // PNG: широчината и височината са в първия блок (IHDR), от 16-ия байт; 25-ият казва вида на цвета.
     expect(file.subarray(1, 4).toString("latin1")).toBe("PNG");
     expect(file.readUInt32BE(16)).toBe(MAKER_SIGN.size);
     expect(file.readUInt32BE(20)).toBe(MAKER_SIGN.size);
+    // 6 = цвят с прозрачност: без нея черният фон би се върнал.
+    expect(file.readUInt8(25)).toBe(6);
   });
 
   it("без знака остава само името", () => {

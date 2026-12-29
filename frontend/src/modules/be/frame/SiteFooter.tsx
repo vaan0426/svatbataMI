@@ -2,9 +2,9 @@ import Link from "next/link";
 
 import { t } from "@/i18n";
 import { routes } from "@/lib/routes";
-import { Container, Rings, RoseSprig } from "@/ui";
+import { Container, MakerSign, RoseSprig } from "@/ui";
 
-/** Долната лента: марката, нарисувана клонка (само на широк екран) и връзките към условията и поверителността. */
+/** Долната лента: марката (знакът пред името), нарисувана клонка (само на широк екран) и връзките към условията и поверителността. */
 export function SiteFooter() {
   const links = [
     { href: routes.forFirms, label: t("nav.forFirms") },
@@ -15,7 +15,7 @@ export function SiteFooter() {
     <footer className="mt-auto text-14 text-muted-strong">
       <Container className="flex flex-col items-center gap-2 pb-7 pt-5 md:flex-row md:justify-between md:gap-6">
         <p className="flex flex-wrap items-center justify-center gap-x-2.5">
-          <Rings />
+          <MakerSign className="size-9" />
           <span className="font-display text-21 font-bold text-brand">{t("brand.name")}</span>
           <span>{t("brand.project")}</span>
         </p>

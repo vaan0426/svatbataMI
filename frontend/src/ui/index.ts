@@ -16,7 +16,7 @@ export { Input, Textarea, controlClasses } from "./Input";
 export { KindChip } from "./KindChip";
 export { KindIcon, KindTile } from "./KindIcon";
 export { LockIcon } from "./LockIcon";
-export { Logo, Rings } from "./Logo";
+export { Logo, MakerSign } from "./Logo";
 export { ModuleIcon } from "./ModuleIcon";
 export { ModuleSign, type ModuleSignProps, type ModuleSignSize } from "./ModuleSign";
 export { Notice, type NoticeTone } from "./Notice";

@@ -6,29 +6,20 @@ import { routes } from "@/lib/routes";
 
 import { cx } from "./cx";
 
-// Логото: двете преплетени халки и словото „svatbata“ + курсивно „MI“ в шрифта за заглавия.
-// Цветовете му идват само от токените brand и brand-gold — не се сменят с темата на ролята.
-// Под името стои знакът XORA CORE — картинката на собственика (public/brand/xora-core.png,
-// виж README.md там). Показва се цялата, квадратна (1 към 1): без изрязване, заобляне,
-// сянка или преоцветяване. Тук се избира само колко е голяма на екрана.
+// Логото: знакът XORA CORE и след него словото „svatbata“ + курсивно „MI“ в шрифта за заглавия.
+// Знакът е картинката на собственика с махнат черен фон (public/brand/xora-core-sign.png,
+// виж README.md там): показва се цял и квадратен — без изрязване, заобляне, сянка, подложка
+// или преоцветяване. Тук се избира само колко е голям на екрана.
+// Името ползва само токена brand — не се сменя с темата на ролята.
 
-/** Файлът на знака и истинският му размер — квадрат. */
-export const MAKER_SIGN = { src: "/brand/xora-core.png", size: 1254 } as const;
+/** Файлът на знака и истинският му размер — квадрат с прозрачен фон. */
+export const MAKER_SIGN = { src: "/brand/xora-core-sign.png", size: 1139 } as const;
 
 /** Колко точки е знакът на най-широкия екран: от него Next.js избира колко голям файл да прати. */
-const SIGN_SHOWN = 56;
+const SIGN_SHOWN = 48;
 
-export function Rings({ className = "h-6 w-9" }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 72 48" className={className} fill="none" strokeWidth="4">
-      <circle cx="26" cy="24" r="18" className="stroke-brand-gold" />
-      <circle cx="46" cy="24" r="18" className="stroke-brand" />
-    </svg>
-  );
-}
-
-/** Знакът XORA CORE — винаги цял и квадратен. */
-export function MakerSign({ className = "size-12 sm:size-14" }: { className?: string }) {
+/** Знакът XORA CORE — винаги цял и квадратен, върху каквото има под него. */
+export function MakerSign({ className = "size-11 sm:size-12" }: { className?: string }) {
   return (
     <Image
       src={MAKER_SIGN.src}
@@ -46,7 +37,7 @@ export function Logo({
   href = routes.home,
   className,
 }: {
-  /** false — само името, без знака под него. */
+  /** false — само името, без знака пред него. */
   withSign?: boolean;
   /** null — без връзка. */
   href?: string | null;
@@ -54,16 +45,13 @@ export function Logo({
 }) {
   const content = (
     <>
-      <span className="flex items-center gap-2">
-        <Rings />
-        <span className="font-display text-26 font-bold leading-none text-brand">
-          svatbata<span className="italic">MI</span>
-        </span>
-      </span>
       {withSign ? <MakerSign /> : null}
+      <span className="font-display text-26 font-bold leading-none text-brand">
+        svatbata<span className="italic">MI</span>
+      </span>
     </>
   );
-  const classes = cx("inline-flex min-h-11 flex-col justify-center gap-1.5 no-underline", className);
+  const classes = cx("inline-flex min-h-11 items-center gap-2 no-underline", className);
   if (href === null) return <span className={classes}>{content}</span>;
   return (
     <Link href={href} className={classes} aria-label={t("brand.homeLink")}>
