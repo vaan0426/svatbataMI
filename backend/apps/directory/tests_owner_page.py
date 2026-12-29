@@ -53,6 +53,7 @@ PAGE_KEYS = {
     "longitude",
     "place_source",
     "place_by_address",
+    "place_reason",
     "status",
     "is_listed",
     "submitted_at",
@@ -259,6 +260,7 @@ class AccessTests(OwnerData):
         # Точката е за всички, а откъде е — само за самата фирма.
         self.assertNotIn("place_source", detail)
         self.assertNotIn("place_by_address", detail)
+        self.assertNotIn("place_reason", detail)
         self.assertEqual(set(detail), PUBLIC_DETAIL_KEYS)
         (row,) = self.client.get("/api/businesses/", {"q": self.firm.name}).json()["results"]
         self.assertEqual(set(row), PUBLIC_DETAIL_KEYS - {"photos", "packages"})

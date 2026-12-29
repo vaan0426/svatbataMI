@@ -18,7 +18,9 @@ from dataclasses import dataclass
 from django.conf import settings
 
 TIMEOUT_SECONDS = 5
-# Повече от толкова не се чете: отговорът с един резултат е под два килобайта.
+# Колко резултата се искат: първият често е друго нещо със същото име.
+LIMIT = 3
+# Повече от толкова не се чете: отговорът с три резултата е няколко килобайта.
 MAX_BYTES = 64 * 1024
 
 
@@ -45,6 +47,8 @@ class Answer:
     # Колко точен е резултатът по скалата на Nominatim: 26 и нагоре е улица
     # или сграда, по-малко — квартал, село или град.
     rank: int
+    # Номерът на къщата в адреса на самия резултат; празно — няма.
+    house_number: str = ""
 
 
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
@@ -71,8 +75,8 @@ def _fetch(url: str, headers: dict, timeout: float) -> bytes:
         return response.read(MAX_BYTES + 1)
 
 
-def search(query: str, box: tuple[float, float, float, float]) -> Answer | None:
-    """Най-добрият резултат за адреса в правоъгълника около града; None — няма.
+def search(query: str, box: tuple[float, float, float, float]) -> list[Answer]:
+    """Първите резултати за адреса в правоъгълника около града; празно — няма.
 
     `box` е както от apps.core.geo.bounding_box: (мин. ширина, макс. ширина,
     мин. дължина, макс. дължина). Една заявка, без повторни опити. Всяка
@@ -81,10 +85,10 @@ def search(query: str, box: tuple[float, float, float, float]) -> Answer | None:
     min_lat, max_lat, min_lon, max_lon = box
     params = {
         "format": "jsonv2",
-        "limit": 1,
+        "limit": LIMIT,
         "countrycodes": "bg",
         "accept-language": "bg",
-        "addressdetails": 0,
+        "addressdetails": 1,
         "q": query,
         "viewbox": f"{min_lon:.6f},{max_lat:.6f},{max_lon:.6f},{min_lat:.6f}",
         "bounded": 1,
@@ -102,20 +106,26 @@ def search(query: str, box: tuple[float, float, float, float]) -> Answer | None:
         raise GeocoderError(type(error).__name__) from None
     if len(body) > MAX_BYTES:
         raise GeocoderError("answer too large")
-    return _first_answer(body)
+    return _answers(body)
 
 
-def _first_answer(body: bytes) -> Answer | None:
+def _answers(body: bytes) -> list[Answer]:
     try:
         rows = json.loads(body)
         if not isinstance(rows, list):
             raise GeocoderError("broken answer")
-        if not rows:
-            return None
-        row = rows[0]
-        answer = Answer(float(row["lat"]), float(row["lon"]), int(row["place_rank"]))
+        return [_answer(row) for row in rows[:LIMIT]]
     except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
         raise GeocoderError("broken answer") from None
+
+
+def _answer(row) -> Answer:
+    latitude, longitude = float(row["lat"]), float(row["lon"])
+    address = row.get("address") or {}
+    if not isinstance(address, dict):
+        raise GeocoderError("broken answer")
+    number = str(address.get("house_number") or "")
+    answer = Answer(latitude, longitude, int(row["place_rank"]), number)
     on_earth = (
         math.isfinite(answer.latitude)
         and math.isfinite(answer.longitude)

@@ -37,10 +37,23 @@ NOWHERE = (None, None, "")
 LOGGER = "apps.directory.places"
 
 
-def answer(latitude=HERE[0], longitude=HERE[1], rank=30) -> bytes:
-    """Отговор на услугата с един резултат — като на Nominatim (jsonv2)."""
-    row = {"lat": str(latitude), "lon": str(longitude), "place_rank": rank}
-    return json.dumps([row]).encode()
+def row(latitude=HERE[0], longitude=HERE[1], rank=30, number="6", **extra) -> dict:
+    """Един резултат — като на Nominatim (jsonv2 с addressdetails). Без `number`
+    адресът на резултата е без номер."""
+    address = {"road": "Шипка", "city": "София", "country_code": "bg"}
+    if number:
+        address["house_number"] = number
+    return {"lat": str(latitude), "lon": str(longitude), "place_rank": rank,
+            "address": address, **extra}
+
+
+def answers(*rows) -> bytes:
+    return json.dumps(list(rows)).encode()
+
+
+def answer(latitude=HERE[0], longitude=HERE[1], rank=30, number="6") -> bytes:
+    """Отговор на услугата с един резултат."""
+    return answers(row(latitude, longitude, rank, number))
 
 
 def http_error(code: int) -> HTTPError:
@@ -123,7 +136,7 @@ class SaveRuleTests(LookUpTestCase):
 
     def test_a_changed_address_clears_the_place_and_looks_the_new_one_up(self):
         firm = self.new_firm()
-        self.fetch.return_value = answer(*THERE)
+        self.fetch.return_value = answer(*THERE, number="15")
         self.save(firm, address=OTHER_ADDRESS)
         self.assertEqual(self.place(firm), (*THERE, PlaceSource.ADDRESS))
         self.assertEqual(self.queries()[-1], "бул. Витоша 15, София")
@@ -154,6 +167,7 @@ class SaveRuleTests(LookUpTestCase):
 
     def test_a_new_address_drops_the_old_pin(self):
         firm = self.new_firm(latitude=THERE[0], longitude=THERE[1])
+        self.fetch.return_value = answer(number="15")
         self.save(firm, address=OTHER_ADDRESS)
         self.assertEqual(self.place(firm), (*HERE, PlaceSource.ADDRESS))
         self.assertEqual(self.fetch.call_count, 1)
@@ -208,6 +222,7 @@ class SaveRuleTests(LookUpTestCase):
     def test_update_fields_with_the_address_saves_the_place_too(self):
         firm = self.new_firm()
         firm.address = OTHER_ADDRESS
+        self.fetch.return_value = answer(number="15")
         with self.captureOnCommitCallbacks() as callbacks:
             firm.save(update_fields=["address"])
         # Старата точка пада още със записа, не чак когато дойде отговорът.
@@ -225,7 +240,7 @@ class SaveRuleTests(LookUpTestCase):
             result = settle(business, update_fields)
             # Между прочетеното и записа търсенето по стария адрес свършва.
             places.look_up(firm.pk)
-            self.fetch.return_value = answer(*THERE)
+            self.fetch.return_value = answer(*THERE, number="15")
             return result
 
         with mock.patch("apps.directory.places.settle_place", then_the_old_answer_comes):
@@ -286,12 +301,14 @@ class AnswerTests(LookUpTestCase):
         PlaceLookup.objects.all().delete()
         self.fetch.side_effect = error
         self.fetch.return_value = body
-        address = f"ул. Проба {Business.objects.count() + 1}"
+        address = f"ул. Проба {Business.objects.count() + 6}"
         with self.assertLogs(LOGGER) if kind else self.assertNoLogs(LOGGER) as logs:
             firm = self.new_firm(address=address)
         self.assertEqual(firm.address, address)
         self.assertEqual(self.place(firm), NOWHERE)
-        self.assertEqual(self.outcomes(), [outcome])
+        # Двата въпроса: редът на търсенето носи изхода.
+        lookups = PlaceLookup.objects.filter(repeat=False)
+        self.assertEqual([lookup.outcome for lookup in lookups], [outcome])
         if kind:
             (line,) = logs.output
             self.assertIn(f"№{firm.pk}", line)
@@ -304,7 +321,9 @@ class AnswerTests(LookUpTestCase):
     def test_only_a_town_or_a_quarter_is_refused(self):
         for rank in (8, 16, 20, 25):
             with self.subTest(rank=rank):
-                self.check(LookupOutcome.REFUSED, body=answer(rank=rank))
+                number = str(Business.objects.count() + 6)
+                body = answer(rank=rank, number=number)
+                self.check(LookupOutcome.REFUSED, body=body)
 
     def test_a_street_is_accepted(self):
         self.fetch.return_value = answer(rank=26)
@@ -312,13 +331,14 @@ class AnswerTests(LookUpTestCase):
 
     def test_a_place_far_from_the_town_is_refused(self):
         self.check(LookupOutcome.REFUSED, body=answer(42.69, 24.5))
+        self.assertEqual(self.fetch.call_args.args[0].count("q="), 1)
 
     def test_a_place_outside_the_country_is_refused(self):
         border = City.objects.create(slug="granitsa", name="Граница", latitude=41.3, longitude=23.3)
         self.fetch.return_value = answer(41.1, 23.3)
         firm = self.new_firm(city=border)
         self.assertEqual(self.place(firm), NOWHERE)
-        self.assertEqual(self.outcomes(), [LookupOutcome.REFUSED])
+        self.assertEqual(self.outcomes()[0], LookupOutcome.REFUSED)
 
     def test_the_distance_allowed_is_a_number_of_the_team(self):
         Setting.objects.filter(key="place_max_km_from_town").update(value_int=1)
@@ -331,6 +351,7 @@ class AnswerTests(LookUpTestCase):
             b'[{"lat": "42.69", "lon": "23.32"}]',
             b'[{"lat": "nan", "lon": "23.32", "place_rank": 30}]',
             b'[{"lat": "north", "lon": "23.32", "place_rank": 30}]',
+            b'[{"lat": "42.69", "lon": "23.32", "place_rank": 30, "address": "Sofia"}]',
             b"[null]",
             b"\xff\xfe",
         )
@@ -381,7 +402,8 @@ class SavedAnswerTests(LookUpTestCase):
                 first = self.new_firm()
                 self.save(first)
                 self.assertEqual(self.place(self.new_firm("Втора")), NOWHERE)
-                self.assertEqual(self.fetch.call_count, 1)
+                # Двата въпроса на първото търсене и нито един след него.
+                self.assertEqual(self.fetch.call_count, 2)
 
     def test_a_failure_is_asked_again_when_the_address_is_saved_again(self):
         self.fetch.side_effect = TimeoutError()
@@ -446,9 +468,9 @@ class SameNameTownTests(LookUpTestCase):
         return self.new_firm(name, city=town, address=self.ADDRESS)
 
     def test_a_found_place_stays_in_its_own_town(self):
-        self.fetch.return_value = answer(*self.BY_VARNA)
+        self.fetch.return_value = answer(*self.BY_VARNA, number="1")
         first = self.firm_in(self.by_varna)
-        self.fetch.return_value = answer(*self.BY_RUSE)
+        self.fetch.return_value = answer(*self.BY_RUSE, number="1")
         second = self.firm_in(self.by_ruse, "Втора")
         self.assertEqual(self.place(first), (*self.BY_VARNA, PlaceSource.ADDRESS))
         self.assertEqual(self.place(second), (*self.BY_RUSE, PlaceSource.ADDRESS))
@@ -459,19 +481,19 @@ class SameNameTownTests(LookUpTestCase):
         self.assertEqual(self.fetch.call_count, 2)
 
     def test_nothing_found_in_one_town_does_not_block_the_other(self):
-        for body in (b"[]", answer(rank=12)):
+        for body in (b"[]", answer(rank=12, number="1")):
             with self.subTest(body=body):
                 PlaceLookup.objects.all().delete()
                 self.fetch.return_value = body
                 self.firm_in(self.by_varna)
-                self.fetch.return_value = answer(*self.BY_RUSE)
+                self.fetch.return_value = answer(*self.BY_RUSE, number="1")
                 second = self.firm_in(self.by_ruse, "Втора")
                 self.assertEqual(self.place(second), (*self.BY_RUSE, PlaceSource.ADDRESS))
 
     def test_a_firm_that_moves_does_not_take_its_old_answer_along(self):
-        self.fetch.return_value = answer(*self.BY_VARNA)
+        self.fetch.return_value = answer(*self.BY_VARNA, number="1")
         firm = self.firm_in(self.by_varna)
-        self.fetch.return_value = answer(*self.BY_RUSE)
+        self.fetch.return_value = answer(*self.BY_RUSE, number="1")
         self.save(firm, city=self.by_ruse)
         self.assertEqual(self.place(firm), (*self.BY_RUSE, PlaceSource.ADDRESS))
         self.assertEqual(self.fetch.call_count, 2)
@@ -493,6 +515,7 @@ class GateTests(LookUpTestCase):
 
     def test_every_look_up_gets_its_own_window_and_waits_for_it(self):
         self.new_firm()
+        self.fetch.return_value = answer(number="15")
         self.new_firm("Втора", address=OTHER_ADDRESS)
         slots = list(PlaceLookup.objects.order_by("id").values_list("slot", flat=True))
         self.assertEqual(slots, [501, 502])
@@ -515,15 +538,19 @@ class GateTests(LookUpTestCase):
     def test_one_firm_has_a_limit_for_the_day(self):
         Setting.objects.filter(key="place_lookups_per_firm_day").update(value_int=2)
         firm = self.new_firm()
+        self.fetch.return_value = answer(number="2")
         self.save(firm, address="ул. Втора 2")
+        self.fetch.return_value = answer(number="3")
         self.save(firm, address="ул. Трета 3")
         self.assertEqual(self.fetch.call_count, 2)
         self.assertEqual(self.place(firm), NOWHERE)
         # Друга фирма не плаща за нея.
+        self.fetch.return_value = answer(number="4")
         self.new_firm("Друга", address="ул. Четвърта 4")
         self.assertEqual(self.fetch.call_count, 3)
         # След денонощието пак може.
         PlaceLookup.objects.update(asked_at=timezone.now() - timedelta(hours=25))
+        self.fetch.return_value = answer(number="3")
         self.save(firm)
         self.assertEqual(self.place(firm), (*HERE, PlaceSource.ADDRESS))
 
@@ -548,9 +575,9 @@ class MissedWindowTests(LookUpTestCase):
     def wake_up(self, seconds):
         self.now += seconds + (self.late.pop(0) if self.late else 0)
 
-    def send(self, *args):
+    def send(self, url, *args):
         self.sent.append(self.now)
-        return answer()
+        return answer(number="15" if "15" in unquote_plus(url) else "6")
 
     def slots(self):
         return list(PlaceLookup.objects.order_by("id").values_list("slot", flat=True))
@@ -622,10 +649,10 @@ class RequestTests(LookUpTestCase):
             params,
             {
                 "format": "jsonv2",
-                "limit": "1",
+                "limit": "3",
                 "countrycodes": "bg",
                 "accept-language": "bg",
-                "addressdetails": "0",
+                "addressdetails": "1",
                 "q": "ул. Шипка 6, София",
                 "bounded": "1",
             },
@@ -655,6 +682,73 @@ class RequestTests(LookUpTestCase):
         self.assertNotIn("@", settings.GEOCODER_USER_AGENT)
 
 
+class HouseNumberTests(SimpleTestCase):
+    """Кога адресът е пълен: кое число в него е номерът на къщата."""
+
+    def test_the_table(self):
+        cases = {
+            "ул. Шипка 6": "6",
+            "ул. „Шипка“ № 15": "15",
+            "бул. Витоша №15": "15",
+            "Александровска 21": "21",
+            "ул. Шипка 15А": "15А",
+            "ул. Шипка 15а": "15А",
+            "ул. Шипка 15 А": "15А",
+            "ул. Шипка 15-А": "15А",
+            "ул. Шипка 15A": "15А",  # латинска буква
+            "ул. Шипка 15 А, ет. 2": "15А",
+            "ул. Шипка 15-17": "15-17",
+            "ул. Шипка 15 – 17": "15-17",
+            "ул. Шипка 15/2": "15/2",
+            "ул. Шипка 6 в центъра": "6",
+            # Блок, вход, етаж и апартамент не са номер на къща.
+            "ул. Шипка 6, бл. 12, вх. Б": "6",
+            "ул. Шипка 6, бл.12А, вх.Б, ет. 3, ап. 7": "6",
+            "ул. Шипка 6 блок 2 вход 1 етаж 4 апартамент 9": "6",
+            "ул. Шипка 6, 3 етаж": "6",
+            "ул. Шипка 6, 2-ри етаж, офис 14": "6",
+            "бл. 12, вх. Б": "",
+            "ж.к. Младост 1, бл. 5, вх. А, ет. 3, ап. 7": "",
+            "Младост 1, бл. 5А": "",
+            "ет. 3": "",
+            "ап. 7": "",
+            # Пощенски код, телефон и километър.
+            "1000 София, ул. Шипка 6": "6",
+            "ул. Шипка 6, 1000": "6",
+            "ул. Шипка 6, п.к. 9000": "6",
+            "ул. Шипка, 1000": "",
+            "ул. Шипка 6, тел. 02 987 65 43": "6",
+            "ул. Шипка 6, 0888 123 456": "6",
+            "ул. Шипка 6, +359 88 812 3456": "6",
+            "ул. Шипка, тел: 0888/12-34-56": "",
+            "Околовръстен път, км 5": "",
+            # Без номер.
+            "": "",
+            "ул. Шипка": "",
+            "кв. Лозенец": "",
+            "в центъра": "",
+            # Квартал с число не е номер; с „№“ или след улицата — е.
+            "ж.к. Младост 1": "",
+            "кв. Овча купел 2": "",
+            "жк Люлин 10, ул. Шипка 6": "6",
+            "ул. Шипка 6, ж.к. Младост 1": "6",
+            "кв. Лозенец № 15": "15",
+            "кв. Лозенец, ул. Шипка 6": "6",
+            # Число в името на улицата.
+            "ул. 6-ти септември 12": "12",
+            "ул. 6-ти септември": "",
+            "ул. 6ти септември": "",
+            "ул. 6 септември": "",
+            "ул. 9 септември 3": "3",
+            "бул. 3 март 15": "15",
+            "ул. 1-ви май": "",
+            "ул. 8-ми март 4А": "4А",
+        }
+        for address, number in cases.items():
+            with self.subTest(address=address):
+                self.assertEqual(places.house_number(address), number)
+
+
 class PlaceQueryTests(SimpleTestCase):
     def test_quotes_number_signs_and_a_repeated_town_are_dropped(self):
         cases = {
@@ -676,6 +770,274 @@ class PlaceQueryTests(SimpleTestCase):
         for address, query in cases.items():
             with self.subTest(address=address):
                 self.assertEqual(places.place_query(address, "София"), query)
+
+
+# Четирите вида отговори от пробата на ръка с истинската услуга (29.12.2026).
+# Подлез на метрото, кръстен на квартала — за „кв. Лозенец, София“.
+SUBWAY = [row(rank=30, number="", category="railway", type="subway_entrance",
+              name="кв. Лозенец")]
+# Хотел и магазин на номер 21 — за „Александровска 21, Бургас“.
+AT_21 = [
+    row(42.4936, 27.4721, number="21", category="tourism", type="hotel"),
+    row(42.4937, 27.4722, number="21", category="shop", type="massage"),
+]
+# Сграда и два магазина на номер 15 — за „бул. Витоша 15, София“.
+AT_15 = [
+    row(42.6935, 23.3206, number="15", category="building", type="apartments"),
+    row(42.6936, 23.3207, number="15", category="amenity", type="fast_food"),
+    row(42.6937, 23.3208, number="15", category="shop", type="optician"),
+]
+# „ул. Александровска 21“, „улица …“ и улица, която я няма: нищо.
+NOTHING = []
+
+
+class RecordedAnswerTests(LookUpTestCase):
+    """Кое от записаните отговори се приема."""
+
+    def reply(self, by_query: dict):
+        def fetch(url, *args):
+            query = parse_qs(urlsplit(url).query)["q"][0]
+            return json.dumps(by_query[query]).encode()
+
+        self.fetch.side_effect = fetch
+
+    def test_a_neighbourhood_is_never_sent(self):
+        self.fetch.return_value = answers(*SUBWAY)
+        firm = self.new_firm(address="кв. Лозенец")
+        self.fetch.assert_not_called()
+        self.assertEqual(self.place(firm), NOWHERE)
+        self.assertFalse(PlaceLookup.objects.exists())
+
+    def test_an_answer_without_a_house_number_is_refused(self):
+        self.fetch.return_value = answers(*SUBWAY)
+        firm = self.new_firm(address="кв. Лозенец № 5")
+        self.assertEqual(self.place(firm), NOWHERE)
+        self.assertEqual(self.outcomes(), [LookupOutcome.REFUSED])
+
+    def test_the_street_is_found_without_its_word(self):
+        self.reply({"ул. Александровска 21, Бургас": NOTHING,
+                    "Александровска 21, Бургас": AT_21})
+        firm = self.new_firm(city=city("burgas"), address="ул. Александровска 21")
+        self.assertEqual(self.place(firm), (42.4936, 27.4721, PlaceSource.ADDRESS))
+        self.assertEqual(
+            self.queries(),
+            ["ул. Александровска 21, Бургас", "Александровска 21, Бургас"],
+        )
+        lookup = firm.place_lookups.get(repeat=False)
+        self.assertEqual(
+            (lookup.query, lookup.outcome, lookup.latitude),
+            ("ул. Александровска 21, Бургас", LookupOutcome.FOUND, 42.4936),
+        )
+
+    def test_a_building_with_shops_at_the_number(self):
+        self.reply({"бул. Витоша 15, София": AT_15})
+        firm = self.new_firm(address=OTHER_ADDRESS)
+        self.assertEqual(self.place(firm), (42.6935, 23.3206, PlaceSource.ADDRESS))
+        self.assertEqual(self.fetch.call_count, 1)
+
+    def test_nothing_in_either_question(self):
+        self.fetch.return_value = answers(*NOTHING)
+        firm = self.new_firm(address="ул. Несъществуваща Измислена 999")
+        self.assertEqual(self.place(firm), NOWHERE)
+        self.assertEqual(
+            self.queries(),
+            ["ул. Несъществуваща Измислена 999, София",
+             "Несъществуваща Измислена 999, София"],
+        )
+        self.assertEqual(
+            firm.place_lookups.get(repeat=False).outcome, LookupOutcome.NOT_FOUND
+        )
+
+    def test_another_house_number_is_refused(self):
+        self.fetch.return_value = answer(number="12")
+        firm = self.new_firm(address="Шипка 21")
+        self.assertEqual(self.place(firm), NOWHERE)
+        self.assertEqual(self.outcomes(), [LookupOutcome.REFUSED])
+
+    def test_the_first_of_three_that_passes_all_is_taken(self):
+        self.fetch.return_value = answers(
+            row(number="12"), row(rank=20), row(*THERE), row(number="6")
+        )
+        self.assertEqual(self.place(self.new_firm())[:2], THERE)
+
+    def test_a_far_namesake_gives_way_to_the_next_answer(self):
+        self.fetch.return_value = answers(row(42.69, 24.5), row(*THERE))
+        self.assertEqual(self.place(self.new_firm())[:2], THERE)
+
+    def test_a_fourth_answer_is_not_read(self):
+        self.fetch.return_value = answers(*[row(number="1")] * 3, row())
+        self.assertEqual(self.place(self.new_firm()), NOWHERE)
+
+    def test_the_letter_of_the_number_is_the_same_however_written(self):
+        for address, answered in (
+            ("Шипка 15А", "15 а"),
+            ("Шипка 15 а", "15A"),  # латинска
+            ("Шипка 15A", "15А"),
+            ("Шипка 15-17", "17"),
+            ("Шипка 16", "14-16"),
+            ("Шипка 18", "18;20"),
+        ):
+            with self.subTest(address=address, answered=answered):
+                PlaceLookup.objects.all().delete()
+                self.fetch.return_value = answer(number=answered)
+                firm = self.new_firm(address=address)
+                self.assertEqual(self.place(firm)[2], PlaceSource.ADDRESS)
+
+    def test_a_number_with_a_letter_is_not_the_number_without_it(self):
+        self.fetch.return_value = answer(number="15")
+        self.assertEqual(self.place(self.new_firm(address="Шипка 15А")), NOWHERE)
+
+
+class SecondQuestionTests(LookUpTestCase):
+    def test_the_words_that_are_left_out(self):
+        cases = {
+            "ул. Шипка 6, София": "Шипка 6, София",
+            "ул Шипка 6, София": "Шипка 6, София",
+            "ул.Шипка 6, София": "Шипка 6, София",
+            "УЛИЦА Шипка 6, София": "Шипка 6, София",
+            "бул. Витоша 15, София": "Витоша 15, София",
+            "бул Витоша 15, София": "Витоша 15, София",
+            "Булевард Витоша 15, София": "Витоша 15, София",
+            "пл. Независимост 1, София": "Независимост 1, София",
+            "пл Независимост 1, София": "Независимост 1, София",
+            "площад Независимост 1, София": "Независимост 1, София",
+            "кв. Изток, ул. Шипка 6, София": "кв. Изток, Шипка 6, София",
+            # Няма какво да се махне.
+            "Шипка 6, София": "",
+            "Улуците 6, София": "",
+            "Площадна 6, София": "",
+            "Стара ул. 6, София": "",
+        }
+        for query, second in cases.items():
+            with self.subTest(query=query):
+                self.assertEqual(places.without_street_word(query), second)
+
+    def test_not_asked_when_the_first_answer_is_good(self):
+        self.new_firm()
+        self.assertEqual(self.fetch.call_count, 1)
+
+    def test_not_asked_without_a_street_word(self):
+        self.fetch.return_value = b"[]"
+        self.new_firm(address="Шипка 6")
+        self.assertEqual(self.fetch.call_count, 1)
+
+    def test_not_asked_after_a_failure(self):
+        self.fetch.side_effect = TimeoutError()
+        with self.assertLogs(LOGGER):
+            self.new_firm()
+        self.assertEqual(self.fetch.call_count, 1)
+
+    def test_never_a_third(self):
+        self.fetch.return_value = b"[]"
+        self.new_firm(address="ул. ул. Шипка 6")
+        self.assertEqual(self.fetch.call_count, 2)
+
+    def test_both_go_through_the_gate_and_count_as_one_look_up(self):
+        self.patch("apps.directory.places.time.time", return_value=1000.5)
+        Setting.objects.filter(key="place_lookups_per_firm_day").update(value_int=2)
+        self.fetch.return_value = b"[]"
+        firm = self.new_firm()
+        rows = PlaceLookup.objects.order_by("id").values_list("slot", "repeat")
+        self.assertEqual(list(rows), [(501, False), (502, True)])
+        self.assertEqual([call.args for call in self.sleep.call_args_list], [(1.5,), (3.5,)])
+        # Едно търсене от двете за деня: второто още минава, и то с двата въпроса.
+        self.save(firm, address="ул. Втора 2")
+        self.assertEqual(self.fetch.call_count, 4)
+        self.save(firm, address="ул. Трета 3")
+        self.assertEqual(self.fetch.call_count, 4)
+
+    def test_a_failed_second_question_is_asked_again_next_time(self):
+        self.fetch.side_effect = [b"[]", TimeoutError()]
+        with self.assertLogs(LOGGER) as logs:
+            firm = self.new_firm()
+        self.assertNotIn("Шипка", logs.output[0])
+        self.assertEqual(
+            firm.place_lookups.get(repeat=False).outcome, LookupOutcome.FAILED
+        )
+        self.fetch.side_effect = None
+        self.save(firm)
+        self.assertEqual(self.place(firm), (*HERE, PlaceSource.ADDRESS))
+
+    def test_without_a_window_for_the_second_question_nothing_more_is_sent(self):
+        self.patch("apps.directory.places.time.time", return_value=1000.5)
+        other = make_business(self.owner, "Друга")
+        for slot in range(502, 512):
+            PlaceLookup.objects.create(business=other, city=other.city, query="q", slot=slot)
+        self.fetch.return_value = b"[]"
+        with self.assertLogs(LOGGER) as logs:
+            firm = self.new_firm()
+        self.assertEqual(self.fetch.call_count, 1)
+        self.assertIn("no free window", logs.output[0])
+        lookup = firm.place_lookups.get(repeat=False)
+        self.assertEqual((lookup.slot, lookup.outcome), (501, LookupOutcome.FAILED))
+
+
+class NoNumberTests(LookUpTestCase):
+    def test_nothing_is_sent_and_the_firm_is_told_why(self):
+        for address in ("кв. Лозенец", "ул. Шипка", "ул. 6-ти септември", "Младост 1, бл. 5"):
+            with self.subTest(address=address):
+                firm = self.new_firm(address=address)
+                self.assertEqual(self.place(firm), NOWHERE)
+                self.assertEqual(
+                    places.place_state(firm),
+                    {"source": "", "has_place": False, "can_look_up": False,
+                     "reason": "no_number"},
+                )
+        self.fetch.assert_not_called()
+        self.assertFalse(PlaceLookup.objects.exists())
+
+    def test_no_reason_when_there_is_a_place_or_nothing_is_looked_up(self):
+        pinned = self.new_firm(address="кв. Лозенец", latitude=HERE[0], longitude=HERE[1])
+        bare = self.new_firm(address="")
+        sample = self.new_firm(address="кв. Лозенец", is_demo=True)
+        full = self.new_firm()
+        for firm in (pinned, bare, sample, full):
+            with self.subTest(firm=firm.address):
+                self.assertEqual(places.place_state(firm)["reason"], "")
+        firm = self.new_firm(address="кв. Лозенец")
+        with override_settings(GEOCODER="off"):
+            self.assertEqual(places.place_state(firm)["reason"], "")
+
+    def test_an_address_that_gets_its_number_is_looked_up(self):
+        firm = self.new_firm(address="ул. Шипка")
+        self.save(firm, address=ADDRESS)
+        self.assertEqual(self.place(firm), (*HERE, PlaceSource.ADDRESS))
+
+
+class OldAnswersMigrationTests(TransactionTestCase):
+    """Отговорите отпреди по-строгото правило се забравят."""
+
+    BEFORE = [("directory", "0016_seed_owner_limits")]
+    AFTER = [("directory", "0017_place_lookup_repeat")]
+
+    def migrate(self, target):
+        executor = MigrationExecutor(connection)
+        executor.migrate(target)
+        executor.loader.build_graph()
+        return executor.loader.project_state(target).apps
+
+    def test_answers_are_forgotten_and_the_rest_stays(self):
+        latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
+        self.addCleanup(self.migrate, latest)
+        old = self.migrate(self.BEFORE)
+        town = old.get_model("directory", "City").objects.create(
+            slug="proba", name="Проба", latitude=42, longitude=23
+        )
+        owner = old.get_model("accounts", "User").objects.create(email="m@example.com")
+        firm = old.get_model("directory", "Business").objects.create(
+            owner=owner, name="Зала", category="venue", city=town, latitude=42, longitude=23,
+            place_source="address",
+        )
+        lookups = old.get_model("directory", "PlaceLookup").objects
+        for slot, outcome in enumerate(("found", "not_found", "refused", "failed", "waiting")):
+            lookups.create(business=firm, city=town, query="q", slot=slot, outcome=outcome)
+        new = self.migrate(self.AFTER)
+        rows = new.get_model("directory", "PlaceLookup").objects
+        self.assertEqual(
+            sorted(rows.values_list("outcome", flat=True)), ["failed", "waiting"]
+        )
+        kept = new.get_model("directory", "Business").objects.get(pk=firm.pk)
+        self.assertEqual((kept.latitude, kept.place_source), (42, "address"))
 
 
 class GuardTests(SimpleTestCase):
@@ -890,15 +1252,18 @@ class PinTests(TestCase):
         pinned = make_business(owner, "С точка", address=ADDRESS, latitude=HERE[0], longitude=HERE[1])
         sample = make_business(owner, "Примерна", address=ADDRESS, is_demo=True)
         state = places.place_state
-        self.assertEqual(state(bare), {"source": "", "has_place": False, "can_look_up": False})
+        nothing = {"source": "", "has_place": False, "can_look_up": False, "reason": ""}
+        self.assertEqual(state(bare), nothing)
         # Услугата е изключена в пробите: нищо не се търси.
         self.assertFalse(state(pinned)["can_look_up"])
         with override_settings(GEOCODER="nominatim"):
             self.assertEqual(
-                state(pinned), {"source": "manual", "has_place": True, "can_look_up": True}
+                state(pinned),
+                {"source": "manual", "has_place": True, "can_look_up": True, "reason": ""},
             )
             self.assertEqual(
-                state(sample), {"source": "", "has_place": False, "can_look_up": False}
+                state(sample),
+                {"source": "", "has_place": False, "can_look_up": False, "reason": ""},
             )
 
 
@@ -995,6 +1360,7 @@ class PlaceAdminTests(LookUpTestCase):
 
     def test_every_look_up_says_which_address_was_asked(self):
         firm = self.new_firm()
+        self.fetch.return_value = answer(number="15")
         self.post(firm, address=OTHER_ADDRESS)
         page = self.open(firm)
         self.assertIn("— ул. Шипка 6, София — Намерено място", page)
@@ -1027,6 +1393,18 @@ class PlaceAdminTests(LookUpTestCase):
         self.assertIn("по-ранно търсене на същия адрес", page)
         self.assertIn("„Намерено място“", page)
         self.assertNotIn("Адресът не е търсен.", page)
+
+    def test_an_address_without_a_number_says_that_it_is_not_sent(self):
+        firm = self.new_firm(address="кв. Лозенец")
+        page = self.open(firm)
+        self.assertIn("Адресът е без номер, затова не се праща никъде.", page)
+        self.assertNotIn("Адресът не е търсен.", page)
+
+    def test_the_second_question_is_not_a_second_look_up_on_the_page(self):
+        self.fetch.return_value = b"[]"
+        page = self.open(self.new_firm())
+        self.assertIn("— ул. Шипка 6, София — Адресът не е намерен", page)
+        self.assertNotIn("— Шипка 6, София", page)
 
     def test_a_sample_firm_says_that_it_is_never_looked_up(self):
         firm = self.new_firm("Примерна", is_demo=True)
@@ -1083,7 +1461,9 @@ class PublicAnswerTests(TestCase):
         firm = make_business(owner, "Зала", latitude=HERE[0], longitude=HERE[1])
         for url in ("/api/businesses/", f"/api/businesses/{firm.pk}/", "/api/businesses/map/"):
             with self.subTest(url=url):
-                self.assertNotIn("place_source", self.client.get(url).content.decode())
+                body = self.client.get(url).content.decode()
+                for key in ("place_source", "place_reason", "no_number"):
+                    self.assertNotIn(key, body)
 
 
 class PlaceMigrationTests(TransactionTestCase):

@@ -11,10 +11,17 @@
 5. нищо не е сменено: мястото си остава. Фирма без точно място, чийто адрес се
    записва пак, се търси още веднъж (вече отговореното не се пита наново).
 
+Точно място по адрес има само пълен адрес — с номер (house_number). Адрес без
+номер не се праща никъде: фирмата остава в града си. Приема се само отговор със
+същия номер, и то улица или сграда близо до града. Въпросите за едно търсене са
+най-много два: адресът, както е записан, и — ако по него няма приет отговор —
+същият без „ул.“, „бул.“ или „пл.“ в началото на улицата.
+
 Търсенето (look_up) тръгва след края на операцията към базата, в отделна
 нишка, и никой не го чака. Заявките навън са най-много една на две секунди за
 всички процеси на сървъра (PlaceLookup.slot), с дневна граница за фирма и с
-пазени отговори — отговорът важи само за града, за който е питано. Неуспех не
+пазени отговори — отговорът важи само за града, за който е питано. Дневната
+граница брои търсенията, не заявките. Неуспех не
 проваля записа: фирмата остава без точно място и
 се брои в града си. Самата заявка е в geocoder.py.
 
@@ -59,6 +66,55 @@ SAME_PLACE_DEGREES = 0.000002
 COUNTRY_BOUNDS = {"BG": (41.2, 44.25, 22.3, 28.75)}
 # Само в тази държава се търси по адрес (geocoder.search пита само за нея).
 LOOK_UP_COUNTRY = "BG"
+# Думата за вид улица в началото на частта от адреса с улицата. Без нея се пита
+# втори път: много улици в OpenStreetMap са записани само с името.
+_STREET_WORD = re.compile(
+    r"(^|,)\s*(?:(?:улица|булевард|площад)(?!\w)|(?:ул|бул|пл)(?:\.|(?!\w)))\s*",
+    re.IGNORECASE,
+)
+_ANY_STREET_WORD = re.compile(
+    r"(?<!\w)(?:(?:улица|булевард|площад)(?!\w)|(?:ул|бул|пл)(?:\.|(?!\w)))", re.IGNORECASE
+)
+# Латинските букви, които изглеждат като кирилски — в номера „15A“ и „15А“ са едно.
+_LOOK_ALIKE = str.maketrans("ABEKMHOPCTX", "АВЕКМНОРСТХ")
+# Какво се маха от адреса, преди да се потърси номерът: числата в тези части не
+# са номер на къща. Редът има значение.
+_LETTER = r"[^\W\d_]"
+_NOT_A_NUMBER = tuple(
+    re.compile(pattern, re.IGNORECASE)
+    for pattern in (
+        # Телефон: с надпис или започващ с 0 или +359.
+        r"(?<!\w)(?:тел(?:ефон)?|моб|gsm|phone|факс)(?!\w)\.?\s*:?\s*\+?\d[\d\s()./-]*",
+        r"(?:\+\s*359|(?<![\w.])0)(?:[\s()./-]*\d){6,}",
+        # „3 етаж“, „2-ри ет.“ (но не „15 ет. 3“).
+        r"\d+\s*(?:-?\s*(?:ви|ри|ти|ми))?\s*(?:етаж|ет\.)(?!\s*\d)",
+        # Блок, вход, етаж, апартамент и подобни с номера или буквата си.
+        rf"(?<!\w)(?:блок|бл|вход|вх|етаж|ет|апартамент|ап|офис|оф|магазин|маг|кабинет|каб|км|п\.\s?к|пк)"
+        rf"(?!{_LETTER})\.?\s*№?\s*"
+        rf"(?:\d+(?:\s?[-–—]\s?\d+)?(?:\s?{_LETTER}(?!\w))?|{_LETTER}(?!\w))",
+        # Квартал с число в името: „ж.к. Младост 1“, „кв. Овча купел 2“.
+        rf"(?<!\w)(?:ж\.\s?к\.?|жк|квартал|кв|комплекс|к-с|местност|м-ст)(?!\w)\.?\s*"
+        rf"(?:(?!(?:ул|бул|пл|улица|булевард|площад)(?!\w)){_LETTER}+[\s.-]*){{0,3}}"
+        rf"\d+(?:\s?[АБВ](?!\w))?",
+        # Число в име на улица: „6-ти септември“, „9 септември“, „3 март“.
+        r"\d+\s*(?:-\s*(?:ти|ви|ри|ми|ва|та|то|ия|ият|и(?=\s+\w))|(?:ти|ви|ри|ми|ва))(?!\w)",
+        r"\d+\s+(?=(?:януари|февруари|март|април|май|юни|юли|август|септември|октомври"
+        r"|ноември|декември)(?!\w))",
+        # Пощенски код или година.
+        r"\d{4,}",
+    )
+)
+_BLOCK = re.compile(r"(?<!\w)(?:блок|бл)(?![^\W\d_])", re.IGNORECASE)
+# Номер: до три цифри, по желание буква (долепена, с тире или — в края — с
+# интервал), и по желание втори номер след тире или наклонена черта.
+_ONE_NUMBER = (
+    rf"\d{{1,3}}(?:-?{_LETTER}(?!\w)|\s{_LETTER}(?=\s*(?:$|[,;)]|\.\s*(?:$|,))))?"
+)
+_HOUSE_NUMBER = re.compile(
+    rf"(?<!\w){_ONE_NUMBER}(?:\s*[-–—/]\s*{_ONE_NUMBER})?(?!\d)"
+)
+# Защо мястото липсва (place_state), когато адресът е без номер.
+NO_NUMBER = "no_number"
 # Отговорите, които се пазят; „failed“ и „waiting“ не са отговор.
 SAVED_OUTCOMES = (LookupOutcome.FOUND, LookupOutcome.NOT_FOUND, LookupOutcome.REFUSED)
 # Числата по подразбиране, ако редът в core.Setting липсва.
@@ -205,15 +261,19 @@ def place_state(business) -> dict:
 
     - "source": "" | "address" | "manual" | "sample";
     - "has_place": има ли и двете числа;
-    - "can_look_up": търси ли се по адрес за тази фирма изобщо (looks_up и
-      има адрес).
-      Дневната граница не се гледа тук.
+    - "can_look_up": търси ли се сегашният адрес изобщо (looks_up и пълен
+      адрес). Дневната граница не се гледа тук;
+    - "reason": "no_number" — мястото липсва, защото адресът е без номер и
+      затова не се праща; иначе "".
     """
+    has_place = business.latitude is not None and business.longitude is not None
+    asked = looks_up(business) and bool(place_query(business.address, business.city.name))
+    full = asked and bool(house_number(business.address))
     return {
         "source": business.place_source,
-        "has_place": business.latitude is not None and business.longitude is not None,
-        "can_look_up": looks_up(business)
-        and bool(place_query(business.address, business.city.name)),
+        "has_place": has_place,
+        "can_look_up": full,
+        "reason": NO_NUMBER if asked and not full and not has_place else "",
     }
 
 
@@ -239,7 +299,7 @@ def saved_answer(city_id: int, query: str) -> PlaceLookup | None:
     Градът се гледа по номер, не по име: има различни градове с едно име.
     """
     return PlaceLookup.objects.filter(
-        city_id=city_id, query=query, outcome__in=SAVED_OUTCOMES
+        city_id=city_id, query=query, outcome__in=SAVED_OUTCOMES, repeat=False
     ).first()
 
 
@@ -299,7 +359,9 @@ def _look_up(business_id: int) -> None:
     if firm.city.country != LOOK_UP_COUNTRY:
         return
     query = place_query(firm.address, firm.city.name)
-    if not query:
+    number = house_number(firm.address)
+    if not query or not number:
+        # Адрес без номер не се праща: фирмата остава в града си.
         return
 
     known = saved_answer(firm.city_id, query)
@@ -320,13 +382,60 @@ def _look_up(business_id: int) -> None:
         _log(firm.pk, "no free window")
         return
 
-    outcome, place = _ask(firm, query)
+    outcome, place = _ask(firm, query, number)
+    second = without_street_word(query)
+    # Втори въпрос — само когато услугата е отговорила, но не с тази къща.
+    if second and place is None and outcome != LookupOutcome.FAILED:
+        first = outcome
+        if _wait_for_window(firm, second, repeat=True).slot is None:
+            _log(firm.pk, "no free window")
+            outcome = LookupOutcome.FAILED
+        else:
+            outcome, place = _ask(firm, second, number)
+            if outcome == LookupOutcome.NOT_FOUND:
+                outcome = first
     latitude, longitude = place or (None, None)
     PlaceLookup.objects.filter(pk=lookup.pk).update(
         outcome=outcome, latitude=latitude, longitude=longitude
     )
     if place:
         _write(firm, latitude, longitude)
+
+
+def house_number(address: str) -> str:
+    """Номерът на къщата в адреса — или празно, ако адресът не е пълен.
+
+    Последното число, след като се махнат блокът, входът, етажът, апартаментът,
+    пощенският код, телефонът, числото на квартала и числото в името на улицата.
+    Връща го изравнен: „15“, „15А“, „15-17“ (важи всеки от двата), „15/2“.
+    Адрес с блок и без улица и „№“ няма номер: „Младост 1, бл. 5“.
+    """
+    text = _clean(re.sub(r"[\"'„“”‟«»‘’‚‛]", " ", address or ""))
+    if _BLOCK.search(text) and "№" not in text and not _ANY_STREET_WORD.search(text):
+        return ""
+    for pattern in _NOT_A_NUMBER:
+        text = pattern.sub(" ", text)
+    found = _HOUSE_NUMBER.findall(text)
+    return _fold(found[-1]) if found else ""
+
+
+def _fold(number: str) -> str:
+    """Изравнен номер: главни букви, без интервали, латинските двойници — кирилски."""
+    text = "".join(str(number).split()).upper().translate(_LOOK_ALIKE)
+    text = text.replace("–", "-").replace("—", "-")
+    return re.sub(r"(?<=\d)-(?=[^\W\d_])", "", text)
+
+
+def _numbers(number: str) -> set[str]:
+    """Номерата, които един запис назовава: „15-17“ и „15;17“ са два."""
+    return {part for part in re.split(r"[-;,]", _fold(number)) if part}
+
+
+def without_street_word(query: str) -> str:
+    """Същият въпрос без „ул.“, „бул.“ или „пл.“; празно — няма такава дума."""
+    text = _STREET_WORD.sub(lambda match: f"{match[1]} ", query, count=1)
+    text = _clean(text).strip(" ,")
+    return "" if text == query else text
 
 
 def place_query(address: str, city_name: str) -> str:
@@ -350,24 +459,31 @@ def _day_limit() -> int:
 
 
 def _asked_today(business_id: int) -> int:
-    """Колко заявки за тази фирма са тръгнали през последното денонощие."""
+    """Колко търсения за тази фирма са тръгнали през последното денонощие.
+
+    Брои се търсенето, не заявката: вторият въпрос на същото търсене (`repeat`)
+    не отнема от дневната граница.
+    """
     return PlaceLookup.objects.filter(
         business_id=business_id,
+        repeat=False,
         slot__isnull=False,
         asked_at__gte=timezone.now() - timedelta(days=1),
     ).count()
 
 
-def _wait_for_window(firm, query: str) -> PlaceLookup:
+def _wait_for_window(firm, query: str, repeat: bool = False) -> PlaceLookup:
     """Запазва свободен прозорец от време за една заявка и го дочаква.
 
     Уникалният `slot` е общ за всички процеси на сървъра. Прозорец, изпуснат
     (записът на реда или събуждането са се забавили), не се ползва — взима се
     следващ, иначе заявката би се застигнала с чужда. Всичко е най-много
     WINDOWS_TO_TRY опита; без прозорец редът е неуспешен и без `slot` — заявка
-    няма. Чака се извън всяка операция към базата: нищо не стои заключено.
+    няма. Всяка заявка има свой ред; `repeat` е вторият въпрос на едно търсене. Чака се извън всяка операция към базата: нищо не стои заключено.
     """
-    lookup = PlaceLookup(business_id=firm.pk, city_id=firm.city_id, query=query)
+    lookup = PlaceLookup(
+        business_id=firm.pk, city_id=firm.city_id, query=query, repeat=repeat
+    )
     slot = 0
     for _ in range(WINDOWS_TO_TRY):
         slot = max(slot + 1, int(time.time() // WINDOW_SECONDS) + 1)
@@ -388,22 +504,29 @@ def _wait_for_window(firm, query: str) -> PlaceLookup:
     return lookup
 
 
-def _ask(firm, query: str) -> tuple[str, tuple[float, float] | None]:
-    """Пита услугата и преценява отговора: (изход, мястото или None)."""
+def _ask(firm, query: str, number: str) -> tuple[str, tuple[float, float] | None]:
+    """Един въпрос към услугата: (изход, мястото или None).
+
+    Приема се първият от отговорите, който е улица или сграда, със същия номер,
+    в държавата и близо до града.
+    """
     city = firm.city
     try:
-        answer = geocoder.search(query, bounding_box(city.latitude, city.longitude, max_km()))
+        answers = geocoder.search(query, bounding_box(city.latitude, city.longitude, max_km()))
     except geocoder.GeocoderError as error:
         _log(firm.pk, error.kind)
         return LookupOutcome.FAILED, None
-    if answer is None:
+    if not answers:
         return LookupOutcome.NOT_FOUND, None
-    accepted = answer.rank >= MIN_PLACE_RANK and (
-        check_pin(city, answer.latitude, answer.longitude) is None
-    )
-    if not accepted:
-        return LookupOutcome.REFUSED, None
-    return LookupOutcome.FOUND, (round(answer.latitude, 6), round(answer.longitude, 6))
+    wanted = _numbers(number)
+    for answer in answers:
+        if (
+            answer.rank >= MIN_PLACE_RANK
+            and wanted & _numbers(answer.house_number)
+            and check_pin(city, answer.latitude, answer.longitude) is None
+        ):
+            return LookupOutcome.FOUND, (round(answer.latitude, 6), round(answer.longitude, 6))
+    return LookupOutcome.REFUSED, None
 
 
 def _write(firm, latitude: float, longitude: float) -> None:

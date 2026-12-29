@@ -1804,6 +1804,10 @@ msgid "The point is more than %(km)s km from the centre of the town."
 msgstr "Точката е на повече от %(km)s км от центъра на избрания град."
 
 #: apps/directory/admin.py
+msgid "The address has no house number, so it is not sent anywhere."
+msgstr "Адресът е без номер, затова не се праща никъде."
+
+#: apps/directory/admin.py
 msgid "Sample firms are never looked up."
 msgstr "Примерните фирми не се търсят по адрес."
 
