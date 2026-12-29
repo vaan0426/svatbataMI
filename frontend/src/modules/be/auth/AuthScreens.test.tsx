@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
@@ -278,5 +279,22 @@ describe("/registracia: откъде идва списъкът с видовет
     expect(screen.getByRole("textbox", { name: /Имейл/ })).toBeInTheDocument();
     expect(screen.getByText(t("common.loading"))).toHaveAttribute("role", "status");
     expect(screen.queryByRole("group", { name: t("auth.register.roleLegend") })).toBeNull();
+  });
+});
+
+describe("RegisterForm без скриптове", () => {
+  it("докато списъкът идва, трите общи групи стоят в noscript — изборът не липсва", () => {
+    const html = renderToString(<RegisterForm defaultKind="business" firmKinds={new Promise(() => {})} />);
+    const inside = html.match(/<noscript>([\s\S]*?)<\/noscript>/)?.[1] ?? "";
+    for (const value of ["venue", "vendor", "agency"]) {
+      expect(inside).toMatch(new RegExp(`name="role"[^>]*value="${value}"|value="${value}"[^>]*name="role"`));
+    }
+    expect(html).toContain(t("common.loading"));
+  });
+
+  it("за сватба няма нито чакане, нито общи групи", () => {
+    const html = renderToString(<RegisterForm firmKinds={new Promise(() => {})} />);
+    expect(html).not.toContain("<noscript>");
+    expect(html).not.toContain('name="role"');
   });
 });

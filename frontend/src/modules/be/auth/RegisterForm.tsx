@@ -50,6 +50,27 @@ function kindTiles(kinds: readonly string[]): RadioOption[] {
 }
 
 /**
+ * Трите общи групи — питат вместо точните видове, когато списъкът им го няма. Стоят и в
+ * <noscript> до „Зареждане…“: без скриптове браузърът не сменя чакащата част с готовата и
+ * човекът би останал без избор.
+ */
+function GeneralGroups({ role, error }: { role?: string; error?: string }) {
+  return (
+    <RadioCards
+      name="role"
+      legend={t("auth.register.roleLegend")}
+      defaultValue={role || undefined}
+      error={error}
+      options={[
+        { value: "venue", label: t("auth.register.roleVenue") },
+        { value: "vendor", label: t("auth.register.roleVendor"), description: t("auth.register.roleVendorText") },
+        { value: "agency", label: t("auth.register.roleAgency") },
+      ]}
+    />
+  );
+}
+
+/**
  * „Какво предлагате“. Чака списъка с видовете сам (в свой <Suspense>), за да не чака цялата
  * форма заспалия сървър. Без списък пита с трите общи групи.
  */
@@ -77,19 +98,7 @@ function FirmChoice({
       />
     );
   }
-  return (
-    <RadioCards
-      name="role"
-      legend={t("auth.register.roleLegend")}
-      defaultValue={values.role || undefined}
-      error={fieldErrors?.role ?? firmError}
-      options={[
-        { value: "venue", label: t("auth.register.roleVenue") },
-        { value: "vendor", label: t("auth.register.roleVendor"), description: t("auth.register.roleVendorText") },
-        { value: "agency", label: t("auth.register.roleAgency") },
-      ]}
-    />
-  );
+  return <GeneralGroups role={values.role} error={fieldErrors?.role ?? firmError} />;
 }
 
 /**
@@ -136,9 +145,14 @@ export function RegisterForm({
       {kind === "business" ? (
         <Suspense
           fallback={
-            <p role="status" className="text-14 text-muted">
-              {t("common.loading")}
-            </p>
+            <>
+              <p role="status" className="text-14 text-muted">
+                {t("common.loading")}
+              </p>
+              <noscript>
+                <GeneralGroups role={values.role} error={state.fieldErrors?.role ?? state.fieldErrors?.firm_kind} />
+              </noscript>
+            </>
           }
         >
           <FirmChoice firmKinds={firmKinds} values={values} fieldErrors={state.fieldErrors} />
