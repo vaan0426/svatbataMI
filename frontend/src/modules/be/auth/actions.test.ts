@@ -355,16 +355,12 @@ describe("отговорите за сватбата при регистраци
     expect(keep.weddingAfterSignIn).toHaveBeenCalledWith(expect.anything(), false);
   });
 
-  it.each([
-    ["saved", true, 1],
-    ["saved", false, 0],
-    ["kept", true, 0],
-    ["expired", true, 0],
-  ])("потвърждаване (%s, пратени оттук: %s): копието на устройството", async (wedding, sent, cleared) => {
+  it.each(["saved", "kept", "expired"])("потвърждаване (%s): копието на устройството не се трие — може да е от друга регистрация", async (wedding) => {
     api.verifyEmail.mockResolvedValue({ ok: true, data: { wedding } });
-    draft.draftWasSent.mockResolvedValue(sent);
-    await verifyEmailAction(initialFormState, form({ token: "a:b", password: "parola-dulga-1" }));
-    expect(draft.clearSetupDraft).toHaveBeenCalledTimes(cleared);
+    draft.draftWasSent.mockResolvedValue(true);
+    const state = await verifyEmailAction(initialFormState, form({ token: "a:b", password: "parola-dulga-1" }));
+    expect(state).toMatchObject({ ok: true, values: { wedding } });
+    expect(draft.clearSetupDraft).not.toHaveBeenCalled();
   });
 
   it("вход без показана отметка и без отговори не пита нищо; пробният вход — никога", async () => {

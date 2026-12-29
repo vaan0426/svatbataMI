@@ -115,7 +115,11 @@ describe("VerifyEmailForm и ResetPasswordForm", () => {
     render(<VerifyEmailForm token="a:b" signedInHref={signedInHref} signInHref="/vhod" email={null} />);
     await userEvent.type(screen.getByLabelText(new RegExp(`^${t("auth.password")}`)), "p");
     await userEvent.click(screen.getByRole("button", { name: t("auth.verify.submit") }));
-    expect(await screen.findByText(t(key))).toBeInTheDocument();
+    const news = await screen.findByText(t(key));
+    // Зелената бележка с отметка е само за добрата новина.
+    const done = screen.getByText(t("auth.verify.done")).closest('[role="status"]')!;
+    expect(done.contains(news)).toBe(wedding === "saved");
+    expect(news.closest('[role="status"]')).toHaveClass(wedding === "saved" ? "bg-success-bg" : "bg-warning-bg");
   });
 
   it("новата парола се пита два пъти", () => {
@@ -186,6 +190,10 @@ describe("обещанията за отговорите", () => {
     }
   });
 
+  it("запазените, от които сватба не стана: не ги обещава без край", () => {
+    for (const key of ["kept", "keptSignedIn"] as const) expect(t(`answers.verify.${key}`)).toContain("ограничено време");
+  });
+
   it("писмото: едно и също за свободен и зает имейл, с пътя за който вече има профил", () => {
     expect(t("answers.checkEmail")).toContain(
       "Ако вече имате профил с този имейл, отговорите не влизат в него оттук: влезте в профила си от това устройство и ги запазете.",
@@ -195,6 +203,6 @@ describe("обещанията за отговорите", () => {
 
   it("писмото не обещава отговорите завинаги, а без писма входът не се премълчава", () => {
     expect(t("answers.checkEmail")).toContain("ограничено време");
-    expect(t("answers.block.lettersOff")).toContain("освен ако влезете");
+    expect(t("answers.block.lettersOff")).toContain("Ако вече имате профил, влезте и ги запазете там.");
   });
 });

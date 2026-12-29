@@ -302,6 +302,28 @@ describe("/registracia с отговори за сватбата", () => {
     expect(api.getCategories).not.toHaveBeenCalled();
   });
 
+  // Без JavaScript отказът връща страницата наново: тя може вече да не предлага отговорите.
+  it.each([
+    ["отговорите вече ги няма", "", false],
+    ["друга грешка след часа за „Запазете“", "1", true],
+  ])("отказ (%s): съобщението и написаното остават", async (_name, keep, offered) => {
+    const message = keep ? t("errors.checkFields") : t("answers.register.gone");
+    actions.registerAction.mockImplementation(async () => ({
+      ok: false,
+      message,
+      values: { account_kind: "personal", email: "ana@primer.bg", keep_answers: keep },
+    }));
+    const { rerender } = render(<RegisterScreen withAnswers />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: t("auth.register.submit") }));
+    });
+    await act(async () => rerender(<RegisterScreen />));
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByRole("textbox", { name: /Имейл/ })).toHaveValue("ana@primer.bg");
+    // Който е оставил отметката, не я губи без дума.
+    expect(screen.queryByRole("checkbox", { name: t("answers.register.keep") }) !== null).toBe(offered);
+  });
+
   it("за фирма: точният вид, без отметка и без обещание за отговорите", async () => {
     await open({ defaultKind: "business" });
     expect(screen.getByText(t("auth.register.lead"))).toBeInTheDocument();

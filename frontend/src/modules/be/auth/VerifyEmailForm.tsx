@@ -36,13 +36,16 @@ export function VerifyEmailForm({
     const wedding = state.values?.wedding;
     let next = signedInHref ? t("auth.verify.doneSignedIn") : t("auth.verify.doneSignIn");
     if (wedding === "saved") next = t(signedInHref ? "answers.verify.savedSignedIn" : "answers.verify.saved");
-    if (wedding === "expired") next = t(signedInHref ? "answers.verify.expiredSignedIn" : "answers.verify.expired");
-    if (wedding === "kept") next = t(signedInHref ? "answers.verify.keptSignedIn" : "answers.verify.kept");
+    // Лошата новина за отговорите е отделно: в зелената бележка би се прочела като успех.
+    let news: string | null = null;
+    if (wedding === "expired") news = t(signedInHref ? "answers.verify.expiredSignedIn" : "answers.verify.expired");
+    if (wedding === "kept") news = t(signedInHref ? "answers.verify.keptSignedIn" : "answers.verify.kept");
     return (
       <div className="flex flex-col gap-4">
         <Notice tone="success" title={t("auth.verify.done")}>
-          {next}
+          {news ? null : next}
         </Notice>
+        {news ? <Notice tone="warning">{news}</Notice> : null}
         <div>
           {signedInHref ? (
             <ButtonLink href={signedInHref}>

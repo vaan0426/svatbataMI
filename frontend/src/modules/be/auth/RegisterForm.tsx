@@ -109,6 +109,7 @@ function FirmChoice({
  * firmKinds: обещание за отворените видове фирми; null или празен списък — не се е заредил
  * и формата пита с трите общи групи, за да не спре регистрацията.
  * withAnswers: идва с отговорите за сватбата — само личен профил и отметка да влязат в него.
+ * Веднъж оставена, отметката не изчезва след отказ (часът от „Запазете“ може да е минал).
  */
 export function RegisterForm({
   defaultKind = "personal",
@@ -119,6 +120,7 @@ export function RegisterForm({
   const formRef = useRef<HTMLFormElement>(null);
   useFocusOnError(formRef, state);
   const values = state.values ?? {};
+  const askAnswers = withAnswers || values.keep_answers === "1";
   const startKind: Kind = (values.account_kind || defaultKind) === "business" ? "business" : "personal";
   const [kind, setKind] = useState<Kind>(startKind);
 
@@ -134,7 +136,7 @@ export function RegisterForm({
     <form ref={formRef} action={action} onChange={onChange} noValidate className="flex flex-col gap-5">
       {state.message ? <Notice tone="error">{state.message}</Notice> : null}
 
-      {withAnswers ? (
+      {askAnswers ? (
         // Дошъл е с отговорите за сватбата: профилът е за сватба; фирмата има своя връзка.
         <>
           <input type="hidden" name="account_kind" value="personal" />

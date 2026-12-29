@@ -89,6 +89,8 @@ const KINDS_WAIT_MS = 5_000;
 /**
  * /registracia; defaultKind — избраният в началото вид профил (от адреса). Формата има key:
  * връзката „Регистрирайте фирма“ остава на същата страница и формата трябва да започне наново.
+ * withAnswers не влиза в key: без JavaScript отказът връща страницата наново, вече без отметката,
+ * и с друг key съобщението и написаното биха се загубили.
  */
 export function RegisterScreen({
   defaultKind = "personal",
@@ -111,7 +113,7 @@ export function RegisterScreen({
     >
       <MailOff about="register" />
       <RegisterForm
-        key={`${defaultKind}-${withAnswers}`}
+        key={defaultKind}
         defaultKind={defaultKind}
         firmKinds={firmKinds}
         withAnswers={withAnswers}

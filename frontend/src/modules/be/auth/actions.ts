@@ -17,7 +17,7 @@ import { formChecked, type FormState } from "@/lib/forms";
 import { routes } from "@/lib/routes";
 import { clearSessionCookies, firstPageFor, getSession, safeNext, signIn, signInDemo } from "@/lib/session";
 
-import { clearSetupDraft, draftWasSent, dropSaveIntent, markDraftSent, readSetupDraft } from "../../mg/setup/draft";
+import { dropSaveIntent, markDraftSent, readSetupDraft } from "../../mg/setup/draft";
 import { weddingAfterSignIn } from "../../mg/setup/keep";
 import { weddingFromAnswers } from "../../mg/setup/toWedding";
 
@@ -151,8 +151,7 @@ export async function verifyEmailAction(_prev: FormState, formData: FormData): P
     return state;
   }
   const wedding = result.data?.wedding;
-  // Пратените от това устройство отговори вече са сватба: копието тук се маха, за да не ги предлагаме пак.
-  if (wedding === "saved" && (await draftWasSent())) await clearSetupDraft();
+  // Копието на устройството не се трие: може да е от друга, по-късна регистрация с други отговори.
   return { ok: true, message: t("auth.verify.done"), ...(wedding ? { values: { wedding } } : {}) };
 }
 
