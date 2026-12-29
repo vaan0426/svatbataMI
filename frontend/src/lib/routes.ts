@@ -67,6 +67,11 @@ export function firmTermsHref(firm: number): string {
   return `${routes.myFirm}/${firm}/uslovia`;
 }
 
+/** Подробностите за една фирма за балончето на картата (не е страница): /karta/firma/12 */
+export function mapFirmHref(id: number): string {
+  return `/karta/firma/${encodeURIComponent(String(id))}`;
+}
+
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";
 export const DELETE_STEP_PARAM = "iztrivane";

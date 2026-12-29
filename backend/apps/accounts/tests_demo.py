@@ -1097,6 +1097,7 @@ PUBLIC_NAMES = {
     "city-list",
     "business-list",
     "business-detail",
+    "business-map",
 }
 
 

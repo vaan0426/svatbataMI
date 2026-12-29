@@ -126,3 +126,61 @@ class BusinessDetailView(PublicMixin, generics.RetrieveAPIView):
         .select_related("city", "venue_facts")
         .prefetch_related("photos", "packages")
     )
+
+
+# Картата на сайта е на България (рисунката ѝ е в frontend/src/modules/be/map).
+MAP_COUNTRY = "BG"
+
+
+class BusinessMapView(PublicMixin, APIView):
+    """GET /api/businesses/map/ — точките за картата, всичките в един лек отговор.
+
+    Само фирмите, които младоженците виждат (approved()), в градовете в България,
+    и само това, което картата рисува: номер, име, вид, град, място и знакът за
+    примерна фирма. Без телефон, имейл, описание и цени — тях сайтът пита за една
+    фирма, когато човек я посочи. Мястото е или двойка числа, или нищо: фирма с
+    само едно от двете е без място и се показва по град. „cities“ са градовете на
+    тези фирми с техните центрове, в реда на списъка с градове.
+    """
+
+    def get(self, request):
+        rows = (
+            Business.objects.approved()
+            .filter(city__country=MAP_COUNTRY)
+            .order_by("name", "id")
+            .values(
+                "id",
+                "name",
+                "category",
+                "latitude",
+                "longitude",
+                "is_demo",
+                "city_id",
+                "city__slug",
+                "city__name",
+                "city__latitude",
+                "city__longitude",
+            )
+        )
+        cities = {}
+        firms = []
+        for row in rows:
+            cities[row["city_id"]] = {
+                "slug": row["city__slug"],
+                "name": row["city__name"],
+                "latitude": row["city__latitude"],
+                "longitude": row["city__longitude"],
+            }
+            placed = row["latitude"] is not None and row["longitude"] is not None
+            firms.append(
+                {
+                    "id": row["id"],
+                    "name": row["name"],
+                    "category": row["category"],
+                    "city": row["city__slug"],
+                    "latitude": row["latitude"] if placed else None,
+                    "longitude": row["longitude"] if placed else None,
+                    "is_demo": row["is_demo"],
+                }
+            )
+        return Response({"cities": [cities[key] for key in sorted(cities)], "firms": firms})
