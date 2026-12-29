@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "@/i18n";
 import type { BudgetLine, Task, TaskSummary } from "@/lib/api/tasks";
 import type { MeWedding, Wedding, WeddingBudget, WeddingRight, WeddingRole } from "@/lib/api/types";
-import { firmHref, searchHref, TASKS_PATH, tasksHref } from "@/lib/routes";
+import { firmHref, inquiriesPath, searchHref, TASKS_PATH, tasksHref } from "@/lib/routes";
 import type { Session } from "@/lib/session";
 
 vi.mock("next/link", () => ({
@@ -278,9 +278,10 @@ describe("фирмата на реда", () => {
         .mockResolvedValueOnce({ ok: true, data: { count: 21, next: "?page=2", previous: null, results: [sent(9, 1), sent(8, null)] } })
         .mockResolvedValueOnce(page([sent(5, 1), sent(4, 2)]));
       await show();
+      // Питат се запитванията на показаните задачи, не всички на сватбата.
       expect(api.listInquiries.mock.calls).toEqual([
-        ["at", 7, 1],
-        ["at", 7, 2],
+        ["at", 7, 1, ALL.map((item) => item.id)],
+        ["at", 7, 2, ALL.map((item) => item.id)],
       ]);
       expect(sentLink(MUSIC).map((item) => item.getAttribute("href"))).toEqual([
         "/moyata-svatba/zapitvania/9",
@@ -297,31 +298,91 @@ describe("фирмата на реда", () => {
       expect(link(VENUE, "askName")).not.toBeNull();
     });
 
-    it("без право да ги чете не се питат; неуспешно четене не казва нищо и не спира списъка", async () => {
+    const note = () => screen.queryByText(t("tasks.firm.sentFailed"));
+    const more = (id: number) => ({ ok: true, data: { count: 300, next: "?page=n", previous: null, results: [sent(id, 1)] } });
+
+    it("без право да ги чете не се питат и нищо не се казва", async () => {
       signIn({ role: "helper", rights: ["tasks:read"] });
-      const view = await show();
+      await show();
       expect(api.listInquiries).not.toHaveBeenCalled();
-      view.unmount();
+      expect(note()).toBeNull();
+    });
+
+    it("прочетени докрай — без бележка", async () => {
+      signIn({ rights: READS });
+      await show();
+      expect(note()).toBeNull();
+    });
+
+    it("неуспешно четене се казва, с път към „Запитвания“ и „Опитайте пак“, и не спира списъка", async () => {
       signIn({ rights: READS });
       api.listInquiries.mockResolvedValue({ ok: false, status: 0 });
-      await show();
+      await show({ pokazhi: "sedmitsa" });
+      expect(note()).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: t("tasks.firm.toInquiries") })).toHaveAttribute("href", inquiriesPath);
+      expect(screen.getByRole("link", { name: t("states.retry") })).toHaveAttribute(
+        "href",
+        tasksHref({ show: "sedmitsa" }),
+      );
       expect(sentLink(MUSIC)).toHaveLength(0);
       expect(link(MUSIC, "askName")).not.toBeNull();
     });
 
-    it("reads five pages at most; a page that fails keeps what the earlier ones said", async () => {
+    it("паднала по-късна страница: прочетеното остава и бележката го казва", async () => {
       signIn({ rights: READS });
-      const more = (id: number) => ({ ok: true, data: { count: 200, next: "?page=n", previous: null, results: [sent(id, 1)] } });
-      for (const id of [16, 15, 14, 13, 12, 11]) api.listInquiries.mockResolvedValueOnce(more(id));
-      const view = await show();
-      expect(api.listInquiries).toHaveBeenCalledTimes(5);
-      expect(sentLink(MUSIC)).toHaveLength(5);
-      view.unmount();
-      api.listInquiries.mockReset();
       api.listInquiries.mockResolvedValueOnce(more(16)).mockResolvedValueOnce({ ok: false, status: 500 });
       await show();
       expect(api.listInquiries).toHaveBeenCalledTimes(2);
       expect(sentLink(MUSIC)).toHaveLength(1);
+      expect(note()).toBeInTheDocument();
+    });
+
+    it("най-много десет страници; щом има още, се казва", async () => {
+      signIn({ rights: READS });
+      for (let id = 30; id > 18; id--) api.listInquiries.mockResolvedValueOnce(more(id));
+      await show();
+      expect(api.listInquiries).toHaveBeenCalledTimes(10);
+      expect(sentLink(MUSIC)).toHaveLength(10);
+      expect(note()).toBeInTheDocument();
+    });
+
+    const retry = () => screen.getByRole("link", { name: t("states.retry") });
+
+    it("и в „Моят план“ неуспешното четене се казва; „Опитайте пак“ води пак към плана", async () => {
+      signIn({ rights: READS });
+      api.getTrackState.mockResolvedValue({
+        ok: true,
+        data: {
+          my_track: "bride",
+          default_private: false,
+          two_logins: true,
+          common_opened_at: "2026-12-02T10:00:00Z",
+          common_opens_at: null,
+          can_start: [],
+          tracks: [
+            { track: "bride", ready_at: "2026-12-01T10:00:00Z", mine: true },
+            { track: "groom", ready_at: "2026-12-02T10:00:00Z", mine: false },
+          ],
+        },
+      });
+      api.listInquiries.mockResolvedValue({ ok: false, status: 0 });
+      await show({ plan: "moy" });
+      // Това е планът (моят списък), не общият.
+      expect(api.listTasks).toHaveBeenCalledWith("at", 7, { track: "bride", page: 1 });
+      expect(note()).toBeInTheDocument();
+      expect(retry()).toHaveAttribute("href", tasksHref({ plan: "moy" }));
+      expect(screen.getByRole("link", { name: t("tasks.firm.toInquiries") })).toHaveAttribute("href", inquiriesPath);
+    });
+
+    it("при една задача (?zadacha=) се пита само за нея; неуспехът се казва, с „Опитайте пак“ към същата задача", async () => {
+      signIn({ rights: READS });
+      api.getTask.mockResolvedValue({ ok: true, data: VENUE });
+      api.listInquiries.mockResolvedValue({ ok: false, status: 0 });
+      await show({ zadacha: String(VENUE.id) });
+      expect(api.listInquiries.mock.calls).toEqual([["at", 7, 1, [VENUE.id]]]);
+      expect(note()).toBeInTheDocument();
+      expect(retry()).toHaveAttribute("href", tasksHref({ only: VENUE.id }));
+      expect(screen.getByRole("link", { name: t("tasks.firm.toInquiries") })).toHaveAttribute("href", inquiriesPath);
     });
 
     it("an inquiry of a task that is not in the list shows nowhere", async () => {

@@ -14,14 +14,16 @@ const TONES: Record<RecipientStatus, BadgeTone> = {
   closed: "outline",
 };
 
-type Recipient = Pick<InquiryRecipientSummary, "status" | "deal_cancelled" | "deal_replaced">;
+type Recipient = Pick<InquiryRecipientSummary, "status" | "deal_cancelled" | "deal_replaced" | "offer_declined">;
 
-function stateBadge({ status, deal_cancelled, deal_replaced }: Recipient): { tone: BadgeTone; text: string } {
+function stateBadge({ status, deal_cancelled, deal_replaced, offer_declined }: Recipient): { tone: BadgeTone; text: string } {
   // The accepted offer stays accepted on the server; what became of its deal is said instead.
   if (deal_cancelled && status !== "declined" && status !== "closed") {
     return { tone: "error", text: t("inquiries.state.cancelled") };
   }
   if (deal_replaced && status === "accepted") return { tone: "outline", text: t("inquiries.state.replaced") };
+  // „Отказала“ значи, че фирмата е отказала запитването — отказаната оферта се казва другояче.
+  if (offer_declined && status === "answered") return { tone: "outline", text: t("inquiries.state.offerDeclined") };
   return { tone: TONES[status] ?? "outline", text: tAny(`inquiries.state.${status}`, "inquiries.state.new") };
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MeWedding, WeddingRight } from "@/lib/api/types";
 
-import { inquiryGate, inquiryWedding } from "./access";
+import { inquiryGate, inquiryWedding, opensInTasks } from "./access";
 
 const NOW = new Date("2027-03-01T10:00:00Z");
 
@@ -48,5 +48,23 @@ describe("кой може да изпрати запитване", () => {
     expect(inquiryWedding([helper, past, partner], NOW)?.id).toBe(2);
     expect(inquiryWedding([helper, past], NOW)?.id).toBe(1);
     expect(inquiryWedding([helper], NOW)).toBeNull();
+  });
+});
+
+describe("една и съща сватба в запитванията и „Задачи“", () => {
+  const helper = wedding(4, { my_role: "helper", rights: ["inquiries:read", "tasks:read"] as WeddingRight[] });
+  const partner = wedding(2, { my_role: "partner" });
+
+  it("предстоящата на другия от двойката е преди тази на помощника — и двата екрана я избират", () => {
+    expect(inquiryWedding([helper, partner], NOW)?.id).toBe(2);
+    expect(opensInTasks([helper, partner], 2, NOW)).toBe(true);
+    expect(opensInTasks([helper, partner], 4, NOW)).toBe(false);
+  });
+
+  it("когато „Задачи“ показват друга сватба, към задачата не се води", () => {
+    const past = wedding(1, { date: "2026-01-01" });
+    const other = wedding(5, { my_role: "helper", rights: ["tasks:read"] as WeddingRight[] });
+    expect(inquiryWedding([past, other], NOW)?.id).toBe(1);
+    expect(opensInTasks([past, other], 1, NOW)).toBe(false);
   });
 });

@@ -14,11 +14,13 @@ import { FirmPart } from "./FirmPart";
 import { Head, ScreenHead } from "./Head";
 import { commonSentence, startedTrack } from "./plan";
 import { PlanTabs } from "./PlanTabs";
-import { PrivacySwitch, visibilityText } from "./PrivacySwitch";
+import { SentFailedNote } from "./SentFailedNote";
+import { PrivacySwitch } from "./PrivacySwitch";
 import { StartPlanForm } from "./StartPlanForm";
 import { TaskForm } from "./TaskForm";
 import { TaskRow } from "./TaskRow";
 import { START_SLUGS, viewFields, viewHref, viewQuery, type Step, type TaskView } from "./view";
+import { visibilityText } from "./visibilityText";
 
 // Частта „Моят план“ (само за двамата от двойката): началните въпроси, докато списъкът не е
 // пуснат; после моят списък с ключа „само аз / двамата“. За списъка на другия тук не се чете и
@@ -155,6 +157,7 @@ export async function PlanScreen({
         </ActionNote>
       ) : null}
       {unverified ? <Notice tone="warning">{t("tasks.unverified")}</Notice> : null}
+      {firms.inquiriesComplete ? null : <SentFailedNote retryHref={here} />}
 
       <section aria-labelledby="plan-title" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4">

@@ -83,6 +83,26 @@ describe("FirmView", () => {
     navigation.params = new URLSearchParams();
   });
 
+  it("с ?ot= връзката обратно връща същото търсене — с картата, града и избора", () => {
+    navigation.params = new URLSearchParams(
+      `ot=${encodeURIComponent("city=varna&category=venue&page=2&izgled=karta")}&izbrani=venue.63&zadacha=7`,
+    );
+    render(<FirmView firm={detail()} />);
+    expect(screen.getByRole("link", { name: "Към резултатите от търсенето" })).toHaveAttribute(
+      "href",
+      "/tarsene?city=varna&category=venue&page=2&izgled=karta&izbrani=venue.63&zadacha=7",
+    );
+    expect(screen.queryByRole("link", { name: /Към резултатите: / })).toBeNull();
+    navigation.params = new URLSearchParams();
+  });
+
+  it("?ot= никога не води извън търсенето", () => {
+    navigation.params = new URLSearchParams(`ot=${encodeURIComponent("//evil.example")}`);
+    render(<FirmView firm={detail()} />);
+    expect(screen.getByRole("link", { name: "Към резултатите от търсенето" })).toHaveAttribute("href", "/tarsene");
+    navigation.params = new URLSearchParams();
+  });
+
   it("без снимки — празното поле; със снимки — img с alt", () => {
     const { container, rerender } = render(<FirmView firm={detail()} />);
     expect(container.querySelector("img")).toBeNull();

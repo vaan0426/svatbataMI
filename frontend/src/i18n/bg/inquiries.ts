@@ -119,6 +119,7 @@ export const inquiries = {
     declined: "Отказала",
     closed: "Приключено",
     gone: "Вече не се показва",
+    offerDeclined: "Отказахте офертата",
   },
   // Страницата на едно запитване.
   detail: {

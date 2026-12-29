@@ -4,10 +4,10 @@ import { t, tn } from "@/i18n";
 import type { BusinessDetail } from "@/lib/api/types";
 import { formatNumber, formatPriceRange } from "@/lib/format";
 import { searchHref } from "@/lib/routes";
-import { Card, Container, DemoMark, DemoNotice, Icon, KindChip, PageHeader } from "@/ui";
+import { Card, Container, DemoMark, DemoNotice, KindChip, PageHeader } from "@/ui";
 
-import { CarryingLink } from "../inquiries/CarriedLinks";
 
+import { BackToResults } from "./BackToResults";
 import { FirmPhoto } from "./FirmPhoto";
 import {
   displayUrl,
@@ -48,13 +48,7 @@ export function FirmView({
   return (
     <Container className="flex flex-col gap-6 pb-12 pt-4">
       {firm.is_demo ? <DemoNotice /> : null}
-      <CarryingLink
-        href={searchHref({ city: firm.city.slug, category: firm.category })}
-        className="inline-flex min-h-11 items-center gap-1.5 self-start font-semibold text-link"
-      >
-        <Icon name="back" className="size-[18px]" />
-        {t("firm.backToResults", { place })}
-      </CarryingLink>
+      <BackToResults fallback={searchHref({ city: firm.city.slug, category: firm.category })} place={place} />
       <PageHeader title={firm.name}>
         <div className="flex flex-wrap items-center gap-2">
           <KindChip kind={firm.category} />

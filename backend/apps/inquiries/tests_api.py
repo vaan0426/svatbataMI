@@ -1227,7 +1227,167 @@ class HiddenInquiryTests(InquiryCase):
         self.assertEqual(self.client.get(firm_url(self.firm_a)).data["count"], 1)
 
 
+    def test_filtering_by_a_hidden_task_answers_like_a_missing_one(self):
+        task = self.secret()
+        inquiry = self.inquiry_about(task)
+        elsewhere = Wedding.objects.create(owner=self.stranger, title="Друга")
+        foreign = Task.objects.create(wedding=elsewhere, title="Чужда задача")
+        make_inquiry(elsewhere, self.firm_c, task=foreign)
+
+        def filtered(user, number):
+            self.login(user)
+            response = self.client.get(couple_url(self.wedding) + f"?task={number}")
+            return response.status_code, response.data
+
+        mine = filtered(self.hides, task.pk)[1]
+        self.assertEqual([row["id"] for row in mine["results"]], [inquiry.pk])
+        missing = filtered(self.other, 10**9)
+        self.assertEqual((missing[0], missing[1]["count"], missing[1]["results"]), (200, 0, []))
+        for number in (task.pk, foreign.pk):
+            with self.subTest(number=number):
+                self.assertEqual(filtered(self.other, number), missing)
+
+
 class HiddenByThePartnerTests(HiddenInquiryTests):
     """Същото, но младоженецът крие от собственика на сватбата."""
 
     track = "groom"
+
+
+class DeclinedOfferTests(InquiryCase):
+    """`offer_declined`: дали двойката е отказала най-новата оферта, стигнала до нея."""
+
+    def setUp(self):
+        self.inquiry, self.first, self.second = self.two_firm_inquiry()
+
+    def seen_by_the_couple(self):
+        """(отказана ли е, състоянието) на първата фирма — еднакво в списъка и по номер."""
+        self.login(self.couple)
+        listed = self.client.get(couple_url(self.wedding)).data["results"][0]["recipients"]
+        card = self.client.get(couple_url(self.wedding, self.inquiry.pk)).data["recipients"]
+        self.assertEqual(
+            [(row["offer_declined"], row["status"]) for row in listed],
+            [(row["offer_declined"], row["status"]) for row in card],
+        )
+        # Другата фирма няма оферта.
+        self.assertIs(listed[1]["offer_declined"], False)
+        return listed[0]["offer_declined"], listed[0]["status"]
+
+    def decide(self, offer, verb):
+        self.login(self.couple)
+        url = couple_url(self.wedding, self.inquiry.pk, "offers", offer.pk, verb)
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.data["recipients"][0]
+
+    def firm_does(self, *parts):
+        self.login(self.owner_a)
+        response = self.client.post(firm_url(self.firm_a, self.first.pk, *parts), offer_fields())
+        self.assertIn(response.status_code, (200, 201), response.data)
+
+    def test_only_after_the_couple_declines_it(self):
+        self.assertEqual(self.seen_by_the_couple(), (False, "new"))
+        self.firm_does("offer")
+        # Черновата не е стигнала до двойката.
+        self.assertEqual(self.seen_by_the_couple(), (False, "new"))
+        self.firm_does("offer", "send")
+        self.assertEqual(self.seen_by_the_couple(), (False, "offer"))
+        offer = self.first.offers.get()
+        # И отговорът на самото действие го казва.
+        self.assertIs(self.decide(offer, "decline")["offer_declined"], True)
+        self.assertEqual(self.seen_by_the_couple(), (True, "answered"))
+
+    def test_a_withdrawn_or_newer_offer_takes_over(self):
+        self.decide(self.send_offer(self.first), "decline")
+        self.firm_does("offer", "withdraw")
+        self.assertEqual(self.seen_by_the_couple(), (False, "answered"))
+        self.send_offer(self.first, final_price="1100.00")
+        self.assertEqual(self.seen_by_the_couple(), (False, "offer"))
+
+    def test_an_accepted_offer_stays_accepted(self):
+        self.decide(self.send_offer(self.first), "accept")
+        self.decide(self.send_offer(self.first, final_price="1100.00"), "decline")
+        self.assertEqual(self.seen_by_the_couple(), (True, "accepted"))
+
+    def test_the_firm_is_not_told_in_a_field_of_its_own(self):
+        self.decide(self.send_offer(self.first), "decline")
+        self.login(self.owner_a)
+        listed = self.client.get(firm_url(self.firm_a)).data["results"][0]
+        card = self.client.get(firm_url(self.firm_a, self.first.pk)).data
+        self.assertNotIn("offer_declined", listed)
+        self.assertNotIn("offer_declined", card)
+
+
+class TaskFilterTests(InquiryCase):
+    """?task= на списъка на двойката: само запитванията от тези задачи."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.music = Task.objects.create(wedding=cls.wedding, title="Избор на музика")
+        cls.photo = make_inquiry(cls.wedding, cls.firm_a, task=cls.task)
+        cls.dj = make_inquiry(cls.wedding, cls.firm_b, task=cls.music)
+        cls.loose = make_inquiry(cls.wedding, cls.firm_c)
+
+    def setUp(self):
+        self.login(self.couple)
+
+    def asked(self, value):
+        return self.client.get(couple_url(self.wedding), {"task": value})
+
+    def numbers(self, value) -> list:
+        response = self.asked(value)
+        self.assertEqual(response.status_code, 200, response.data)
+        rows = [row["id"] for row in response.data["results"]]
+        self.assertEqual(response.data["count"], len(rows))
+        return rows
+
+    def test_one_task_and_several(self):
+        self.assertEqual(self.numbers(str(self.task.pk)), [self.photo.pk])
+        both = f"{self.task.pk},{self.music.pk}"
+        self.assertEqual(self.numbers(both), [self.dj.pk, self.photo.pk])
+        # Празно значи без отсяване; непозната задача — празен списък, не 404.
+        self.assertEqual(self.numbers(""), [self.loose.pk, self.dj.pk, self.photo.pk])
+        self.assertEqual(self.numbers("999999"), [])
+
+    def test_the_pages_and_the_count_follow_the_filter(self):
+        for _ in range(21):
+            make_inquiry(self.wedding, self.firm_a, task=self.music)
+        first = self.asked(str(self.music.pk)).data
+        self.assertEqual((first["count"], len(first["results"])), (22, 20))
+        second = self.client.get(couple_url(self.wedding), {"task": self.music.pk, "page": 2})
+        self.assertEqual((second.data["count"], len(second.data["results"])), (22, 2))
+        self.assertEqual({row["task"] for row in second.data["results"]}, {self.music.pk})
+
+    def test_anything_else_is_refused(self):
+        hundred = ",".join(str(number) for number in range(1, 101))
+        self.assertEqual(self.asked(hundred).status_code, 200)
+        bad = ("abc", "-1", "0", "3,,4", "3,", " 3", "1.5", "\u0663", "9" * 19, hundred + ",101")
+        for value in bad:
+            with self.subTest(value=value[:20]):
+                response = self.asked(value)
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(set(response.data), {"task"})
+
+    def test_it_changes_nothing_for_one_inquiry_and_its_offers(self):
+        recipient = self.photo.recipients.get()
+        offer = self.send_offer(recipient)
+        self.login(self.couple)
+        away = f"?task={self.music.pk}"
+        card = self.client.get(couple_url(self.wedding, self.photo.pk) + away)
+        self.assertEqual(card.status_code, 200)
+        url = couple_url(self.wedding, self.photo.pk, "offers", offer.pk, "decline") + away
+        self.assertEqual(self.client.post(url).status_code, 200)
+
+    def test_who_may_not_read_is_refused_as_before(self):
+        url = couple_url(self.wedding) + f"?task={self.task.pk}"
+        helper = make_user("kum@example.com")
+        WeddingMember.objects.create(
+            wedding=self.wedding, user=helper, preset=MemberPreset.KUM, side="bride"
+        )
+        for user, expected in ((helper, 403), (self.stranger, 404), (self.owner_a, 404)):
+            with self.subTest(user=user.email):
+                self.login(user)
+                self.assertEqual(self.client.get(url).status_code, expected)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(url).status_code, 401)

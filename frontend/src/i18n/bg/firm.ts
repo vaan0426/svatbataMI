@@ -6,6 +6,7 @@ export const firm = {
   metaFallback: "{place} — страница на фирмата в svatbataMI.",
   metaLead: "{place}.",
   backToResults: "Към резултатите: {place}",
+  backToSearch: "Към резултатите от търсенето",
   about: "За фирмата",
   noDescription: "Фирмата още няма описание.",
   details: "Накратко",

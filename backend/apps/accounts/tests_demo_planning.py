@@ -172,10 +172,25 @@ class TrialCoupleTests(PlanningCase):
             {
                 "venue": ["accepted", "declined"],
                 "dj": ["accepted"],
-                "photo": ["offer", "offer", "seen"],
-                "decor": ["new"],
+                "photo": ["offer", "offer", "answered"],
+                "decor": ["seen"],
             },
         )
+        # Третата оферта на фотографите е отказана от двойката и никоя друга.
+        self.assertEqual(
+            {
+                kind: [recipient["offer_declined"] for recipient in card["recipients"]]
+                for kind, card in found.items()
+            },
+            {
+                "venue": [False, False],
+                "dj": [False],
+                "photo": [False, False, True],
+                "decor": [False],
+            },
+        )
+        (declined,) = found["photo"]["recipients"][2]["offers"]
+        self.assertEqual(declined["status"], "declined")
         first, second = (row["offers"][0] for row in found["photo"]["recipients"][:2])
         self.assertEqual((first["status"], second["status"]), ("sent", "sent"))
         self.assertNotEqual(first["final_price"], second["final_price"])

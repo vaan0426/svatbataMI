@@ -43,7 +43,10 @@ const broken = (values?: Record<string, string>): FormState => ({ ok: false, mes
  * нищо от задачата.
  */
 function back(view: TaskView, code: string): never {
-  redirect(viewHref(view, { done: code, turn: crypto.randomUUID().slice(0, 8) }));
+  // Изтритата или вече липсващата задача не може да остане сама на екрана — целият списък.
+  const gone = code === DONE.deleted || code === DONE.missing;
+  const to = gone ? { ...view, only: undefined } : view;
+  redirect(viewHref(to, { done: code, turn: crypto.randomUUID().slice(0, 8) }));
 }
 
 export async function createTaskAction(_prev: FormState, formData: FormData): Promise<FormState> {

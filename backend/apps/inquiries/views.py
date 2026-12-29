@@ -7,7 +7,8 @@ apps/weddings/rights.py. Без потвърден имейл само се гл
 """
 
 from django.db.models import OuterRef, Prefetch, Subquery
-from rest_framework import mixins, status
+from django.utils.translation import gettext_lazy as _
+from rest_framework import mixins, serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -22,6 +23,7 @@ from apps.weddings.rights import Section
 from . import services
 from .models import Inquiry, InquiryRecipient, Message, Offer, RecipientStatus, Side
 from .serializers import (
+    LARGEST_LIST,
     FirmRecipientDetailSerializer,
     FirmRecipientSerializer,
     InquiryDetailSerializer,
@@ -31,6 +33,23 @@ from .serializers import (
     OfferDraftSerializer,
 )
 from .visibility import visible_inquiries
+
+
+def task_numbers(params) -> list[int] | None:
+    """Номерата от ?task=7 или ?task=3,7,9; празно значи без отсяване.
+
+    Най-много LARGEST_LIST положителни числа; всичко друго — 400.
+    """
+    value = params.get("task", "")
+    if not value:
+        return None
+    # Над 18 цифри базата не побира числото.
+    parts = value.split(",")
+    if len(parts) <= LARGEST_LIST and all(
+        part.isascii() and part.isdigit() and len(part) < 19 and int(part) > 0 for part in parts
+    ):
+        return [int(part) for part in parts]
+    raise serializers.ValidationError({"task": [_("Unknown filter value.")]})
 
 
 def checked(serializer_class, data, **kwargs) -> dict:
@@ -86,6 +105,10 @@ class CoupleInquiryViewSet(
         deals = visible_deals(user, wedding, Deal.objects.filter(wedding=wedding))
         versions = DealVersion.objects.filter(deal__in=deals.values("pk"))
         recipients = with_deal(recipients, versions)
+        # Състоянието на най-новата оферта, стигнала до двойката — за `offer_declined`.
+        sent = Offer.objects.filter(recipient=OuterRef("pk"), sent_at__isnull=False)
+        latest = sent.order_by("-sent_at", "-id").values("status")[:1]
+        recipients = recipients.annotate(last_offer_status=Subquery(latest))
         if self.action != "list":
             recipients = recipients.prefetch_related("messages", "offers")
         # Запитването по скрита задача на другия го няма: нито в списъка и
@@ -96,6 +119,17 @@ class CoupleInquiryViewSet(
             .prefetch_related(Prefetch("recipients", queryset=recipients))
             .order_by("-created_at", "-id")
         )
+
+    def filter_queryset(self, queryset):
+        """?task= — само запитванията от тези задачи, само в списъка.
+
+        Отсява се от вече видимите (get_queryset): чужда, липсваща и скрита задача дават
+        еднакво празен списък.
+        """
+        if self.action != "list":
+            return queryset
+        numbers = task_numbers(self.request.query_params)
+        return queryset if numbers is None else queryset.filter(task_id__in=numbers)
 
     def get_serializer_class(self):
         return InquiryListSerializer if self.action == "list" else InquiryDetailSerializer

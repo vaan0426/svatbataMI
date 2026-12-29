@@ -89,6 +89,8 @@ export const TASKS_CHOOSE_PARAM = "izbor";
 export const TASKS_TYPE_PARAM = "vpisvane";
 export const TASKS_FIRM_PARAM = "firma";
 export const TASKS_NAME_PARAM = "ime";
+/** Само една задача: ?zadacha=<номер> (натам води връзката от запитване). */
+export const TASKS_ONLY_PARAM = "zadacha";
 
 export interface TasksHrefOptions {
   /** Кое се показва: "sedmitsa", "prosrocheni", "gotovi"; нищо — всички. */
@@ -114,11 +116,14 @@ export interface TasksHrefOptions {
   firm?: number;
   /** Търсеното име в „Избрахме тази“. */
   name?: string;
+  /** Номерът на задачата, когато се показва само тя. */
+  only?: number;
 }
 
 /** Адрес на екрана „Задачи“: tasksHref({ show: "gotovi" }) → "/moyata-svatba/zadachi?pokazhi=gotovi" */
-export function tasksHref({ show, list, page, edit, remove, done, turn, plan, choose, typeIn, firm, name }: TasksHrefOptions = {}): string {
+export function tasksHref({ show, list, page, edit, remove, done, turn, plan, choose, typeIn, firm, name, only }: TasksHrefOptions = {}): string {
   const params = new URLSearchParams();
+  if (only) params.set(TASKS_ONLY_PARAM, String(only));
   if (plan) params.set(TASKS_PLAN_PARAM, plan);
   if (show) params.set(TASKS_SHOW_PARAM, show);
   if (list) params.set(TASKS_LIST_PARAM, list);
@@ -138,9 +143,9 @@ export function tasksHref({ show, list, page, edit, remove, done, turn, plan, ch
 /** The anchor of one task: its title in the list and in „Моят план“. */
 export const taskTitleId = (task: number): string => `task-${task}-title`;
 
-/** „Задачи“ at the row of one task: /moyata-svatba/zadachi#task-7-title */
+/** „Задачи“ с тази единствена задача: /moyata-svatba/zadachi?zadacha=7 */
 export function taskHref(task: number): string {
-  return `${TASKS_PATH}#${taskTitleId(task)}`;
+  return tasksHref({ only: task });
 }
 
 /** Подробностите за една фирма за балончето на картата (не е страница): /karta/firma/12 */
@@ -353,6 +358,36 @@ export function parseSearchFilters(
     parking: first("parking") ?? undefined,
     view: first(SEARCH_VIEW_PARAM) === SEARCH_MAP_VIEW ? SEARCH_MAP_VIEW : undefined,
   };
+}
+
+// Назад към същото търсене: то пътува в адреса на страницата на фирмата (?ot=<заявката му>).
+
+export const SEARCH_BACK_PARAM = "ot";
+/** По-дълга стойност не се чете. */
+export const SEARCH_BACK_MAX = 500;
+
+/**
+ * Адресът на търсенето за стойност на ?ot=; null — няма такава (или е твърде дълга). Стойността
+ * никога не се ползва като адрес: чете се с parseSearchFilters и се сглобява наново със
+ * searchHref, затова води само към /tarsene с познатите филтри.
+ */
+export function searchBackHref(value: string | null | undefined): string | null {
+  if (typeof value !== "string" || value.length > SEARCH_BACK_MAX) return null;
+  return searchHref(parseSearchFilters(Object.fromEntries(new URLSearchParams(value))));
+}
+
+/** Стойността на ?ot= за търсенето с тази заявка; "" — търсене без филтри. */
+export function searchBackValue(query: string): string {
+  const filters = parseSearchFilters(Object.fromEntries(new URLSearchParams(query)));
+  return searchHref(filters).slice(routes.search.length + 1);
+}
+
+/** Добавя ?ot= към адрес на страница на фирма; без годна стойност адресът остава. */
+export function withSearchBack(href: string, value: string | null | undefined): string {
+  if (searchBackHref(value) === null) return href;
+  const back = searchBackValue(value as string);
+  if (back.length > SEARCH_BACK_MAX) return href;
+  return `${href}${href.includes("?") ? "&" : "?"}${new URLSearchParams({ [SEARCH_BACK_PARAM]: back }).toString()}`;
 }
 
 /** Адрес на входа с връщане след него: signInHref("/profil") → "/vhod?next=%2Fprofil" */

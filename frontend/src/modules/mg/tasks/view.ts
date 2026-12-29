@@ -9,6 +9,7 @@ import {
   TASKS_FIRM_PARAM,
   TASKS_LIST_PARAM,
   TASKS_NAME_PARAM,
+  TASKS_ONLY_PARAM,
   TASKS_PLAN_PARAM,
   TASKS_SHOW_PARAM,
   TASKS_TURN_PARAM,
@@ -29,6 +30,8 @@ export interface TaskView {
   page: number;
   /** Частта „Моят план“: само моят списък, без филтри. */
   mine?: true;
+  /** Показва се само тази задача — без филтри, страници и „Моят план“. */
+  only?: number;
 }
 
 /** Стойността на ?plan= за моя списък и тези за началните въпроси. */
@@ -67,12 +70,16 @@ function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";
 }
 
+const taskId = (raw: string): number | null => (/^\d{1,12}$/.test(raw) && Number(raw) > 0 ? Number(raw) : null);
+
 function bySlug<K extends string>(slugs: Record<K, string | null>, raw: string): K | "all" {
   const found = (Object.keys(slugs) as K[]).find((key) => slugs[key] === raw);
   return found ?? "all";
 }
 
 export function readView(query: Query): TaskView {
+  const only = taskId(first(query[TASKS_ONLY_PARAM]));
+  if (only !== null) return { show: "all", list: "all", page: 1, only };
   const raw = first(query.page);
   const page = /^\d{1,4}$/.test(raw) ? Math.max(1, Number(raw)) : 1;
   const plan = first(query[TASKS_PLAN_PARAM]);
@@ -87,7 +94,7 @@ export function readView(query: Query): TaskView {
 /** Същият изглед от скритите полета на форма — адресът за връщане се сглобява, не се приема готов. */
 export function viewFromForm(formData: FormData): TaskView {
   const query: Query = {};
-  for (const name of [TASKS_PLAN_PARAM, TASKS_SHOW_PARAM, TASKS_LIST_PARAM, "page"]) {
+  for (const name of [TASKS_ONLY_PARAM, TASKS_PLAN_PARAM, TASKS_SHOW_PARAM, TASKS_LIST_PARAM, "page"]) {
     const value = formData.get(name);
     if (typeof value === "string") query[name] = value;
   }
@@ -99,6 +106,7 @@ export function viewFields(view: TaskView): Record<string, string> {
   const fields: Record<string, string> = {};
   const show = SHOW_SLUGS[view.show];
   const list = LIST_SLUGS[view.list];
+  if (view.only) fields[TASKS_ONLY_PARAM] = String(view.only);
   if (view.mine) fields[TASKS_PLAN_PARAM] = PLAN_VIEW;
   if (show) fields[TASKS_SHOW_PARAM] = show;
   if (list) fields[TASKS_LIST_PARAM] = list;
@@ -110,7 +118,8 @@ type StepExtra = Pick<TasksHrefOptions, "edit" | "remove" | "done" | "turn" | "c
 
 export function viewHref(view: TaskView, extra: StepExtra = {}): string {
   const plan = view.mine ? PLAN_VIEW : undefined;
-  return tasksHref({ show: SHOW_SLUGS[view.show], list: LIST_SLUGS[view.list], page: view.page, plan, ...extra });
+  const { only } = view;
+  return tasksHref({ show: SHOW_SLUGS[view.show], list: LIST_SLUGS[view.list], page: view.page, plan, only, ...extra });
 }
 
 /** Параметрите за GET …/tasks/. */
@@ -189,8 +198,6 @@ export interface Step {
 }
 
 const NAME_QUERY_MAX = 80;
-
-const taskId = (raw: string): number | null => (/^\d{1,12}$/.test(raw) && Number(raw) > 0 ? Number(raw) : null);
 
 export function readStep(query: Query): Step {
   const code = first(query[DONE_PARAM]);

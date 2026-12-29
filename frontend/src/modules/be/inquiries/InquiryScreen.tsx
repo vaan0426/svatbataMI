@@ -17,7 +17,7 @@ import {
 import { getAccessToken, requireUser } from "@/lib/session";
 import { ButtonLink, Card, ErrorState, KindIcon, Notice, PageHeader } from "@/ui";
 
-import { readerGate, writeBlock } from "./access";
+import { opensInTasks, readerGate, writeBlock } from "./access";
 import { BackLink } from "./BackLink";
 import { loadDealLinks } from "./dealLinks";
 import { findInquiry } from "./findInquiry";
@@ -112,7 +112,7 @@ export async function InquiryScreen({
             </div>
           ))}
         </dl>
-        <TaskLine inquiry={inquiry} />
+        <TaskLine inquiry={inquiry} linked={opensInTasks(session.weddings, wedding.id)} />
       </Card>
 
       {offering > 0 ? (
