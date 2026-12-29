@@ -168,7 +168,7 @@ class OwnerPinAndLookUpTests(PinData):
             "lat": str(THERE[0]),
             "lon": str(THERE[1]),
             "place_rank": 30,
-            "address": {"house_number": "6"},
+            "address": {"road": "Шипка", "house_number": "6"},
         }
         for target, extra in (
             ("apps.directory.geocoder._fetch", {"return_value": json.dumps([row]).encode()}),

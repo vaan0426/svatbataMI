@@ -13,7 +13,10 @@
 
 Точно място по адрес има само пълен адрес — с номер (house_number). Адрес без
 номер не се праща никъде: фирмата остава в града си. Приема се само отговор със
-същия номер, и то улица или сграда близо до града. Въпросите за едно търсене са
+същия номер, и то улица или сграда близо до града, чиято улица е от същия вид
+като написания: „бул.“ и „пл.“ искат булевард и площад, „ул.“ — улица, а без
+такава дума видът не се гледа. Останат ли такива на повече от SAME_ADDRESS_KM
+един от друг, не се гадае кой е. Въпросите за едно търсене са
 най-много два: адресът, както е записан, и — ако по него няма приет отговор —
 краткият (short_query): само улицата с номера ѝ, без „ул.“, „бул.“ или „пл.“ и
 без блок, вход, етаж и другите подробности, после градът.
@@ -36,6 +39,7 @@ import re
 import threading
 import time
 from datetime import timedelta
+from itertools import combinations
 
 from django.conf import settings
 from django.db import IntegrityError, connections, transaction
@@ -60,6 +64,9 @@ LATE_SECONDS = 1
 # Най-грубият приет резултат: улица (26) или сграда; квартал и град — не, защото
 # биха струпали много фирми на едно грешно място.
 MIN_PLACE_RANK = 26
+# Приетите отговори на един въпрос, раздалечени повече от толкова, са различни
+# места със същото име (сграда и магазините в нея са на метри едни от други).
+SAME_ADDRESS_KM = 0.5
 # Разлика под толкова (около 20 см) е същата точка: форма, върнала числата
 # закръглени, не превръща намереното по адрес в поставено на ръка.
 SAME_PLACE_DEGREES = 0.000002
@@ -391,6 +398,7 @@ def _look_up(business_id: int) -> None:
         return
     query = place_query(firm.address, firm.city.name)
     number = house_number(firm.address)
+    kind = street_kind(firm.address)
     if not query or not number:
         # Адрес без номер не се праща: фирмата остава в града си.
         return
@@ -413,7 +421,7 @@ def _look_up(business_id: int) -> None:
         _log(firm.pk, "no free window")
         return
 
-    outcome, place = _ask(firm, query, number)
+    outcome, place = _ask(firm, query, number, kind)
     second = short_query(firm.address, firm.city.name)
     # Втори въпрос — само когато услугата е отговорила, но не с тази къща.
     if second and place is None and outcome != LookupOutcome.FAILED:
@@ -422,7 +430,7 @@ def _look_up(business_id: int) -> None:
             _log(firm.pk, "no free window")
             outcome = LookupOutcome.FAILED
         else:
-            outcome, place = _ask(firm, second, number)
+            outcome, place = _ask(firm, second, number, kind)
             if outcome == LookupOutcome.NOT_FOUND:
                 outcome = first
     latitude, longitude = place or (None, None)
@@ -448,16 +456,26 @@ def house_number(address: str) -> str:
     return _read_address(address)[0]
 
 
-def _read_address(address: str) -> tuple[str, str]:
-    """(номерът на къщата, парчето от адреса с улицата и номера) или ("", "").
+def street_kind(address: str) -> str:
+    """Видът на улицата, написан в адреса: „ул“, „бул“ или „пл“.
 
-    Общо за house_number и short_query, за да не се разминат. Парчето е без
+    Празно — няма дума за улица (ориентирът „до пл. …“ не се брои) или адресът
+    е без номер.
+    """
+    return _read_address(address)[2]
+
+
+def _read_address(address: str) -> tuple[str, str, str]:
+    """(номерът на къщата, парчето с улицата и номера, видът на улицата).
+
+    Без номер и трите са празни. Общо за house_number, street_kind и
+    short_query, за да не се разминат. Парчето е без
     подробностите и кавичките: от думата за улица до края на частта с номера, а
     без такава дума — целият текст.
     """
     text = _clean(re.sub(r"[\"'„“”‟«»‘’‚‛]", " ", address or ""))
     if _BLOCK.search(text) and "№" not in text and not _ANY_STREET_WORD.search(text):
-        return "", ""
+        return "", "", ""
     for pattern in _NOT_A_NUMBER:
         text = pattern.sub(" ", text)
     # Числото се търси в прикрития текст, а думите се взимат от неприкрития.
@@ -471,10 +489,28 @@ def _read_address(address: str) -> tuple[str, str]:
         parts = _PARTS.split(masked[word.start() :])
         ends = [mark.start() for mark in _PARTS.finditer(tail)] + [len(tail)]
     for part, end in zip(parts, ends):
-        found = _HOUSE_NUMBER.findall(part)
+        found = list(_HOUSE_NUMBER.finditer(part))
         if found:
-            return _fold(found[-1]), tail[:end]
-    return "", ""
+            kind = ""
+            if word is not None:
+                # „пл. Х, ул. У 6“: видът е на улицата, до чието име стои номерът.
+                nearer = [
+                    other
+                    for other in _ANY_STREET_WORD.finditer(part, 0, found[-1].start())
+                    if not _LANDMARK.search(part[: other.start()])
+                ]
+                kind = _kind_of((nearer[-1] if nearer else word)[0])
+            return _fold(found[-1][0]), tail[:end], kind
+    return "", "", ""
+
+
+def _kind_of(name: str) -> str:
+    """Видът по думата в началото: „бул“, „пл“, иначе „ул“ (и само име)."""
+    word = _ANY_STREET_WORD.match(name.strip())
+    start = word[0].lower() if word else ""
+    if start.startswith(("бул", "bul")):
+        return "бул"
+    return "пл" if start.startswith(("пл", "pl")) else "ул"
 
 
 def _mask_name_numbers(text: str) -> str:
@@ -529,7 +565,7 @@ def short_query(address: str, city_name: str) -> str:
     име е само число, остава с думата си. Празно — адресът е без номер или
     въпросът е същият като първия.
     """
-    number, piece = _read_address(address)
+    number, piece, _ = _read_address(address)
     if not number:
         return ""
     while word := _ANY_STREET_WORD.match(piece):
@@ -610,11 +646,16 @@ def _wait_for_window(firm, query: str, repeat: bool = False) -> PlaceLookup:
     return lookup
 
 
-def _ask(firm, query: str, number: str) -> tuple[str, tuple[float, float] | None]:
+def _ask(
+    firm, query: str, number: str, kind: str
+) -> tuple[str, tuple[float, float] | None]:
     """Един въпрос към услугата: (изход, мястото или None).
 
-    Приема се първият от отговорите, който е улица или сграда, със същия номер,
-    в държавата и близо до града.
+    Годни са отговорите, които са улица или сграда, със същия номер, в държавата,
+    близо до града и — когато в адреса има дума за улица (`kind`) — на улица от
+    същия вид (отговор без улица тогава не е годен). Приема се първият годен, ако
+    всички годни са на най-много SAME_ADDRESS_KM един от друг; иначе едни и същи
+    думи назовават различни места и не се гадае.
     """
     city = firm.city
     try:
@@ -625,14 +666,21 @@ def _ask(firm, query: str, number: str) -> tuple[str, tuple[float, float] | None
     if not answers:
         return LookupOutcome.NOT_FOUND, None
     wanted = _numbers(number)
-    for answer in answers:
-        if (
-            answer.rank >= MIN_PLACE_RANK
-            and wanted & _numbers(answer.house_number)
-            and check_pin(city, answer.latitude, answer.longitude) is None
-        ):
-            return LookupOutcome.FOUND, (round(answer.latitude, 6), round(answer.longitude, 6))
-    return LookupOutcome.REFUSED, None
+    places = [
+        (answer.latitude, answer.longitude)
+        for answer in answers
+        if answer.rank >= MIN_PLACE_RANK
+        and wanted & _numbers(answer.house_number)
+        and check_pin(city, answer.latitude, answer.longitude) is None
+        and (not kind or (answer.road and _kind_of(answer.road) == kind))
+    ]
+    if not places or any(
+        distance_km(*first, *second) > SAME_ADDRESS_KM
+        for first, second in combinations(places, 2)
+    ):
+        return LookupOutcome.REFUSED, None
+    latitude, longitude = places[0]
+    return LookupOutcome.FOUND, (round(latitude, 6), round(longitude, 6))
 
 
 def _write(firm, latitude: float, longitude: float) -> None:

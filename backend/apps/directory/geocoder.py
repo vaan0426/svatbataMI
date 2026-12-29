@@ -18,9 +18,10 @@ from dataclasses import dataclass
 from django.conf import settings
 
 TIMEOUT_SECONDS = 5
-# Колко резултата се искат: първият често е друго нещо със същото име.
-LIMIT = 3
-# Повече от толкова не се чете: отговорът с три резултата е няколко килобайта.
+# Колко резултата се искат (колкото услугата дава и сама): първият често е друго
+# нещо със същото име и едноименните трябва да се видят.
+LIMIT = 10
+# Повече от толкова не се чете: отговорът с десет резултата е около десет килобайта.
 MAX_BYTES = 64 * 1024
 
 
@@ -49,6 +50,8 @@ class Answer:
     rank: int
     # Номерът на къщата в адреса на самия резултат; празно — няма.
     house_number: str = ""
+    # Името на улицата, булеварда или площада на самия резултат; празно — няма.
+    road: str = ""
 
 
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
@@ -125,7 +128,9 @@ def _answer(row) -> Answer:
     if not isinstance(address, dict):
         raise GeocoderError("broken answer")
     number = str(address.get("house_number") or "")
-    answer = Answer(latitude, longitude, int(row["place_rank"]), number)
+    names = (address.get(key) for key in ("road", "pedestrian", "square"))
+    road = next((name for name in names if isinstance(name, str) and name), "")
+    answer = Answer(latitude, longitude, int(row["place_rank"]), number, road)
     on_earth = (
         math.isfinite(answer.latitude)
         and math.isfinite(answer.longitude)
