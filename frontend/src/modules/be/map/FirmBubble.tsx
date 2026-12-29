@@ -6,6 +6,7 @@ import { t } from "@/i18n";
 import { firmHref, mapFirmHref } from "@/lib/routes";
 import { Badge, buttonClasses, cx, DemoMark, IconButton, KindIcon, Skeleton } from "@/ui";
 
+import { Heart } from "../favourites/Heart";
 import { CarryingLink } from "../inquiries/CarriedLinks";
 import { ChoiceCheckbox } from "../inquiries/SearchChoice";
 
@@ -50,7 +51,10 @@ export function FirmBubble({
   settled: number;
   stageRef: RefObject<HTMLDivElement | null>;
   cardRef: RefObject<HTMLDivElement | null>;
-  /** In the search only: the firm can be chosen for an inquiry from here. */
+  /**
+   * In the search only: the firm can be chosen for an inquiry and liked from here, and its page
+   * remembers the search (?ot=).
+   */
   choiceMax?: number;
   onClose: () => void;
 }) {
@@ -234,7 +238,12 @@ export function FirmBubble({
           {choiceMax === undefined ? null : (
             <ChoiceCheckbox id={firm.id} kind={firm.category} name={details?.name ?? firm.name} max={choiceMax} />
           )}
-          <CarryingLink href={firmHref(firm.id)} className={buttonClasses("primary")}>
+          {choiceMax === undefined ? null : <Heart firm={firm.id} name={details?.name ?? firm.name} />}
+          <CarryingLink
+            href={firmHref(firm.id)}
+            back={choiceMax === undefined ? undefined : "start"}
+            className={buttonClasses("primary")}
+          >
             {t("map.bubble.open")}
           </CarryingLink>
         </div>

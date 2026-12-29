@@ -3,9 +3,13 @@ import type { ReactNode } from "react";
 import { tn, t } from "@/i18n";
 import { errorMessage } from "@/i18n/errors";
 import { getMapPoints, loadInquiryLimits } from "@/lib/api";
-import { searchHref, type SearchFilters } from "@/lib/routes";
+import { searchHref, searchResultId, type SearchFilters } from "@/lib/routes";
 import { Container, DemoNotice, EmptyState, PageHeader, pageCount } from "@/ui";
 
+import { FavouritesLink } from "../favourites/FavouritesLink";
+import { Heart } from "../favourites/Heart";
+import { loadHearts } from "../favourites/hearts";
+import { HeartsProvider } from "../favourites/HeartsProvider";
 import {
   ChoiceBar,
   ChoiceKeepingError,
@@ -38,6 +42,8 @@ export async function searchPageTitle(raw: SearchFilters): Promise<string> {
 }
 
 export async function SearchScreen({ raw }: { raw: SearchFilters }) {
+  // Не се чака: резултатите излизат веднага, а сърцата ги настигат (само за влязъл човек).
+  const hearts = loadHearts();
   const {
     lists: { cities, kinds },
     filters,
@@ -103,8 +109,13 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
         </p>
         <ul className="flex flex-col gap-4">
           {results.map((firm) => (
-            <li key={firm.id}>
-              <FirmCard firm={firm} freeOn={filters.free_on} choiceMax={choiceMax} />
+            <li key={firm.id} id={searchResultId(firm.id)} className="scroll-mt-4">
+              <FirmCard
+                firm={firm}
+                freeOn={filters.free_on}
+                choiceMax={choiceMax}
+                footer={<Heart firm={firm.id} name={firm.name} />}
+              />
             </li>
           ))}
         </ul>
@@ -124,8 +135,13 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
             {t("search.results")}
           </h2>
           <TaskSearchNote />
-          <ViewSwitch filters={filters} />
-          {body}
+          <HeartsProvider hearts={hearts}>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <ViewSwitch filters={filters} />
+              <FavouritesLink />
+            </div>
+            {body}
+          </HeartsProvider>
           <ChoiceBar max={choiceMax} kindsShown={kindsShown} />
         </section>
       </div>

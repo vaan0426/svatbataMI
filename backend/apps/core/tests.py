@@ -86,6 +86,7 @@ SEEDED_NUMBERS = {
     "max_date_shift_days": 365,
     "report_answer_days": 3,
     "offer_letter_gap_hours": 24,
+    "favourites_per_wedding": 200,
     "common_part_wait_days": 7,
     "deal_terms_version": 1,
     "deal_mark_letter_minutes": 60,
@@ -129,6 +130,7 @@ class SettingSeedTests(TestCase):
             "firms_per_account",
             "packages_per_firm",
             "busy_dates_months_ahead",
+            "favourites_per_wedding",
         ):
             with self.subTest(key=key):
                 self.assertIn("Provisional", Setting.objects.get(key=key).description)

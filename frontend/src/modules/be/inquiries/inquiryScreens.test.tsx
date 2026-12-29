@@ -354,8 +354,44 @@ describe("едно запитване", () => {
       const view = await show();
       const links = screen.getAllByRole("link", { name: "„Изберете фотограф“" });
       expect(links).toHaveLength(1);
-      expect(links[0]).toHaveAttribute("href", "/moyata-svatba/zadachi#task-7-title");
+      expect(links[0]).toHaveAttribute("href", "/moyata-svatba/zadachi?zadacha=7");
       view.unmount();
+    }
+  });
+
+  it("„Задачи“ показват друга сватба → името на задачата е без връзка", async () => {
+    // Запитванията са на миналата своя сватба (само там ги чете), а „Задачи“ избират предстоящата на друг.
+    session.requireUser.mockResolvedValue(
+      signedIn({ weddings: [wedding({ date: "2001-09-04" }), { ...HELPER, id: 5 }] }),
+    );
+    const linked = { ...INQUIRY, task: 7, task_title: "Изберете фотограф" };
+    api.getInquiry.mockResolvedValue({ ok: true, data: linked });
+    api.listInquiries.mockResolvedValue({ ok: true, data: { count: 1, results: [linked] } });
+    for (const show of [open, list]) {
+      const view = await show();
+      expect(screen.getByText("„Изберете фотограф“")).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "„Изберете фотограф“" })).toBeNull();
+      view.unmount();
+    }
+  });
+
+  it("отказана оферта се казва и в списъка, и в разговора; без полето остава „Отговорила“", async () => {
+    const offered = (offer_declined?: boolean) => ({
+      ...INQUIRY,
+      recipients: [recipient(21, 101, "Кадър", { status: "answered", offer_declined })],
+    });
+    for (const [declined, shown, hidden] of [
+      [true, "inquiries.state.offerDeclined", "inquiries.state.answered"],
+      [undefined, "inquiries.state.answered", "inquiries.state.offerDeclined"],
+    ] as const) {
+      api.getInquiry.mockResolvedValue({ ok: true, data: offered(declined) });
+      api.listInquiries.mockResolvedValue({ ok: true, data: { count: 1, results: [offered(declined)] } });
+      for (const show of [open, list]) {
+        const view = await show();
+        expect(screen.getByText(t(shown))).toBeInTheDocument();
+        expect(screen.queryByText(t(hidden))).toBeNull();
+        view.unmount();
+      }
     }
   });
 

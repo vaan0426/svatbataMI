@@ -27,7 +27,6 @@ const api = vi.hoisted(() => ({
   getBusiness: vi.fn(),
   getInquiryTask: vi.fn(),
   getSiteStatus: vi.fn(),
-  listDealsForOffers: vi.fn(),
   listCoupleDeals: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
@@ -124,11 +123,9 @@ beforeEach(() => {
   api.getInquiry.mockResolvedValue({ ok: true, data: INQUIRY });
   api.getSiteStatus.mockResolvedValue({ demo: false, demo_venue: false, mail: true });
   api.getInquiryTask.mockResolvedValue({ ok: true, data: { id: 7, title: "Фотограф", is_private: false, business: null } });
-  api.listDealsForOffers.mockResolvedValue({ ok: true, data: page([]) });
   api.listCoupleDeals.mockResolvedValue({ ok: true, data: [] });
 });
 
-const page = (results: unknown[], next: string | null = null) => ({ count: results.length, next, previous: null, results });
 const deal = (business: number, name: string, over: Record<string, unknown> = {}) => ({
   id: business,
   category: "photo",
@@ -410,26 +407,28 @@ describe("отделните стъпки", () => {
   it("вече имате сделка с друга фирма — казва се първо, заедно със сумата, която отпада от „Разходи“", async () => {
     secondAcceptance();
     taskOn(121);
-    api.listDealsForOffers.mockResolvedValue({ ok: true, data: page([deal(121, "Кадър")]) });
+    api.listCoupleDeals.mockResolvedValue({ ok: true, data: [deal(121, "Кадър")] });
     await open({ priemane: "10" });
     expect(sentences()[0]).toBe("Вече имате сделка с Кадър. Тя остава в сила — ще имате две сделки.");
     expect(sentences()).toContain(
       "В „Разходи“ за тази задача остава само новата цена; цената на Кадър отпада оттам.",
     );
     expect(screen.queryByText(t("inquiries.compare.acceptStep.budget"))).toBeNull();
-    expect(api.listDealsForOffers).toHaveBeenCalledWith("token", 4, 1);
+    expect(api.listCoupleDeals).toHaveBeenCalledWith("token", 4);
   });
 
   it("сделка от друго запитване за същото — също се казва; чужд вид и отменена не се броят", async () => {
     taskOn(null);
     api.getInquiry.mockResolvedValue({ ok: true, data: { ...INQUIRY, task: 7 } });
-    api.listDealsForOffers.mockImplementation(async (_token: string, _wedding: number, number: number) => ({
+    api.listCoupleDeals.mockResolvedValue({
       ok: true,
-      data:
-        number === 1
-          ? page([deal(900, "Музиканти", { category: "music" }), deal(901, "Отмененото", { stage: "cancelled" })], "2")
-          : page([deal(500, "Друго студио"), deal(501, "Трето студио")]),
-    }));
+      data: [
+        deal(900, "Музиканти", { category: "music" }),
+        deal(901, "Отмененото", { stage: "cancelled" }),
+        deal(500, "Друго студио"),
+        deal(501, "Трето студио"),
+      ],
+    });
     await open({ priemane: "9" });
     expect(sentences()[0]).toBe(
       tn("inquiries.compare.acceptStep.kept", 2, { firms: "Друго студио, Трето студио" }),
@@ -442,20 +441,20 @@ describe("отделните стъпки", () => {
 
   it("отменената сделка не се брои, макар офертата да остава „приета“", async () => {
     secondAcceptance();
-    api.listDealsForOffers.mockResolvedValue({ ok: true, data: page([deal(121, "Кадър", { stage: "cancelled" })]) });
+    api.listCoupleDeals.mockResolvedValue({ ok: true, data: [deal(121, "Кадър", { stage: "cancelled" })] });
     await open({ priemane: "10" });
     expect(document.body).not.toHaveTextContent("Вече имате сделка");
   });
 
   it("сделка със същата фирма от друго запитване — новата е следващата ѝ версия", async () => {
-    api.listDealsForOffers.mockResolvedValue({ ok: true, data: page([deal(121, "Кадър")]) });
+    api.listCoupleDeals.mockResolvedValue({ ok: true, data: [deal(121, "Кадър")] });
     await open({ priemane: "9" });
     expect(screen.getByText(t("inquiries.compare.acceptStep.newVersion"))).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent("Вече имате сделка с");
   });
 
   it("сделките не се прочетоха — ползват се приетите по запитването, иначе се казва, че не е проверено", async () => {
-    api.listDealsForOffers.mockResolvedValue({ ok: false, status: 0 });
+    api.listCoupleDeals.mockResolvedValue({ ok: false, status: 0 });
     const view = await open({ priemane: "9" });
     expect(screen.getByText(t("inquiries.compare.acceptStep.unchecked"))).toBeInTheDocument();
     view.unmount();

@@ -11,7 +11,14 @@ vi.mock("next/link", () => ({
 }));
 
 const navigation = vi.hoisted(() => ({ params: new URLSearchParams() }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => navigation.params }));
+const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => navigation.params,
+  usePathname: () => "/tarsene",
+  useRouter: () => router,
+}));
+const heart = vi.hoisted(() => ({ heartAction: vi.fn() }));
+vi.mock("../favourites/actions", () => heart);
 
 vi.mock("./maplibre", () => import("@/test/streetMap"));
 
@@ -20,6 +27,10 @@ import { firm, SAMPLE } from "@/test/mapData";
 import { fake } from "@/test/streetMap";
 
 import type { SearchQuery } from "../search/filters";
+
+import { HeartsProvider } from "../favourites/HeartsProvider";
+import type { HeartsState } from "../favourites/state";
+import { BackToResults } from "../firm/BackToResults";
 
 import { SearchMap } from "./SearchMap";
 
@@ -184,12 +195,74 @@ describe("choosing firms from the map", () => {
     expect(bubble.getByRole("checkbox")).toBeChecked();
     expect(bubble.getByRole("link", { name: "Вижте фирмата" })).toHaveAttribute(
       "href",
-      "/firmi/9?izbrani=venue.9&zadacha=3",
+      "/firmi/9?izbrani=venue.9&zadacha=3&ot=",
     );
   });
 
-  it("without a limit there is no control", async () => {
+  it("страницата на фирмата, отворена от балончето, връща към същото търсене в „Карта“", async () => {
+    navigation.params = new URLSearchParams("city=varna&category=venue&izgled=karta&zadacha=3");
+    const { bubble } = await openSea(5);
+    const href = bubble.getByRole("link", { name: "Вижте фирмата" }).getAttribute("href")!;
+    // Същият адрес, прочетен от страницата на фирмата.
+    navigation.params = new URL(href, "http://x").searchParams;
+    render(<BackToResults fallback="/tarsene" place="Варна" />);
+    expect(screen.getByRole("link", { name: "Към резултатите от търсенето" })).toHaveAttribute(
+      "href",
+      "/tarsene?city=varna&category=venue&izgled=karta&zadacha=3",
+    );
+  });
+
+  it("without a limit there is no control, and the address remembers no search", async () => {
+    navigation.params = new URLSearchParams("city=varna");
     const { bubble } = await openSea();
     expect(bubble.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(bubble.getByRole("link", { name: "Вижте фирмата" })).toHaveAttribute("href", "/firmi/9");
+  });
+});
+
+describe("сърцето в балончето на картата", () => {
+  const FILTERS: SearchQuery = { ...QUERY, city: "varna" };
+  const couple = (...marks: { id: number }[]): HeartsState => ({
+    mode: "couple",
+    wedding: 4,
+    marks: marks.map(({ id }) => ({ id, business: 9, is_private: false, has_note: false })),
+  });
+  const ui = (state: HeartsState, choiceMax?: number) => (
+    <HeartsProvider hearts={Promise.resolve(state)}>
+      <SearchMap filters={FILTERS} total={1} points={ok(VARNA)} choiceMax={choiceMax} />
+    </HeartsProvider>
+  );
+  async function openBubble(node: React.ReactElement) {
+    const user = userEvent.setup();
+    const view = render(node);
+    await settle();
+    await act(async () => user.click(screen.getByRole("button", { name: "Ресторант Море, Варна" })));
+    return { user, view };
+  }
+
+  it("в търсенето го има, опреснява страницата след натискане и балончето си стои отворено", async () => {
+    heart.heartAction.mockReset().mockResolvedValue({ ok: true });
+    const { user, view } = await openBubble(ui(couple(), 5));
+    const add = within(screen.getByRole("dialog")).getByRole("button", { name: /Добавете в любими/ });
+    expect(add).toHaveAccessibleName(/Море/);
+    await act(async () => user.click(add));
+    expect(heart.heartAction).toHaveBeenCalledTimes(1);
+    expect(router.refresh).toHaveBeenCalled();
+    // Това, което опресняването връща: същото търсене с новия любим.
+    await act(async () => view.rerender(ui(couple({ id: 31 }), 5)));
+    const bubble = within(screen.getByRole("dialog"));
+    expect(bubble.getByRole("button", { name: /В любими/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("на картата без избор (началната) няма сърце, дори да се знае кой гледа", async () => {
+    await openBubble(ui(couple()));
+    const bubble = within(screen.getByRole("dialog"));
+    expect(bubble.getByRole("link", { name: "Вижте фирмата" })).toBeInTheDocument();
+    expect(bubble.queryByText(/любими/i)).not.toBeInTheDocument();
+  });
+
+  it("фирмен профил не вижда сърце", async () => {
+    await openBubble(ui({ mode: "none" }, 5));
+    expect(within(screen.getByRole("dialog")).queryByText(/любими/i)).not.toBeInTheDocument();
   });
 });

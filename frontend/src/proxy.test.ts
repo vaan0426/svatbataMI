@@ -57,3 +57,43 @@ describe("proxy: страниците след вход", () => {
     expect(await rewrittenTo("/moyata-firma/99/zali")).toBe(NOT_FOUND_PATH);
   });
 });
+
+describe("proxy: публичната страница на фирма и сигналът за нея", () => {
+  it("липсваща, скрита или неодобрена фирма → „Няма такава страница“ и на двата адреса, и след вход", async () => {
+    answering(false);
+    for (const path of ["/firmi/62", "/firmi/62/dokladvai"]) {
+      expect(await rewrittenTo(path), path).toBe(NOT_FOUND_PATH);
+      expect(server.apiRequest.mock.calls.map(([, request]) => (request as ApiRequest).path)).toEqual(["/api/businesses/62/"]);
+      server.apiRequest.mockClear();
+    }
+  });
+
+  it("показвана фирма → двете страници", async () => {
+    answering(true);
+    for (const path of ["/firmi/62", "/firmi/62/dokladvai"]) expect(await rewrittenTo(path), path).toBeNull();
+  });
+});
+
+describe("proxy: фирма, скрита, докато формата за сигнал е отворена", () => {
+  const sent = async (method: string, headers: Record<string, string> = {}) => {
+    const request = new NextRequest(new URL("/firmi/62/dokladvai", "https://svatbatami.bg"), { method, headers });
+    const target = (await proxy(request)).headers.get("x-middleware-rewrite");
+    return target === null ? null : new URL(target).pathname;
+  };
+
+  it("отварянето на страницата дава „Няма такава страница“", async () => {
+    answering(false);
+    expect(await sent("GET")).toBe(NOT_FOUND_PATH);
+  });
+
+  it("Server Action не се пренасочва: действието само казва, че фирмата вече не се показва", async () => {
+    answering(false);
+    expect(await sent("POST", { "next-action": "abc" })).toBeNull();
+    expect(server.apiRequest).not.toHaveBeenCalled();
+  });
+
+  it("форма без JavaScript минава както досега — 404 идва с целия HTML", async () => {
+    answering(false);
+    expect(await sent("POST")).toBe(NOT_FOUND_PATH);
+  });
+});

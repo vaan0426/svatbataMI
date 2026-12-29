@@ -7,7 +7,8 @@ import { cx, IconButton } from "@/ui";
 
 // Смяната на двойките на деня — единственото тук, което работи в браузъра. Самите двойки идват
 // готови от сървъра. Сменят се сами на около шест секунди; спират, докато мишката или фокусът
-// е върху тях, и щом човек сам избере двойка. При „по-малко движение“ не се сменят сами.
+// е върху тях, и щом човек сам избере двойка. При „по-малко движение“ и след „Спрете движението“
+// в долната лента не се сменят сами.
 // Всички са една върху друга, затова блокът е с еднаква височина и страницата не подскача.
 
 export const TURN_MS = 6000;
@@ -15,17 +16,25 @@ export const TURN_MS = 6000;
 const CALM = "(prefers-reduced-motion: reduce)";
 const calmQuery = () => (typeof window.matchMedia === "function" ? window.matchMedia(CALM) : null);
 
+/** Бутонът „Спрете движението“: признакът на <html> тук само се чете. */
+const stopped = () => document.documentElement.dataset.motion === "off";
+
 function watchCalm(onChange: () => void): () => void {
   const query = calmQuery();
   query?.addEventListener("change", onChange);
-  return () => query?.removeEventListener("change", onChange);
+  const root = new MutationObserver(onChange);
+  root.observe(document.documentElement, { attributeFilter: ["data-motion"] });
+  return () => {
+    query?.removeEventListener("change", onChange);
+    root.disconnect();
+  };
 }
 
 /** Дали човекът е поискал по-малко движение; докато не знаем — смятаме, че да. */
 function useCalm(): boolean {
   return useSyncExternalStore(
     watchCalm,
-    () => calmQuery()?.matches ?? true,
+    () => stopped() || (calmQuery()?.matches ?? true),
     () => true,
   );
 }

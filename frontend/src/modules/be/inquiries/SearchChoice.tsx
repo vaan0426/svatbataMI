@@ -5,7 +5,15 @@ import { useSyncExternalStore } from "react";
 
 import { t, tn } from "@/i18n";
 import { categoryLabel } from "@/lib/categories";
-import { CHOICE_PARAM, INQUIRY_TASK_PARAM, newInquiryHref, searchHref, type SearchFilters } from "@/lib/routes";
+import {
+  CHOICE_PARAM,
+  INQUIRY_TASK_PARAM,
+  newInquiryHref,
+  SEARCH_BACK_PARAM,
+  searchHref,
+  withSearchBack,
+  type SearchFilters,
+} from "@/lib/routes";
 import { Button, ButtonLink, Checkbox, ErrorState, Pagination, type ButtonProps } from "@/ui";
 
 import { useCarried } from "./CarriedLinks";
@@ -166,8 +174,9 @@ export function ChoiceKeepingLink({
   );
 }
 
-/** A failed load in the search: "try again" keeps the choice and the task. */
+/** A failed load in the search or on a firm page: "try again" keeps what the address carries. */
 export function ChoiceKeepingError({ retryHref, children }: { retryHref: string; children: string }) {
   const carried = useCarried();
-  return <ErrorState retryHref={withCarried(retryHref, carried)}>{children}</ErrorState>;
+  const from = useSearchParams()?.get(SEARCH_BACK_PARAM);
+  return <ErrorState retryHref={withSearchBack(withCarried(retryHref, carried), from)}>{children}</ErrorState>;
 }

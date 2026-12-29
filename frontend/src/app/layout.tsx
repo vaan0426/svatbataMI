@@ -1,8 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Manrope, Marck_Script, Playfair_Display } from "next/font/google";
+import { cookies } from "next/headers";
 
 import { t } from "@/i18n";
 import { getEnv } from "@/lib/env";
+import { MOTION_COOKIE, MOTION_OFF } from "@/lib/motion";
+import { Curtain } from "@/ui/Curtain";
 
 import "./globals.css";
 
@@ -52,10 +55,21 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Бутонът „Спрете движението“ (долната лента). Четенето на бисквитка тук не променя кои
+  // страници се строят предварително: всички и без него се рисуват при заявка (горната лента
+  // чете входа). Пазените отговори от сървъра имат свой срок и не зависят от бисквитки.
+  const motionOff = (await cookies()).get(MOTION_COOKIE)?.value === MOTION_OFF;
   return (
-    <html lang="bg" className={`${manrope.variable} ${playfair.variable} ${marck.variable}`}>
-      <body className="flex min-h-dvh flex-col antialiased">{children}</body>
+    <html
+      lang="bg"
+      className={`${manrope.variable} ${playfair.variable} ${marck.variable}`}
+      data-motion={motionOff ? "off" : undefined}
+    >
+      <body className="flex min-h-dvh flex-col antialiased">
+        {children}
+        <Curtain />
+      </body>
     </html>
   );
 }

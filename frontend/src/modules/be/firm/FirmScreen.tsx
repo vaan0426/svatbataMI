@@ -7,9 +7,13 @@ import { errorMessage } from "@/i18n/errors";
 import { getBusiness } from "@/lib/api";
 import { getEnv } from "@/lib/env";
 import { firmHref } from "@/lib/routes";
-import { Container, ErrorState } from "@/ui";
+import { Container } from "@/ui";
 
+import { Heart } from "../favourites/Heart";
+import { loadHearts } from "../favourites/hearts";
+import { HeartsProvider } from "../favourites/HeartsProvider";
 import { FirmInquiryAction } from "../inquiries/FirmInquiryAction";
+import { ChoiceKeepingError } from "../inquiries/SearchChoice";
 
 import { FirmView } from "./FirmView";
 import { firmMetaDescription, parseFirmId, safeHttpUrl, type MenusBelow } from "./helpers";
@@ -56,16 +60,21 @@ export async function FirmScreen({ rawId, menusBelow }: { rawId: string; menusBe
     return (
       <Container className="py-8">
         <h1 className="sr-only">{t("nav.pages.firm")}</h1>
-        <ErrorState retryHref={firmHref(id)}>{errorMessage(result)}</ErrorState>
+        <ChoiceKeepingError retryHref={firmHref(id)}>{errorMessage(result)}</ChoiceKeepingError>
       </Container>
     );
   }
-  const { id: firm, category, is_demo } = result.data;
+  const { id: firm, name, category, is_demo } = result.data;
   return (
     <FirmView
       firm={result.data}
       menusBelow={menusBelow}
       inquiry={<FirmInquiryAction firm={firm} kind={category} isDemo={is_demo} />}
+      heart={
+        <HeartsProvider hearts={loadHearts()}>
+          <Heart firm={firm} name={name} warnShared />
+        </HeartsProvider>
+      }
       mapStyleUrl={getEnv().mapStyleUrl}
     />
   );

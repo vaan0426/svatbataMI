@@ -26,27 +26,37 @@ export interface FirmData {
   costs: Costs | null;
   /** Номер на фирма → името ѝ; null — вече не се показва (404); липсва — не се е заредило. */
   names: ReadonlyMap<number, FirmName | null>;
-  /** The inquiries sent from each task, newest first. A failed reading says nothing. */
+  /** The inquiries sent from each task, newest first. */
   inquiries: ReadonlyMap<number, SentInquiry[]>;
+  /** false — не всички запитвания на тези задачи са прочетени и екранът го казва. */
+  inquiriesComplete: boolean;
 }
 
 export type SentInquiry = Pick<InquirySummary, "id" | "created_at">;
 
-/** At most this many pages of 20 are read: more inquiries for one wedding are not expected. */
-const INQUIRY_PAGES = 5;
+/** Най-много толкова страници по 20 за задачите на един екран: повече не се очакват. */
+const INQUIRY_PAGES = 10;
 
-/** The server leaves out the inquiries of tasks this person does not see. */
-async function loadSentInquiries(token: string, wedding: number): Promise<Map<number, SentInquiry[]>> {
+interface SentInquiries {
+  byTask: Map<number, SentInquiry[]>;
+  complete: boolean;
+}
+
+/**
+ * Запитванията, пратени от тези задачи. The server leaves out the inquiries of tasks this person
+ * does not see. Каквото е прочетено преди неуспешна страница, остава.
+ */
+async function loadSentInquiries(token: string, wedding: number, tasks: number[]): Promise<SentInquiries> {
   const byTask = new Map<number, SentInquiry[]>();
   for (let page = 1; page <= INQUIRY_PAGES; page++) {
-    const result = await listInquiries(token, wedding, page);
+    const result = await listInquiries(token, wedding, page, tasks);
     if (!result.ok) break;
     for (const { id, created_at, task } of result.data.results) {
       if (task !== null) byTask.set(task, [...(byTask.get(task) ?? []), { id, created_at }]);
     }
-    if (!result.data.next) break;
+    if (!result.data.next) return { byTask, complete: true };
   }
-  return byTask;
+  return { byTask, complete: false };
 }
 
 export async function loadCosts(token: string, wedding: number): Promise<Costs | null> {
@@ -66,7 +76,10 @@ export async function loadFirmName(id: number): Promise<FirmName | null | undefi
   return { id, name, city: city.name, category, isDemo: is_demo };
 }
 
-/** Пита се само когато някой ред има вид фирма или вече избрана фирма. */
+/**
+ * Разходите и имената се питат само когато някой ред има вид фирма или вече избрана фирма;
+ * запитванията — за всички показани задачи (видът на задача може и да е махнат после).
+ */
 export async function loadFirmData(
   token: string,
   wedding: number,
@@ -75,9 +88,11 @@ export async function loadFirmData(
 ): Promise<FirmData> {
   const concerned = tasks.filter((task) => task.category || task.business || task.outside_firm);
   const ids = [...new Set(concerned.flatMap((task) => (task.business ? [task.business] : [])))];
-  const [costs, inquiries, firms] = await Promise.all([
+  const nothing: SentInquiries = { byTask: new Map(), complete: true };
+  const shown = tasks.map((task) => task.id);
+  const [costs, sent, firms] = await Promise.all([
     canSeeCosts && concerned.length > 0 ? loadCosts(token, wedding) : null,
-    canSeeInquiries && concerned.length > 0 ? loadSentInquiries(token, wedding) : new Map<number, SentInquiry[]>(),
+    canSeeInquiries && shown.length > 0 ? loadSentInquiries(token, wedding, shown) : nothing,
     Promise.all(ids.map(loadFirmName)),
   ]);
   const names = new Map<number, FirmName | null>();
@@ -85,5 +100,5 @@ export async function loadFirmData(
     const firm = firms[index];
     if (firm !== undefined) names.set(id, firm);
   });
-  return { costs, names, inquiries };
+  return { costs, names, inquiries: sent.byTask, inquiriesComplete: sent.complete };
 }

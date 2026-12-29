@@ -34,9 +34,13 @@ const signedInGate: SignedInGate = async (pathname, access, headers) => {
 // Фирма, която я няма, получава „Няма такава страница“ с 404 (виж src/lib/firmGate.ts);
 // така и чужд или липсващ екран на ресторант под „Моята фирма“.
 export async function proxy(request: NextRequest) {
-  const notFoundPath = isPrefetchRequest(request.headers)
-    ? null
-    : await missingFirmPath(request.nextUrl.pathname, request.headers);
+  // Server Action (заглавката "next-action") не е отваряне на страница: пренасочено към адрес без
+  // нея, действието не се намира. Така скрита междувременно фирма отговаря на самата форма.
+  // Форма без JavaScript минава както досега — за да дойде 404 с целия HTML.
+  const notFoundPath =
+    isPrefetchRequest(request.headers) || request.headers.has("next-action")
+      ? null
+      : await missingFirmPath(request.nextUrl.pathname, request.headers);
   return handleSession(request, callRefreshEndpoint, notFoundPath, signedInGate);
 }
 

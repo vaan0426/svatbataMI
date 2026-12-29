@@ -116,6 +116,8 @@ export interface InquiryRecipientSummary {
   deal_cancelled?: boolean;
   /** A newer offer from another conversation with this firm is in force in that deal. */
   deal_replaced?: boolean;
+  /** Двойката е отказала най-новата оферта, стигнала до нея. По-стар сървър не го праща. */
+  offer_declined?: boolean;
 }
 
 export interface InquiryRecipient extends InquiryRecipientSummary {
@@ -143,9 +145,21 @@ const inquiryPath = (wedding: number, inquiry?: number): string =>
   `/api/weddings/${encodeURIComponent(String(wedding))}/inquiries/` +
   (inquiry === undefined ? "" : `${encodeURIComponent(String(inquiry))}/`);
 
-/** GET /api/weddings/<id>/inquiries/ — новите отгоре, по 20. Запитване по скрита задача на другия го няма. */
-export function listInquiries(token: string, wedding: number, page = 1): Promise<ApiResult<Paginated<InquirySummary>>> {
-  return api<Paginated<InquirySummary>>({ path: inquiryPath(wedding), token, query: { page: page > 1 ? page : undefined } });
+/**
+ * GET /api/weddings/<id>/inquiries/ — новите отгоре, по 20. Запитване по скрита задача на другия го няма.
+ * С tasks идват само запитванията, пратени от тези задачи (?task=3,7; най-много 100 номера).
+ */
+export function listInquiries(
+  token: string,
+  wedding: number,
+  page = 1,
+  tasks?: readonly number[],
+): Promise<ApiResult<Paginated<InquirySummary>>> {
+  return api<Paginated<InquirySummary>>({
+    path: inquiryPath(wedding),
+    token,
+    query: { page: page > 1 ? page : undefined, task: tasks?.join(",") },
+  });
 }
 
 /** GET /api/weddings/<id>/inquiries/<номер>/ — с разговорите и изпратените оферти. */
@@ -184,24 +198,5 @@ export function decideOffer(
     method: "POST",
     path: `${inquiryPath(wedding, inquiry)}offers/${encodeURIComponent(String(offer))}/${decision}/`,
     token,
-  });
-}
-
-// ——— Вече направените сделки (за потвърждението преди приемане) ———
-
-/** Сделка на сватбата — само каквото екранът с офертите чете от реда ѝ. */
-export interface OfferDealRow {
-  id: number;
-  category: string;
-  stage: "agreed" | "cancelled";
-  business: { id: number; name: string };
-}
-
-/** GET /api/weddings/<id>/deals/ — сделките, които този човек вижда, по 20. */
-export function listDealsForOffers(token: string, wedding: number, page = 1): Promise<ApiResult<Paginated<OfferDealRow>>> {
-  return api<Paginated<OfferDealRow>>({
-    path: `/api/weddings/${encodeURIComponent(String(wedding))}/deals/`,
-    token,
-    query: { page: page > 1 ? page : undefined },
   });
 }

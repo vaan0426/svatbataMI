@@ -13,6 +13,8 @@ export * from "./inquiries";
 export * from "./budget";
 export * from "./people";
 export * from "./firmPage";
+export * from "./reports";
+export * from "./favourites";
 export { api } from "./client";
 export type { ApiFailure, ApiResult, ApiSuccess, CacheMode } from "./core";
 export type * from "./types";

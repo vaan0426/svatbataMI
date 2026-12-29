@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { t, tn } from "@/i18n";
 import type { BusinessListItem } from "@/lib/api/types";
 import { formatDate, formatNumber, formatPriceRange } from "@/lib/format";
@@ -20,11 +22,17 @@ export function FirmCard({
   firm,
   freeOn,
   choiceMax,
+  fromSearch = true,
+  footer,
 }: {
   firm: BusinessListItem;
   freeOn?: string | null;
   /** Колко фирми побира едно запитване; без него картата няма отметка за избор. */
   choiceMax?: number;
+  /** Картата е резултат от търсене и страницата на фирмата връща към него (?ot=); в „Любими“ — не. */
+  fromSearch?: boolean;
+  /** Най-долу в картата: сърцето „Добавете в любими“ или какво пази редът в „Любими“. */
+  footer?: ReactNode;
 }) {
   const price = formatPriceRange(firm.price_from, firm.price_to, firm.currency);
   const km = formatKm(firm.distance_km);
@@ -38,7 +46,11 @@ export function FirmCard({
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-sans text-18 font-bold">
-            <CarryingLink href={firmHref(firm.id)} className="text-ink underline-offset-4 hover:text-main hover:underline">
+            <CarryingLink
+              href={firmHref(firm.id)}
+              back={fromSearch ? "start" : undefined}
+              className="text-ink underline-offset-4 hover:text-main hover:underline"
+            >
               {firm.name}
             </CarryingLink>
           </h3>
@@ -62,6 +74,7 @@ export function FirmCard({
         {choiceMax !== undefined ? (
           <ChoiceCheckbox id={firm.id} kind={firm.category} name={firm.name} max={choiceMax} />
         ) : null}
+        {footer}
       </div>
     </article>
   );

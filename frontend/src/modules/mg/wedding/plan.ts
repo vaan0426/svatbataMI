@@ -78,24 +78,39 @@ export function isActiveWedding(wedding: Pick<Wedding, "date">, now: Date = new 
 }
 
 /**
- * Коя сватба да покажем: първо предстояща, която човекът води; после всяка
- * предстояща; после последната, която води; накрая последната изобщо.
+ * Коя сватба да покажем — едно правило за всички екрани: предстояща, в която човекът е
+ * собственик; предстояща, в която е другият от двойката; всяка предстояща; последната минала,
+ * в която е собственик; последната минала, в която е другият; накрая последната изобщо.
  * Сървърът подрежда списъка: без дата първо, после по дата.
  */
+export function chooseWedding<W extends { date: string | null; my_role: WeddingRole | null }>(
+  weddings: readonly W[],
+  now: Date = new Date(),
+): W | null {
+  const as = (role: WeddingRole) => (wedding: W) => wedding.my_role === role;
+  const active = weddings.filter((wedding) => isActiveWedding(wedding, now));
+  const past = weddings.filter((wedding) => !isActiveWedding(wedding, now));
+  return (
+    active.find(as("owner")) ??
+    active.find(as("partner")) ??
+    active[0] ??
+    past.filter(as("owner")).at(-1) ??
+    past.filter(as("partner")).at(-1) ??
+    weddings.at(-1) ??
+    null
+  );
+}
+
+/** Сватбата на екраните: chooseWedding над прочетения списък с ролята от GET /api/auth/me/. */
 export function pickWedding(
   meWeddings: readonly MeWedding[],
   weddings: readonly Wedding[],
   now: Date = new Date(),
 ): { wedding: Wedding; me: MeWedding | null } | null {
-  if (weddings.length === 0) return null;
   const meOf = (wedding: Wedding) => meWeddings.find((item) => item.id === wedding.id) ?? null;
-  const owns = (wedding: Wedding) => meOf(wedding)?.my_role === "owner";
-  const last = <T,>(items: T[]): T | undefined => items[items.length - 1];
-  const active = weddings.filter((wedding) => isActiveWedding(wedding, now));
-  const chosen =
-    active.find(owns) ?? active[0] ?? last(weddings.filter(owns)) ?? last([...weddings]) ?? weddings[0];
-  if (!chosen) return null;
-  return { wedding: chosen, me: meOf(chosen) };
+  const rows = weddings.map((wedding) => ({ wedding, date: wedding.date, my_role: meOf(wedding)?.my_role ?? null }));
+  const chosen = chooseWedding(rows, now)?.wedding;
+  return chosen ? { wedding: chosen, me: meOf(chosen) } : null;
 }
 
 /** Формата за нова сватба: първата („first“), след минала сватба („passed“) или до чужда („own“). */

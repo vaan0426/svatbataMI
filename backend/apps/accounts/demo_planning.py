@@ -26,7 +26,7 @@ from apps.deals.totals import current_instalments
 from apps.directory.models import Business, ServiceCategory
 from apps.guests import demo as guest_part
 from apps.inquiries import services as inquiries
-from apps.inquiries.models import Inquiry, Side
+from apps.inquiries.models import Inquiry, RecipientStatus, Side
 from apps.weddings import demo as wedding_part
 
 from .demo import DEMO_VENUE_FIRM, WEDDING_DAYS_MIN_AHEAD, WEDDING_TITLE
@@ -287,6 +287,8 @@ def _make(wedding, couple, today) -> tuple[str, ...]:
                 sent.append((_send(ask, wedding, couple), ask.days))
         except APIException:
             refused.append(ask.task)
+    _add_declined_offer(wedding, couple)
+    _add_last_word_of_the_firm(wedding)
     # Накрая: преместено по-рано, запитването нямаше да влезе в дневната граница.
     for inquiry, days in sent:
         inquiries.spread_sample(inquiry, days=days)
@@ -310,6 +312,66 @@ def _make(wedding, couple, today) -> tuple[str, ...]:
     }
     wedding_part.make_programme(wedding, leads=leads)
     return tuple(refused)
+
+
+# --- Отказаната оферта ---------------------------------------------------------------
+
+# Третото фотостудио праща оферта, която двойката отказва — за да се вижда и този надпис.
+DECLINED_FIRM = "Примерно фото студио „Залез“"
+DECLINED_OFFER = SendOffer(
+    included="Един фотограф за 10 часа и поне 400 обработени снимки. Без албум.",
+    price="990.00",
+    deposit="200.00",
+    cancellation="Отказ до 30 дни преди датата — капарото се връща.",
+)
+SEEN_DECOR_FIRM = "Примерна украса „Лавандула“"
+
+
+def _add_declined_offer(wedding, couple) -> None:
+    """Отказаната оферта и отворено запитване за украса (за да личи и „видяно“).
+
+    Само по вече пратените запитвания и преди да се преместят във времето. Каквото не
+    може (запитването е отпаднало, фирмата я няма, отказ на услугата), просто липсва.
+    """
+    for name, step in ((DECLINED_FIRM, DECLINED_OFFER), (SEEN_DECOR_FIRM, SEEN)):
+        firm = _firm(name)
+        recipient = firm and firm.inquiry_recipients.filter(inquiry__wedding=wedding).first()
+        if recipient is None:
+            continue
+        try:
+            with transaction.atomic():
+                _take(step, recipient, firm, wedding, couple)
+                if isinstance(step, SendOffer):
+                    inquiries.decline_offer(recipient.offers.get())
+        except APIException:
+            continue
+
+
+# --- Последната дума на пробния ресторант ----------------------------------------------
+
+LAST_WORD = (
+    "Благодарим Ви и ние! Запазваме датата за Вас. Ако междувременно имате въпроси, пишете "
+    "ни тук."
+)
+
+
+def _add_last_word_of_the_firm(wedding) -> None:
+    """Ресторантът отговаря и след приетата оферта.
+
+    Иначе последна е писала двойката и в списъка на пробния ресторант до „Приета оферта“
+    стои и „Чака отговора ви“ — вярно по правилото, но объркващо за първи пример.
+    Преди да се преместят разговорите във времето; без приета оферта не прави нищо.
+    """
+    firm = _firm(DEMO_VENUE_FIRM)
+    recipient = firm and firm.inquiry_recipients.filter(
+        inquiry__wedding=wedding, status=RecipientStatus.ACCEPTED
+    ).first()
+    if recipient is None:
+        return
+    try:
+        _take(Firm(LAST_WORD), recipient, firm, wedding, couple=None)
+    except APIException:
+        return
 
 
 def _send(ask: Ask, wedding, couple) -> Inquiry:

@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { BusinessDetail } from "@/lib/api/types";
+import { buttonClasses } from "@/ui";
 
 import { FirmView } from "./FirmView";
 
@@ -82,6 +83,26 @@ describe("FirmView", () => {
       "href",
       "/tarsene?city=sofia&category=venue&izbrani=venue.63.64&zadacha=7",
     );
+    navigation.params = new URLSearchParams();
+  });
+
+  it("с ?ot= връзката обратно връща същото търсене — с картата, града и избора", () => {
+    navigation.params = new URLSearchParams(
+      `ot=${encodeURIComponent("city=varna&category=venue&page=2&izgled=karta")}&izbrani=venue.63&zadacha=7`,
+    );
+    render(<FirmView firm={detail()} />);
+    expect(screen.getByRole("link", { name: "Към резултатите от търсенето" })).toHaveAttribute(
+      "href",
+      "/tarsene?city=varna&category=venue&page=2&izgled=karta&izbrani=venue.63&zadacha=7",
+    );
+    expect(screen.queryByRole("link", { name: /Към резултатите: / })).toBeNull();
+    navigation.params = new URLSearchParams();
+  });
+
+  it("?ot= никога не води извън търсенето", () => {
+    navigation.params = new URLSearchParams(`ot=${encodeURIComponent("//evil.example")}`);
+    render(<FirmView firm={detail()} />);
+    expect(screen.getByRole("link", { name: "Към резултатите от търсенето" })).toHaveAttribute("href", "/tarsene");
     navigation.params = new URLSearchParams();
   });
 
@@ -243,5 +264,63 @@ describe("FirmView: картата до адреса", () => {
   it("без адрес на стила карта няма", () => {
     render(<FirmView firm={detail({ latitude: 42.69, longitude: 23.31 })} />);
     expect(map()).not.toBeInTheDocument();
+  });
+});
+
+describe("FirmView — „Докладвайте“", () => {
+  it("стои на всяка фирма, и на примерната, и носи избора, задачата и търсенето", () => {
+    navigation.params = new URLSearchParams("izbrani=venue.12&zadacha=7&ot=city%3Dsofia");
+    render(<FirmView firm={detail()} />);
+    expect(screen.getByRole("link", { name: "Докладвайте тази фирма" })).toHaveAttribute(
+      "href",
+      "/firmi/12/dokladvai?izbrani=venue.12&zadacha=7&ot=city%3Dsofia",
+    );
+    navigation.params = new URLSearchParams();
+  });
+
+  it("без нищо в адреса връзката е чиста", () => {
+    render(<FirmView firm={detail({ is_demo: false })} />);
+    expect(screen.getByRole("link", { name: "Докладвайте тази фирма" })).toHaveAttribute("href", "/firmi/12/dokladvai");
+  });
+});
+
+describe("FirmView — всичко заедно", () => {
+  it("назад, запитване, сърце, картата и „Докладвайте“ са на една страница, с едно плътно действие", () => {
+    navigation.params = new URLSearchParams("izbrani=venue.12&zadacha=7&ot=izgled%3Dkarta");
+    render(
+      <FirmView
+        firm={detail({ latitude: 42.69, longitude: 23.31 })}
+        inquiry={
+          <a href="/x" className={buttonClasses("primary")}>
+            Запитване
+          </a>
+        }
+        heart={<button type="button">Сърце</button>}
+        mapStyleUrl="https://tiles.example.org/styles/test"
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Към резултатите от търсенето" })).toHaveAttribute(
+      "href",
+      "/tarsene?izgled=karta&izbrani=venue.12&zadacha=7",
+    );
+    expect(screen.getByRole("button", { name: "Сърце" })).toBeInTheDocument();
+    const aside = within(screen.getByRole("complementary", { name: "Накратко" }));
+    expect(aside.getByRole("group", { name: "Карта с мястото на фирмата" })).toBeInTheDocument();
+    expect(aside.getByRole("link", { name: "Докладвайте тази фирма" })).toHaveAttribute(
+      "href",
+      "/firmi/12/dokladvai?izbrani=venue.12&zadacha=7&ot=izgled%3Dkarta",
+    );
+    const filled = [...document.querySelectorAll("a, button")].filter((node) => /(?:^|\s)bg-(?:gold|main)/.test(node.className));
+    expect(filled.map((node) => node.textContent)).toEqual(["Запитване"]);
+    navigation.params = new URLSearchParams();
+  });
+});
+
+describe("FirmView — мястото за сърцето", () => {
+  it("стои при заглавието, след действието за запитване", () => {
+    render(<FirmView firm={detail()} inquiry={<a href="/x">Запитване</a>} heart={<button type="button">Сърце</button>} />);
+    const heart = screen.getByRole("button", { name: "Сърце" });
+    const inquiry = screen.getByRole("link", { name: "Запитване" });
+    expect(inquiry.compareDocumentPosition(heart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

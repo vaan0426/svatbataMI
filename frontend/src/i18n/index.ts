@@ -5,6 +5,7 @@ import { auth } from "./bg/auth";
 import { brand } from "./bg/brand";
 import { common } from "./bg/common";
 import { deals } from "./bg/deals";
+import { favourites } from "./bg/favourites";
 import { errors } from "./bg/errors";
 import { firm } from "./bg/firm";
 import { firmHome } from "./bg/firmHome";
@@ -29,6 +30,7 @@ import { tasks } from "./bg/tasks";
 import { wedding } from "./bg/wedding";
 import { firmInquiries } from "./bg/firmInquiries";
 import { firmPage } from "./bg/firmPage";
+import { report } from "./bg/report";
 
 export { plural, type Plural } from "./plural";
 
@@ -61,6 +63,8 @@ export const dictionary = {
   budget,
   people,
   firmPage,
+  report,
+  favourites,
 } as const;
 
 export type Dictionary = typeof dictionary;

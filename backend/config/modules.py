@@ -135,6 +135,7 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                     "apps.directory",
                     "apps.inquiries",
                     "apps.deals",
+                    "apps.favourites",
                 ),
                 # Рейтинг и резервации — само когато потрябват.
                 planned_apps=("apps.reviews", "apps.bookings"),
@@ -162,6 +163,9 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                     # е скритият ред.
                     # core/admin_pages.py и templatetags/team_home.py четат
                     # weddings/outside_firms.suggested() за „Предложени фирми“.
+                    # favourites/models.py сочи към Wedding и TaskTrack, views.py и
+                    # services.py питат weddings/privacy.py и rights.py, serializers.py —
+                    # задачата, от която човекът търси.
                     "MG": (
                         "Запитването и платеният пакет са за конкретна сватба; запитването "
                         "може да сочи задачата на двойката, от която е тръгнало "
@@ -176,7 +180,9 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                         "двойката, а приетата оферта я отбелязва за уговорена и слага "
                         "цената в сметката само през услугите на MG; списъкът "
                         "„Предложени фирми“ в таблото показва вписаните от двойките "
-                        "фирми, прочетени само през weddings.outside_firms.suggested."
+                        "фирми, прочетени само през weddings.outside_firms.suggested. "
+                        "Любимите са на конкретна сватба и се крият по правилото ѝ "
+                        "(weddings.privacy)."
                     ),
                 },
             ),

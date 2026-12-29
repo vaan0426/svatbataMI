@@ -143,3 +143,21 @@ describe("CoupleSlider — три двойки", () => {
     expect(shown()).toEqual([NAMES[1]]);
   });
 });
+
+describe("CoupleSlider — бутонът „Спрете движението“", () => {
+  afterEach(() => delete document.documentElement.dataset.motion);
+
+  it("със спряно движение не се сменят сами, а пуснато отново — тръгват", async () => {
+    vi.useFakeTimers();
+    document.documentElement.dataset.motion = "off";
+    render(<CoupleSlider slides={slides(3)} />);
+    wait(TURN_MS * 4);
+    expect(shown()).toEqual([NAMES[0]]);
+    // Страницата се чете наново и признакът пада: наблюдателят го вижда.
+    await act(async () => {
+      delete document.documentElement.dataset.motion;
+    });
+    wait(TURN_MS);
+    expect(shown()).toEqual([NAMES[1]]);
+  });
+});

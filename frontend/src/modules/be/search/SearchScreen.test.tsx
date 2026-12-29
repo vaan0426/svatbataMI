@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
@@ -7,10 +7,19 @@ const api = vi.hoisted(() => ({
   searchBusinesses: vi.fn(),
   getMapPoints: vi.fn(),
   loadInquiryLimits: vi.fn(),
+  listFavouriteMarks: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
-const navigation = vi.hoisted(() => ({ params: new URLSearchParams() }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => navigation.params }));
+// Кой гледа — за сърцата в картите. По начало: посетител без вход.
+const session = vi.hoisted(() => ({ getSessionState: vi.fn(), getAccessToken: vi.fn() }));
+vi.mock("@/lib/session", () => session);
+const navigation = vi.hoisted(() => ({ params: new URLSearchParams(), router: { refresh: () => {}, replace: () => {} } }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => navigation.params,
+  usePathname: () => "/tarsene",
+  useRouter: () => navigation.router,
+}));
+vi.mock("../favourites/actions", () => ({ heartAction: vi.fn() }));
 const client = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("@/lib/api/client", () => client);
 vi.mock("next/link", () => ({
@@ -64,6 +73,9 @@ const MAP = {
 
 beforeEach(() => {
   navigation.params = new URLSearchParams();
+  session.getSessionState.mockReset().mockResolvedValue({ status: "signed-out" });
+  session.getAccessToken.mockResolvedValue("token");
+  api.listFavouriteMarks.mockReset().mockResolvedValue({ ok: true, data: [] });
   api.getCities.mockResolvedValue({ ok: true, data: [] });
   api.getCategories.mockResolvedValue({
     ok: true,
@@ -249,5 +261,47 @@ describe("SearchScreen — the choice of firms in both views", () => {
     expect(screen.getByRole("heading", { name: "Липите" })).toBeInTheDocument();
     expect(bar()).toHaveTextContent("най-много 5 фирми");
     expect(client.api).toHaveBeenCalledWith(expect.objectContaining({ path: "/api/inquiry-limits/" }));
+  });
+});
+
+describe("SearchScreen — сърцата", () => {
+  const FIRMS = [FIRM, { ...FIRM, id: 8, name: "Бялата роза" }];
+  const show = async () => {
+    const screenElement = await SearchScreen({ raw: { category: "venue", page: 1 } });
+    await act(async () => void render(screenElement));
+  };
+  const couple = {
+    status: "signed-in",
+    session: {
+      kind: "personal",
+      isDemo: false,
+      user: { email_verified: true },
+      weddings: [{ id: 4, my_role: "owner", rights: ["inquiries:read", "inquiries:write"] }],
+    },
+  };
+
+  beforeEach(() => {
+    api.searchBusinesses.mockResolvedValue(found(2, FIRMS));
+  });
+
+  it("една заявка за марките, колкото и карти да има; „Любими: N“ до изгледите", async () => {
+    session.getSessionState.mockResolvedValue(couple);
+    api.listFavouriteMarks.mockResolvedValue({
+      ok: true,
+      data: [{ id: 31, business: 8, is_private: false, has_note: false }],
+    });
+    await show();
+    expect(api.listFavouriteMarks).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Добавете в любими: Липите" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "В любими: Бялата роза" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("link", { name: "Любими: 1" })).toHaveAttribute("href", "/moyata-svatba/lyubimi");
+    expect(screen.getByRole("button", { name: "В любими: Бялата роза" }).closest("li")).toHaveAttribute("id", "rezultat-8");
+  });
+
+  it("без вход — връзки към входа, без заявка за марки и без „Любими: N“", async () => {
+    await show();
+    expect(api.listFavouriteMarks).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("link", { name: /след вход/ })).toHaveLength(2);
+    expect(screen.queryByRole("link", { name: /^Любими:/ })).toBeNull();
   });
 });

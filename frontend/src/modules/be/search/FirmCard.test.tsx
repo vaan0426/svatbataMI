@@ -48,13 +48,34 @@ describe("FirmCard", () => {
   it("връзката към фирмата носи избраните фирми и задачата", () => {
     navigation.params = new URLSearchParams("izbrani=venue.63.64&zadacha=7");
     render(<FirmCard firm={firm()} />);
-    expect(screen.getByRole("link", { name: "Липите" })).toHaveAttribute("href", "/firmi/7?izbrani=venue.63.64&zadacha=7");
+    expect(screen.getByRole("link", { name: "Липите" })).toHaveAttribute(
+      "href",
+      "/firmi/7?izbrani=venue.63.64&zadacha=7&ot=",
+    );
+    navigation.params = new URLSearchParams();
+  });
+
+  it("запомня търсенето в ?ot= — само познатите му филтри, редом с избора и задачата", () => {
+    navigation.params = new URLSearchParams("city=varna&category=venue&izgled=karta&page=2&izbrani=venue.63&drugo=1");
+    render(<FirmCard firm={firm()} />);
+    const href = screen.getByRole("link", { name: "Липите" }).getAttribute("href")!;
+    const carried = new URL(href, "http://x").searchParams;
+    expect(carried.get("ot")).toBe("city=varna&category=venue&page=2&izgled=karta");
+    expect(carried.get("izbrani")).toBe("venue.63");
+    expect(carried.has("drugo")).toBe(false);
+    navigation.params = new URLSearchParams();
+  });
+
+  it("извън търсенето („Любими“) не измисля търсене, но носи избора и задачата", () => {
+    navigation.params = new URLSearchParams("izbrani=venue.63&zadacha=7&city=varna");
+    render(<FirmCard firm={firm()} fromSearch={false} />);
+    expect(screen.getByRole("link", { name: "Липите" })).toHaveAttribute("href", "/firmi/7?izbrani=venue.63&zadacha=7");
     navigation.params = new URLSearchParams();
   });
 
   it("име-връзка, вид, град, адрес и цена", () => {
     render(<FirmCard firm={firm()} />);
-    expect(screen.getByRole("link", { name: "Липите" })).toHaveAttribute("href", "/firmi/7");
+    expect(screen.getByRole("link", { name: "Липите" })).toHaveAttribute("href", "/firmi/7?ot=");
     expect(screen.getByRole("heading", { level: 3, name: "Липите" })).toBeInTheDocument();
     expect(screen.getByText("Ресторанти")).toBeInTheDocument();
     expect(screen.getByText("ул. „Примерна“ 3, Варна")).toBeInTheDocument();
@@ -147,5 +168,15 @@ describe("FirmCard — ресторант с куверт, но без цено�
     render(<FirmCard firm={firm({ price_from: null, price_to: null, venue_facts: facts })} />);
     expect(screen.getByText("куверт от 45 €")).toBeInTheDocument();
     expect(screen.queryByText("Без посочена цена")).not.toBeInTheDocument();
+  });
+});
+
+describe("FirmCard — мястото отдолу", () => {
+  it("каквото е подадено, стои в картата; без него няма нищо ново", () => {
+    const view = render(<FirmCard firm={firm()} footer={<button type="button">Сърце</button>} />);
+    expect(screen.getByRole("button", { name: "Сърце" })).toBeInTheDocument();
+    view.unmount();
+    render(<FirmCard firm={firm()} />);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });
