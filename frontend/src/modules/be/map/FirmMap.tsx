@@ -68,6 +68,8 @@ export function FirmMap({
   const [openId, setOpenId] = useState<number | null>(null);
   // След преместване на самата карта броят не се чете на глас.
   const [quiet, setQuiet] = useState(false);
+  // Картата в търсенето е напуснала търсения град: чак тогава има накъде да се върне.
+  const [away, setAway] = useState(false);
   const live = useLive();
   const cardRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -131,10 +133,15 @@ export function FirmMap({
   });
 
   // Човек мести картата сам: градът пред очите му определя заглавието и списъка отдолу.
+  // С град от филтрите те не се сменят — само се помни, че картата вече не е там.
   useEffect(() => {
-    if (!street || townLocked) return;
+    if (!street) return;
     const moved = (event: { originalEvent?: unknown; fromPerson?: boolean }) => {
       if (!event.originalEvent && !event.fromPerson) return;
+      if (townLocked) {
+        setAway(true);
+        return;
+      }
       const { lat, lng } = street.map.getCenter();
       const next = townInView(
         townGroups.map((group) => group.town),
@@ -219,6 +226,7 @@ export function FirmMap({
     setTown(next);
     setOpenId(null);
     setQuiet(false);
+    setAway(Boolean(lockedTown) && next !== lockedTown);
     if (street) lookAt(street.map, next, true);
   }
 
@@ -227,6 +235,9 @@ export function FirmMap({
     setTown(lockedTown);
     setOpenId(null);
     setQuiet(false);
+    setAway(false);
+    // Бутонът изчезва: фокусът отива на името на града, без страницата да подскача.
+    focusNext.current = { target: "town-name", still: true };
     if (street) lookAt(street.map, lockedTown, true);
   }
 
@@ -245,6 +256,7 @@ export function FirmMap({
     // От списъка картата отива при фирмата.
     const firm = from === "row" ? ofKind.find((item) => item.id === id) : null;
     if (firm?.at && street) {
+      if (lockedTown) setAway(true);
       const { clientWidth, clientHeight } = street.map.getContainer();
       street.map.easeTo({
         center: lngLat(firm.at),
@@ -323,8 +335,10 @@ export function FirmMap({
       <div className="-mx-2 flex flex-col gap-3 sm:mx-auto sm:w-full sm:max-w-[960px]">
         {zoomed ? (
           <div className="flex flex-wrap items-center justify-between gap-2 px-2 sm:px-0">
-            <h3 className="font-display text-21 font-semibold text-main">{zoomed.name}</h3>
-            {visitors.length > 0 && status === "ready" ? (
+            <h3 data-map-target="town-name" tabIndex={-1} className="font-display text-21 font-semibold text-main">
+              {zoomed.name}
+            </h3>
+            {away && visitors.length > 0 && status === "ready" ? (
               <button type="button" className={buttonClasses("quiet", "md", false, "cursor-pointer")} onClick={backToTown}>
                 {t("coverage.search.back", { city: townName(lockedTown!) })}
               </button>
