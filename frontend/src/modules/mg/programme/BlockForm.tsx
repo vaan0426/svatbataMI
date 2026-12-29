@@ -90,6 +90,13 @@ export function BlockForm({ mode, wedding, part, block, parts, initial, hide, le
 
       <Checkbox name="fixed" label={t("programme.block.fixedLabel")} defaultChecked={value("fixed") === "1"} />
 
+      <Checkbox
+        name="guests"
+        label={t("programme.block.guestsLabel")}
+        hint={t("programme.block.guestsHint")}
+        defaultChecked={value("guests") === "1"}
+      />
+
       {hide.kind === "ask" ? (
         <div className="rounded-control bg-lilac px-4 py-2">
           <input type="hidden" name="hide_side" value={hide.side} />

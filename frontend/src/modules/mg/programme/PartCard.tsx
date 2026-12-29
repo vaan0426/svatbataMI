@@ -30,6 +30,8 @@ function BlockRow({
   const name = quoted(title);
   const overlap = overlapText(event, block);
   const near = neighbours(event, block.id);
+  // Скрит от някого ред не влиза в листа за гости, дори да е отбелязан.
+  const inGuestSheet = Boolean(block.for_guests) && !block.hidden_from;
   return (
     <li
       className={`flex flex-col gap-2 rounded-control border border-line p-3 sm:flex-row sm:gap-4 sm:p-4 ${block.is_surprise ? "bg-lilac" : "bg-surface"}`}
@@ -56,12 +58,15 @@ function BlockRow({
             ) : null}
           </p>
         ) : null}
-        {block.is_fixed_time ? (
-          <div>
-            <Badge tone="outline">
-              <Icon name="lock" className="size-4" />
-              {t("programme.block.fixed")}
-            </Badge>
+        {block.is_fixed_time || inGuestSheet ? (
+          <div className="flex flex-wrap gap-2">
+            {block.is_fixed_time ? (
+              <Badge tone="outline">
+                <Icon name="lock" className="size-4" />
+                {t("programme.block.fixed")}
+              </Badge>
+            ) : null}
+            {inGuestSheet ? <Badge tone="tint">{t("programme.block.guestsBadge")}</Badge> : null}
           </div>
         ) : null}
         {block.hidden_from ? (

@@ -63,7 +63,15 @@ describe("формата на реда", () => {
       place_note: "",
       lead_name: "",
       is_fixed_time: true,
+      for_guests: false,
     });
+  });
+
+  it("отметката за гостите се праща и се чете обратно от реда", () => {
+    const parsed = parseBlockForm(form({ ...ROW, guests: "on" }));
+    expect(parsed.ok && parsed.input.for_guests).toBe(true);
+    expect(blockFormValues(block(1, "Торта", "22:00", "22:15", 15, { for_guests: true })).guests).toBe("1");
+    expect(blockFormValues(block(1, "Торта", "22:00", "22:15", 15)).guests).toBe("");
   });
 
   it("без край редът е миг", () => {

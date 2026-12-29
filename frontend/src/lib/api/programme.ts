@@ -72,6 +72,8 @@ export interface ProgrammeBlockInput {
   place_note: string;
   lead_name: string;
   is_fixed_time: boolean;
+  /** Влиза ли редът в листа за гостите. */
+  for_guests: boolean;
   /** Не се праща, когато формата не показва отметката „Изненада“. */
   hidden_from?: ProgrammeSide | "";
 }
@@ -85,6 +87,39 @@ export interface ProgrammeViewerTrack {
   two_logins: boolean;
 }
 
+/** Листът за печат: за двойката или за гостите. */
+export type ProgrammePrintVersion = "couple" | "guests";
+
+/** Ред от листа за печат. В листа за гости сървърът не праща `lead` и `is_surprise`. */
+export interface ProgrammePrintRow {
+  title: string;
+  planned_start: string;
+  ends_at: string;
+  duration_min: number;
+  place_note: string;
+  lead?: { name: string; phone: string } | null;
+  is_surprise?: boolean;
+}
+
+export interface ProgrammePrintEvent {
+  kind: ProgrammeKind;
+  kind_label: string;
+  date: IsoDate | null;
+  event_time: string | null;
+  place_name: string;
+  address: string;
+  blocks: ProgrammePrintRow[];
+}
+
+export interface ProgrammePrint {
+  for: ProgrammePrintVersion;
+  /** Името на сватбата. */
+  title: string;
+  /** null — денят не се знае точно. */
+  date: IsoDate | null;
+  events: ProgrammePrintEvent[];
+}
+
 /** Сватбата казва и дали се знае само месецът (date_month_only). */
 export type ProgrammeWedding = Wedding & { date_month_only?: boolean };
 
@@ -94,6 +129,12 @@ const id = (value: number) => encodeURIComponent(String(value));
 
 export function getProgramme(token: string, wedding: number) {
   return api<Programme>({ path: programme(wedding), token });
+}
+
+export function getProgrammePrint(token: string, wedding: number, version: ProgrammePrintVersion) {
+  // „for“ отива в `query`: в самия път наклонената черта накрая би се залепила за стойността.
+  const query = version === "guests" ? { for: "guests" } : undefined;
+  return api<ProgrammePrint>({ path: `${programme(wedding)}print/`, token, query });
 }
 
 export function getProgrammeViewerTrack(token: string, wedding: number) {

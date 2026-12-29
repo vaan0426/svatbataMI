@@ -40,6 +40,7 @@ export const nav = {
     privacy: "Правила за поверителност",
     look: "Визия на сайта",
     programme: "Програма на деня",
+    programmePrint: "Програма за печат",
   },
   pagination: {
     label: "Страници",

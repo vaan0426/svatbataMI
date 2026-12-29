@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
 import type { MeWedding, Wedding, WeddingRole } from "@/lib/api/types";
-import { programmeHref, routes } from "@/lib/routes";
+import { programmeHref, programmePrintHref, routes } from "@/lib/routes";
 import type { Session } from "@/lib/session";
 
 vi.mock("next/link", () => ({
@@ -169,9 +169,7 @@ describe("самата програма", () => {
     expect(dinner.getByText(t("programme.block.lead", { name: "Кумът" }))).toBeInTheDocument();
     expect(dinner.getByText(t("programme.block.overlap", { names: "„Тост“ (20:00 – 20:10)" }))).toBeInTheDocument();
     expect(within(rowOf("Заря")).getByText(t("programme.block.afterMidnight"))).toBeInTheDocument();
-    // Листът за печат още го няма — само „Предстои“, без връзка.
-    expect(screen.getByText(t("programme.print"))).toBeInTheDocument();
-    expect(links().some((href) => href.includes("print"))).toBe(false);
+    expect(screen.getByRole("link", { name: t("programme.print") })).toHaveAttribute("href", programmePrintHref);
   });
 
   it("твърдият час няма „По-рано“ и „По-късно“ и казва защо; крайните редове — само едното", async () => {
@@ -211,6 +209,37 @@ describe("самата програма", () => {
     api.getProgramme.mockResolvedValue({ ok: true, data: { events: [part(3, [block(31, "Танц", "21:00", "21:20", 20, { hidden_from: "groom" })])] } });
     await show();
     expect(screen.getByText(t("programme.block.hiddenGroom"))).toBeInTheDocument();
+  });
+
+  it("значка „За гостите“ — само на отбелязан ред, който не е скрит от никого", async () => {
+    api.getProgramme.mockResolvedValue({
+      ok: true,
+      data: {
+        events: [
+          part(3, [
+            block(31, "Вечеря", "19:00", "20:00", 60, { for_guests: true }),
+            block(32, "Танц", "21:00", "21:20", 20, { for_guests: true, hidden_from: "groom" }),
+            block(33, "Сметка", "22:00", "22:20", 20),
+          ]),
+        ],
+      },
+    });
+    await show();
+    expect(within(rowOf("Вечеря")).getByText(t("programme.block.guestsBadge"))).toBeInTheDocument();
+    expect(within(rowOf("Танц")).queryByText(t("programme.block.guestsBadge"))).toBeNull();
+    expect(within(rowOf("Сметка")).queryByText(t("programme.block.guestsBadge"))).toBeNull();
+  });
+
+  it("формата на реда има отметката за гостите, отметната както е редът", async () => {
+    api.getProgramme.mockResolvedValue({
+      ok: true,
+      data: { events: [part(3, [block(31, "Вечеря", "19:00", "20:00", 60, { for_guests: true })])] },
+    });
+    const view = await show({ promyana: "red-31" });
+    expect(screen.getByRole("checkbox", { name: t("programme.block.guestsLabel") })).toBeChecked();
+    view.unmount();
+    await show({ promyana: "nov-red-3" });
+    expect(screen.getByRole("checkbox", { name: t("programme.block.guestsLabel") })).not.toBeChecked();
   });
 
   it("връзките не зареждат предварително", async () => {

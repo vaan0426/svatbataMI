@@ -27,11 +27,12 @@ export type ProgrammeAccess =
       unverified: boolean;
     };
 
-export async function requireProgramme(): Promise<ProgrammeAccess> {
-  const session = await requireUser(programmeHref);
+/** `next` — къде се връща човекът след вход (листът за печат подава своя адрес). */
+export async function requireProgramme(next: string = programmeHref): Promise<ProgrammeAccess> {
+  const session = await requireUser(next);
   if (session.kind === "business") redirect(routes.myWedding);
   const token = await getAccessToken();
-  if (!token) redirect(signInHref(programmeHref));
+  if (!token) redirect(signInHref(next));
 
   const list = await listWeddings(token);
   if (!list.ok) return { ok: false, failure: list };

@@ -6,8 +6,8 @@ import { errorMessage } from "@/i18n/errors";
 import { getProgramme, getProgrammeViewerTrack } from "@/lib/api";
 import type { Programme, ProgrammeBlock, ProgrammeWedding } from "@/lib/api/programme";
 import { formatDate } from "@/lib/format";
-import { programmeHref, routes } from "@/lib/routes";
-import { Badge, ButtonLink, Card, EmptyState, ErrorState, Icon, Notice, PageHeader } from "@/ui";
+import { programmeHref, programmePrintHref, routes } from "@/lib/routes";
+import { ButtonLink, Card, EmptyState, ErrorState, Icon, Notice, PageHeader } from "@/ui";
 
 import { requireProgramme } from "./access";
 import { BlockForm, type HideChoice } from "./BlockForm";
@@ -237,8 +237,6 @@ export async function ProgrammeScreen({ query }: { query: Query }) {
   const weddingDay = wedding.date && !wedding.date_month_only ? wedding.date : null;
   const hasParts = programme.events.length > 0;
 
-  // Редът „Лист за печат — Предстои“ е мястото на връзката към листа (GET …/programme/print/):
-  // самият лист е следващата точка.
   return (
     <MoveProvider>
       <div className="flex flex-col gap-6 pb-8">
@@ -256,10 +254,11 @@ export async function ProgrammeScreen({ query }: { query: Query }) {
 
         {hasParts ? (
           <>
-            <p className="flex flex-wrap items-center gap-2 text-14 text-muted">
-              {t("programme.print")}
-              <Badge tone="outline">{t("states.coming")}</Badge>
-            </p>
+            <div>
+              <ButtonLink href={programmePrintHref} prefetch={false} variant="quiet">
+                {t("programme.print")}
+              </ButtonLink>
+            </div>
             {canWrite && hasMovable(programme) ? <p className="text-14 text-muted">{t("programme.move.help")}</p> : null}
             <ul className="flex flex-col gap-6">
               {programme.events.map((event) => (

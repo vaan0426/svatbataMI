@@ -22,7 +22,7 @@ export const NOTE_MAX = 200;
 export const LEAD_MAX = 160;
 
 export type PartField = "kind" | "date" | "time" | "place_name" | "address";
-export type BlockField = "title" | "from" | "to" | "place_note" | "lead_name" | "fixed" | "hide" | "event";
+export type BlockField = "title" | "from" | "to" | "place_note" | "lead_name" | "fixed" | "guests" | "hide" | "event";
 
 export type Parsed<T> =
   | { ok: true; input: T; values: Record<string, string> }
@@ -83,6 +83,7 @@ export function blockFormValues(block: ProgrammeBlock): Record<BlockField, strin
     place_note: block.place_note,
     lead_name: block.lead_name,
     fixed: block.is_fixed_time ? "1" : "",
+    guests: block.for_guests ? "1" : "",
     hide: block.hidden_from ? "1" : "",
     event: String(block.event),
   };
@@ -101,6 +102,7 @@ export function parseBlockForm(formData: FormData, current?: ProgrammeBlock): Pa
     place_note: formText(formData, "place_note"),
     lead_name: formText(formData, "lead_name"),
     fixed: formChecked(formData, "fixed") ? "1" : "",
+    guests: formChecked(formData, "guests") ? "1" : "",
     hide: formChecked(formData, "hide") ? "1" : "",
     event: formText(formData, "event"),
   };
@@ -138,6 +140,7 @@ export function parseBlockForm(formData: FormData, current?: ProgrammeBlock): Pa
           place_note: values.place_note,
           lead_name: values.lead_name,
           is_fixed_time: values.fixed === "1",
+          for_guests: values.guests === "1",
           ...(hideSide ? { hidden_from: values.hide === "1" ? hideSide : "" } : {}),
         };
   return outcome(input, errors, values);
