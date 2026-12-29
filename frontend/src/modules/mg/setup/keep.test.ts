@@ -118,6 +118,19 @@ describe("weddingAfterSignIn", () => {
   });
 
   it.each([
+    ["само едно име и само „от“ за гостите", { groom: null, guestsFrom: 80 }, ""],
+    ["минал ден", { when: { kind: "date", date: "2001-05-05" } }, "&pole=date"],
+  ])("нищо не чака в профила, а на устройството: %s — формата, нищо не се губи", async (_name, answers, field) => {
+    draft.readSetupDraft.mockResolvedValue({ ...EMPTY_ANSWERS, bride: "Калина", groom: "Стоян", city: "ruse", ...answers });
+    for (const sent of [false, true]) {
+      draft.draftWasSent.mockResolvedValue(sent);
+      expect(await weddingAfterSignIn(session(), true)).toBe(`/moyata-svatba?gotovo=proverete${field}`);
+    }
+    expect(draft.clearSetupDraft).not.toHaveBeenCalled();
+    nothingAsked();
+  });
+
+  it.each([
     ["непотвърден", session({ verified: false })],
     ["непотвърден с чакащи", session({ verified: false, state: "waiting" })],
   ])("%s: нищо не се прави", async (_name, value) => {

@@ -65,9 +65,10 @@ export async function weddingAfterSignIn(session: Session | null, wanted: boolea
     today: todayIso(),
     citySlugs: cities.ok ? cities.data.map((city) => city.slug) : null,
   });
-  // И в профила чакат отговори: тези от устройството печелят (сървърът маха чакащите, щом сватбата
-  // стане). Ако нещо от тях не може да влезе, човекът ги вижда във формата, вместо да се загуби.
-  if (state === "waiting" && (!savable || skipped.length > 0)) {
+  // Ако нещо от отговорите не може да влезе, човекът ги вижда във формата, вместо да се загуби —
+  // каквото и да има в профила. И в профила чакат отговори: тези от устройството печелят (сървърът
+  // маха чакащите, щом сватбата стане).
+  if (skipped.length > 0 || (state === "waiting" && !savable)) {
     return myWeddingHref({ done: ANSWERS_CHECK, field: skippedField(skipped, answers) });
   }
   if (!savable) return null;
