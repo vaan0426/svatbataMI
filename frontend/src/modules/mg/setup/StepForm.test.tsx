@@ -113,6 +113,61 @@ describe("StepForm (един въпрос)", () => {
     expect(field("до").value).toBe("100");
   });
 
+  // Недописаната дата браузърът праща празна: без тази проверка записаната дата изчезва мълчаливо.
+  describe("недописана дата", () => {
+    const halfType = (input: HTMLInputElement, bad = true) =>
+      Object.defineProperty(input, "validity", { configurable: true, value: { badInput: bad } });
+    const press = (name: string) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name }));
+      });
+    const choose = (container: HTMLElement, kind: string) =>
+      fireEvent.click(container.querySelector(`input[name="when"][value="${kind}"]`) as HTMLInputElement);
+
+    beforeEach(() => {
+      actions.saveStepAction.mockResolvedValue({});
+    });
+
+    it.each(["Напред", "Назад", "Пропуснете"])("„%s“ не изпраща: грешката е под полето и фокусът е там", async (name) => {
+      const { container } = show("koga");
+      choose(container, "date");
+      halfType(field("Дата"));
+      await press(name);
+      expect(actions.saveStepAction).not.toHaveBeenCalled();
+      expect(field("Дата")).toHaveFocus();
+      expect(field("Дата")).toHaveAccessibleDescription(t("setup.errors.date"));
+      expect(field("Дата")).toHaveAttribute("aria-invalid", "true");
+
+      // Дописана: формата тръгва и грешката я няма.
+      halfType(field("Дата"), false);
+      await press(name);
+      expect(actions.saveStepAction).toHaveBeenCalledTimes(1);
+      expect(field("Дата")).not.toHaveAttribute("aria-invalid");
+    });
+
+    it.each([
+      ["dates", t("setup.when.day", { number: 2 })],
+      ["period", t("setup.when.periodTo")],
+    ])("%s: грешката е при недописаното поле", async (kind, label) => {
+      const { container } = show("koga");
+      choose(container, kind);
+      halfType(field(label));
+      await press("Напред");
+      expect(actions.saveStepAction).not.toHaveBeenCalled();
+      expect(field(label)).toHaveFocus();
+      expect(field(label)).toHaveAccessibleDescription(t("setup.errors.date"));
+      expect(container.querySelectorAll('[aria-invalid="true"]')).toHaveLength(1);
+    });
+
+    it("поле от неизбран вариант не спира формата", async () => {
+      const { container } = show("koga");
+      choose(container, "month");
+      halfType(field("Дата"));
+      await press("Напред");
+      expect(actions.saveStepAction).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("отворен от прегледа: „Запазете“ записва, а „Към прегледа“ остава връзка без запис", () => {
     render(<StepForm step="gosti" initial={EMPTY_FIELDS} cities={[]} today="2026-12-29" fromReview labelledBy="vapros" />);
     expect(screen.getByRole("button", { name: "Запазете" })).not.toHaveAttribute("name");

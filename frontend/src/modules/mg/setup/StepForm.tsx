@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useRef } from "react";
+import { useActionState, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 
 import { t } from "@/i18n";
 import type { City } from "@/lib/api/types";
@@ -19,6 +20,10 @@ import { WhenDetails } from "./WhenDetails";
 // същи начин, затова написаното не се губи мълчаливо; „Назад“ и „Пропуснете“ само изглеждат като
 // връзки и казват накъде с полето „goto“. Всеки въпрос може да остане празен. Отворен от прегледа,
 // „Запазете“ се връща там, а връзката „Към прегледа“ не записва — тя е за отказ от промяната.
+//
+// Недописана дата (например без година) браузърът праща като празна и сървърът не може да я различи
+// от изтрита — записаната дата би изчезнала мълчаливо. Затова преди изпращане формата сама проверява
+// полетата за дата на избрания вариант. Без JavaScript тази проверка я няма.
 
 export type QuestionStep = Exclude<SetupStep, "pregled">;
 
@@ -47,14 +52,36 @@ export function StepForm({
   const formRef = useRef<HTMLFormElement>(null);
   useFocusOnError(formRef, state);
   const fields = state.fields ?? initial;
-  const errors = state.fieldErrors ?? {};
+  // Грешките за недописана дата — намерени в браузъра, преди да се изпрати каквото и да е.
+  const [halfTyped, setHalfTyped] = useState<Record<string, string>>({});
+  const errors = { ...state.fieldErrors, ...halfTyped };
   const index = SETUP_STEPS.indexOf(step);
   const previous = SETUP_STEPS[index - 1];
   const next = SETUP_STEPS[index + 1] ?? "pregled";
 
+  function holdHalfTypedDate(event: FormEvent<HTMLFormElement>) {
+    const form = event.currentTarget;
+    const kind = form.querySelector<HTMLInputElement>('input[name="when"]:checked')?.value;
+    if (!kind) return;
+    const dates = [...form.querySelectorAll<HTMLInputElement>(`[data-when-detail="${kind}"] input[type="date"]`)];
+    const found: Record<string, string> = {};
+    let first: HTMLInputElement | undefined;
+    dates.forEach((input, at) => {
+      if (!input.validity.badInput) return;
+      // Ключът е като на сървъра: при няколко дати — по номера на полето.
+      found[input.name === "day" ? `day_${at}` : input.name] = t("setup.errors.date");
+      first ??= input;
+    });
+    // Грешката трябва да е на екрана, преди фокусът да отиде в полето — четецът я чете с него.
+    flushSync(() => setHalfTyped(found));
+    if (!first) return;
+    event.preventDefault();
+    first.focus();
+  }
+
   // key на полетата: след грешка се показват наново с написаното.
   return (
-    <form id={STEP_FORM_ID} ref={formRef} action={action} noValidate aria-labelledby={labelledBy} className="flex flex-col gap-5">
+    <form id={STEP_FORM_ID} ref={formRef} action={action} onSubmit={holdHalfTypedDate} noValidate aria-labelledby={labelledBy} className="flex flex-col gap-5">
       <input type="hidden" name="step" value={step} />
       {fromReview ? <input type="hidden" name="from" value="pregled" /> : null}
       {state.message ? <Notice tone="error">{state.message}</Notice> : null}
