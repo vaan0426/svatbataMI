@@ -5,6 +5,8 @@ import { formatDate, formatDateTime } from "@/lib/format";
 import { ACCEPT_STEP_PARAM, DECLINE_STEP_PARAM, firmHref, inquiryOffersHref, stepHref } from "@/lib/routes";
 import { Badge, ButtonLink, Card, DemoMark, type BadgeTone } from "@/ui";
 
+import { DealAnchor } from "./DealAnchor";
+import type { DealLink } from "./dealLinks";
 import { OfferFacts } from "./OfferFacts";
 import { canAccept, canDecline, type OfferColumn, type OfferState } from "./offers";
 
@@ -52,11 +54,14 @@ export function OfferColumnCard({
   column,
   inquiry,
   canAnswer,
+  deal,
 }: {
   column: OfferColumn;
   inquiry: number;
   /** Човекът може да приема и отказва (не пробен профил, с потвърден имейл и с право). */
   canAnswer: boolean;
+  /** Accepted offers only: the link to the deal. */
+  deal?: DealLink;
 }) {
   const { recipient, offer, state, gone, sample, city, hasOlder } = column;
   const { name, id: firm } = recipient.business;
@@ -95,6 +100,7 @@ export function OfferColumnCard({
       </div>
       <OfferFacts offer={offer} waiting={canDecline(state)} className="min-w-0 lg:row-span-8 lg:grid lg:grid-rows-subgrid" />
       <div className="flex flex-wrap items-center gap-2">
+        {deal ? <DealAnchor link={deal} name={name} /> : null}
         {canAnswer && canAccept(state) ? (
           <ButtonLink href={step(ACCEPT_STEP_PARAM)} prefetch={false} aria-label={label(t("inquiries.compare.accept"))}>
             {t("inquiries.compare.accept")}

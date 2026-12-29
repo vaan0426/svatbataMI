@@ -6,6 +6,7 @@ import { formatDateAndTime } from "@/lib/format";
 import { firmHref, inquiryLastMessageId, inquiryPartId, inquiryRefreshHref } from "@/lib/routes";
 import { Card, cx, DemoMark, Notice } from "@/ui";
 
+import type { DealLink } from "./dealLinks";
 import type { FirmFacts } from "./firms";
 import { MessageForm } from "./MessageForm";
 import { OfferSummary } from "./OfferSummary";
@@ -23,6 +24,7 @@ export function FirmPart({
   canWrite,
   justSent,
   refreshed,
+  deal,
 }: {
   wedding: number;
   inquiry: number;
@@ -33,6 +35,7 @@ export function FirmPart({
   /** Току-що е изпратена реплика до тази фирма. */
   justSent: boolean;
   refreshed: boolean;
+  deal?: DealLink;
 }) {
   const { id, business, messages } = recipient;
   const gone = facts?.shown === false;
@@ -75,7 +78,7 @@ export function FirmPart({
         {sample ? <p className="text-14 text-muted">{t("inquiries.detail.sample")}</p> : null}
         {recipient.status === "declined" ? <p className="text-14 font-semibold">{t("inquiries.detail.declined")}</p> : null}
 
-        <OfferSummary offers={recipient.offers} id={`offers-${id}`} gone={gone} inquiry={inquiry} name={business.name} />
+        <OfferSummary offers={recipient.offers} id={`offers-${id}`} gone={gone} inquiry={inquiry} name={business.name} deal={deal} />
 
         <section aria-labelledby={`talk-${id}`} className="flex flex-col gap-3">
           <h3 id={`talk-${id}`} className="text-18 font-bold">

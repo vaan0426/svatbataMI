@@ -45,7 +45,7 @@ export function FirmMap({
   /** Видовете за реда над картата (началната страница). */
   kinds?: readonly Category[];
   /** Картата е в търсенето; town е градът от филтрите — картата се отваря край него. */
-  search?: { town: string | null };
+  search?: { town: string | null; choiceMax?: number };
 }) {
   const places = useMemo(() => placeAll(data), [data]);
   const [kind, setKind] = useState("");
@@ -215,6 +215,7 @@ export function FirmMap({
       farKm={farKm(firm)}
       stageRef={stageRef}
       cardRef={cardRef}
+      choiceMax={search?.choiceMax}
       onClose={close}
     />
   );
@@ -368,7 +369,7 @@ export function FirmMap({
           <h3 id="map-town-list" className="text-16 font-bold">
             {inCity(t("map.list.firms"), zoomed.name)}
           </h3>
-          <p className="text-14 text-muted">{t("map.list.text")}</p>
+          <p className="text-14 text-muted">{t(search ? "map.search.listText" : "map.list.text")}</p>
           <ul className="flex flex-wrap gap-2">
             {selected.map((firm) => {
               const km = farKm(firm);

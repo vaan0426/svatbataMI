@@ -5,7 +5,7 @@ import { t, tn } from "@/i18n";
 import { errorMessage } from "@/i18n/errors";
 import { listFirmDeals } from "@/lib/api";
 import type { FirmDealRow } from "@/lib/api/deals";
-import { firmDealPath, firmDealsPath, routes } from "@/lib/routes";
+import { firmDealPath, firmDealsPath, firmInquiriesHref, routes } from "@/lib/routes";
 import { ButtonLink, Card, DemoMark, EmptyState, ErrorState, Icon, KindChip, Notice, pageCount, Pagination } from "@/ui";
 
 import { DealHead, Facts, StageBadge } from "../shared/parts";
@@ -89,7 +89,18 @@ export async function FirmDealsScreen({ rawFirm, query }: { rawFirm: string; que
       </ErrorState>
     );
   } else if (list.data.results.length === 0) {
-    body = <EmptyState title={t("deals.firm.emptyTitle")}>{t("deals.firm.emptyText")}</EmptyState>;
+    body = (
+      <EmptyState
+        title={t("deals.firm.emptyTitle")}
+        action={
+          <ButtonLink href={firmInquiriesHref(firm.id)} prefetch={false} variant="quiet">
+            {t("deals.firm.received")}
+          </ButtonLink>
+        }
+      >
+        {t("deals.firm.emptyText")}
+      </EmptyState>
+    );
   } else {
     body = (
       <section aria-labelledby="deals-title" className="flex flex-col gap-4">

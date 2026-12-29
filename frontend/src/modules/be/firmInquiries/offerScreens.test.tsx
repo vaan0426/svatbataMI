@@ -167,13 +167,26 @@ describe("разделът „Оферта“", () => {
     expect(link("firmInquiries.offer.withdraw")).not.toBeNull();
   });
 
-  it("приета: „имате сделка“, сделката „Предстои“ без връзка, нова оферта може", async () => {
-    await show(inquiry([offer({ status: "accepted", decided_at: "2026-12-22T10:00:00Z" })], { status: "accepted" }));
+  it("приета: „имате сделка“ с връзка към картона ѝ, нова оферта може", async () => {
+    const accepted = offer({ status: "accepted", decided_at: "2026-12-22T10:00:00Z" });
+    await show(inquiry([accepted], { status: "accepted", deal: 7 }));
     expect(screen.getByText("Офертата е приета — имате сделка")).toBeInTheDocument();
-    expect(screen.getByText(t("firmInquiries.offer.dealSoon"))).toBeInTheDocument();
-    expect(document.querySelector('a[href*="sdelki"]')).toBeNull();
+    expect(href("firmInquiries.offer.dealOpen")).toBe("/moyata-firma/5/sdelki/7");
+    expect(page()).not.toContain("Предстои");
     expect(link("firmInquiries.offer.withdraw")).toBeNull();
     expect(href("firmInquiries.offer.makeAgain")).toBe(`${BASE}?stapka=oferta`);
+  });
+
+  it.each([[null], [undefined]])("приета без номер на сделка (%s): към списъка „Сделки“", async (deal) => {
+    await show(inquiry([offer({ status: "accepted" })], { status: "accepted", deal }));
+    expect(href("firmInquiries.offer.dealList")).toBe("/moyata-firma/5/sdelki");
+    expect(link("firmInquiries.offer.dealOpen")).toBeNull();
+  });
+
+  it("отменена сделка: връзката казва, че е отменена", async () => {
+    await show(inquiry([offer({ status: "accepted" })], { status: "accepted", deal_cancelled: true, deal: 7 }));
+    expect(href("firmInquiries.offer.dealOpenCancelled")).toBe("/moyata-firma/5/sdelki/7");
+    expect(link("firmInquiries.offer.dealOpen")).toBeNull();
   });
 
   it("отменена сделка: не се казва „имате сделка“ и нова оферта не се предлага", async () => {

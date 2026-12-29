@@ -1,10 +1,11 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { t } from "@/i18n";
 import { errorMessage } from "@/i18n/errors";
 import { getFirmDeal, getSiteStatus } from "@/lib/api";
 import type { FirmDeal } from "@/lib/api/deals";
-import { firmDealPath, firmDealsPath, parseFirmId } from "@/lib/routes";
+import { firmDealPath, firmDealsPath, firmInquiriesHref, firmInquiryHref, parseFirmId } from "@/lib/routes";
 import { DemoMark, ErrorState, KindChip, Notice } from "@/ui";
 
 import { CancelledNote } from "../shared/CancelledNote";
@@ -55,6 +56,14 @@ function firmTexts(letter: string, gone: boolean): DealStepTexts {
   };
 }
 
+function InquiryLink({ href, children }: { href: string; children: string }) {
+  return (
+    <Link href={href} prefetch={false} className="inline-flex min-h-11 items-center self-start font-bold underline">
+      {children}
+    </Link>
+  );
+}
+
 export async function FirmDealScreen({ rawFirm, rawDeal, query }: { rawFirm: string; rawDeal: string; query: Query }) {
   const { session, firm, token, canWrite, unverified } = await requireOwnFirm(rawFirm);
   const id = parseFirmId(rawDeal);
@@ -101,6 +110,8 @@ export async function FirmDealScreen({ rawFirm, rawDeal, query }: { rawFirm: str
           <DealHead back={here} backLabel={t("deals.card.backToDeal")} eyebrow={t("deals.card.eyebrow")} title={title} />
           {step.kind === "mark" ? goneNote : null}
           {view}
+          {/* The cancel step speaks of another offer of the firm: this is where it is. */}
+          {step.kind === "cancel" ? <InquiryLink href={firmInquiriesHref(firm.id)}>{t("deals.firm.received")}</InquiryLink> : null}
         </div>
       );
     }
@@ -121,6 +132,9 @@ export async function FirmDealScreen({ rawFirm, rawDeal, query }: { rawFirm: str
           <span className="font-bold text-muted">{t("deals.firm.city")}: </span>
           {cityName(deal)}
         </p>
+        {deal.inquiry === null ? null : (
+          <InquiryLink href={firmInquiryHref(firm.id, deal.inquiry)}>{t("deals.firm.talk")}</InquiryLink>
+        )}
       </DealHead>
 
       {done ? <Notice tone="success">{done}</Notice> : null}

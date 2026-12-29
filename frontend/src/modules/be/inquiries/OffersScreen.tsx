@@ -20,6 +20,8 @@ import { ButtonLink, cx, EmptyState, ErrorState, Notice, PageHeader } from "@/ui
 
 import { readerGate, writeBlock } from "./access";
 import { BackLink } from "./BackLink";
+import { DealAnchor } from "./DealAnchor";
+import { loadDealLinks, type DealLinks } from "./dealLinks";
 import { refusalCode } from "./decision";
 import { DecisionStep } from "./DecisionStep";
 import { findInquiry } from "./findInquiry";
@@ -43,13 +45,14 @@ const idIn = (query: Query, name: string): number | null => {
 };
 
 /** „Готово“ след приемане и отказ — само ако офертата наистина е в това състояние. */
-function DoneNote({ query, columns }: { query: Query; columns: readonly OfferColumn[] }) {
+function DoneNote({ query, columns, deals }: { query: Query; columns: readonly OfferColumn[]; deals: DealLinks }) {
   const done = query[DONE_PARAM];
   const wanted = done === OFFER_ACCEPTED ? "accepted" : done === OFFER_DECLINED ? "declined" : null;
   const offer = idIn(query, OFFER_PARAM);
   const column = columns.find((item) => item.offer.id === offer && item.state === wanted);
   if (!column) return null;
-  const name = column.recipient.business.name;
+  const { name, id: firm } = column.recipient.business;
+  const deal = wanted === "accepted" ? deals.get(firm) : undefined;
   return (
     <SentNote key={`${column.offer.id}-${column.state}`}>
       <span className="flex flex-col gap-1">
@@ -65,6 +68,7 @@ function DoneNote({ query, columns }: { query: Query; columns: readonly OfferCol
                 : "inquiries.compare.done.declinedNext",
           )}
         </span>
+        {deal ? <DealAnchor link={deal} name={name} /> : null}
       </span>
     </SentNote>
   );
@@ -112,6 +116,7 @@ export async function OffersScreen({ rawInquiry, query }: { rawInquiry: string; 
     }
   }
 
+  const deals = await loadDealLinks(token, wedding.id, inquiry);
   const refusal = refusalCode(query[REFUSAL_PARAM]);
   const sentOn = formatDateAndTime(inquiry.created_at) ?? "";
   const names = (declined: boolean) =>
@@ -138,7 +143,7 @@ export async function OffersScreen({ rawInquiry, query }: { rawInquiry: string; 
         </PageHeader>
       </div>
 
-      <DoneNote query={query} columns={columns} />
+      <DoneNote query={query} columns={columns} deals={deals} />
       {refusal ? <Notice tone="error">{t(`inquiries.compare.refusals.${refusal}`)}</Notice> : null}
       {block === null && asked !== null ? (
         <Notice tone="warning">
@@ -173,7 +178,13 @@ export async function OffersScreen({ rawInquiry, query }: { rawInquiry: string; 
           )}
         >
           {columns.map((column) => (
-            <OfferColumnCard key={column.offer.id} column={column} inquiry={inquiry.id} canAnswer={block === null} />
+            <OfferColumnCard
+              key={column.offer.id}
+              column={column}
+              inquiry={inquiry.id}
+              canAnswer={block === null}
+              deal={column.state === "accepted" ? deals.get(column.recipient.business.id) : undefined}
+            />
           ))}
         </ul>
       )}

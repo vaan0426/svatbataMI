@@ -1,11 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 
 import { t } from "@/i18n";
 import { firmHref, mapFirmHref } from "@/lib/routes";
 import { Badge, buttonClasses, cx, DemoMark, IconButton, KindIcon, Skeleton } from "@/ui";
+
+import { CarryingLink } from "../inquiries/CarriedLinks";
+import { ChoiceCheckbox } from "../inquiries/SearchChoice";
 
 import { placeBubble, type Placement } from "./bubble";
 import type { MapFirmDetails } from "./details";
@@ -34,6 +36,7 @@ export function FirmBubble({
   farKm,
   stageRef,
   cardRef,
+  choiceMax,
   onClose,
 }: {
   firm: PlacedFirm;
@@ -44,6 +47,8 @@ export function FirmBubble({
   farKm: number | null;
   stageRef: RefObject<HTMLDivElement | null>;
   cardRef: RefObject<HTMLDivElement | null>;
+  /** In the search only: the firm can be chosen for an inquiry from here. */
+  choiceMax?: number;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -130,7 +135,9 @@ export function FirmBubble({
       tabIndex={-1}
       style={style}
       className={cx(
-        "relative mt-3 flex scroll-my-4 flex-col gap-1.5 rounded-card border border-line-strong bg-surface p-4 shadow-float",
+        "relative mt-3 flex scroll-mt-4 flex-col gap-1.5 rounded-card border border-line-strong bg-surface p-4 shadow-float",
+        // Room for the sticky bar of the chosen firms under the bubble.
+        choiceMax === undefined ? "scroll-mb-4" : "scroll-mb-40",
         floating
           ? "md:absolute md:left-(--bubble-left) md:top-(--bubble-top) md:z-20 md:mt-0 md:w-[360px]"
           : "max-w-[420px]",
@@ -216,9 +223,12 @@ export function FirmBubble({
       ) : null}
       {loaded.status === "gone" ? null : (
         <div className="mt-1 flex flex-col items-start gap-1">
-          <Link href={firmHref(firm.id)} prefetch={false} className={buttonClasses("primary")}>
+          {choiceMax === undefined ? null : (
+            <ChoiceCheckbox id={firm.id} kind={firm.category} name={details?.name ?? firm.name} max={choiceMax} />
+          )}
+          <CarryingLink href={firmHref(firm.id)} className={buttonClasses("primary")}>
             {t("map.bubble.open")}
-          </Link>
+          </CarryingLink>
           {located ? (
             <a
               href={streetUrl(firm.latitude!, firm.longitude!)}

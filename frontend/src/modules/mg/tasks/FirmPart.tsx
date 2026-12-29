@@ -6,6 +6,8 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { firmHref, searchHref } from "@/lib/routes";
 import { DemoMark } from "@/ui";
 
+import { withCarried } from "../../be/inquiries/searchHrefs";
+
 import { loadedPrice } from "./money";
 import type { FirmData, FirmName } from "./firmData";
 import { viewHref, type TaskView } from "./view";
@@ -111,6 +113,8 @@ export function FirmPart({
   const write = steps && canWrite;
   const closedKind = write && !chosen && task.search_unavailable === "kind_closed";
   const named = { name: task.title };
+  // Who may write on tasks (the two of the couple) may send inquiries: the search carries the task.
+  const find = search ? searchHref({ category: search.category, city: search.city }) : null;
 
   if (!chosen && !line && !search && !write) return null;
   return (
@@ -122,16 +126,16 @@ export function FirmPart({
         </div>
       ) : null}
       {closedKind ? <p className="text-muted">{t("tasks.firm.closedKind")}</p> : null}
-      {search || write ? (
+      {find || write ? (
         <div className="flex flex-wrap items-center gap-x-4">
-          {search ? (
+          {find ? (
             <Link
-              href={searchHref({ category: search.category, city: search.city })}
+              href={write ? withCarried(find, { choice: "", task: task.id }) : find}
               prefetch={false}
               className={STEP_LINK}
-              aria-label={t("tasks.firm.findName", named)}
+              aria-label={t(write ? "tasks.firm.askName" : "tasks.firm.findName", named)}
             >
-              {t("tasks.firm.find")}
+              {t(write ? "tasks.firm.ask" : "tasks.firm.find")}
             </Link>
           ) : null}
           {write && !chosen ? (

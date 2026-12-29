@@ -9,6 +9,10 @@ const api = vi.hoisted(() => ({
   loadInquiryLimits: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
+const navigation = vi.hoisted(() => ({ params: new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => navigation.params }));
+const client = vi.hoisted(() => ({ api: vi.fn() }));
+vi.mock("@/lib/api/client", () => client);
 vi.mock("next/link", () => ({
   default: ({
     href,
@@ -59,6 +63,7 @@ const MAP = {
 };
 
 beforeEach(() => {
+  navigation.params = new URLSearchParams();
   api.getCities.mockResolvedValue({ ok: true, data: [] });
   api.getCategories.mockResolvedValue({
     ok: true,
@@ -172,5 +177,77 @@ describe("SearchScreen — „Списък / Карта“", () => {
   it("връзките на превключвателя не се теглят предварително", async () => {
     render(await SearchScreen({ raw: { page: 1 } }));
     for (const link of views().getAllByRole("link")) expect(link).toHaveAttribute("data-prefetch", "false");
+  });
+});
+
+describe("SearchScreen — the choice of firms in both views", () => {
+  const CHOSEN = "izbrani=venue.7&zadacha=3";
+  const views = () => within(screen.getByRole("navigation", { name: "Изглед на резултатите" }));
+  const bar = () => screen.getByRole("region", { name: "Избрани фирми за запитване" });
+  const withPhoto = {
+    cities: MAP.cities,
+    firms: [...MAP.firms, { ...MAP.firms[0], id: 9, name: "Кадър", category: "photo" }],
+  };
+
+  beforeEach(() => {
+    navigation.params = new URLSearchParams(CHOSEN);
+    api.searchBusinesses.mockResolvedValue(found(45, [FIRM]));
+  });
+
+  it("the switch keeps the choice and the task, both ways", async () => {
+    render(await SearchScreen({ raw: { category: "venue", page: 2 } }));
+    expect(views().getByRole("link", { name: "Карта" })).toHaveAttribute(
+      "href",
+      `/tarsene?category=venue&page=2&izgled=karta&${CHOSEN}`,
+    );
+    cleanup();
+    render(await SearchScreen({ raw: { category: "venue", page: 2, view: "karta" } }));
+    expect(views().getByRole("link", { name: "Списък" })).toHaveAttribute("href", `/tarsene?category=venue&page=2&${CHOSEN}`);
+  });
+
+  it("the map view: the bar, the form fields and the warning computed from the map", async () => {
+    api.getMapPoints.mockResolvedValue({ ok: true, data: withPhoto });
+    const { container } = render(await SearchScreen({ raw: { q: "a", view: "karta", page: 1 } }));
+    expect(bar()).toHaveTextContent("Избрани: 1");
+    expect(bar()).toHaveTextContent("само до фирми от един вид");
+    expect(screen.getByRole("link", { name: "Изпратете запитване" })).toHaveAttribute(
+      "href",
+      "/moyata-svatba/zapitvania/novo?firmi=7&zadacha=3",
+    );
+    expect(container.querySelector('input[name="izbrani"]')).toHaveValue("venue.7");
+    expect(container.querySelector('input[name="zadacha"]')).toHaveValue("3");
+    expect(screen.getByRole("link", { name: "Изчистете филтрите" })).toHaveAttribute("href", `/tarsene?izgled=karta&${CHOSEN}`);
+  });
+
+  it("the map view with one kind only has no warning, whatever the list page held", async () => {
+    api.searchBusinesses.mockResolvedValue(found(1, [{ ...FIRM, category: "photo" }]));
+    render(await SearchScreen({ raw: { view: "karta", page: 1 } }));
+    expect(bar()).not.toHaveTextContent("само до фирми");
+  });
+
+  it("failed loads and a map with nothing to draw keep the choice", async () => {
+    api.getMapPoints.mockResolvedValue({ ok: false, status: 0 });
+    render(await SearchScreen({ raw: { view: "karta", page: 1 } }));
+    expect(screen.getByRole("link", { name: "Опитайте пак" })).toHaveAttribute("href", `/tarsene?izgled=karta&${CHOSEN}`);
+    expect(bar()).toHaveTextContent("Избрани: 1");
+    cleanup();
+    api.getMapPoints.mockResolvedValue({ ok: true, data: { cities: [], firms: [] } });
+    render(await SearchScreen({ raw: { view: "karta", page: 1 } }));
+    expect(screen.getByRole("link", { name: "Към списъка" })).toHaveAttribute("href", `/tarsene?${CHOSEN}`);
+    cleanup();
+    api.searchBusinesses.mockResolvedValue({ ok: false, status: 0 });
+    render(await SearchScreen({ raw: { page: 1 } }));
+    expect(screen.getByRole("link", { name: "Опитайте пак" })).toHaveAttribute("href", `/tarsene?${CHOSEN}`);
+  });
+
+  it("the search still works when the limits cannot be read: the usual limit applies", async () => {
+    const real = await vi.importActual<typeof import("@/lib/api/inquiries")>("@/lib/api/inquiries");
+    client.api.mockResolvedValue({ ok: false, status: 0 });
+    api.loadInquiryLimits.mockImplementation(real.loadInquiryLimits);
+    navigation.params = new URLSearchParams("izbrani=venue.1.2.3.4.5");
+    render(await SearchScreen({ raw: { page: 1 } }));
+    expect(screen.getByRole("heading", { name: "Липите" })).toBeInTheDocument();
+    expect(bar()).toHaveTextContent("най-много 5 фирми");
+    expect(client.api).toHaveBeenCalledWith(expect.objectContaining({ path: "/api/inquiry-limits/" }));
   });
 });

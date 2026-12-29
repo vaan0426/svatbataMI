@@ -62,13 +62,12 @@ describe("CityList", () => {
 });
 
 describe("CouplePlans", () => {
-  // Думите на собственика (решено от водещия): нищо изпуснато. Готово е само търсенето —
+  // Думите на собственика (решено от водещия): нищо изпуснато. Готови са търсенето и исканията на оферти —
   // всичко друго носи „(предстои)“ до името си.
   // Списъкът за фирмите е на /za-firmi (образецът тук има само двата панела за двойките).
   it("думите на собственика; всичко, което още не е готово, е „(предстои)“; без нито една цена", () => {
     const { container } = render(<CouplePlans />);
     const coming = [
-      "Искане на оферти",
       "Базови разходи",
       "Детайлни разходи",
       "Схеми на залата и настаняване",
@@ -83,6 +82,7 @@ describe("CouplePlans", () => {
     }
     const search = screen.getByText("Търсене").closest("li") as HTMLElement;
     expect(search).not.toHaveTextContent("предстои");
+    expect(screen.getByText("Искане на оферти").closest("li")).not.toHaveTextContent("предстои");
     expect(screen.getAllByText("(предстои)")).toHaveLength(coming.length);
     expect(screen.getByRole("heading", { name: "Безплатно за двойките" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Платен пакет за сватбата" })).toBeInTheDocument();

@@ -3,8 +3,9 @@ import type { ApiResult } from "@/lib/api";
 import type { MapData } from "@/lib/api/map";
 import { formatNumber } from "@/lib/format";
 import { searchHref } from "@/lib/routes";
-import { ButtonLink, EmptyState, ErrorState } from "@/ui";
+import { EmptyState } from "@/ui";
 
+import { ChoiceKeepingError, ChoiceKeepingLink } from "../inquiries/SearchChoice";
 import type { SearchQuery } from "../search/filters";
 
 import { FirmMap } from "./FirmMap";
@@ -17,20 +18,25 @@ export function SearchMap({
   filters,
   total,
   points,
+  choiceMax,
 }: {
   filters: SearchQuery;
   /** Колко фирми е намерило търсенето (същото число като над списъка). */
   total: number;
   /** getMapPoints със същите филтри. */
   points: ApiResult<MapData>;
+  /** How many firms one inquiry takes; without it the bubble has no "choose" control. */
+  choiceMax?: number;
 }) {
-  if (!points.ok) return <ErrorState retryHref={searchHref(filters)}>{t("map.failed")}</ErrorState>;
+  if (!points.ok) return <ChoiceKeepingError retryHref={searchHref(filters)}>{t("map.failed")}</ChoiceKeepingError>;
   const shown = placeAll(points.data).firms.length;
   if (shown === 0) {
     return (
       <EmptyState
         title={t("map.search.none.title")}
-        action={<ButtonLink href={searchHref({ ...filters, view: null, page: 1 })}>{t("map.search.none.action")}</ButtonLink>}
+        action={
+          <ChoiceKeepingLink href={searchHref({ ...filters, view: null, page: 1 })}>{t("map.search.none.action")}</ChoiceKeepingLink>
+        }
       >
         {t("map.search.none.text")}
       </EmptyState>
@@ -44,7 +50,7 @@ export function SearchMap({
           ? t("map.search.partOf", { shown: formatNumber(shown), total: formatNumber(total) })
           : tn("search.total", shown)}
       </p>
-      <FirmMap key={searchHref(filters)} data={points.data} search={{ town: filters.city }} />
+      <FirmMap key={searchHref(filters)} data={points.data} search={{ town: filters.city, choiceMax }} />
     </>
   );
 }

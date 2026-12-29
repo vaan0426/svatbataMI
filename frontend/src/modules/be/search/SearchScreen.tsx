@@ -4,10 +4,11 @@ import { tn, t } from "@/i18n";
 import { errorMessage } from "@/i18n/errors";
 import { getMapPoints, loadInquiryLimits } from "@/lib/api";
 import { searchHref, type SearchFilters } from "@/lib/routes";
-import { Container, DemoNotice, EmptyState, ErrorState, PageHeader, pageCount } from "@/ui";
+import { Container, DemoNotice, EmptyState, PageHeader, pageCount } from "@/ui";
 
-import { ChoiceBar, ChoiceKeepingLink, ChoicePagination } from "../inquiries/SearchChoice";
+import { ChoiceBar, ChoiceKeepingError, ChoiceKeepingLink, ChoicePagination } from "../inquiries/SearchChoice";
 
+import { placeAll } from "../map/points";
 import { SearchMap } from "../map/SearchMap";
 
 import { cityName, cleanFilters, hasAnyFilter, hasVenueFilter, searchTitle, VENUE_KIND } from "./filters";
@@ -43,6 +44,8 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
   const { firms_per_inquiry: choiceMax } = await loadInquiryLimits();
 
   let body: ReactNode;
+  // The kinds a person can see right now: the cards of the list or the firms on the map.
+  let kindsShown: string[] = result.ok ? result.data.results.map((firm) => firm.category) : [];
   if (!result.ok && result.status === 404 && filters.page > 1) {
     // Страница извън обхвата — сървърът отговаря с 404.
     body = (
@@ -56,7 +59,7 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
       </EmptyState>
     );
   } else if (!result.ok) {
-    body = <ErrorState retryHref={searchHref(filters)}>{errorMessage(result, "search")}</ErrorState>;
+    body = <ChoiceKeepingError retryHref={searchHref(filters)}>{errorMessage(result, "search")}</ChoiceKeepingError>;
   } else if (result.data.results.length === 0) {
     const filtered = hasAnyFilter(filters);
     const restaurants = filters.category === VENUE_KIND;
@@ -81,7 +84,9 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
       </EmptyState>
     );
   } else if (filters.view) {
-    body = <SearchMap filters={filters} total={result.data.count} points={await getMapPoints(filters)} />;
+    const points = await getMapPoints(filters);
+    kindsShown = points.ok ? placeAll(points.data).firms.map((firm) => firm.category) : [];
+    body = <SearchMap filters={filters} total={result.data.count} points={points} choiceMax={choiceMax} />;
   } else {
     const { count, results } = result.data;
     body = (
@@ -114,7 +119,7 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
           </h2>
           <ViewSwitch filters={filters} />
           {body}
-          <ChoiceBar max={choiceMax} kindsShown={result.ok ? result.data.results.map((firm) => firm.category) : []} />
+          <ChoiceBar max={choiceMax} kindsShown={kindsShown} />
         </section>
       </div>
     </Container>

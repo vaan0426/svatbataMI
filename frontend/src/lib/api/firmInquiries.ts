@@ -79,6 +79,8 @@ export interface FirmInquiry extends FirmInquiryRow {
   offers: FirmOffer[];
   /** Сделката от този разговор е отменена: тук нова оферта не се прави. По-стар сървър не го праща. */
   deal_cancelled?: boolean;
+  /** The number of the deal from this conversation, if any. An older server does not send it. */
+  deal?: number | null;
 }
 
 function inquiriesPath(business: number, tail = ""): string {

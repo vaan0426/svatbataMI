@@ -239,6 +239,7 @@ describe("„Сделки“ на фирмата — списъкът", () => {
     await showList();
     expect(screen.getByText(t("deals.firm.emptyTitle"))).toBeInTheDocument();
     expect(page()).toContain("двойка приеме ваша оферта");
+    expect(screen.getByRole("link", { name: t("deals.firm.received") })).toHaveAttribute("href", "/moyata-firma/5/zapitvania");
     expect(screen.queryByText(t("deals.firm.demo"))).toBeNull();
   });
 
@@ -449,6 +450,28 @@ describe("картонът на фирмата", () => {
       await showDeal(query);
       expect(screen.queryByText(t("deals.firm.gone"))).toBeNull();
     }
+  });
+
+  it("картонът води към разговора, от който е сделката", async () => {
+    await showDeal();
+    const talk = screen.getByRole("link", { name: t("deals.firm.talk") });
+    expect(talk).toHaveAttribute("href", "/moyata-firma/5/zapitvania/11");
+    expect(talk).toHaveAttribute("data-prefetch", "false");
+  });
+
+  it("без запитване няма връзка към разговор", async () => {
+    api.getFirmDeal.mockResolvedValue({ ok: true, data: { ...DEAL, inquiry: null } });
+    await showDeal();
+    expect(screen.queryByRole("link", { name: t("deals.firm.talk") })).toBeNull();
+    expect(hrefs().some((href) => href?.includes("zapitvania"))).toBe(false);
+  });
+
+  it("при отмяната другите оферти се намират в получените запитвания", async () => {
+    await showDeal({ promyana: "otmyana" });
+    expect(screen.getByRole("link", { name: t("deals.firm.received") })).toHaveAttribute("href", "/moyata-firma/5/zapitvania");
+    document.body.innerHTML = "";
+    await showDeal({ promyana: "suma-3" });
+    expect(screen.queryByRole("link", { name: t("deals.firm.received") })).toBeNull();
   });
 
   it("чужда, липсваща и сгрешен номер: „Няма такава страница“", async () => {

@@ -6,6 +6,9 @@ import { formatDate, formatDateAndTime, formatMoney } from "@/lib/format";
 import { inquiryOffersHref } from "@/lib/routes";
 import { Badge, type BadgeTone } from "@/ui";
 
+import { DealAnchor } from "./DealAnchor";
+import type { DealLink } from "./dealLinks";
+
 // Офертите на една фирма вътре в нейната част: главното от всяка. Подреждането една до
 // друга, приемането и отказът са на екрана „Оферти“ — връзката към него е отдолу.
 
@@ -20,7 +23,7 @@ function offerState(offer: InquiryOffer, gone: boolean): { tone: BadgeTone; labe
     : { tone: "tint", label: t("inquiries.offer.status.sent") };
 }
 
-function OfferCard({ offer, gone }: { offer: InquiryOffer; gone: boolean }) {
+function OfferCard({ offer, gone, name, deal }: { offer: InquiryOffer; gone: boolean; name: string; deal?: DealLink }) {
   const state = offerState(offer, gone);
   const sent = formatDateAndTime(offer.sent_at);
   const money = (value: string | null) => formatMoney(value, offer.currency);
@@ -63,6 +66,7 @@ function OfferCard({ offer, gone }: { offer: InquiryOffer; gone: boolean }) {
           ) : null,
         )}
       </dl>
+      {deal && offer.status === "accepted" ? <DealAnchor link={deal} name={name} /> : null}
     </li>
   );
 }
@@ -73,6 +77,7 @@ export function OfferSummary({
   gone,
   inquiry,
   name,
+  deal,
 }: {
   offers: InquiryOffer[];
   id: string;
@@ -80,6 +85,8 @@ export function OfferSummary({
   inquiry: number;
   /** Името на фирмата — за екранните четци, когато връзките са няколко. */
   name: string;
+  /** The deal with this firm, when an offer is accepted. */
+  deal?: DealLink;
 }) {
   if (offers.length === 0) return null;
   return (
@@ -89,7 +96,7 @@ export function OfferSummary({
       </h3>
       <ul className="flex flex-col gap-3">
         {offers.map((offer) => (
-          <OfferCard key={offer.id} offer={offer} gone={gone} />
+          <OfferCard key={offer.id} offer={offer} gone={gone} name={name} deal={deal} />
         ))}
       </ul>
       <Link

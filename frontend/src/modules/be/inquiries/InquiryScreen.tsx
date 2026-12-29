@@ -19,6 +19,7 @@ import { ButtonLink, Card, ErrorState, KindIcon, Notice, PageHeader } from "@/ui
 
 import { readerGate, writeBlock } from "./access";
 import { BackLink } from "./BackLink";
+import { loadDealLinks } from "./dealLinks";
 import { findInquiry } from "./findInquiry";
 import { FirmPart } from "./FirmPart";
 import { loadFirmFacts } from "./firms";
@@ -66,6 +67,7 @@ export async function InquiryScreen({
 
   const { wedding, inquiry } = found;
   const firms = await loadFirmFacts(inquiry.recipients.map((recipient) => recipient.business.id));
+  const deals = await loadDealLinks(token, wedding.id, inquiry);
   const block = writeBlock(session, wedding);
   const sentTo = query[DONE_PARAM] === MESSAGE_SENT ? String(query[INQUIRY_RECIPIENT_PARAM]) : null;
   const sentOn = formatDateAndTime(inquiry.created_at);
@@ -136,6 +138,7 @@ export async function InquiryScreen({
           canWrite={block === null}
           justSent={sentTo === String(recipient.id)}
           refreshed={query[INQUIRY_REFRESH_PARAM] !== undefined}
+          deal={deals.get(recipient.business.id)}
         />
       ))}
       <ScrollToAnchor />

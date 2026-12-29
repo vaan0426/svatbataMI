@@ -91,6 +91,12 @@ describe("отговорът на сървъра", () => {
     expect(api.declineFirmInquiry).toHaveBeenCalledWith("at", 5, 9);
   });
 
+  it("отказано: пазените за „назад“ страници се изчистват преди пренасочването", async () => {
+    await expect(decline()).rejects.toThrow("redirect:");
+    expect(cache.refresh).toHaveBeenCalled();
+    expect(cache.refresh.mock.invocationCallOrder[0]!).toBeLessThan(navigation.redirect.mock.invocationCallOrder[0]!);
+  });
+
   it.each([
     [400, { code: "firm_not_available", detail: "Couples do not see your page now." }, "firmInquiries.refusal.notVisible"],
     [400, { code: "inquiry_declined", detail: "This inquiry has been declined." }, "firmInquiries.refusal.declined"],

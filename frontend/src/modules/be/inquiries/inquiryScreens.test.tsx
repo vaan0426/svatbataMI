@@ -22,7 +22,7 @@ const navigation = vi.hoisted(() => ({
   }),
 }));
 vi.mock("next/navigation", () => navigation);
-const api = vi.hoisted(() => ({ listInquiries: vi.fn(), getInquiry: vi.fn(), getBusiness: vi.fn() }));
+const api = vi.hoisted(() => ({ listInquiries: vi.fn(), getInquiry: vi.fn(), getBusiness: vi.fn(), listCoupleDeals: vi.fn() }));
 vi.mock("@/lib/api", () => api);
 const session = vi.hoisted(() => ({ requireUser: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("@/lib/session", () => session);
@@ -118,6 +118,7 @@ beforeEach(() => {
   );
   api.listInquiries.mockResolvedValue({ ok: true, data: { count: 1, next: null, previous: null, results: [INQUIRY] } });
   api.getInquiry.mockResolvedValue({ ok: true, data: INQUIRY });
+  api.listCoupleDeals.mockResolvedValue({ ok: true, data: [] });
 });
 
 const list = async (props: { sent?: boolean; page?: number } = {}) =>
@@ -293,6 +294,27 @@ describe("едно запитване", () => {
     for (const key of ["expired", "withdrawn", "accepted", "declined"] as const) {
       expect(screen.getByText(t(`inquiries.offer.status.${key}`))).toBeInTheDocument();
     }
+  });
+
+  it("приетата оферта в разговора води към сделката си; другите — не", async () => {
+    api.getInquiry.mockResolvedValue({
+      ok: true,
+      data: {
+        ...INQUIRY,
+        recipients: [
+          recipient(22, 102, "Светлина", {
+            offers: [
+              { ...OFFER, id: 3, status: "accepted" },
+              { ...OFFER, id: 4, status: "declined" },
+            ],
+          }),
+        ],
+      },
+    });
+    api.listCoupleDeals.mockResolvedValue({ ok: true, data: [{ id: 31, inquiry: 8, business: { id: 102 } }] });
+    await open();
+    const links = screen.getAllByRole("link", { name: `${t("inquiries.offer.toDeal")} — Светлина` });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/moyata-svatba/sdelki/31"]);
   });
 
   it("бройката над бутона е на фирмите с оферта — оттеглените и заменените не я надуват", async () => {

@@ -1,8 +1,13 @@
+"use client";
+
 import Link from "next/link";
 
 import { t } from "@/i18n";
 import { SEARCH_MAP_VIEW, searchHref } from "@/lib/routes";
 import { chipClasses } from "@/ui";
+
+import { useCarried } from "../inquiries/CarriedLinks";
+import { withCarried } from "../inquiries/searchHrefs";
 
 import type { SearchQuery } from "./filters";
 
@@ -10,6 +15,8 @@ import type { SearchQuery } from "./filters";
 // може да се прати, остава след презареждане и работи без JavaScript.
 
 export function ViewSwitch({ filters }: { filters: SearchQuery }) {
+  // The chosen firms and the task stay when the view changes.
+  const carried = useCarried();
   const options = [
     { view: null, label: t("map.view.list") },
     { view: SEARCH_MAP_VIEW, label: t("map.view.map") },
@@ -21,7 +28,7 @@ export function ViewSwitch({ filters }: { filters: SearchQuery }) {
         return (
           <Link
             key={option.label}
-            href={searchHref({ ...filters, view: option.view })}
+            href={withCarried(searchHref({ ...filters, view: option.view }), carried)}
             // Страницата остава, където е: сменя се само това под бутоните.
             scroll={false}
             prefetch={false}

@@ -519,7 +519,7 @@ class FirmAccessTests(InquiryCase):
             set(detail),
             {
                 *("id", "status", "created_at", "first_reply_at", "inquiry", "awaits_reply"),
-                *("messages", "offers", "deal_cancelled"),
+                *("messages", "offers", "deal_cancelled", "deal"),
             },
         )
         self.assertEqual(
@@ -1031,6 +1031,22 @@ class OfferTests(InquiryCase):
         other = self.client.get(firm_url(self.firm_b, self.second.pk))
         self.assertIs(other.data["deal_cancelled"], False)
         self.assertNotIn("deal_cancelled", self.couple_sees())
+
+    def test_the_firm_learns_which_deal_came_from_the_conversation(self):
+        offer = self.send_offer(self.first)
+        url = firm_url(self.firm_a, self.first.pk)
+        self.login(self.owner_a)
+        self.assertIsNone(self.client.get(url).data["deal"])
+        self.answer(offer, "accept")
+        self.login(self.owner_a)
+        deal = Deal.objects.get()
+        self.assertEqual(self.client.get(url).data["deal"], deal.pk)
+        cancel(deal, by=self.owner_a, side=Side.FIRM, reason="Не можем.")
+        self.assertEqual(self.client.get(url).data["deal"], deal.pk)
+        self.login(self.owner_b)
+        other = self.client.get(firm_url(self.firm_b, self.second.pk))
+        self.assertIsNone(other.data["deal"])
+        self.assertNotIn("deal", self.couple_sees())
 
     def test_an_accepted_offer_stops_the_decline(self):
         offer = self.send_offer(self.first)

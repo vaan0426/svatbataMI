@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react";
 import { t, tn } from "@/i18n";
 import { categoryLabel } from "@/lib/categories";
 import { CHOICE_PARAM, INQUIRY_TASK_PARAM, newInquiryHref, searchHref, type SearchFilters } from "@/lib/routes";
-import { Button, ButtonLink, Checkbox, Pagination, type ButtonProps } from "@/ui";
+import { Button, ButtonLink, Checkbox, ErrorState, Pagination, type ButtonProps } from "@/ui";
 
 import { useCarried } from "./CarriedLinks";
 import { choiceBlock, EMPTY_CHOICE, formatChoice, parseChoice, toggleChoice, type FirmChoice } from "./choice";
@@ -158,4 +158,10 @@ export function ChoiceKeepingLink({
       {children}
     </ButtonLink>
   );
+}
+
+/** A failed load in the search: "try again" keeps the choice and the task. */
+export function ChoiceKeepingError({ retryHref, children }: { retryHref: string; children: string }) {
+  const carried = useCarried();
+  return <ErrorState retryHref={withCarried(retryHref, carried)}>{children}</ErrorState>;
 }

@@ -2,16 +2,15 @@ import { t } from "@/i18n";
 
 import type { PlanItem } from "./PlanCard";
 
-// Безплатното и платеното — с думите на собственика. „coming“ — още го няма на сайта и
-// до името стои „(предстои)“. Готово е само търсенето; вписването на разходи, исканията на
-// оферти, страницата, която фирмата сама въвежда, снимките и разговорите още ги няма.
-// Платеното още не е направено — всичко в него предстои.
+// Free and paid, in the owner's words. "coming": not on the site yet, the name carries the
+// "coming" mark. Ready: the search, the couple's inquiries and offers, and the firm's side of
+// the conversation. Nothing paid is made yet.
 
 export function couplePlan(): { free: PlanItem[]; paid: PlanItem[] } {
   return {
     free: [
       { id: "search", label: t("home.plans.couples.free.search") },
-      { id: "offers", label: t("home.plans.couples.free.offers"), coming: true },
+      { id: "offers", label: t("home.plans.couples.free.offers") },
       { id: "basicCosts", label: t("home.plans.couples.free.basicCosts"), coming: true },
     ],
     paid: [
@@ -30,7 +29,7 @@ export function firmPlan(): { free: PlanItem[]; paid: PlanItem[] } {
     free: [
       { id: "presentation", label: t("forFirms.plans.free.presentation"), coming: true },
       { id: "photos", label: t("forFirms.plans.free.photos"), coming: true },
-      { id: "chat", label: t("forFirms.plans.free.chat"), coming: true },
+      { id: "chat", label: t("forFirms.plans.free.chat") },
     ],
     paid: [
       { id: "ads", label: t("forFirms.plans.paid.ads"), coming: true },

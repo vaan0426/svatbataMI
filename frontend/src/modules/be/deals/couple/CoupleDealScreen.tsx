@@ -7,7 +7,7 @@ import { getCoupleDeal, getSiteStatus } from "@/lib/api";
 import type { ApiFailure } from "@/lib/api/core";
 import type { CoupleDeal } from "@/lib/api/deals";
 import type { MeWedding } from "@/lib/api/types";
-import { coupleDealPath, coupleDealsPath, firmHref, parseFirmId, signInHref } from "@/lib/routes";
+import { coupleDealPath, coupleDealsPath, firmHref, inquiryHref, parseFirmId, signInHref } from "@/lib/routes";
 import { getAccessToken, requireUser } from "@/lib/session";
 import { hasRight } from "@/modules/mg/wedding/plan";
 import { DemoMark, ErrorState, KindChip, Notice } from "@/ui";
@@ -136,11 +136,18 @@ export async function CoupleDealScreen({ rawDeal, query }: { rawDeal: string; qu
           {page?.demo ? <DemoMark /> : null}
         </div>
         {deal.hidden_from_partner ? <HiddenMark /> : null}
-        {page ? (
-          <Link href={firmHref(deal.business.id)} prefetch={false} className="inline-flex min-h-11 items-center self-start font-bold underline">
-            {t("deals.list.firmPage")}
-          </Link>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-x-6">
+          {page ? (
+            <Link href={firmHref(deal.business.id)} prefetch={false} className="inline-flex min-h-11 items-center font-bold underline">
+              {t("deals.list.firmPage")}
+            </Link>
+          ) : null}
+          {deal.inquiry !== null ? (
+            <Link href={inquiryHref(deal.inquiry)} prefetch={false} className="inline-flex min-h-11 items-center font-bold underline">
+              {t("deals.card.toInquiry")}
+            </Link>
+          ) : null}
+        </div>
       </DealHead>
 
       {done ? <Notice tone="success">{done}</Notice> : null}

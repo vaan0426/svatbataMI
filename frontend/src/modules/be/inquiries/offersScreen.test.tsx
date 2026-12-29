@@ -28,6 +28,7 @@ const api = vi.hoisted(() => ({
   getInquiryTask: vi.fn(),
   getSiteStatus: vi.fn(),
   listDealsForOffers: vi.fn(),
+  listCoupleDeals: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
 const session = vi.hoisted(() => ({ requireUser: vi.fn(), getAccessToken: vi.fn() }));
@@ -124,6 +125,7 @@ beforeEach(() => {
   api.getSiteStatus.mockResolvedValue({ demo: false, demo_venue: false, mail: true });
   api.getInquiryTask.mockResolvedValue({ ok: true, data: { id: 7, title: "Фотограф", is_private: false, business: null } });
   api.listDealsForOffers.mockResolvedValue({ ok: true, data: page([]) });
+  api.listCoupleDeals.mockResolvedValue({ ok: true, data: [] });
 });
 
 const page = (results: unknown[], next: string | null = null) => ({ count: results.length, next, previous: null, results });
@@ -274,10 +276,43 @@ describe("офертите една до друга", () => {
     );
     await open({ gotovo: "prieta", oferta: "9" });
     expect(screen.getByRole("status")).toHaveTextContent("Имате сделка с Кадър.");
-    expect(screen.getByRole("status")).toHaveTextContent("предстои");
+    expect(screen.getByRole("status")).toHaveTextContent(t("inquiries.compare.done.acceptedNext"));
+    expect(document.body).not.toHaveTextContent("предстои");
     expect(card("Кадър")).toHaveTextContent("Приехте я на 20 декември 2026 г. и по нея се направи сделка.");
     expect(actions(card("Кадър"))).toHaveLength(0);
-    // Адрес на „Сделки“ още няма.
+  });
+
+  it("приета оферта води към сделката си — и в бележката, и в картата ѝ", async () => {
+    withRecipients(recipient(21, "Кадър", { status: "accepted", offers: [{ ...OFFER, status: "accepted" }] }));
+    api.listCoupleDeals.mockResolvedValue({
+      ok: true,
+      data: [
+        { id: 30, inquiry: 5, business: { id: 121, name: "Кадър" } },
+        { id: 31, inquiry: 8, business: { id: 121, name: "Кадър" } },
+      ],
+    });
+    await open({ gotovo: "prieta", oferta: "9" });
+    const links = screen.getAllByRole("link", { name: `${t("inquiries.offer.toDeal")} — Кадър` });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/moyata-svatba/sdelki/31", "/moyata-svatba/sdelki/31"]);
+    expect(api.listCoupleDeals).toHaveBeenCalledWith("token", 4);
+  });
+
+  it.each([
+    ["сделките не се прочетоха", { ok: false, status: 0 }],
+    ["сделката вече е от друго запитване", { ok: true, data: [{ id: 30, inquiry: 5, business: { id: 121, name: "Кадър" } }] }],
+  ])("%s — връзката е към списъка „Сделки“", async (_name, answer) => {
+    withRecipients(recipient(21, "Кадър", { status: "accepted", offers: [{ ...OFFER, status: "accepted" }] }));
+    api.listCoupleDeals.mockResolvedValue(answer);
+    await open();
+    expect(screen.getByRole("link", { name: `${t("inquiries.offer.toDeals")} — Кадър` })).toHaveAttribute(
+      "href",
+      "/moyata-svatba/sdelki",
+    );
+  });
+
+  it("без приета оферта сделките не се четат и връзка няма", async () => {
+    await open();
+    expect(api.listCoupleDeals).not.toHaveBeenCalled();
     expect(document.querySelector('a[href*="sdelki"]')).toBeNull();
   });
 

@@ -1,10 +1,15 @@
 import { t, type MessageKey } from "@/i18n";
 import { Card, ComingHint, LockIcon, PlanMark } from "@/ui";
 
-// „Безплатно и платено за фирмите“ — какво ще получат фирмите. Без цени: платеното
-// още не се продава. Нищо от това още не е готово — всяко носи „(предстои)“.
+// The free and paid parts for firms. No prices: the paid ones are not sold yet. What is not
+// there yet carries the "coming" mark.
 
-const FREE: MessageKey[] = ["firmHome.offer.free.showcase", "firmHome.offer.free.photos", "firmHome.offer.free.chat"];
+const FREE: { key: MessageKey; coming: boolean }[] = [
+  { key: "firmHome.offer.free.showcase", coming: true },
+  { key: "firmHome.offer.free.photos", coming: true },
+  // The firm's inquiries screen exists.
+  { key: "firmHome.offer.free.chat", coming: false },
+];
 const PAID: MessageKey[] = ["firmHome.offer.paid.ads", "firmHome.offer.paid.clients", "firmHome.offer.paid.shop"];
 
 export function FirmOffer() {
@@ -23,9 +28,9 @@ export function FirmOffer() {
             <PlanMark kind="free" />
           </div>
           <ul className="flex flex-col gap-2">
-            {FREE.map((key) => (
+            {FREE.map(({ key, coming }) => (
               <li key={key} className="rounded-control bg-tint px-3 py-2.5 text-14 font-semibold">
-                {t(key)} <ComingHint className="font-normal text-muted" />
+                {t(key)} {coming ? <ComingHint className="font-normal text-muted" /> : null}
               </li>
             ))}
           </ul>

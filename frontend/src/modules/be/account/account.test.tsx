@@ -132,8 +132,9 @@ describe("FirmOffer", () => {
       expect(screen.getByText(t(`firmHome.offer.paid.${key}`))).toBeInTheDocument();
     }
     expect(screen.getByText(t("firmHome.offer.notForSale"))).toBeInTheDocument();
-    // Нищо от това още не е готово — всяко носи „(предстои)“; платеното — с думите на собственика.
-    expect(screen.getAllByText("(предстои)")).toHaveLength(6);
+    // Разговорът с двойките вече е тук и няма „(предстои)“; другото още не е готово.
+    expect(screen.getAllByText("(предстои)")).toHaveLength(5);
+    expect(screen.getByText(t("firmHome.offer.free.chat")).textContent).not.toContain("предстои");
     expect(screen.getByText(/Реклами в сайта и в други платформи/)).toBeInTheDocument();
     expect(screen.getByText(/Детайлен мениджър на клиентите/)).toBeInTheDocument();
     expect(screen.getByText(/Онлайн магазин в платформата/)).toBeInTheDocument();

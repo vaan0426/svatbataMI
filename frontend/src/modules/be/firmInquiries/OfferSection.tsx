@@ -2,6 +2,7 @@ import { t } from "@/i18n";
 import type { FirmInquiry, FirmOffer } from "@/lib/api/firmInquiries";
 import type { IsoDate } from "@/lib/api/types";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
+import { firmDealPath, firmDealsPath } from "@/lib/routes";
 import { Badge, ButtonLink, Card, Notice, type BadgeTone } from "@/ui";
 
 import {
@@ -229,6 +230,17 @@ function LiveCard({
   );
 }
 
+/** The card of the deal from this conversation; without its number, the firm's list of deals. */
+function DealLink({ firm, deal, cancelled }: { firm: number; deal: number | null | undefined; cancelled: boolean }) {
+  return (
+    <div>
+      <Action href={deal ? firmDealPath(firm, deal) : firmDealsPath(firm)} variant="quiet">
+        {t(!deal ? "firmInquiries.offer.dealList" : cancelled ? "firmInquiries.offer.dealOpenCancelled" : "firmInquiries.offer.dealOpen")}
+      </Action>
+    </div>
+  );
+}
+
 function doneNote(done: string | undefined, view: OffersView, offers: FirmOffer[]): string | null {
   if (done === SENT_DONE && view.live?.status === "sent") return t("firmInquiries.offer.sendStep.done");
   if (done === WITHDRAWN_DONE && offers.some((offer) => offer.status === "withdrawn")) return t("firmInquiries.offer.withdrawStep.done");
@@ -270,7 +282,7 @@ export function OfferSection({
       {accepted ? (
         <Card>
           <StateHead state={offerState(accepted, dealCancelled)} />
-          {dealCancelled ? null : <p className="text-14 text-muted">{t("firmInquiries.offer.dealSoon")}</p>}
+          <DealLink firm={firm} deal={row.deal} cancelled={dealCancelled} />
           <OfferContent offer={accepted} />
           {rights.canWrite && mayStart ? (
             <>

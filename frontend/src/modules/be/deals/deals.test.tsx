@@ -302,6 +302,25 @@ describe("картонът на сделката", () => {
     expect(screen.queryByText(t("deals.terms.website"))).toBeNull();
   });
 
+  it("води обратно към запитването и разговора — и в пробната сватба", async () => {
+    for (const demo of [false, true]) {
+      signedIn({ demo });
+      const view = await showDeal();
+      expect(screen.getByRole("link", { name: t("deals.card.toInquiry") })).toHaveAttribute(
+        "href",
+        "/moyata-svatba/zapitvania/11",
+      );
+      view.unmount();
+    }
+  });
+
+  it("сделка без запитване няма връзка към него", async () => {
+    api.getCoupleDeal.mockResolvedValue({ ok: true, data: { ...DEAL, inquiry: null } });
+    await showDeal();
+    expect(screen.queryByRole("link", { name: t("deals.card.toInquiry") })).toBeNull();
+    expect(document.querySelector('a[href*="zapitvania"]')).toBeNull();
+  });
+
   it("отметките казват кой и кога, и кое чака — без „платени“", async () => {
     await showDeal();
     expect(page()).toContain(t("deals.mark.bothSides"));

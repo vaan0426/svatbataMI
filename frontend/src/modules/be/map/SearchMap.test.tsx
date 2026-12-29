@@ -10,6 +10,9 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+const navigation = vi.hoisted(() => ({ params: new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => navigation.params }));
+
 import type { MapData } from "@/lib/api/map";
 import { firm, SAMPLE } from "@/test/mapData";
 
@@ -27,6 +30,8 @@ const VARNA: MapData = {
 };
 
 beforeEach(() => {
+  navigation.params = new URLSearchParams();
+  window.history.replaceState(null, "", "/");
   fetchMock.mockReset().mockImplementation(
     async () =>
       new Response(
@@ -133,5 +138,44 @@ describe("картата в търсенето", () => {
     expect(screen.getByText("Картата не се зареди. Опитайте пак след малко.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /пак/ })).toHaveAttribute("href", "/tarsene?city=sofia&izgled=karta");
     expect(screen.queryByText(/Traceback/)).not.toBeInTheDocument();
+  });
+});
+
+describe("choosing firms from the map", () => {
+  const openSea = async (choiceMax?: number) => {
+    const user = userEvent.setup();
+    render(<SearchMap filters={{ ...QUERY, city: "varna" }} total={1} points={ok(VARNA)} choiceMax={choiceMax} />);
+    await user.click(screen.getByRole("button", { name: "Ресторант Море, Варна" }));
+    return { user, bubble: within(screen.getByRole("dialog")) };
+  };
+
+  it("the bubble chooses the firm into the address and stays open", async () => {
+    window.history.replaceState(null, "", "/tarsene?city=varna&izgled=karta&zadacha=3");
+    const { user, bubble } = await openSea(5);
+    await user.click(bubble.getByRole("checkbox", { name: /Изберете за запитване ?: Море/ }));
+    expect(window.location.search).toBe("?city=varna&izgled=karta&zadacha=3&izbrani=venue.9");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText(/да изберете фирмата за запитване/)).toBeInTheDocument();
+  });
+
+  it("another kind is already chosen: the control is off", async () => {
+    navigation.params = new URLSearchParams("izbrani=photo.20");
+    const { bubble } = await openSea(5);
+    expect(bubble.getByRole("checkbox")).toBeDisabled();
+  });
+
+  it("the link to the firm page keeps the choice and the task", async () => {
+    navigation.params = new URLSearchParams("izbrani=venue.9&zadacha=3");
+    const { bubble } = await openSea(5);
+    expect(bubble.getByRole("checkbox")).toBeChecked();
+    expect(bubble.getByRole("link", { name: "Вижте фирмата" })).toHaveAttribute(
+      "href",
+      "/firmi/9?izbrani=venue.9&zadacha=3",
+    );
+  });
+
+  it("without a limit there is no control", async () => {
+    const { bubble } = await openSea();
+    expect(bubble.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 });

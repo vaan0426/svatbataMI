@@ -62,6 +62,7 @@ describe("какво е всяка оферта и какво може с нея
       { withdrawal_note: "" },
       { final_price: null },
       { deposit_amount: null },
+      { deposit_amount: "1000.01" },
       { performance_date: null },
       { valid_until: null },
     ]) {
@@ -70,6 +71,11 @@ describe("какво е всяка оферта и какво може с нея
     for (const state of ["unavailable", "passed", "incomplete"] as const) {
       expect([canAccept(state), canDecline(state)], state).toEqual([false, true]);
     }
+  });
+
+  it("капаро колкото цялата цена се приема; над нея — не", () => {
+    expect(stateOf({ deposit_amount: "1000.00" })).toBe("open");
+    expect(stateOf({ final_price: "900.00", deposit_amount: "1000.00" })).toBe("incomplete");
   });
 
   it("фирма, за която сървърът не отговори, не се обявява за скрита", () => {

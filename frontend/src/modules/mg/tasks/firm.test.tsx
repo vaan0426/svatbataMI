@@ -162,7 +162,7 @@ function signIn({ role = "owner", rights = COUPLE, isDemo = false }: Who = {}) {
 
 const show = async (query: Query = {}) => render(await TasksScreen({ query }));
 const rowOf = (item: Task) => within(screen.getByRole("heading", { level: 3, name: item.title }).closest("li") as HTMLElement);
-const link = (item: Task, key: "findName" | "chooseName" | "typeInName" | "changeName") =>
+const link = (item: Task, key: "askName" | "findName" | "chooseName" | "typeInName" | "changeName") =>
   rowOf(item).queryByRole("link", { name: t(`tasks.firm.${key}`, { name: item.title }) });
 
 beforeEach(() => {
@@ -182,8 +182,11 @@ beforeEach(() => {
 describe("фирмата на реда", () => {
   it("задача с вид фирма: търсене, „Избрахме тази“ и „Впишете фирма“", async () => {
     await show();
-    expect(link(MUSIC, "findName")).toHaveAttribute("href", searchHref({ category: "dj", city: "sofia" }));
-    expect(link(MUSIC, "findName")).toHaveAttribute("data-prefetch", "false");
+    // Двойката, която пише: търсенето носи задачата до запитването.
+    expect(link(MUSIC, "askName")).toHaveAttribute("href", `${searchHref({ category: "dj", city: "sofia" })}&zadacha=1`);
+    expect(link(MUSIC, "askName")).toHaveTextContent(t("tasks.firm.ask"));
+    expect(link(MUSIC, "askName")).toHaveAttribute("data-prefetch", "false");
+    expect(link(MUSIC, "findName")).toBeNull();
     expect(link(MUSIC, "chooseName")).toHaveAttribute("href", tasksHref({ choose: 1 }));
     expect(link(MUSIC, "typeInName")).toHaveAttribute("href", tasksHref({ typeIn: 1 }));
   });
@@ -193,6 +196,7 @@ describe("фирмата на реда", () => {
     for (const item of [PLAIN, SKIPPED]) {
       for (const key of ["findName", "chooseName", "typeInName", "changeName"] as const) expect(link(item, key)).toBeNull();
     }
+    for (const item of [PLAIN, SKIPPED, CLOSED]) expect(link(item, "askName")).toBeNull();
     expect(link(CLOSED, "findName")).toBeNull();
     expect(link(CLOSED, "chooseName")).toBeNull();
     expect(link(CLOSED, "typeInName")).not.toBeNull();
@@ -208,6 +212,7 @@ describe("фирмата на реда", () => {
     expect(row.getByText("200 €", { normalizer: (s) => s.replace(/\s/g, " ") })).toBeInTheDocument();
     expect(row.getByText("1 март 2099 г.")).toBeInTheDocument();
     expect(link(PHOTO, "findName")).toBeNull();
+    expect(link(PHOTO, "askName")).toBeNull();
     expect(link(PHOTO, "chooseName")).toBeNull();
     expect(link(PHOTO, "changeName")).toHaveAttribute("href", tasksHref({ choose: 2, firm: 31 }));
   });
@@ -251,7 +256,9 @@ describe("фирмата на реда", () => {
     signIn({ isDemo: true });
     await show({ izbor: "1" });
     expect(api.getTask).not.toHaveBeenCalled();
-    expect(link(MUSIC, "findName")).not.toBeNull();
+    // Запитване пробният профил не праща: търсенето е без задачата.
+    expect(link(MUSIC, "findName")).toHaveAttribute("href", searchHref({ category: "dj", city: "sofia" }));
+    expect(link(MUSIC, "askName")).toBeNull();
     expect(link(MUSIC, "chooseName")).toBeNull();
     expect(link(MUSIC, "typeInName")).toBeNull();
     expect(link(PHOTO, "changeName")).toBeNull();

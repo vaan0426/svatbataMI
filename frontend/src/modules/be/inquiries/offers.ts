@@ -39,13 +39,14 @@ export const canAccept = (state: OfferState): boolean => state === "open";
 export const canDecline = (state: OfferState): boolean =>
   state === "open" || state === "unavailable" || state === "passed" || state === "incomplete";
 
-/** Без кое задължително поле сървърът не приема оферта (offer_incomplete). */
+/** A missing field or a deposit above the price: the server refuses to accept (offer_incomplete). */
 function isIncomplete(offer: InquiryOffer): boolean {
   return (
     !offer.included.trim() ||
     !offer.withdrawal_note.trim() ||
     offer.final_price === null ||
     offer.deposit_amount === null ||
+    Number(offer.deposit_amount) > Number(offer.final_price) ||
     offer.performance_date === null ||
     offer.valid_until === null
   );

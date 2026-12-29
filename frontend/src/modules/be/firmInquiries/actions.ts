@@ -33,5 +33,7 @@ export async function declineInquiryAction(_prev: FormState, formData: FormData)
 
   const result = await declineFirmInquiry(to.token, to.firm, to.inquiry);
   if (!result.ok) return refusalState(result);
+  // Before redirect: the phone's "back" shows a page kept by Next (see offerActions.ts).
+  refresh();
   redirect(declinedHref(to.firm, to.inquiry));
 }
