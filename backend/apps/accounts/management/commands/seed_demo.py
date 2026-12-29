@@ -1,4 +1,4 @@
-"""Пробните данни: примерни фирми и пробна двойка (виж apps/accounts/demo.py).
+"""Пробните данни: примерни фирми и пробна двойка с подготовката ѝ (виж apps/accounts/demo.py).
 
     python manage.py seed_demo               # прави ги или ги връща както са описани
     python manage.py seed_demo --remove      # трие точно тях и нищо друго
@@ -95,6 +95,15 @@ class Command(BaseCommand):
             self.stdout.write(_("Demo wedding: its date was moved ahead again."))
         else:
             self.stdout.write(_("Demo wedding: the couple already has a wedding; left as it is."))
+        if report.planning_made:
+            self.stdout.write(
+                _("Demo wedding: its tasks, programme, inquiries, offers and deals were made.")
+            )
+        if report.planning_skipped:
+            self.stderr.write(
+                _("Some demo inquiries were not sent (a limit or a hidden firm): %(tasks)s")
+                % {"tasks": ", ".join(report.planning_skipped)}
+            )
         if report.skipped_cities:
             self.stderr.write(
                 _("These cities are missing, their demo businesses were skipped: %(cities)s")

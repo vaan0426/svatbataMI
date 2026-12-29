@@ -926,7 +926,8 @@ class TrialProfileTests(APITestCase):
         cls.restaurant = User.objects.get(email=demo.DEMO_VENUE_EMAIL)
         cls.firm = Business.objects.get(owner=cls.restaurant)
         cls.real_couple = make_user("istinska@example.com")
-        cls.sample = cls.make_deal(Wedding.objects.get(owner=cls.couple), cls.couple)
+        # Сделката от пробните данни: с една чакаща отметка — от двойката.
+        cls.sample = Deal.objects.get(business=cls.firm, wedding__owner=cls.couple)
         cls.real = cls.make_deal(
             Wedding.objects.create(owner=cls.real_couple, title="Истинска"), cls.real_couple
         )

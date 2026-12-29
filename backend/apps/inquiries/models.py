@@ -24,15 +24,20 @@ class InquiryQuerySet(models.QuerySet):
         """Отворени запитвания, на които никоя фирма не е отговорила.
 
         Отговор е пратена оферта (чернова не е), реплика от фирма или отказ.
+        Това е числото за екипа, затова пробната двойка не влиза в него.
         """
+        # Внася се тук: моделите се зареждат преди пробните данни.
+        from apps.accounts.demo import without_sample_couples
+
         offers = Offer.objects.filter(recipient__inquiry=OuterRef("pk"), sent_at__isnull=False)
         replies = Message.objects.filter(recipient__inquiry=OuterRef("pk"), side=Side.FIRM)
         declines = InquiryRecipient.objects.filter(
             inquiry=OuterRef("pk"), status=RecipientStatus.DECLINED
         )
-        return self.filter(
+        waiting = self.filter(
             ~Exists(offers), ~Exists(replies), ~Exists(declines), is_open=True
         )
+        return without_sample_couples(waiting, "wedding")
 
 
 class Inquiry(TimeStamped):

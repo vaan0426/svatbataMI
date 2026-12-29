@@ -57,6 +57,21 @@ class SendTests(TestCase):
         )
         self.assertIsNotNone(log.created_at)
 
+    def test_nothing_is_written_to_the_trial_accounts(self):
+        for to in ("demo@svatbatami.example", " Rest@SVATBATAMI.example "):
+            with self.subTest(to=to):
+                self.assertIs(mail.send("verify_email", to, CONTEXT), False)
+                mail.send_later("verify_email", to, CONTEXT)
+                # И на живо: нищо не остава да чака края на операцията.
+                with override_settings(MAIL_IN_BACKGROUND=True):
+                    with self.captureOnCommitCallbacks() as waiting:
+                        mail.send_later("verify_email", to, CONTEXT)
+                self.assertEqual(waiting, [])
+        self.assertEqual(django_mail.outbox, [])
+        self.assertFalse(EmailLog.objects.exists())
+        # Подобен домейн не е пробен.
+        self.assertIs(mail.send("verify_email", "a@xsvatbatami.example", CONTEXT), True)
+
     def test_link_arrives_exactly_as_it_was_given(self):
         # Писмото е обикновен текст: „&“ във връзката не става „&amp;“.
         for key in WITH_LINK:

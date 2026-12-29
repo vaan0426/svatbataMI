@@ -18,6 +18,10 @@
 при „en“; при „bg“, празно или непознато — езикът на сайта (LANGUAGE_CODE,
 български). Преводите са в backend/locale.
 
+До домейна на пробните профили (SAMPLE_DOMAIN) не се пише: такова писмо не
+тръгва, не чака ред и не оставя следа в дневника. Там няма кой да го прочете, а
+грешните адреси развалят името на подателя.
+
 `can_send()` казва дали сървърът изобщо може да праща писма (GET /api/status/).
 
 От заявка на посетител писмото се праща със `send_later`: то тръгва след края
@@ -81,6 +85,9 @@ SMTP_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 # Домейнът на резервния подател от настройките: от него писмо не стига до никого.
 NO_SENDER_DOMAIN = "localhost"
 
+# Домейнът само за пробните профили (apps/accounts/demo.py).
+SAMPLE_DOMAIN = "svatbatami.example"
+
 ERROR_MAX_LENGTH = 500
 # По-късите стойности (език, брой часове) не са тайна и не се търсят в грешките.
 SECRET_MIN_LENGTH = 8
@@ -134,6 +141,11 @@ def has_real_sender() -> bool:
     return sender.rpartition("@")[2].lower() != NO_SENDER_DOMAIN
 
 
+def is_sample_address(to: str) -> bool:
+    """Адрес на пробен профил ли е (каквито и да са буквите)."""
+    return str(to or "").strip().rpartition("@")[2].lower() == SAMPLE_DOMAIN
+
+
 def letter_language(language: str) -> str:
     """Езикът, на който излиза писмото: този на получателя, ако е познат; иначе
     езикът на сайта (LANGUAGE_CODE)."""
@@ -146,6 +158,8 @@ def send(template_key: str, to: str, context: dict | None = None, *, language: s
     `language` е езикът на получателя (User.language); без него или с
     непознат език писмото е на езика на сайта (виж letter_language).
     """
+    if is_sample_address(to):
+        return False
     if template_key not in TEMPLATES:
         return _record(template_key, to, EmailStatus.FAILED, "unknown template")
     context = dict(context or {})
@@ -176,6 +190,8 @@ def send_later(
     вижда в core.EmailLog. При пробите (MAIL_IN_BACKGROUND = False) тръгва
     веднага, на място.
     """
+    if is_sample_address(to):
+        return
     # Езикът се решава сега, по получателя — не по езика на заявката.
     language = letter_language(language)
     context = dict(context or {})

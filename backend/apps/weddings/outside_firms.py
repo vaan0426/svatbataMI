@@ -9,6 +9,8 @@
 
 from dataclasses import dataclass
 
+from apps.accounts.demo import without_sample_couples
+
 from .models import OutsideFirm, Task
 from .privacy import filter_visible
 
@@ -84,11 +86,12 @@ def suggested() -> list[SuggestedFirm]:
     """Вписаните от двойките фирми, най-често вписваните най-отпред — за екипа (BE).
 
     Излизат само името, видът, градът и броят сватби. Телефонът, сайтът и
-    бележката остават в сватбата.
+    бележката остават в сватбата. Вписаното в пробната сватба не е предложение.
     """
     spelled: dict[tuple, tuple] = {}
     weddings: dict[tuple, set] = {}
-    rows = OutsideFirm.objects.order_by("id").values_list(*SAME_BY, "wedding_id")
+    firms = without_sample_couples(OutsideFirm.objects.all(), "wedding")
+    rows = firms.order_by("id").values_list(*SAME_BY, "wedding_id")
     for name, category, city, wedding in rows:
         key = (folded(name), category, folded(city))
         # Както е написана първия път.

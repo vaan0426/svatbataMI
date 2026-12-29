@@ -318,8 +318,8 @@ class TrialProfilesTests(APITestCase):
 
     def test_the_trial_wedding_in_the_trial_restaurant_counts_the_hall(self):
         wedding = Wedding.objects.get(title=sample_data.WEDDING_TITLE)
-        # Пробната сватба се прави без избрана зала.
-        self.assertIsNone(wedding.layout_id)
+        # Пробната сватба е в Голямата зала, която е без наем.
+        self.assertEqual(wedding.layout.hall.name, "Голямата зала")
         hall = self.trial_venue.halls.get(name="Малката зала")
         wedding.venue = self.trial_venue
         wedding.layout = hall.layouts.order_by("pk").first()
