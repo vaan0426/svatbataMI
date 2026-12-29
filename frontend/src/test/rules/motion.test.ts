@@ -97,6 +97,12 @@ describe("по-малко движение", () => {
     expect(writers).toEqual(["app/layout.tsx"]);
   });
 
+  it("признака на <html> чете само motionStopped() от lib/motion", () => {
+    const reads = /dataset\.motion\b|(?:get|has)Attribute\(\s*["']data-motion/;
+    const readers = sourceFiles("").filter((file) => reads.test(readFileSync(join(SRC, file), "utf8")));
+    expect(readers).toEqual(["lib/motion.ts"]);
+  });
+
   it("преместването при посочване е само за хора без тази настройка", () => {
     const hover = /@media \(hover: hover\) and \(prefers-reduced-motion: no-preference\)/.exec(CSS);
     const inside = blockAt(CSS, hover?.index ?? 0);
