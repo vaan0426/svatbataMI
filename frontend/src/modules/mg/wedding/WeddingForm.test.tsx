@@ -64,6 +64,32 @@ describe("WeddingForm: две изпращания едно след друго"
     expect(actions.sent[1]).toMatchObject({ city: "plovdiv", date: "2027-10-02", expected_guests: "90" });
   });
 
+  it("след запис бележката идва на екрана и взима фокуса — и при втори запис", async () => {
+    const scroll = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scroll;
+    // Без списък с градове в формата има и друга бележка — фокусът е за тази от записа.
+    render(
+      <WeddingForm
+        mode="edit"
+        weddingId={7}
+        initial={{ title: "Елена и Георги", expected_guests: "120" }}
+        cityOptions={null}
+        showBudget={false}
+      />,
+    );
+    const note = () => screen.getByText(t("wedding.edit.saved")).closest('[role="status"]');
+
+    await submit();
+    await waitFor(() => expect(document.activeElement).toBe(note()));
+    expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+
+    screen.getByRole("button", { name: t("wedding.edit.submit") }).focus();
+    await submit();
+    await waitFor(() => expect(document.activeElement).toBe(note()));
+    expect(scroll).toHaveBeenCalledTimes(2);
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+  });
+
   it("град, който вече не е в списъка, остава избран и се праща обратно", async () => {
     render(
       <WeddingForm

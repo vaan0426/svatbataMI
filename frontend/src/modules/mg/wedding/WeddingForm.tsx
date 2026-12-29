@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef } from "react";
+import { useActionState, useEffect, useRef } from "react";
 
 import { t } from "@/i18n";
 import { initialFormState } from "@/lib/forms";
@@ -30,6 +30,19 @@ export function WeddingForm({ mode, weddingId, initial, cityOptions, showBudget,
   const [state, action] = useActionState(mode === "create" ? createWeddingAction : updateWeddingAction, initialFormState);
   const formRef = useRef<HTMLFormElement>(null);
   useFocusOnError(formRef, state);
+  // След запис бележката идва на екрана и взима фокуса: бутонът е най-долу и на телефон тя
+  // остава над видимото — човек не разбира, че е записано, и натиска втори път (както в TaskForm).
+  useEffect(() => {
+    if (!state.ok || !state.message) return;
+    const note = formRef.current?.querySelector<HTMLElement>('[role="status"]');
+    if (!note) return;
+    note.tabIndex = -1;
+    const timer = window.setTimeout(() => {
+      note.scrollIntoView?.({ block: "nearest" });
+      note.focus({ preventScroll: true });
+    });
+    return () => window.clearTimeout(timer);
+  }, [state]);
   const value = (field: WeddingFormField) => state.values?.[field] ?? initial?.[field] ?? "";
   const errors = state.fieldErrors ?? {};
   // Град, който вече не е в списъка (екипът го е изключил), остава избран — иначе
@@ -42,7 +55,11 @@ export function WeddingForm({ mode, weddingId, initial, cityOptions, showBudget,
 
   return (
     <form ref={formRef} action={action} noValidate className="flex flex-col gap-4">
-      {state.message ? <Notice tone={state.ok ? "success" : "error"}>{state.message}</Notice> : null}
+      {state.message ? (
+        <Notice tone={state.ok ? "success" : "error"} className="scroll-my-4">
+          {state.message}
+        </Notice>
+      ) : null}
       {mode === "edit" && weddingId !== undefined ? <input type="hidden" name="id" value={weddingId} /> : null}
 
       <Field label={t("wedding.create.titleLabel")} hint={t("wedding.create.titleHint")} error={errors.title} required>

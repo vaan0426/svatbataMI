@@ -296,6 +296,11 @@ export const peoplePath = `${routes.myWedding}/gosti`;
 /** Мястото на формата „Добавете хора“ в страницата. */
 export const PEOPLE_ADD_ANCHOR = "dobavete-hora";
 
+// Линия „setup-basics“: страницата „Основни данни“ на сватбата (защитена е — пътят е под myWedding).
+
+/** /moyata-svatba/osnovni-danni */
+export const basicsPath = `${routes.myWedding}/osnovni-danni`;
+
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";
 export const DELETE_STEP_PARAM = "iztrivane";
