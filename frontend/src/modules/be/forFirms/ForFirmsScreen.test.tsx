@@ -5,6 +5,8 @@ import { t } from "@/i18n";
 
 const api = vi.hoisted(() => ({ getSiteStatus: vi.fn() }));
 vi.mock("@/lib/api", () => api);
+const session = vi.hoisted(() => ({ getSessionState: vi.fn() }));
+vi.mock("@/lib/session", () => session);
 
 import { ForFirmsScreen } from "./ForFirmsScreen";
 
@@ -18,7 +20,11 @@ vi.mock("next/link", () => ({
 
 const show = async () => render(await ForFirmsScreen());
 
+const signedIn = (kind: "business" | "personal", isDemo = false) =>
+  session.getSessionState.mockResolvedValue({ status: "signed-in", session: { kind, isDemo } });
+
 beforeEach(() => {
+  session.getSessionState.mockResolvedValue({ status: "signed-out" });
   api.getSiteStatus.mockResolvedValue({ demo: false, demo_venue: false, mail: true });
 });
 
@@ -63,6 +69,42 @@ describe("ForFirmsScreen (/za-firmi)", () => {
     for (const link of screen.getAllByRole("link", { name: t("forFirms.cta.register") })) {
       expect(link).toHaveAttribute("href", "/registracia?kind=business");
     }
+  });
+
+  it("посетител вижда регистрацията два пъти и входа; „Моята фирма“ няма", async () => {
+    await show();
+    expect(screen.getAllByRole("link", { name: t("forFirms.cta.register") })).toHaveLength(2);
+    expect(screen.getByRole("link", { name: t("forFirms.cta.signIn") })).toHaveAttribute("href", "/vhod");
+    expect(screen.queryByRole("link", { name: t("forFirms.signedIn.toMyFirm") })).toBeNull();
+    expect(screen.queryByText(t("forFirms.signedIn.personal"))).toBeNull();
+  });
+
+  it("влязла фирма (и пробният ресторант) има само една връзка — към „Моята фирма“", async () => {
+    for (const isDemo of [false, true]) {
+      signedIn("business", isDemo);
+      api.getSiteStatus.mockResolvedValue({ demo: isDemo, demo_venue: isDemo, mail: false });
+      const view = await show();
+      expect(screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+        ["Към „Моята фирма“", "/moyata-firma"],
+      ]);
+      // Предупреждението е за регистрацията, а тя тук не се предлага.
+      expect(screen.queryByText(t("auth.mailOff.register"))).toBeNull();
+      view.unmount();
+    }
+  });
+
+  it("влязла двойка няма нито един от бутоните, а изречение, че страницата е за фирми", async () => {
+    signedIn("personal");
+    await show();
+    expect(screen.queryAllByRole("link")).toEqual([]);
+    expect(screen.getByText(/Тази страница е за фирми/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: t("forFirms.plans.title") })).toBeInTheDocument();
+  });
+
+  it("сървърът не казва кой е влязъл — страницата е както за посетител", async () => {
+    session.getSessionState.mockResolvedValue({ status: "unavailable", failure: { ok: false, status: 0 } });
+    await show();
+    expect(screen.getAllByRole("link", { name: t("forFirms.cta.register") })).toHaveLength(2);
   });
 
   it("с писма: кани да се впише сега и няма предупреждение за писмата", async () => {
