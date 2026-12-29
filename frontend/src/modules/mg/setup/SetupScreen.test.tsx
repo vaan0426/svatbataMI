@@ -232,6 +232,13 @@ describe("/zapochnete: името", () => {
     expect(source).not.toContain(t("setup.metaTitle"));
   });
 
+  it.each(["kade", "byudzhet", "gosti", "koga", "imena"])("над въпроса %s пише името от поканата на началната", async (step) => {
+    saved();
+    const source = await html({ step });
+    expect(source).toContain(`>${t("setup.metaTitle")}</p>`);
+    expect(source).not.toContain(t("setup.returning.title"));
+  });
+
   it("без сървър страницата носи името от поканата на началната", async () => {
     session.getSessionState.mockResolvedValue({ status: "unavailable", failure: { ok: false, status: 0, code: "unreachable" } });
     expect(await html()).toContain("Започнете да планирате своята сватба");
