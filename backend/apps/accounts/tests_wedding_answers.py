@@ -11,6 +11,7 @@ from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth import hashers
+from django.contrib.auth.models import Group
 from django.core import mail as django_mail
 from django.core.management import call_command
 from django.db import IntegrityError, connection
@@ -477,6 +478,25 @@ class KeepingTests(AnswersTestCase):
         self.assertIn("Deleted the wedding answers of 1 accounts", out.getvalue())
         self.assertNotIn("@", out.getvalue())
         self.assertEqual(self.stored(old.email), EXPIRED)
+
+    def test_nobody_on_the_team_filters_by_the_answers_through_the_address(self):
+        self.register(wedding=self.wedding())
+        moderator = make_staff("moderator@example.com")
+        moderator.groups.add(Group.objects.get(name="moderator"))
+        boss = User.objects.create_superuser(email="boss@example.com", password=PASSWORD)
+        for person in (moderator, boss):
+            self.client.force_login(person)
+            self.assertEqual(self.client.get("/admin/accounts/user/").status_code, 200)
+            for lookup in (
+                "wedding_answers__wedding__title__startswith=К",
+                "wedding_answers__wedding__budget_total__startswith=12",
+                "wedding_answers__has_key=wedding",
+                "wedding_answers__icontains=К",
+                "wedding_answers__isnull=False",
+            ):
+                with self.subTest(person=person.email, lookup=lookup):
+                    page = self.client.get(f"/admin/accounts/user/?{lookup}")
+                    self.assertEqual(page.status_code, 400)
 
     def test_answers_are_not_in_the_admin_letters_or_email_log(self):
         self.register(wedding=self.wedding())

@@ -125,9 +125,10 @@ class UserAdmin(DjangoUserAdmin):
 
     def lookup_allowed(self, lookup, value, request):
         # Отсяването през адреса също е гледане: по скрито поле не се отсява,
-        # а по паролата — от никого.
+        # а по паролата и по отговорите за сватбата (имена, град, бюджет) — от
+        # никого, и от главния администратор: буква по буква те се познават.
         field = lookup.split("__", 1)[0]
-        if field == "password" or field in hidden_fields(request):
+        if field in {"password", "wedding_answers"} or field in hidden_fields(request):
             return False
         return super().lookup_allowed(lookup, value, request)
 
