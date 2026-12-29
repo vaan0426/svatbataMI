@@ -182,24 +182,38 @@ def check_pin(city, latitude, longitude) -> str | None:
     return None
 
 
+def looks_up(business) -> bool:
+    """Търси ли се мястото на тази фирма по адреса ѝ, щом има такъв.
+
+    Не — когато услугата е изключена, фирмата е примерна или градът не е в
+    България. Иска `business.city`.
+    """
+    return (
+        settings.GEOCODER != "off"
+        and not business.is_demo
+        and business.city.country == LOOK_UP_COUNTRY
+    )
+
+
+def pin_unmoved(business, latitude, longitude) -> bool:
+    """Същата точка ли е като записаната за фирмата (с разликата от закръгляне)."""
+    return _same(latitude, business.latitude) and _same(longitude, business.longitude)
+
+
 def place_state(business) -> dict:
     """Какво да се каже на самата фирма за мястото ѝ (не е за публичните отговори).
 
     - "source": "" | "address" | "manual" | "sample";
     - "has_place": има ли и двете числа;
-    - "can_look_up": търси ли се по адрес за тази фирма изобщо (услугата е
-      включена, фирмата не е примерна, градът е в България и има адрес).
+    - "can_look_up": търси ли се по адрес за тази фирма изобщо (looks_up и
+      има адрес).
       Дневната граница не се гледа тук.
     """
     return {
         "source": business.place_source,
         "has_place": business.latitude is not None and business.longitude is not None,
-        "can_look_up": (
-            settings.GEOCODER != "off"
-            and not business.is_demo
-            and business.city.country == LOOK_UP_COUNTRY
-            and bool(place_query(business.address, business.city.name))
-        ),
+        "can_look_up": looks_up(business)
+        and bool(place_query(business.address, business.city.name)),
     }
 
 

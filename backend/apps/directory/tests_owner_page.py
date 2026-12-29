@@ -49,6 +49,10 @@ PAGE_KEYS = {
     "price_from",
     "price_to",
     "has_location",
+    "latitude",
+    "longitude",
+    "place_source",
+    "place_by_address",
     "status",
     "is_listed",
     "submitted_at",
@@ -60,6 +64,28 @@ PAGE_KEYS = {
     "menu_price_from",
     "is_demo",
     "sent_for_check",
+}
+# Публичната страница: точно каквото работещият сайт вече чете.
+PUBLIC_DETAIL_KEYS = {
+    "id",
+    "name",
+    "category",
+    "description",
+    "city",
+    "address",
+    "latitude",
+    "longitude",
+    "currency",
+    "price_from",
+    "price_to",
+    "phone",
+    "website",
+    "cover_photo",
+    "distance_km",
+    "is_demo",
+    "venue_facts",
+    "photos",
+    "packages",
 }
 # Всичко задължително за одобрение.
 COMPLETE = {
@@ -230,6 +256,12 @@ class AccessTests(OwnerData):
         detail = self.client.get(f"/api/businesses/{self.firm.pk}/").json()
         self.assertNotIn("submitted_at", detail)
         self.assertNotIn("status", detail)
+        # Точката е за всички, а откъде е — само за самата фирма.
+        self.assertNotIn("place_source", detail)
+        self.assertNotIn("place_by_address", detail)
+        self.assertEqual(set(detail), PUBLIC_DETAIL_KEYS)
+        (row,) = self.client.get("/api/businesses/", {"q": self.firm.name}).json()["results"]
+        self.assertEqual(set(row), PUBLIC_DETAIL_KEYS - {"photos", "packages"})
         self.assertEqual(set(detail["packages"][0]), {"id", "name", "description", "price", "unit"})
 
 
@@ -257,7 +289,16 @@ class CreateTests(APITestCase):
             (self.owner, "Зала Нова", "venue", "plovdiv", BusinessStatus.DRAFT),
         )
         self.assertIsNone(firm.submitted_at)
-        self.assertEqual(body["city"], {"slug": "plovdiv", "name": "Пловдив"})
+        town = City.objects.get(slug="plovdiv")
+        self.assertEqual(
+            body["city"],
+            {
+                "slug": "plovdiv",
+                "name": "Пловдив",
+                "latitude": town.latitude,
+                "longitude": town.longitude,
+            },
+        )
         self.assertEqual(body["missing"], ["description", "phone", "address", "price"])
         self.assertEqual(
             (body["is_listed"], body["can_submit"], body["can_delete"], body["decision"]),
@@ -413,8 +454,9 @@ class PageTests(OwnerData):
             is_demo=True,
             currency="USD",
             submitted_at="2020-01-01T00:00:00Z",
-            latitude=1,
-            longitude=2,
+            place_source="manual",
+            place_by_address=True,
+            has_location=True,
         )
         self.assertEqual(response.status_code, 200, response.content)
         firm = self.fresh()
@@ -423,6 +465,7 @@ class PageTests(OwnerData):
             ("venue", "approved", self.owner, False, "EUR"),
         )
         self.assertEqual((firm.submitted_at, firm.latitude, firm.longitude), (None, None, None))
+        self.assertEqual(firm.place_source, "")
 
     def test_wrong_values_are_refused_on_their_field(self):
         cases = (

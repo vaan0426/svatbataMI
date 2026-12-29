@@ -1,15 +1,15 @@
 """Какво приемат и връщат адресите на собственика за страницата на фирмата му.
 
 Фирмата идва от адреса, никога от заявката. Видът, състоянието, собственикът,
-валутата и знакът „примерна“ не се приемат отникъде тук — пратени в заявката,
-те се пренебрегват.
+валутата, знакът „примерна“ и откъде е точката на картата (place_source) не се
+приемат отникъде тук — пратени в заявката, те се пренебрегват.
 """
 
 from django.core.validators import URLValidator
 from django.db.models import Q
 from rest_framework import serializers
 
-from . import approval, owner_page
+from . import approval, owner_page, places
 from .models import Business, BusyDate, City, ServiceCategory, ServicePackage
 from .serializers import BusinessPhotoSerializer
 from .views import shown_kinds
@@ -36,8 +36,24 @@ class NewFirmSerializer(serializers.Serializer):
         return fields
 
 
+class PinNumberField(serializers.FloatField):
+    """Едно от двете числа на точката; празното поле на формата значи „няма точка“."""
+
+    def __init__(self, **kwargs):
+        super().__init__(allow_null=True, **kwargs)
+
+    def validate_empty_values(self, data):
+        if isinstance(data, str) and not data.strip():
+            data = None
+        return super().validate_empty_values(data)
+
+
 class OwnerPageChangeSerializer(serializers.Serializer):
-    """Полетата, които собственикът сменя сам. Праща се само сменяното."""
+    """Полетата, които собственикът сменя сам. Праща се само сменяното.
+
+    Точката на картата (latitude и longitude) идва винаги като двойка. Дали
+    остава, пада или се търси по адреса, решава правилото в Business.save().
+    """
 
     name = serializers.CharField(max_length=160)
     city = serializers.SlugRelatedField(slug_field="slug", queryset=City.objects.all())
@@ -54,6 +70,27 @@ class OwnerPageChangeSerializer(serializers.Serializer):
     price_to = serializers.DecimalField(
         max_digits=12, decimal_places=2, min_value=0, allow_null=True
     )
+    latitude = PinNumberField()
+    longitude = PinNumberField()
+
+    def validate(self, attrs):
+        given = {name for name in ("latitude", "longitude") if name in attrs}
+        if not given:
+            return attrs
+        latitude, longitude = attrs.get("latitude"), attrs.get("longitude")
+        code = None
+        if len(given) == 1:
+            # Само едното число би оставило половин точка, дори и когато е празно.
+            code = "place_incomplete"
+        elif not places.pin_unmoved(self.instance, latitude, longitude):
+            # Формата праща точката с всеки запис. Непреместена не се проверява:
+            # при нов град или адрес тя така или иначе пада, а стара точка не
+            # бива да пречи да се смени името.
+            code = places.check_pin(attrs.get("city") or self.instance.city, latitude, longitude)
+        if code:
+            # На полето стои самият код: думите за хората са на сайта (i18n/errors.ts).
+            raise serializers.ValidationError({"latitude": [code]}, code=code)
+        return attrs
 
     def get_fields(self):
         fields = super().get_fields()
@@ -67,7 +104,8 @@ class OwnerPageChangeSerializer(serializers.Serializer):
 class OwnerCitySerializer(serializers.ModelSerializer):
     class Meta:
         model = City
-        fields = ["slug", "name"]
+        # Центърът: без точка картата в екрана на фирмата се отваря край него.
+        fields = ["slug", "name", "latitude", "longitude"]
 
 
 class OwnerPageSerializer(serializers.ModelSerializer):
@@ -75,6 +113,7 @@ class OwnerPageSerializer(serializers.ModelSerializer):
     на екипа, какво още липсва и какво може да се направи с нея."""
 
     city = OwnerCitySerializer(read_only=True)
+    place_by_address = serializers.SerializerMethodField()
     has_location = serializers.SerializerMethodField()
     is_listed = serializers.SerializerMethodField()
     decision = serializers.SerializerMethodField()
@@ -100,6 +139,11 @@ class OwnerPageSerializer(serializers.ModelSerializer):
             "price_from",
             "price_to",
             "has_location",
+            # Точката на картата и откъде е — само тук, не и в публичните отговори.
+            "latitude",
+            "longitude",
+            "place_source",
+            "place_by_address",
             "status",
             "is_listed",
             "submitted_at",
@@ -116,6 +160,9 @@ class OwnerPageSerializer(serializers.ModelSerializer):
 
     def get_has_location(self, business):
         return business.latitude is not None and business.longitude is not None
+
+    def get_place_by_address(self, business):
+        return places.looks_up(business)
 
     def get_is_listed(self, business):
         return Business.objects.approved().filter(pk=business.pk).exists()
