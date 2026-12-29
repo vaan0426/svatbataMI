@@ -5,6 +5,7 @@ import { REGISTER_KIND_PARAM } from "@/lib/routes";
 import { redirectIfSignedIn } from "@/lib/session";
 import { firstParam } from "@/modules/be/auth/authForms";
 import { RegisterScreen } from "@/modules/be/auth/AuthScreens";
+import { readDraftToSave } from "@/modules/mg/setup/draft";
 
 // Регистрация. Модул: BE.
 export const metadata: Metadata = {
@@ -17,5 +18,7 @@ export default async function RegisterPage(props: PageProps<"/registracia">) {
   await redirectIfSignedIn(firstParam(query.next));
   // „Регистрация за фирма“ (/za-firmi) отваря формата с избран профил за фирма.
   const kind = firstParam(query[REGISTER_KIND_PARAM]) === "business" ? "business" : "personal";
-  return <RegisterScreen defaultKind={kind} />;
+  // Натиснал е „Запазете отговорите в профил“ преди малко.
+  const withAnswers = kind !== "business" && (await readDraftToSave()) !== null;
+  return <RegisterScreen defaultKind={kind} withAnswers={withAnswers} />;
 }

@@ -3,10 +3,22 @@
 import { redirect } from "next/navigation";
 
 import { t } from "@/i18n";
-import { confirmPasswordReset, register, requestPasswordReset, resendVerification, verifyEmail } from "@/lib/api";
-import type { FormState } from "@/lib/forms";
+import {
+  confirmPasswordReset,
+  getCities,
+  register,
+  requestPasswordReset,
+  resendVerification,
+  verifyEmail,
+} from "@/lib/api";
+import { todayIso } from "@/lib/format";
+import { formChecked, type FormState } from "@/lib/forms";
 import { routes } from "@/lib/routes";
 import { clearSessionCookies, firstPageFor, getSession, safeNext, signIn, signInDemo } from "@/lib/session";
+
+import { dropSaveIntent, markDraftToSave, readSetupDraft } from "../../mg/setup/draft";
+import { weddingAfterSignIn } from "../../mg/setup/keep";
+import { weddingFromAnswers } from "../../mg/setup/toWedding";
 
 import {
   authFailure,
@@ -26,25 +38,58 @@ import { readPendingEmail, rememberPendingEmail } from "./pendingEmail";
 /** Регистрация → „Проверете пощата“ (имейлът отива в кратка бисквитка, не в адреса). */
 export async function registerAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const read = readRegisterForm(formData);
-  if (!read.ok) return read.state;
-  const result = await register(read.input);
-  if (!result.ok) return authFailure(result, "register", read.values, { hourly: true });
+  // Отметката за отговорите се помни между опитите; самите отговори не влизат във формата.
+  const offered = formData.get("answers_offered") === "1";
+  const wants = offered && formChecked(formData, "keep_answers");
+  const box: Record<string, string> = offered ? { keep_answers: wants ? "1" : "" } : {};
+  const kept = (state: FormState): FormState => (offered ? { ...state, values: { ...state.values, ...box } } : state);
+  if (!read.ok) return kept(read.state);
+
+  const input = { ...read.input };
+  const attach = wants && input.account_kind === "personal";
+  if (attach) {
+    // Отметката е съгласието: часът от „Запазете“ може да е минал, докато се пише.
+    const answers = await readSetupDraft();
+    if (!answers) {
+      return { ok: false, message: t("answers.register.gone"), values: { ...read.values, keep_answers: "" } };
+    }
+    const cities = await getCities();
+    input.wedding = weddingFromAnswers(answers, {
+      today: todayIso(),
+      citySlugs: cities.ok ? cities.data.map((city) => city.slug) : null,
+    }).input;
+  }
+
+  const result = await register(input);
+  if (!result.ok) {
+    if (result.fieldErrors?.wedding) {
+      return { ok: false, message: t("answers.register.refused"), values: { ...read.values, keep_answers: "" } };
+    }
+    return kept(authFailure(result, "register", read.values, { hourly: true }));
+  }
+  await (attach ? markDraftToSave() : dropSaveIntent());
   await rememberPendingEmail(result.data.email || read.input.email);
   redirect(routes.checkEmail);
 }
 
 /** Вход → „next“ (ако е безопасен) или първата страница за вида профил. */
 export async function signInAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const offered = formData.get("answers_offered") === "1";
+  const wants = offered && formChecked(formData, "keep_answers");
+  const box: Record<string, string> = offered ? { keep_answers: wants ? "1" : "" } : {};
   const read = readSignInForm(formData);
-  if (!read.ok) return read.state;
+  if (!read.ok) return offered ? { ...read.state, values: { ...read.state.values, ...box } } : read.state;
   const result = await signIn(read.input);
   // Грешен имейл или парола — едно и също неутрално изречение, без грешки по полета.
   if (!result.ok) {
-    const state = authFailure(result, "signIn", { email: read.input.email });
+    const state = authFailure(result, "signIn", { email: read.input.email, ...box });
     return result.status === 401 ? { ...state, fieldErrors: {} } : state;
   }
   const next = safeNext(formData.get("next"));
-  redirect(next ?? firstPageFor({ account_kind: result.data?.kind }));
+  // Отговорите за сватбата: само когато отметката е била показана или вече са запазени.
+  const answered =
+    offered || result.data?.user?.wedding_answers === "saved" ? await weddingAfterSignIn(result.data, wants) : null;
+  redirect(answered ?? next ?? firstPageFor({ account_kind: result.data?.kind }));
 }
 
 /** Вход с пробен профил: на двойката „Елена и Георги“ или на примерния ресторант (profile=venue). */
@@ -96,7 +141,8 @@ export async function verifyEmailAction(_prev: FormState, formData: FormData): P
     if (state.fieldErrors?.token) return { ...state, message: t("auth.verify.linkDead") };
     return state;
   }
-  return { ok: true, message: t("auth.verify.done") };
+  const wedding = result.data?.wedding;
+  return { ok: true, message: t("auth.verify.done"), ...(wedding ? { values: { wedding } } : {}) };
 }
 
 /** Нова парола → входът с бележка. Сървърът спира всички входове, затова махаме и нашите бисквитки. */

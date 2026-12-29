@@ -32,10 +32,15 @@ export function VerifyEmailForm({
   useFocusOnError(formRef, state);
 
   if (state.ok) {
+    // Чакали са отговори за сватбата: казва се какво е станало с тях.
+    const wedding = state.values?.wedding;
+    let next = signedInHref ? t("auth.verify.doneSignedIn") : t("auth.verify.doneSignIn");
+    if (wedding === "saved") next = t(signedInHref ? "answers.verify.savedSignedIn" : "answers.verify.saved");
+    if (wedding === "kept") next = t(signedInHref ? "answers.verify.keptSignedIn" : "answers.verify.kept");
     return (
       <div className="flex flex-col gap-4">
         <Notice tone="success" title={t("auth.verify.done")}>
-          {signedInHref ? t("auth.verify.doneSignedIn") : t("auth.verify.doneSignIn")}
+          {next}
         </Notice>
         <div>
           {signedInHref ? (

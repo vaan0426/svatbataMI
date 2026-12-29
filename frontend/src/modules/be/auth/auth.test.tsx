@@ -103,6 +103,19 @@ describe("VerifyEmailForm и ResetPasswordForm", () => {
     expect(await screen.findByRole("link", { name: t("auth.verify.toFirstPage") })).toHaveAttribute("href", "/moyata-svatba");
   });
 
+  it.each([
+    ["saved", null, "answers.verify.saved"],
+    ["saved", "/moyata-svatba", "answers.verify.savedSignedIn"],
+    ["kept", null, "answers.verify.kept"],
+    ["kept", "/moyata-svatba", "answers.verify.keptSignedIn"],
+  ] as const)("чакали са отговори (%s): казва какво е станало", async (wedding, signedInHref, key) => {
+    vi.mocked(verifyEmailAction).mockResolvedValueOnce({ ok: true, values: { wedding } });
+    render(<VerifyEmailForm token="a:b" signedInHref={signedInHref} signInHref="/vhod" email={null} />);
+    await userEvent.type(screen.getByLabelText(new RegExp(`^${t("auth.password")}`)), "p");
+    await userEvent.click(screen.getByRole("button", { name: t("auth.verify.submit") }));
+    expect(await screen.findByText(t(key))).toBeInTheDocument();
+  });
+
   it("новата парола се пита два пъти", () => {
     render(<ResetPasswordForm token="k" />);
     expect(screen.getByLabelText(new RegExp(`^${t("auth.newPassword")}`))).toHaveAttribute("name", "password");
@@ -125,5 +138,22 @@ describe("richText", () => {
     expect(screen.getByText("1").tagName).toBe("B");
     expect(screen.getByText("2").tagName).toBe("I");
     expect(screen.getByText(/C \{z\}/)).toBeInTheDocument();
+  });
+});
+
+describe("регистрация с отговорите за сватбата", () => {
+  it("само за сватба, с отметка; фирмата има своя връзка", () => {
+    const { container } = render(<RegisterForm withAnswers />);
+    expect(screen.getByRole("checkbox", { name: t("answers.register.keep") })).toBeChecked();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(container.querySelector('input[name="account_kind"]')).toHaveValue("personal");
+    expect(screen.getByRole("link", { name: t("answers.register.toFirm") })).toHaveAttribute("href", "/registracia?kind=business");
+    expect(screen.getByRole("link", { name: t("answers.register.review") })).toHaveAttribute("href", "/zapochnete?stapka=pregled");
+  });
+
+  it("без отговори формата е както досега", () => {
+    render(<RegisterForm />);
+    expect(screen.queryByRole("checkbox", { name: t("answers.register.keep") })).toBeNull();
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
   });
 });
