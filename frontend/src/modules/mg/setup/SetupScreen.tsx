@@ -13,7 +13,7 @@ import { VENUE_KIND } from "../../be/search/filters";
 import { loadSearchLists } from "../../be/search/lists";
 
 import { EMPTY_ANSWERS, fieldsFromAnswers } from "./answers";
-import { draftWasSent, readDraftToSave, readSetupDraft } from "./draft";
+import { readDraftToSave, readSentMark, readSetupDraft } from "./draft";
 import { offersRegistration, SaveBlock } from "./SaveBlock";
 import { SetupReview } from "./SetupReview";
 import { signedInStart } from "./signedIn";
@@ -88,12 +88,13 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
   // „Запазете отговорите в профил“ — само на прегледа и само когато има какво да се запази.
   let save: ReactNode = null;
   let saveFirst = false;
-  let sent = false;
+  // Пращани ли са отговори с регистрация: тогава те не са само на това устройство.
+  const sent = await readSentMark();
   if (step === "pregled" && draft) {
     const [letters, toSave] = await Promise.all([lettersAreSent(), readDraftToSave()]);
-    sent = await draftWasSent();
     const citySlugs = lists.cities?.map((city) => city.slug) ?? null;
-    saveFirst = offersRegistration(draft, letters, { today, citySlugs });
+    // След изпращането следващото е писмото, а не втора регистрация: златният е „Вижте ресторантите“.
+    saveFirst = !sent && offersRegistration(draft, letters, { today, citySlugs });
     save = (
       <SaveBlock
         answers={draft}
@@ -151,7 +152,7 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
       </Card>
       {step === "pregled" ? null : (
         <p className="text-pretty text-13 text-muted">
-          {t("setup.keptLong")}{" "}
+          {t(sent ? "answers.block.sentLead" : "setup.keptLong")}{" "}
           <Link href={routes.privacy} className="underline">
             {t("nav.privacy")}
           </Link>

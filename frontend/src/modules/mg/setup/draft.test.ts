@@ -18,6 +18,7 @@ import {
   markDraftSent,
   markDraftToSave,
   readDraftToSave,
+  readSentMark,
   SAVE_INTENT_MAX_AGE,
   encodeDraft,
   readSetupDraft,
@@ -216,7 +217,7 @@ describe("бележката „пратени с регистрацията“"
     return JSON.parse(value) as { sent?: unknown; save?: unknown };
   };
 
-  it("остава при същите отговори и при отказ за запазване, пада при сменен", async () => {
+  it("остава при същите отговори и при отказ за запазване; при сменен става „предишните“", async () => {
     jar.get.mockReturnValue({ value: encodeDraft(FULL) });
     expect(await draftWasSent()).toBe(false);
     await markDraftSent();
@@ -232,11 +233,30 @@ describe("бележката „пратени с регистрацията“"
     expect(keepLast().save).toBeUndefined();
 
     await writeSetupDraft({ ...FULL, guestsTo: 121 });
-    expect(keepLast().sent).toBeUndefined();
+    expect(keepLast().sent).toBe("old");
     expect(await draftWasSent()).toBe(false);
+    expect(await readSentMark()).toBe("old");
+    // Остава и след още една промяна, преминаване и „Запазете“; ново изпращане я прави пак „пратени“.
+    await writeSetupDraft({ ...FULL, guestsTo: 122 });
+    expect(keepLast().sent).toBe("old");
+    await writeSetupDraft({ ...FULL, guestsTo: 122 });
+    expect(keepLast().sent).toBe("old");
+    await markDraftToSave();
+    expect(keepLast().sent).toBe("old");
+    await dropSaveIntent();
+    expect(keepLast().sent).toBe("old");
+    await markDraftSent();
+    expect(keepLast().sent).toBe(true);
+  });
+
+  it("непращани отговори не стават „предишни“ при смяна", async () => {
+    jar.get.mockReturnValue({ value: encodeDraft(FULL) });
+    await writeSetupDraft({ ...FULL, guestsTo: 121 });
+    expect(keepLast().sent).toBeUndefined();
+    expect(await readSentMark()).toBe(false);
   });
 
   it("друга стойност на бележката прави бисквитката празна", () => {
-    for (const sent of [false, 1, "true"]) expect(decodeDraft(cookie({ city: "ruse", sent }), NOW)).toBeNull();
+    for (const sent of [false, 1, "true", "new"]) expect(decodeDraft(cookie({ city: "ruse", sent }), NOW)).toBeNull();
   });
 });

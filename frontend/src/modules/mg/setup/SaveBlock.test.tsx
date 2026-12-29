@@ -25,13 +25,27 @@ describe("„Запазете отговорите в профил“", () => {
     expect(screen.getByRole("button", { name: t("answers.block.signIn") })).toBeInTheDocument();
   });
 
-  it.each([true, false])("вече пратени (писма: %s): не твърди, че са само на устройството", (letters) => {
+  it.each([
+    [true, true, "sentTitle", "sentText"],
+    [true, false, "sentTitle", "sentLettersOff"],
+    ["old", true, "changedTitle", "changedText"],
+    ["old", false, "changedTitle", "changedText"],
+  ] as const)("вече пратени (%s, писма: %s): води към писмото и не кани към нова регистрация", (sent, letters, title, text) => {
     render(
-      <SaveBlock answers={{ ...EMPTY_ANSWERS, city: "ruse" }} today="2026-12-29" citySlugs={["ruse"]} letters={letters} sent />,
+      <SaveBlock answers={{ ...EMPTY_ANSWERS, city: "ruse" }} today="2026-12-29" citySlugs={["ruse"]} letters={letters} sent={sent} />,
     );
+    expect(screen.getByRole("heading", { name: t(`answers.block.${title}`) })).toBeInTheDocument();
+    expect(screen.getByText(t(`answers.block.${text}`))).toBeInTheDocument();
     expect(screen.getByText(t("answers.block.sent"))).toBeInTheDocument();
-    expect(screen.queryByText(t("answers.block.moves"))).toBeNull();
-    expect(screen.queryByText(t("answers.block.pressed"))).toBeNull();
+    expect(screen.getByRole("link", { name: t("nav.pages.checkEmail") })).toHaveAttribute("href", "/proveri-poshtata");
+    expect(screen.getByRole("button", { name: t("answers.block.signIn") })).toBeInTheDocument();
+    // „Само на устройството“ вече не е вярно, а втора регистрация не е следващата стъпка.
+    for (const key of ["title", "text", "lettersOff", "action", "moves", "pressed"] as const) {
+      expect(screen.queryByText(t(`answers.block.${key}`))).toBeNull();
+    }
+    const other = screen.queryByRole("button", { name: t("answers.block.otherEmail") });
+    if (letters) expect(other).not.toHaveClass("bg-gold");
+    else expect(other).toBeNull();
   });
 
   it("казва предварително какво няма да се запази", () => {

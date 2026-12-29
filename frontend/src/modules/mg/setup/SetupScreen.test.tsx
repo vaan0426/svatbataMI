@@ -215,6 +215,27 @@ describe("/zapochnete: прегледът", () => {
     expect(source).not.toContain(t("answers.block.moves"));
   });
 
+  it("сменен отговор след изпращането: казва, че в профила са предишните, и не твърди „само на това устройство“", async () => {
+    jar.values.sm_su = encodeDraft(FULL, Date.now(), undefined, "old");
+    const review = await html();
+    expect(review).toContain(t("answers.block.changedText"));
+    for (const source of [review, await html({ step: "gosti" })]) {
+      expect(source).toContain(t("answers.block.sentLead"));
+      expect(source).not.toMatch(/само на това устройство, около/);
+      expect(source).not.toContain(t("answers.block.moves"));
+    }
+  });
+
+  it("след изпращането златен е „Вижте ресторантите“, а не втора регистрация", async () => {
+    for (const mark of [true, "old"] as const) {
+      jar.values.sm_su = encodeDraft(FULL, Date.now(), undefined, mark);
+      const source = await html();
+      const gold = [...source.matchAll(/<(?:a|button)[^>]*class="[^"]*\bbg-gold\b[^"]*"[^>]*>(?:<span>)?([^<]*)/g)].map((match) => match[1]);
+      expect(gold).toEqual([t("setup.actions.see")]);
+      expect(source).toContain(t("answers.block.otherEmail"));
+    }
+  });
+
   it("пропуснатите въпроси са „Още не е решено“; без отговори няма какво да се трие", async () => {
     const source = await html({ step: "pregled" });
     expect(source.match(/Още не е решено/g)).toHaveLength(5);

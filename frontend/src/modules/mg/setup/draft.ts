@@ -43,8 +43,14 @@ export function setupCookieOptions(secure: boolean, maxAge: number = SETUP_MAX_A
   return { httpOnly: true, sameSite: "lax", path: "/", secure, maxAge } as const;
 }
 
+/**
+ * Бележката „пратени с регистрация“: true — точно тези отговори; "old" — след изпращането е
+ * сменен отговор и на сървъра стоят предишните; false — не са пращани.
+ */
+export type SentMark = boolean | "old";
+
 /** Бисквитката като текст: само попълнените отговори, версията и кога е записана. */
-export function encodeDraft(answers: SetupAnswers, now: number = Date.now(), save?: number, sent = false): string {
+export function encodeDraft(answers: SetupAnswers, now: number = Date.now(), save?: number, sent: SentMark = false): string {
   const filled = Object.fromEntries(
     Object.entries(answers).filter(([key, value]) => value !== null && !(key === "when" && answers.when.kind === "unknown")),
   );
@@ -126,7 +132,7 @@ export function decodeDraft(raw: string | undefined, now: number = Date.now()): 
   if ((budgetFrom ?? 0) > (budgetTo ?? Infinity) || (guestsFrom ?? 0) > (guestsTo ?? Infinity)) return null;
   const save = data.save;
   if (save !== undefined && (typeof save !== "number" || !Number.isInteger(save) || save > seconds + CLOCK_SLACK)) return null;
-  if (data.sent !== undefined && data.sent !== true) return null;
+  if (data.sent !== undefined && data.sent !== true && data.sent !== "old") return null;
   const answers = { ...EMPTY_ANSWERS, city, budgetFrom, budgetTo, guestsFrom, guestsTo, when, bride, groom };
   return isEmptyAnswers(answers) ? null : answers;
 }
@@ -149,20 +155,25 @@ export async function readDraftToSave(now: number = Date.now()): Promise<SetupAn
   return answers && wantsSaving(raw as string, now) ? answers : null;
 }
 
+/** Тръгвали ли са отговорите към сървъра с регистрация (виж SentMark). */
+export async function readSentMark(): Promise<SentMark> {
+  const raw = (await cookies()).get(SETUP_COOKIE)?.value;
+  return decodeDraft(raw) === null ? false : ((JSON.parse(raw as string) as { sent?: SentMark }).sent ?? false);
+}
+
 /** Дали точно тези отговори вече са тръгнали към сървъра с регистрация. */
 export async function draftWasSent(): Promise<boolean> {
-  const raw = (await cookies()).get(SETUP_COOKIE)?.value;
-  return decodeDraft(raw) !== null && (JSON.parse(raw as string) as { sent?: unknown }).sent === true;
+  return (await readSentMark()) === true;
 }
 
 /** Бележи, че отговорите ще се запазват в профил (само от Server Action). */
 export async function markDraftToSave(now: number = Date.now(), sent = false): Promise<void> {
   const answers = await readSetupDraft();
   if (!answers) return;
-  await store(answers, { save: Math.floor(now / 1000), sent: sent || (await draftWasSent()) });
+  await store(answers, { save: Math.floor(now / 1000), sent: sent || (await readSentMark()) });
 }
 
-/** Отговорите са пратени с регистрацията; отметката пада при първия сменен отговор. */
+/** Отговорите са пратени с регистрацията; при първия сменен отговор бележката става "old". */
 export async function markDraftSent(now: number = Date.now()): Promise<void> {
   await markDraftToSave(now, true);
 }
@@ -175,7 +186,7 @@ const fingerprint = (answers: SetupAnswers): string =>
   });
 
 /** Слага бисквитката с точно тези бележки; false — не се побира и нищо не е записано. */
-async function store(answers: SetupAnswers, marks: { save?: number; sent: boolean }): Promise<boolean> {
+async function store(answers: SetupAnswers, marks: { save?: number; sent: SentMark }): Promise<boolean> {
   const value = encodeDraft(answers, Date.now(), marks.save, marks.sent);
   if (encodeURIComponent(value).length > SETUP_COOKIE_MAX) return false;
   (await cookies()).set(SETUP_COOKIE, value, setupCookieOptions(isSecureRequest(await headers())));
@@ -185,13 +196,14 @@ async function store(answers: SetupAnswers, marks: { save?: number; sent: boolea
 /** Маха само бележката за запазване; отговорите остават (само от Server Action). */
 export async function dropSaveIntent(): Promise<void> {
   const answers = await readDraftToSave();
-  if (answers) await store(answers, { sent: await draftWasSent() });
+  if (answers) await store(answers, { sent: await readSentMark() });
 }
 
 /**
  * Записва отговорите (само от Server Action); празните отговори изтриват бисквитката.
- * Двете бележки („искам да ги запазя“ и „пратени“) падат само при наистина сменен отговор, не при
- * преминаване от стъпка на стъпка; часът на първата тече от натискането, не от преминаването.
+ * Двете бележки („искам да ги запазя“ и „пратени“) се сменят само при наистина сменен отговор, не
+ * при преминаване от стъпка на стъпка: първата пада, а втората става "old" — пратените вече са
+ * други. Часът на първата тече от натискането, не от преминаването.
  * false — не се побират и нищо не е записано.
  */
 export async function writeSetupDraft(answers: SetupAnswers): Promise<boolean> {
@@ -200,10 +212,11 @@ export async function writeSetupDraft(answers: SetupAnswers): Promise<boolean> {
     return true;
   }
   const saved = await readSetupDraft();
-  if (!saved || fingerprint(saved) !== fingerprint({ ...EMPTY_ANSWERS, ...answers })) return store(answers, { sent: false });
+  const sent = await readSentMark();
+  if (!saved || fingerprint(saved) !== fingerprint({ ...EMPTY_ANSWERS, ...answers })) return store(answers, { sent: sent && "old" });
   const raw = (await cookies()).get(SETUP_COOKIE)?.value as string;
   const save = (await readDraftToSave()) ? (JSON.parse(raw) as { save: number }).save : undefined;
-  return store(answers, { save, sent: await draftWasSent() });
+  return store(answers, { save, sent });
 }
 
 /** Изтрива отговорите от устройството (само от Server Action). */

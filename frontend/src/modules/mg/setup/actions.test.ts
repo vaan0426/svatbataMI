@@ -89,17 +89,17 @@ describe("въпросите на /zapochnete", () => {
     expect(next.refresh).toHaveBeenCalled();
   });
 
-  it("натисната стъпка без сменен отговор пази „искам да ги запазя“ и „пратени“; сменен — маха и двете", async () => {
+  it("натисната стъпка без сменен отговор пази „искам да ги запазя“ и „пратени“; сменен — маха първата, а пратените стават предишни", async () => {
     const pressed = Math.floor(Date.now() / 1000) - 60;
     jar.values.sm_su = encodeDraft({ ...EMPTY_ANSWERS, city: "plovdiv", guestsTo: 90 }, Date.now(), pressed, true);
     const press = async (guests: string) => {
       await target(saveStepAction({}, form([["step", "gosti"], ["guests_from", ""], ["guests_to", guests], ["goto", "imena"]])));
-      return JSON.parse(jar.set.mock.calls.at(-1)![1] as string) as { save?: number; sent?: boolean };
+      return JSON.parse(jar.set.mock.calls.at(-1)![1] as string) as { save?: number; sent?: boolean | "old" };
     };
     expect(await press("90")).toMatchObject({ save: pressed, sent: true });
     const changed = await press("91");
     expect(changed.save).toBeUndefined();
-    expect(changed.sent).toBeUndefined();
+    expect(changed.sent).toBe("old");
   });
 
   it("натисната стъпка при грешка: човекът остава, вижда я и нищо не е записано", async () => {
