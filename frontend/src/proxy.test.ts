@@ -58,6 +58,22 @@ describe("proxy: страниците след вход", () => {
   });
 });
 
+describe("proxy: публичната страница на фирма и сигналът за нея", () => {
+  it("липсваща, скрита или неодобрена фирма → „Няма такава страница“ и на двата адреса, и след вход", async () => {
+    answering(false);
+    for (const path of ["/firmi/62", "/firmi/62/dokladvai"]) {
+      expect(await rewrittenTo(path), path).toBe(NOT_FOUND_PATH);
+      expect(server.apiRequest.mock.calls.map(([, request]) => (request as ApiRequest).path)).toEqual(["/api/businesses/62/"]);
+      server.apiRequest.mockClear();
+    }
+  });
+
+  it("показвана фирма → двете страници", async () => {
+    answering(true);
+    for (const path of ["/firmi/62", "/firmi/62/dokladvai"]) expect(await rewrittenTo(path), path).toBeNull();
+  });
+});
+
 describe("proxy: фирма, скрита, докато формата за сигнал е отворена", () => {
   const sent = async (method: string, headers: Record<string, string> = {}) => {
     const request = new NextRequest(new URL("/firmi/62/dokladvai", "https://svatbatami.bg"), { method, headers });

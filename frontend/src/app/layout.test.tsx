@@ -1,5 +1,6 @@
 // Бутонът „Спрете движението“ действа само ако основната рамка прочете бисквитката и сложи
 // признака на <html>: без него правилото в globals.css няма за какво да се хване.
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const next = vi.hoisted(() => ({ cookies: vi.fn() }));
@@ -8,6 +9,8 @@ vi.mock("next/font/google", () => {
   const font = () => ({ variable: "font" });
   return { Manrope: font, Marck_Script: font, Playfair_Display: font };
 });
+
+import { Curtain } from "@/ui/Curtain";
 
 import RootLayout from "./layout";
 
@@ -22,6 +25,19 @@ async function dataMotion(cookies: Record<string, string>) {
 }
 
 beforeEach(() => vi.clearAllMocks());
+
+describe("основната рамка и завесата", () => {
+  it("завесата стои веднъж в <body>, след страницата — и при спряно движение", async () => {
+    for (const cookie of [undefined, { name: "sm_mo", value: "off" }]) {
+      next.cookies.mockResolvedValue({ get: () => cookie });
+      const html = await RootLayout({ children: <main />, params: Promise.resolve({}) });
+      const body = (html.props as { children: ReactElement<{ children: ReactNode }> }).children;
+      expect(body.type).toBe("body");
+      const inside = Children.toArray(body.props.children).map((child) => (isValidElement(child) ? child.type : child));
+      expect(inside).toEqual(["main", Curtain]);
+    }
+  });
+});
 
 describe("основната рамка и спряното движение", () => {
   it("с бисквитката sm_mo=off пише data-motion=off на <html>", async () => {

@@ -22,12 +22,15 @@ export function FirmCard({
   firm,
   freeOn,
   choiceMax,
+  fromSearch = true,
   footer,
 }: {
   firm: BusinessListItem;
   freeOn?: string | null;
   /** Колко фирми побира едно запитване; без него картата няма отметка за избор. */
   choiceMax?: number;
+  /** Картата е резултат от търсене и страницата на фирмата връща към него (?ot=); в „Любими“ — не. */
+  fromSearch?: boolean;
   /** Най-долу в картата: сърцето „Добавете в любими“ или какво пази редът в „Любими“. */
   footer?: ReactNode;
 }) {
@@ -45,7 +48,7 @@ export function FirmCard({
           <h3 className="font-sans text-18 font-bold">
             <CarryingLink
               href={firmHref(firm.id)}
-              back="start"
+              back={fromSearch ? "start" : undefined}
               className="text-ink underline-offset-4 hover:text-main hover:underline"
             >
               {firm.name}

@@ -207,6 +207,8 @@ export async function FavouritesScreen({ query }: { query: FavouritesQuery }) {
                   <li key={item.id} id={favouriteRowId(item.id)} className="scroll-mt-4">
                     <FirmCard
                       firm={item.business}
+                      // Оттук няма търсене, към което страницата на фирмата да връща.
+                      fromSearch={false}
                       // Запитването оттук е общо: скрит ред не се отбелязва, за да не излезе изненадата.
                       choiceMax={item.is_private ? undefined : choiceMax}
                       footer={

@@ -17,7 +17,7 @@ import { HeartSign } from "./HeartSign";
 import { useHeartsPromise } from "./HeartsProvider";
 import type { HeartsState, HeartState } from "./state";
 
-// Сърцето при една фирма — в картата от търсенето и на страницата ѝ. Трябват му само номерът
+// Сърцето при една фирма — в картата от търсенето, в балончето на картата там и на страницата ѝ. Трябват му само номерът
 // и името; кой гледа и кои са любимите му, идва от HeartsProvider. Без доставчик — нищо.
 
 const PILL = "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-1 text-left text-14 font-bold";

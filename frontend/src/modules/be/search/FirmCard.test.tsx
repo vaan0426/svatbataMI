@@ -66,6 +66,13 @@ describe("FirmCard", () => {
     navigation.params = new URLSearchParams();
   });
 
+  it("извън търсенето („Любими“) не измисля търсене, но носи избора и задачата", () => {
+    navigation.params = new URLSearchParams("izbrani=venue.63&zadacha=7&city=varna");
+    render(<FirmCard firm={firm()} fromSearch={false} />);
+    expect(screen.getByRole("link", { name: "Липите" })).toHaveAttribute("href", "/firmi/7?izbrani=venue.63&zadacha=7");
+    navigation.params = new URLSearchParams();
+  });
+
   it("име-връзка, вид, град, адрес и цена", () => {
     render(<FirmCard firm={firm()} />);
     expect(screen.getByRole("link", { name: "Липите" })).toHaveAttribute("href", "/firmi/7?ot=");
