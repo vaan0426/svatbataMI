@@ -9,7 +9,14 @@
 import { apiRequest, visitorIpFrom, type ApiRequest, type ApiResult } from "@/lib/api/core";
 import { getEnv } from "@/lib/env";
 import type { MeResponse } from "@/lib/api/types";
-import { coupleDealsPath, inquiriesPath, newInquiryPath, parseFirmId, routes } from "@/lib/routes";
+import {
+  coupleDealsPath,
+  FIRM_REPORT_SEGMENT,
+  inquiriesPath,
+  newInquiryPath,
+  parseFirmId,
+  routes,
+} from "@/lib/routes";
 
 /** Адрес, на който няма и не може да има страница (папките с "_" в src/app не са адреси). */
 export const NOT_FOUND_PATH = "/_nyama-takava-stranica";
@@ -17,7 +24,8 @@ export const NOT_FOUND_PATH = "/_nyama-takava-stranica";
 /** Колко чака Proxy сървъра; после пуска страницата да реши сама. */
 export const FIRM_CHECK_TIMEOUT_MS = 4_000;
 
-const FIRM_PATH = /^\/firmi\/([^/]+)\/?$/;
+// Страницата на фирмата и сигналът за нея (…/dokladvai).
+const FIRM_PATH = new RegExp(`^/firmi/([^/]+)(?:/${FIRM_REPORT_SEGMENT})?/?$`);
 
 export type FirmLookup = (request: ApiRequest) => Promise<ApiResult<unknown>>;
 

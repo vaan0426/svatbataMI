@@ -1,6 +1,7 @@
 import { t, tn } from "@/i18n";
-import { getInquiryTask, getSiteStatus, listDealsForOffers } from "@/lib/api";
-import type { InquiryDetail, OfferDealRow } from "@/lib/api/inquiries";
+import { getInquiryTask, getSiteStatus, listCoupleDeals } from "@/lib/api";
+import type { CoupleDealRow } from "@/lib/api/deals";
+import type { InquiryDetail } from "@/lib/api/inquiries";
 import { inquiryOffersHref } from "@/lib/routes";
 import { Card, DemoMark, PageHeader } from "@/ui";
 
@@ -19,15 +20,10 @@ const LOCKED: readonly OfferFact[] = ["price", "deposit", "performance", "includ
 const DECLINED_FACTS: readonly OfferFact[] = ["price", "deposit", "performance", "validUntil", "included"];
 
 /** Сделките в сила за същия вид дейност; null — не се прочетоха. */
-async function dealsInForce(token: string, wedding: number, category: string): Promise<OfferDealRow[] | null> {
-  const found: OfferDealRow[] = [];
-  for (let page = 1; page <= 10; page += 1) {
-    const result = await listDealsForOffers(token, wedding, page);
-    if (!result.ok) return null;
-    found.push(...result.data.results.filter((deal) => deal.category === category && deal.stage === "agreed"));
-    if (!result.data.next) break;
-  }
-  return found;
+async function dealsInForce(token: string, wedding: number, category: string): Promise<CoupleDealRow[] | null> {
+  const result = await listCoupleDeals(token, wedding);
+  if (!result.ok) return null;
+  return result.data.filter((deal) => deal.category === category && deal.stage === "agreed");
 }
 
 async function acceptSentences(

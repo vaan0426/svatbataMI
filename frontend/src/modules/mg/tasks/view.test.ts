@@ -78,3 +78,20 @@ describe("просрочена задача", () => {
     expect(isOverdue({ status: "skipped", due_date: "2020-01-01" }, now)).toBe(false);
   });
 });
+
+describe("една задача (?zadacha=)", () => {
+  it("гаси филтрите и страницата и се помни от формите и стъпките", () => {
+    const view = readView({ zadacha: "7", pokazhi: "gotovi", page: "3", plan: "moy" });
+    expect(view).toEqual({ show: "all", list: "all", page: 1, only: 7 });
+    expect(viewFields(view)).toEqual({ zadacha: "7" });
+    const data = new FormData();
+    data.set("zadacha", "7");
+    expect(viewFromForm(data)).toEqual(view);
+    expect(viewHref(view)).toBe(`${TASKS_PATH}?zadacha=7`);
+    expect(viewHref(view, { edit: 7 })).toBe(`${TASKS_PATH}?zadacha=7&promyana=7`);
+  });
+
+  it("негоден номер не значи нищо", () => {
+    for (const bad of ["0", "-1", "abc", ""]) expect(readView({ zadacha: bad }).only).toBeUndefined();
+  });
+});

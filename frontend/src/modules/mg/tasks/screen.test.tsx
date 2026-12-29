@@ -425,6 +425,51 @@ describe("стъпките", () => {
   });
 });
 
+describe("една задача по връзка (?zadacha=)", () => {
+  const rows = () => screen.getAllByRole("heading", { level: 3 }).map((item) => item.textContent);
+
+  it("само тази задача с действията ѝ — без филтри и без форма за нова; „Покажете всички задачи“", async () => {
+    await show({ zadacha: "1" });
+    expect(api.getTask).toHaveBeenCalledWith("at", 7, 1);
+    expect(api.listTasks).not.toHaveBeenCalled();
+    expect(rows()).toEqual([OWN.title]);
+    expect(screen.getByText(t("tasks.only.lead"))).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: t("tasks.only.showAll") })).toHaveAttribute("href", TASKS_PATH);
+    expect(screen.queryByRole("navigation", { name: t("tasks.filters.label") })).toBeNull();
+    expect(screen.queryByLabelText(t("tasks.form.title"))).toBeNull();
+    expect(within(rowOf(OWN)).getByRole("link", { name: t("tasks.actions.editName", { name: OWN.title }) })).toHaveAttribute(
+      "href",
+      tasksHref({ only: 1, edit: 1 }),
+    );
+    // Действието на реда помни, че сме при една задача.
+    expect(rowOf(OWN).querySelector('input[name="zadacha"]')).toHaveValue("1");
+  });
+
+  it("липсваща или скрита задача → целият списък с бележката", async () => {
+    api.getTask.mockResolvedValue({ ok: false, status: 404 });
+    await show({ zadacha: "999" });
+    expect(screen.getByText(t("tasks.done.missing"))).toBeInTheDocument();
+    expect(rows()).toHaveLength(ALL.length);
+    expect(screen.queryByText(t("tasks.only.lead"))).toBeNull();
+    expect(document.body.querySelector('input[name="zadacha"]')).toBeNull();
+  });
+
+  it("сървърът не отговаря → „Опитайте пак“ към същата задача", async () => {
+    api.getTask.mockResolvedValue({ ok: false, status: 0 });
+    await show({ zadacha: "1" });
+    expect(screen.getByRole("link", { name: t("states.retry") })).toHaveAttribute("href", tasksHref({ only: 1 }));
+    expect(api.listTasks).not.toHaveBeenCalled();
+  });
+
+  it("пробният профил: редът без нито една форма", async () => {
+    signIn({ isDemo: true });
+    await show({ zadacha: "1" });
+    expect(rows()).toEqual([OWN.title]);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByText(t("tasks.onlyLook"))).toBeNull();
+  });
+});
+
 describe("бележката след действие", () => {
   const note = (text: string) => screen.getByText(text).closest('[role="status"]') as HTMLElement;
 

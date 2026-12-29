@@ -18,6 +18,7 @@ import { taskFormValues } from "./form";
 import { Head, ScreenHead } from "./Head";
 import { PlanScreen } from "./PlanScreen";
 import { PlanTabs } from "./PlanTabs";
+import { SentFailedNote } from "./SentFailedNote";
 import { TaskFilters } from "./TaskFilters";
 import { TaskForm } from "./TaskForm";
 import { TaskRow } from "./TaskRow";
@@ -29,6 +30,7 @@ import { isFiltered, readStep, readView, viewFields, viewHref, viewQuery, type Q
 //
 // „Моят план“ (?plan=…) е отделна част на екрана, само за двамата — PlanScreen.
 // Фирмата за задача е в реда ѝ (FirmPart); „Избрахме тази“ и „Впиши фирма“ са стъпки (FirmStep).
+// С ?zadacha=<номер> се показва само тази задача (OneTask); натам води връзката от запитване.
 
 /** Мястото на формата за нова задача в страницата. */
 const ADD_ANCHOR = "nova-zadacha";
@@ -77,8 +79,8 @@ export async function TasksScreen({ query }: { query: Query }) {
   // Помощникът няма „Моят план“: за него такъв адрес показва общия списък.
   if (view.mine && !isCouple) view = { show: "all", list: "all", page: 1 };
   const step = readStep(query);
-  const here = viewHref(view);
-  const fields = viewFields(view);
+  let here = viewHref(view);
+  let fields = viewFields(view);
   let missing = false;
 
   // Стъпките за запис са само за човек, който може да пише: промяна и триене — на своя задача;
@@ -139,6 +141,42 @@ export async function TasksScreen({ query }: { query: Query }) {
         </div>
       );
     }
+  }
+
+  if (view.only !== undefined) {
+    const result = await getTask(token, wedding.id, view.only);
+    if (result.ok) {
+      const task = result.data;
+      const firms = await loadFirmData(token, wedding.id, [task], { canSeeCosts, canSeeInquiries });
+      return (
+        <OneTask
+          task={task}
+          view={view}
+          wedding={wedding}
+          note={missing ? t("tasks.done.missing") : step.note}
+          warning={missing || step.missing}
+          turn={step.turn}
+          canWrite={canWrite}
+          isCouple={isCouple}
+          unverified={unverified}
+          onlyLook={!canWrite && !unverified && !session.isDemo}
+          firms={firms}
+        />
+      );
+    }
+    if (result.status !== 404) {
+      return (
+        <div className="flex flex-col gap-6 pb-8">
+          <ScreenHead eyebrow={wedding.title} />
+          <ErrorState retryHref={here}>{errorMessage(result)}</ErrorState>
+        </div>
+      );
+    }
+    // Няма я или е скрита от този човек (едно и също): целият списък с бележката.
+    missing = true;
+    view = { show: "all", list: "all", page: 1 };
+    here = viewHref(view);
+    fields = viewFields(view);
   }
 
   if (view.mine) {
@@ -204,6 +242,7 @@ export async function TasksScreen({ query }: { query: Query }) {
       ) : null}
       {unverified ? <Notice tone="warning">{t("tasks.unverified")}</Notice> : null}
       {!canWrite && !unverified && !session.isDemo ? <Notice>{t("tasks.onlyLook")}</Notice> : null}
+      {firms.inquiriesComplete ? null : <SentFailedNote retryHref={here} />}
       {isCouple && context?.tracks?.can_start?.length ? (
         <Notice
           title={t("tasks.plan.notice.title")}
@@ -246,6 +285,68 @@ export async function TasksScreen({ query }: { query: Query }) {
           </Card>
         </section>
       ) : null}
+    </div>
+  );
+}
+
+/** Една задача с всичките ѝ действия — без филтри, „Моят план“ и форма за нова. */
+function OneTask({
+  task,
+  view,
+  wedding,
+  note,
+  warning,
+  turn,
+  canWrite,
+  isCouple,
+  unverified,
+  onlyLook,
+  firms,
+}: {
+  task: Task;
+  view: TaskView;
+  wedding: { id: number; title: string };
+  note: string | null;
+  warning: boolean;
+  turn: string | undefined;
+  canWrite: boolean;
+  isCouple: boolean;
+  unverified: boolean;
+  onlyLook: boolean;
+  firms: FirmData;
+}) {
+  return (
+    <div className="flex flex-col gap-6 pb-8">
+      <ScreenHead eyebrow={wedding.title}>
+        <p className="max-w-lead text-16 text-muted">{t("tasks.only.lead")}</p>
+        <div className="pt-1">
+          <ButtonLink href={viewHref({ show: "all", list: "all", page: 1 })} prefetch={false} variant="quiet">
+            {t("tasks.only.showAll")}
+          </ButtonLink>
+        </div>
+      </ScreenHead>
+      {note ? (
+        <ActionNote key={turn ?? "note"} tone={warning ? "warning" : "success"} arrived={turn !== undefined}>
+          {note}
+        </ActionNote>
+      ) : null}
+      {unverified ? <Notice tone="warning">{t("tasks.unverified")}</Notice> : null}
+      {onlyLook ? <Notice>{t("tasks.onlyLook")}</Notice> : null}
+      {firms.inquiriesComplete ? null : <SentFailedNote retryHref={viewHref(view)} />}
+      <section aria-labelledby="tasks-title">
+        <h2 id="tasks-title" className="sr-only">
+          {t("tasks.listTitle")}
+        </h2>
+        <ul className="flex flex-col gap-3">
+          <TaskRow
+            task={task}
+            wedding={wedding.id}
+            view={view}
+            canWrite={canWrite}
+            firm={<FirmPart task={task} view={view} data={firms} isCouple={isCouple} canWrite={canWrite} />}
+          />
+        </ul>
+      </section>
     </div>
   );
 }

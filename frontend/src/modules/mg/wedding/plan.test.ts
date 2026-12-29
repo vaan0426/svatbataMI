@@ -100,6 +100,11 @@ describe("pickWedding", () => {
     expect(pickWedding([me(3, "partner"), me(4, "owner")], list, NOW)?.wedding.id).toBe(3);
   });
 
+  it("своята на другия от двойката е преди тази, в която човекът помага", () => {
+    const list = [wedding(8, "2027-03-01"), wedding(9, "2027-09-01")];
+    expect(pickWedding([me(8, "helper"), me(9, "partner")], list, NOW)?.wedding.id).toBe(9);
+  });
+
   it("само минали → последната собствена", () => {
     const list = [wedding(5, "2024-05-01"), wedding(6, "2025-05-01"), wedding(7, "2025-06-01")];
     expect(pickWedding([me(5, "owner"), me(6, "owner"), me(7, "helper")], list, NOW)?.wedding.id).toBe(6);

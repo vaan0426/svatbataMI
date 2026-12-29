@@ -196,6 +196,15 @@ describe("промяна и триене", () => {
     expect(api.deleteTask).toHaveBeenCalledWith("at", 7, 21);
   });
 
+  it("от изгледа с една задача промяната остава при нея, а триенето връща към целия списък", async () => {
+    await expect(updateTaskAction({}, form({ ...TASK, zadacha: "21" }))).rejects.toThrow(
+      `redirect:${TASKS_PATH}?zadacha=21&gotovo=zapisana`,
+    );
+    navigation.redirect.mockClear();
+    await expect(deleteTaskAction({}, form({ ...IDS, zadacha: "21" }))).rejects.toThrow("gotovo=iztrita");
+    expect(navigation.redirect.mock.calls[0][0]).not.toContain("zadacha=");
+  });
+
   it("ред, който не се трие — обяснение", async () => {
     api.deleteTask.mockResolvedValue(toFailure(403, { code: "module_row_stays" }));
     expect(await deleteTaskAction({}, form(IDS))).toMatchObject({ message: t("tasks.refusals.moduleRowStays") });

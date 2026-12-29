@@ -21,7 +21,7 @@ import {
 import { createTaskAction, updateTaskAction } from "./actions";
 import { TASK_ADDED_EVENT } from "./ActionNote";
 import { NOTES_MAX, TITLE_MAX, type ListChoice, type TaskFormField } from "./form";
-import { visibilityText } from "./PrivacySwitch";
+import { visibilityText } from "./visibilityText";
 
 // Формата на задачата: „create“ — нова; „edit“ — промяна. Работи и без JavaScript.
 // Полетата са само тези, които сървърът приема и хората разбират.

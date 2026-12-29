@@ -27,7 +27,8 @@ export type ErrorContext =
   | "demo"
   | "firmPage"
   | "firmPackage"
-  | "busyDates";
+  | "busyDates"
+  | "report";
 
 export interface ErrorTexts {
   /** Общото изречение над формата. */

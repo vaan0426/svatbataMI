@@ -29,6 +29,7 @@ import { tasks } from "./bg/tasks";
 import { wedding } from "./bg/wedding";
 import { firmInquiries } from "./bg/firmInquiries";
 import { firmPage } from "./bg/firmPage";
+import { report } from "./bg/report";
 
 export { plural, type Plural } from "./plural";
 
@@ -61,6 +62,7 @@ export const dictionary = {
   budget,
   people,
   firmPage,
+  report,
 } as const;
 
 export type Dictionary = typeof dictionary;

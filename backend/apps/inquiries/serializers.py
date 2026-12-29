@@ -204,6 +204,7 @@ class RecipientSummarySerializer(DealStateSerializer):
     """Една фирма по запитването — за списъка на двойката."""
 
     business = BusinessNameSerializer()
+    offer_declined = serializers.SerializerMethodField()
 
     class Meta:
         model = InquiryRecipient
@@ -215,7 +216,15 @@ class RecipientSummarySerializer(DealStateSerializer):
             "created_at",
             "deal_cancelled",
             "deal_replaced",
+            "offer_declined",
         ]
+
+    def get_offer_declined(self, recipient) -> bool:
+        """Дали най-новата стигнала до двойката оферта е отказана от нея.
+
+        Иска `last_offer_status` от заявката (views.CoupleInquiryViewSet).
+        """
+        return recipient.last_offer_status == OfferStatus.DECLINED
 
 
 class RecipientSerializer(RecipientSummarySerializer):

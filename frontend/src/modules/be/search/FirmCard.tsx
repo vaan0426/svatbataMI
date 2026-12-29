@@ -38,7 +38,11 @@ export function FirmCard({
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-sans text-18 font-bold">
-            <CarryingLink href={firmHref(firm.id)} className="text-ink underline-offset-4 hover:text-main hover:underline">
+            <CarryingLink
+              href={firmHref(firm.id)}
+              back="start"
+              className="text-ink underline-offset-4 hover:text-main hover:underline"
+            >
               {firm.name}
             </CarryingLink>
           </h3>

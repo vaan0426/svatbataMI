@@ -4,15 +4,21 @@ import {
   firmHallHref,
   firmHallsHref,
   firmHref,
+  firmReportHref,
   firmLayoutHref,
   isGuestOnlyPath,
   isProtectedPath,
   parseSearchFilters,
   registerHref,
   routes,
+  searchBackHref,
+  searchBackValue,
   searchHref,
   signInHref,
   stepHref,
+  taskHref,
+  tasksHref,
+  withSearchBack,
 } from "./routes";
 
 describe("адресите", () => {
@@ -93,5 +99,45 @@ describe("адресите", () => {
     expect(isProtectedPath("/")).toBe(false);
     expect(isGuestOnlyPath("/vhod")).toBe(true);
     expect(isGuestOnlyPath("/registracia")).toBe(true);
+  });
+});
+
+describe("задачата по връзка", () => {
+  it("води към самата задача, където и да е тя в списъка", () => {
+    expect(taskHref(7)).toBe("/moyata-svatba/zadachi?zadacha=7");
+    expect(tasksHref({ only: 7, choose: 7 })).toBe("/moyata-svatba/zadachi?zadacha=7&izbor=7");
+  });
+});
+
+describe("назад към същото търсене (?ot=)", () => {
+  it("градът, видът, картата и страницата се връщат; непознатото отпада", () => {
+    const value = searchBackValue("city=varna&category=venue&izgled=karta&page=2&izbrani=venue.3&zadacha=7&x=1");
+    expect(value).toBe("city=varna&category=venue&page=2&izgled=karta");
+    expect(searchBackHref(value)).toBe("/tarsene?city=varna&category=venue&page=2&izgled=karta");
+  });
+
+  it("празна стойност значи търсене без филтри; липсваща и твърде дълга не значат нищо", () => {
+    expect(searchBackValue("")).toBe("");
+    expect(searchBackHref("")).toBe("/tarsene");
+    for (const value of [null, undefined, `q=${"а".repeat(600)}`]) expect(searchBackHref(value)).toBeNull();
+  });
+
+  it("стойността никога не е адрес: извън /tarsene не води", () => {
+    for (const value of ["//evil.example", "https://evil.example", "/\\evil", "../vhod", "next=//evil.example"]) {
+      expect(searchBackHref(value)).toBe("/tarsene");
+    }
+  });
+
+  it("добавя се към адрес на фирма, без да пипа останалото", () => {
+    expect(withSearchBack("/firmi/7", "city=varna")).toBe("/firmi/7?ot=city%3Dvarna");
+    expect(withSearchBack("/firmi/7?zadacha=1", "")).toBe("/firmi/7?zadacha=1&ot=");
+    expect(withSearchBack("/firmi/7", null)).toBe("/firmi/7");
+    expect(withSearchBack("/firmi/7", "q=x".padEnd(600, "x"))).toBe("/firmi/7");
+  });
+});
+
+describe("сигнал за фирма", () => {
+  it("адресът е под страницата на фирмата", () => {
+    expect(firmReportHref(12)).toBe("/firmi/12/dokladvai");
   });
 });

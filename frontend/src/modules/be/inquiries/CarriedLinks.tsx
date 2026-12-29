@@ -5,7 +5,14 @@ import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { t, tn } from "@/i18n";
-import { firmHref, newInquiryHref, signInHref } from "@/lib/routes";
+import {
+  firmHref,
+  newInquiryHref,
+  SEARCH_BACK_PARAM,
+  searchBackValue,
+  signInHref,
+  withSearchBack,
+} from "@/lib/routes";
 import { ButtonLink } from "@/ui";
 
 import { parseChoice, withChosen } from "./choice";
@@ -17,11 +24,33 @@ export function useCarried(): Carried {
   return readCarried(useSearchParams());
 }
 
-/** Към фирма и обратно към резултатите. Без предварително теглене (таванът на заявките). */
-export function CarryingLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
-  const carried = useCarried();
+/**
+ * Към фирма и обратно към резултатите. Без предварително теглене (таванът на заявките).
+ *
+ * back="start" — връзка от резултатите към фирма: запомня търсенето в ?ot=.
+ * back="keep" — между страницата на фирма и сигнала за нея: ?ot= от адреса остава.
+ */
+export function CarryingLink({
+  href,
+  back,
+  className,
+  children,
+}: {
+  href: string;
+  back?: "start" | "keep";
+  className?: string;
+  children: ReactNode;
+}) {
+  const params = useSearchParams();
+  const carried = readCarried(params);
+  const from =
+    back === "start"
+      ? searchBackValue(params?.toString() ?? "")
+      : back === "keep"
+        ? params?.get(SEARCH_BACK_PARAM)
+        : null;
   return (
-    <Link href={withCarried(href, carried)} prefetch={false} className={className}>
+    <Link href={withSearchBack(withCarried(href, carried), from)} prefetch={false} className={className}>
       {children}
     </Link>
   );
@@ -43,10 +72,13 @@ export function FirmSendLink({
   max: number;
   signedIn: boolean;
 }) {
-  const carried = useCarried();
+  const params = useSearchParams();
+  const carried = readCarried(params);
   const choice = parseChoice(carried.choice);
   const { ids, others, together, full } = withChosen(choice, firm, kind, max);
-  const href = signedIn ? newInquiryHref(ids, carried.task) : signInHref(withCarried(firmHref(firm), carried));
+  // След входа посетителят се връща при същата фирма — и с търсенето, от което е дошъл.
+  const here = withSearchBack(withCarried(firmHref(firm), carried), params?.get(SEARCH_BACK_PARAM));
+  const href = signedIn ? newInquiryHref(ids, carried.task) : signInHref(here);
   return (
     <>
       <ButtonLink href={href} prefetch={false} size="lg">

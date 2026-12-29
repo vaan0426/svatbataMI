@@ -462,6 +462,34 @@ class QueryCountTests(TrackCase):
                 self.assertEqual(self.count(*address), expected)
         self.assertEqual(Inquiry.objects.count(), 6)
 
+    def test_the_inquiries_of_some_tasks_with_declined_offers_cost_no_more_queries(self):
+        def filtered(user):
+            numbers = ",".join(str(pk) for pk in Task.objects.values_list("pk", flat=True))
+            self.login(user)
+            with CaptureQueriesContext(connection) as queries:
+                response = self.client.get(f"{couple_url(self.wedding)}?task={numbers}")
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertLessEqual(max(nesting(query["sql"]) for query in queries), MAX_NESTING)
+            declined = [
+                recipient["offer_declined"]
+                for row in response.data["results"]
+                for recipient in row["recipients"]
+            ]
+            self.assertIn(True, declined)
+            return len(queries)
+
+        def fill(number):
+            self.fill(number)
+            # Една от двете оферти на всяко запитване е отказана от двойката.
+            for offer in Offer.objects.filter(recipient__business=self.firm_a):
+                offer.status = OfferStatus.DECLINED
+                offer.save()
+
+        fill(2)
+        before = [filtered(user) for user in (self.couple, self.partner)]
+        fill(4)
+        self.assertEqual([filtered(user) for user in (self.couple, self.partner)], before)
+
     def test_the_deals_one_sees_stay_shallow_inside_another_query(self):
         # An older SQLite (before 3.46) refuses a query nested nine levels deep: that was the
         # couple's list of inquiries, which puts the visible deals inside two more queries.

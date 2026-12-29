@@ -23,7 +23,7 @@ import {
   Pagination,
 } from "@/ui";
 
-import { readerGate } from "./access";
+import { opensInTasks, readerGate } from "./access";
 import { BackLink } from "./BackLink";
 import { loadFirmFacts, type FirmFacts } from "./firms";
 import { GateNote } from "./GateNote";
@@ -34,7 +34,15 @@ import { TaskLine } from "./TaskLine";
 // „Запитвания“ (/moyata-svatba/zapitvania): изпратените запитвания, както ги подрежда сървърът
 // (новите отгоре), с фирмите и докъде сме с всяка. Нищо тук не се пази.
 
-function InquiryRow({ inquiry, firms }: { inquiry: InquirySummary; firms: Map<number, FirmFacts> }) {
+function InquiryRow({
+  inquiry,
+  firms,
+  taskLinked,
+}: {
+  inquiry: InquirySummary;
+  firms: Map<number, FirmFacts>;
+  taskLinked: boolean;
+}) {
   const kind = categoryLabel(inquiry.category);
   const sent = formatDateAndTime(inquiry.created_at) ?? "";
   return (
@@ -49,7 +57,7 @@ function InquiryRow({ inquiry, firms }: { inquiry: InquirySummary; firms: Map<nu
         </div>
       </div>
       <p className="line-clamp-2 text-14 [overflow-wrap:anywhere]">{inquiry.message}</p>
-      <TaskLine inquiry={inquiry} />
+      <TaskLine inquiry={inquiry} linked={taskLinked} />
       <ul aria-label={t("inquiries.list.firms")} className="flex flex-col divide-y divide-line border-y border-line">
         {inquiry.recipients.map((recipient) => {
           const facts = firms.get(recipient.business.id);
@@ -108,6 +116,7 @@ export async function InquiriesScreen({ sent, page = 1 }: { sent: boolean; page?
     );
   }
   const { count, results } = result.data;
+  const taskLinked = opensInTasks(session.weddings, wedding.id);
   const firms = await loadFirmFacts(results.flatMap((inquiry) => inquiry.recipients.map((item) => item.business.id)));
   const search = (
     <ButtonLink href={routes.search} prefetch={false} variant={results.length > 0 ? "quiet" : "primary"}>
@@ -135,7 +144,7 @@ export async function InquiriesScreen({ sent, page = 1 }: { sent: boolean; page?
         <>
           <ul className="flex flex-col gap-4">
             {results.map((inquiry) => (
-              <InquiryRow key={inquiry.id} inquiry={inquiry} firms={firms} />
+              <InquiryRow key={inquiry.id} inquiry={inquiry} firms={firms} taskLinked={taskLinked} />
             ))}
           </ul>
           <Pagination page={page} totalPages={pageCount(count)} hrefFor={inquiriesPageHref} />

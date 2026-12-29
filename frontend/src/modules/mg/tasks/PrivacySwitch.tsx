@@ -8,15 +8,10 @@ import { initialFormState } from "@/lib/forms";
 import { cx, Notice, useFocusOnError } from "@/ui";
 
 import { setVisibilityAction } from "./actions";
+import { visibilityText } from "./visibilityText";
 
 // Ключът „само аз / двамата“ на ред от моя план. Избраното е отбелязано, натиска се другото.
 // Изречението под него казва какво вижда другият.
-
-/** Какво вижда другият; `alone` — той още не влиза в сватбата. */
-export function visibilityText(mine: PersonalTrack, hidden: boolean, alone: boolean): string {
-  if (alone) return t(hidden ? `tasks.plan.switch.hiddenAlone.${mine}` : `tasks.plan.switch.sharedAlone.${mine}`);
-  return t(hidden ? `tasks.plan.switch.hidden.${mine}` : `tasks.plan.switch.shared.${mine}`);
-}
 
 export function PrivacySwitch({
   wedding,

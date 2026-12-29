@@ -168,6 +168,16 @@ describe("бутонът на страницата на фирма", () => {
     );
   });
 
+  it("след входа посетителят се връща и с търсенето, от което е дошъл", async () => {
+    navigation.params = new URLSearchParams({ ot: "city=varna&category=venue&izgled=karta" });
+    session.getSessionState.mockResolvedValue({ status: "signed-out" });
+    await show();
+    const href = screen.getByRole("link", { name: "Изпратете запитване" }).getAttribute("href")!;
+    const next = new URL(new URL(href, "http://x").searchParams.get("next")!, "http://x");
+    expect(next.pathname).toBe("/firmi/12");
+    expect(next.searchParams.get("ot")).toBe("city=varna&category=venue&izgled=karta");
+  });
+
   it("който не може, вижда изречение вместо бутон", async () => {
     const cases: Array<[Session, RegExp]> = [
       [signedIn({ isDemo: true }), /Пробният профил само разглежда/],

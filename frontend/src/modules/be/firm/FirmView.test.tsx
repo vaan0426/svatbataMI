@@ -85,6 +85,26 @@ describe("FirmView", () => {
     navigation.params = new URLSearchParams();
   });
 
+  it("с ?ot= връзката обратно връща същото търсене — с картата, града и избора", () => {
+    navigation.params = new URLSearchParams(
+      `ot=${encodeURIComponent("city=varna&category=venue&page=2&izgled=karta")}&izbrani=venue.63&zadacha=7`,
+    );
+    render(<FirmView firm={detail()} />);
+    expect(screen.getByRole("link", { name: "Към резултатите от търсенето" })).toHaveAttribute(
+      "href",
+      "/tarsene?city=varna&category=venue&page=2&izgled=karta&izbrani=venue.63&zadacha=7",
+    );
+    expect(screen.queryByRole("link", { name: /Към резултатите: / })).toBeNull();
+    navigation.params = new URLSearchParams();
+  });
+
+  it("?ot= никога не води извън търсенето", () => {
+    navigation.params = new URLSearchParams(`ot=${encodeURIComponent("//evil.example")}`);
+    render(<FirmView firm={detail()} />);
+    expect(screen.getByRole("link", { name: "Към резултатите от търсенето" })).toHaveAttribute("href", "/tarsene");
+    navigation.params = new URLSearchParams();
+  });
+
   it("без снимки — празното поле; със снимки — img с alt", () => {
     const { container, rerender } = render(<FirmView firm={detail()} />);
     expect(container.querySelector("img")).toBeNull();
@@ -243,5 +263,22 @@ describe("FirmView: картата до адреса", () => {
   it("без адрес на стила карта няма", () => {
     render(<FirmView firm={detail({ latitude: 42.69, longitude: 23.31 })} />);
     expect(map()).not.toBeInTheDocument();
+  });
+});
+
+describe("FirmView — „Докладвайте“", () => {
+  it("стои на всяка фирма, и на примерната, и носи избора, задачата и търсенето", () => {
+    navigation.params = new URLSearchParams("izbrani=venue.12&zadacha=7&ot=city%3Dsofia");
+    render(<FirmView firm={detail()} />);
+    expect(screen.getByRole("link", { name: "Докладвайте тази фирма" })).toHaveAttribute(
+      "href",
+      "/firmi/12/dokladvai?izbrani=venue.12&zadacha=7&ot=city%3Dsofia",
+    );
+    navigation.params = new URLSearchParams();
+  });
+
+  it("без нищо в адреса връзката е чиста", () => {
+    render(<FirmView firm={detail({ is_demo: false })} />);
+    expect(screen.getByRole("link", { name: "Докладвайте тази фирма" })).toHaveAttribute("href", "/firmi/12/dokladvai");
   });
 });
