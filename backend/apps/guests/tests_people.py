@@ -546,10 +546,12 @@ class NothingForFirmsTests(PeopleCase):
         self.added("Ана Петрова", "Асен Петров", new_family="Семейство Петрови")
         manager = make_user("studio@example.com")
         firm = make_business(manager, "Фото студио", "photo")
-        inquiry = make_inquiry(self.wedding, firm)
+        # Фирмата отваря разговора по номера на получателя, не на запитването: двата
+        # съвпадат само в празна база (в PostgreSQL броячите не се връщат между пробите).
+        recipient = make_inquiry(self.wedding, firm).recipients.get()
         self.enter(manager)
         base = f"/api/businesses/{firm.pk}/"
-        for url in (f"{base}inquiries/", f"{base}inquiries/{inquiry.pk}/", f"{base}deals/"):
+        for url in (f"{base}inquiries/", f"{base}inquiries/{recipient.pk}/", f"{base}deals/"):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200)
