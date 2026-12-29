@@ -24,7 +24,7 @@ export function VisitingCount({ town, total, visiting }: { town: string; total: 
 export function VisitingHead({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <h3 id={id} className="text-21">
+      <h3 id={id} className="font-sans text-18 font-bold">
         {t("coverage.search.title")}
       </h3>
       <p className="max-w-prose text-14 text-muted">{t("coverage.search.text")}</p>
