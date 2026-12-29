@@ -35,6 +35,13 @@ describe("запис на обхвата", () => {
     expect(state).toEqual({ ok: true, message: t("coverage.form.saved"), values: { scope: "towns", towns: "plovdiv,varna" } });
   });
 
+  // Чернова, чакаща, върната и скрита фирма не се виждат: бележката не бива да твърди обратното.
+  it("бележката след запис и уводът не твърдят, че страницата вече се вижда", () => {
+    expect(t("coverage.form.saved")).toContain("Когато двойките виждат страницата ви,");
+    expect(t("coverage.form.saved")).not.toContain("На страницата ви се вижда");
+    expect(t("coverage.form.lead")).not.toContain("Това се вижда на страницата ви");
+  });
+
   it("при другите два избора градовете не се пращат", async () => {
     await send(form("country", ["varna"]));
     expect(api.saveOwnerCoverage).toHaveBeenCalledWith("at", 5, { scope: "country", towns: [] });
