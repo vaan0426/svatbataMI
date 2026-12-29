@@ -1336,7 +1336,14 @@ class DemoVenueReadOnlyTests(DemoReadOnlyTests):
         sample = inquiry_from(self.couple)
         address = f"/api/businesses/{self.firm.pk}/inquiries/"
         listed = self.client.get(address).json()
-        self.assertEqual([row["id"] for row in listed["results"]], [sample.pk])
+        # Другият ред е от подготовката на пробната двойка.
+        shown = InquiryRecipient.objects.filter(
+            business=self.firm, inquiry__wedding__owner=self.couple
+        )
+        self.assertEqual(
+            {row["id"] for row in listed["results"]}, set(shown.values_list("pk", flat=True))
+        )
+        self.assertIn(sample.pk, {row["id"] for row in listed["results"]})
         self.assertEqual(self.client.get(f"{address}{real.pk}/").status_code, 404)
         self.assertEqual(self.client.get(f"{address}{sample.pk}/").status_code, 200)
 
@@ -1486,7 +1493,10 @@ def make_deal(wedding, firm, by) -> Deal:
 
 
 class SampleDealTests(APITestCase):
-    """seed_demo не прави запитвания, оферти и сделки; фирма със сделка не се трие."""
+    """Фирма, с която истинска двойка има сделка, не се трие.
+
+    Какво има в подготовката на пробната двойка — tests_demo_planning.py.
+    """
 
     def setUp(self):
         demo.seed()
@@ -1498,31 +1508,20 @@ class SampleDealTests(APITestCase):
         self.real = make_user("istinska@example.com")
         self.wedding = Wedding.objects.create(owner=self.real, title="Истинска")
 
-    def test_the_sample_data_has_no_inquiry_offer_or_deal(self):
-        demo.seed()
-        for model in (Inquiry, Offer, Deal):
-            self.assertFalse(model.objects.exists(), model.__name__)
-
-    def test_the_budget_of_the_trial_couple_and_at_a_sample_restaurant(self):
+    def test_the_budget_of_a_real_couple_at_a_sample_restaurant(self):
         hall = Hall.objects.filter(business=self.restaurant).order_by("pk").first()
         menu = Menu.objects.filter(business=self.restaurant).order_by("pk").first()
         self.wedding.venue, self.wedding.menu = self.restaurant, menu
         self.wedding.layout = hall.layouts.order_by("pk").first()
         self.wedding.expected_guests = 10
         self.wedding.save()
-        couple = User.objects.get(email=demo.DEMO_COUPLE_EMAIL)
         nothing = {"agreed": "0.00", "marked_by_both": "0.00", "next_due": None}
         # Храната е по менюто, но не под минималната консумация на залата.
         at_the_restaurant = max(menu.price_per_person * 10, hall.min_spend or Decimal("0"))
-        for user, wedding, food in (
-            (couple, couple.weddings.get(), Decimal("0")),
-            (self.real, self.wedding, at_the_restaurant),
-        ):
-            with self.subTest(user=user.email):
-                self.client.force_authenticate(user)
-                data = self.client.get(f"/api/weddings/{wedding.pk}/budget/").json()
-                self.assertEqual(Decimal(data["food"]), food)
-                self.assertEqual(data["deals"], nothing)
+        self.client.force_authenticate(self.real)
+        data = self.client.get(f"/api/weddings/{self.wedding.pk}/budget/").json()
+        self.assertEqual(Decimal(data["food"]), at_the_restaurant)
+        self.assertEqual(data["deals"], nothing)
 
     @override_settings(DEMO_DATA=False)
     def test_switching_off_keeps_a_firm_with_a_deal_hidden_instead_of_failing(self):
@@ -1546,12 +1545,19 @@ class SampleDealTests(APITestCase):
 
     @override_settings(DEMO_DATA=False)
     def test_a_deal_of_the_trial_couple_does_not_stop_the_removal(self):
+        # И уговореното извън подготовката: и двете страни са пробни.
         couple = User.objects.get(email=demo.DEMO_COUPLE_EMAIL)
-        deal = make_deal(couple.weddings.get(), self.restaurant, couple)
+        make_deal(couple.weddings.get(), self.studio, couple)
         run("--sync")
-        self.assertFalse(User.objects.filter(pk=couple.pk).exists())
-        deal.refresh_from_db()
-        self.assertIsNone(deal.wedding)
+        self.assertFalse(Deal.objects.exists())
+        self.assertFalse(Business.objects.filter(is_demo=True).exists())
+        self.assertFalse(User.objects.filter(email__endswith=f"@{demo.DEMO_DOMAIN}").exists())
+
+    @override_settings(DEMO_DATA=False)
+    def test_the_trial_restaurant_stays_hidden_with_the_deal_of_a_real_couple(self):
+        deal = make_deal(self.wedding, self.restaurant, self.real)
+        run("--sync")
+        self.assertEqual(list(Deal.objects.all()), [deal])
         (kept,) = Business.objects.filter(is_demo=True)
         self.assertEqual((kept.pk, kept.status), (self.restaurant.pk, BusinessStatus.HIDDEN))
         # Профилът на ресторанта остава с фирмата си, но пробен вход с него няма.

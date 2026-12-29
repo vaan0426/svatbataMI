@@ -18,7 +18,10 @@
   профила „Примерни фирми“;
 - каквото модулите на фирмите добавят към своите примерни фирми (виж
   register_firm_part): днес RES прави залите, подредбите, менютата и условията
-  на примерните ресторанти (apps/venues/demo.py).
+  на примерните ресторанти (apps/venues/demo.py);
+- подготовката на пробната сватба: задачи, програма на деня, избран ресторант,
+  запитвания, оферти и две сделки (demo_planning.py в тази папка и
+  apps/weddings/demo.py).
 
 Трите профила нямат парола, с която да се влезе, и не са от екипа. В пробните
 профили на двойката и на ресторанта се влиза само през
@@ -28,21 +31,28 @@ POST /api/auth/demo-token/ (виж views.DemoTokenView).
 - второ пускане не сменя нищо. Ако някой е променил пробните профили или
   фирми (например имената на двойката от сайта), пускането ги връща както са
   описани тук; сватбата на двойката не се пипа, щом има поне една (освен
-  датата на пробната, виж по-долу);
+  датата на пробната, виж по-долу). Подготовката се прави само когато пробната
+  сватба няма никаква;
 - „--remove“ трие точно това, което прави seed_demo: примерните фирми на
   профила „Примерни фирми“ и на пробния ресторант (със залите и менютата им),
   двата профила (ако нямат други фирми) и пробната двойка заедно с всичко в
   нейните сватби. Нищо друго;
-- примерна фирма, към която сочи сделка, не се трие (договореното остава):
-  скрива се от сайта, а профилът ѝ остава с нея. Така качването не пада и
-  другите пробни данни пак се махат. Включат ли се пак, фирмата се показва;
+- сделка се трие само когато и двете страни са пробни: примерна фирма и сватба
+  на пробната двойка (deals.services.delete_sample_deal). Примерна фирма, към
+  която сочи друга сделка, не се трие (договореното остава): скрива се от
+  сайта, а профилът ѝ остава с нея. Така качването не пада и другите пробни
+  данни пак се махат. Включат ли се пак, фирмата се показва;
+- писма не тръгват до никого: на примерна фирма не се пише, а до DEMO_DOMAIN не
+  пуска apps/core/mail.py;
+- пробната сватба не влиза в числата на таблото за екипа
+  (without_sample_couples);
 - профил с тези имейли, който не е пробен (има парола или е от екипа), не се
   пипа и не се трие — командата спира с обяснение. Изключение: регистрация,
   която никой не е потвърдил (services.is_unclaimed_registration), не е ничий
   профил — пускането я трие и прави пробния профил на нейното място;
 - датата на пробната сватба се държи в бъдещето: щом остане по-малко от
   WEDDING_DAYS_MIN_AHEAD дни до нея, пускането я мести пак WEDDING_DAYS_AHEAD
-  дни напред;
+  дни напред и прави подготовката ѝ отначало, за да няма в нея стара дата;
 - домейнът DEMO_DOMAIN е само за пробни профили: с такъв имейл не може да се
   направи профил (RegisterSerializer), а влезлият пробен профил само гледа —
   всяка промяна се отказва с код demo_read_only (apps/accounts/authentication.py).
@@ -467,6 +477,10 @@ class SeedReport:
     wedding_created: bool
     wedding_moved: bool
     skipped_cities: tuple[str, ...]
+    # Направена ли е подготовката на сватбата в това пускане и по кои задачи
+    # запитването не е пратено (ограничение на екипа или фирма, която не се вижда).
+    planning_made: bool = False
+    planning_skipped: tuple[str, ...] = ()
 
 
 @dataclass
@@ -834,6 +848,9 @@ def _ensure_wedding(couple: User, today) -> tuple[bool, bool]:
 
 def seed(today=None) -> SeedReport:
     """Прави пробните данни или ги връща към описаното тук. Второ пускане не сменя нищо."""
+    # Внася се тук: запитванията и сделките също ползват този файл.
+    from . import demo_planning
+
     if today is None:
         today = timezone.now().astimezone(country_time_zone("BG")).date()
     accounts, firms = Counts(), Counts()
@@ -845,17 +862,22 @@ def seed(today=None) -> SeedReport:
         venue_owner = _ensure_account(DEMO_VENUE_EMAIL, VENUE_FIELDS, accounts)
         _sync_firms(owner, venue_owner, cities, firms)
         wedding_created, wedding_moved = _ensure_wedding(couple, today)
+        planning_skipped = demo_planning.ensure(couple, today, rebuild=wedding_moved)
     return SeedReport(
         accounts=accounts,
         firms=firms,
         wedding_created=wedding_created,
         wedding_moved=wedding_moved,
         skipped_cities=tuple(sorted(wanted_slugs - set(cities))),
+        planning_made=planning_skipped is not None,
+        planning_skipped=planning_skipped or (),
     )
 
 
 def remove() -> RemoveReport:
     """Трие точно това, което прави seed(), и нищо друго."""
+    from . import demo_planning
+
     firms = accounts = weddings = 0
     hidden = []
     kept = {DEMO_FIRMS_EMAIL: False, DEMO_VENUE_EMAIL: False}
@@ -873,6 +895,9 @@ def remove() -> RemoveReport:
                 raise _foreign(email)
             found.append(user)
         owner, venue_owner, couple = found
+        if couple is not None:
+            # Преди фирмите: примерна фирма със сделка не се трие.
+            demo_planning.delete_deals(couple)
         for firm_owner in (owner, venue_owner):
             if firm_owner is None:
                 continue

@@ -148,7 +148,9 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                     # core/permissions.py, core/viewsets.py и accounts/me.py
                     # питат weddings/rights.py; plans/services.py брои Guest,
                     # Invitation и WeddingMember; accounts/demo.py (пробните
-                    # данни, seed_demo) прави сватбата на пробната двойка;
+                    # данни, seed_demo) прави сватбата на пробната двойка, а
+                    # accounts/demo_planning.py вика weddings/demo.py за задачите,
+                    # програмата и ресторанта в нея;
                     # core/views.py (сигналите) търси поканата по личната връзка
                     # на госта и пита Wedding.objects.visible_to.
                     # deals/models.py сочи към Wedding; deals/visibility.py пита
@@ -168,7 +170,8 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                         "на достъпа и „кой съм аз“ питат сватбата кой какво може; "
                         "платеното брои гостите и поканите ѝ; сигналът на гост се приема "
                         "по личната връзка на поканата, а сигнал срещу двойка — само от "
-                        "човек с достъп или поканен; пробните данни правят примерна сватба; "
+                        "човек с достъп или поканен; пробните данни правят примерна сватба "
+                        "със задачи и програма на деня; "
                         "сделката е на конкретна сватба, крие се заедно със задачата на "
                         "двойката, а приетата оферта я отбелязва за уговорена и слага "
                         "цената в сметката само през услугите на MG; списъкът "
@@ -189,17 +192,20 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                     # budget/models.py — към Offer; weddings/views.py пита
                     # plans/services.py; budget/services.py чете сборовете по
                     # сделките от deals/totals.py; навсякъде парите и общите
-                    # полета са от core.
+                    # полета са от core. weddings/outside_firms.py пита
+                    # accounts/demo.py кои сватби са пробни.
                     "BE": (
                         "Сватбата има собственик с профил, град и избрана фирма от "
                         "търсачката; ред от сметката сочи към приета оферта; платеното, "
                         "парите и общите правила идват от BE; сметката показва "
                         "уговореното и отбелязаното по сделките, прочетено само през "
-                        "deals.totals.totals_for."
+                        "deals.totals.totals_for; вписаните в пробната сватба фирми не "
+                        "влизат в „Предложени фирми“ (accounts.demo.without_sample_couples)."
                     ),
                     # weddings/models.py сочи към HallLayout и Menu;
                     # guests/models.py — към HallTable и Menu.
                     # weddings/services.py чете venues.VenueTerms.
+                    # weddings/demo.py избира меню и подредба за пробната сватба.
                     "RES": (
                         "Сватбата сочи към подредба на залата и меню, а гостът — към маса "
                         "и избрано меню; условията на избрания ресторант другите модули "
