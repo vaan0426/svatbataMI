@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { t } from "@/i18n";
 import { getEnv } from "@/lib/env";
 import { MOTION_COOKIE, MOTION_OFF } from "@/lib/motion";
+import { Curtain } from "@/ui/Curtain";
 
 import "./globals.css";
 
@@ -65,7 +66,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${manrope.variable} ${playfair.variable} ${marck.variable}`}
       data-motion={motionOff ? "off" : undefined}
     >
-      <body className="flex min-h-dvh flex-col antialiased">{children}</body>
+      <body className="flex min-h-dvh flex-col antialiased">
+        {children}
+        <Curtain />
+      </body>
     </html>
   );
 }

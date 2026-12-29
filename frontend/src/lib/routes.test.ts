@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ALL_TOWNS,
+  byTownHref,
+  planStartHref,
+  searchByTown,
   firmHallHref,
   firmHallsHref,
   firmHref,
@@ -139,5 +143,21 @@ describe("назад към същото търсене (?ot=)", () => {
 describe("сигнал за фирма", () => {
   it("адресът е под страницата на фирмата", () => {
     expect(firmReportHref(12)).toBe("/firmi/12/dokladvai");
+  });
+});
+
+// steps: търсенето по град и началото на планирането.
+describe("адресите на прозорците на „Как работи“", () => {
+  it("търсенето по град: градовете, градът и „всички градове“", () => {
+    expect(searchByTown).toBe("/tarsene/po-grad");
+    expect(byTownHref()).toBe("/tarsene/po-grad");
+    expect(byTownHref("veliko-tarnovo")).toBe("/tarsene/po-grad?city=veliko-tarnovo");
+    expect(byTownHref(ALL_TOWNS)).toBe("/tarsene/po-grad?city=vsichki");
+    expect(isProtectedPath(searchByTown)).toBe(false);
+  });
+
+  it("планирането започва от регистрацията, докато няма своя страница", () => {
+    expect(planStartHref()).toBe(routes.register);
+    expect(isGuestOnlyPath(planStartHref())).toBe(true);
   });
 });

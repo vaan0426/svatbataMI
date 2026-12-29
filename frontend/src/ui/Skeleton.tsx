@@ -19,7 +19,7 @@ export function Skeleton({ className, lines }: { className?: string; lines?: num
 /** Цяла страница „зарежда се“: заглавие и няколко реда, с текст за екранните четци. */
 export function PageSkeleton() {
   return (
-    <div role="status" aria-live="polite" className="flex flex-col gap-6 py-8">
+    <div role="status" aria-live="polite" data-page-skeleton="" className="flex flex-col gap-6 py-8">
       <span className="sr-only">{t("states.loading")}</span>
       <Skeleton className="h-9 w-2/3 max-w-md" />
       <Skeleton lines={3} className="max-w-prose" />

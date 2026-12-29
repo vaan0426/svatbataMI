@@ -149,3 +149,47 @@ describe("екраните ползват само познатите класо
     expect(other).toEqual([]);
   });
 });
+
+// steps: прозорците на „Как работи“ мърдат и при фокус и натискане — само без настройката.
+describe("steps: прозорците на „Как работи“", () => {
+  it("преместването при фокус и натискане е само за хора без настройка за по-малко движение", () => {
+    const start = CSS.indexOf("@media (prefers-reduced-motion: no-preference) {");
+    expect(start).toBeGreaterThan(-1);
+    const inside = blockAt(CSS, start);
+    for (const state of ["focus-visible", "active"]) {
+      expect(inside).toContain(`:root:not([data-motion="off"]) .motion-window:${state}`);
+    }
+    expect(CSS.match(/\.motion-window:/g)).toHaveLength(2);
+  });
+});
+
+// steps: едно-единствено изключение от „нищо не чака анимация“ — завесата между трите прозореца
+// на „Как работи“ и тяхната страница (искане на собственика). Друго нещо не бива да държи екрана.
+describe("steps: само завесата държи екрана", () => {
+  const files = [...sourceFiles("app"), ...sourceFiles("modules"), ...sourceFiles("ui")];
+  const read = (file: string) => readFileSync(join(SRC, file), "utf8");
+  const filesWith = (pattern: RegExp) => files.filter((file) => pattern.test(read(file)));
+  /** Слой върху целия екран: „fixed“ и „inset-0“ в един и същ низ с класове. */
+  const FULL_SCREEN = /["'`][^"'`\n]*(?<![\w-])(?:fixed(?![\w-])[^"'`\n]*(?<![\w-])inset-0|inset-0(?![\w-])[^"'`\n]*(?<![\w-])fixed)(?![\w-])/;
+
+  it("пробата хваща слой върху целия екран", () => {
+    expect(FULL_SCREEN.test('<div className="fixed inset-0 bg-page">')).toBe(true);
+    expect(FULL_SCREEN.test('cx("inset-0 z-50 fixed", open)')).toBe(true);
+    expect(FULL_SCREEN.test('<div className="absolute inset-0">')).toBe(false);
+    expect(FULL_SCREEN.test('<div className="fixed inset-x-0 bottom-0">')).toBe(false);
+  });
+
+  it("слой върху целия екран има само завесата", () => {
+    expect(filesWith(FULL_SCREEN)).toEqual(["ui/Curtain.tsx"]);
+  });
+
+  it("завесата я спускат само прозорците на „Как работи“ и стои веднъж в основната рамка", () => {
+    expect(filesWith(/<CurtainLink(?![\w-])/)).toEqual(["modules/be/home/sections.tsx"]);
+    expect(filesWith(/<Curtain(?![\w-])/)).toEqual(["app/layout.tsx"]);
+    expect(filesWith(/motion-(?:veil|spin|fade)(?![\w-])/)).toEqual(["ui/Curtain.tsx"]);
+  });
+
+  it("завесата не спира и не бави самото отваряне на страницата", () => {
+    expect(read("ui/Curtain.tsx")).not.toMatch(/preventDefault\(|useRouter|onNavigate|router\./);
+  });
+});

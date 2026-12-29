@@ -35,3 +35,5 @@ export { SIGN_NAMES, type SignName } from "./signDrawings";
 export { PageSkeleton, Skeleton } from "./Skeleton";
 export { Spinner } from "./Spinner";
 export { SubmitButton } from "./SubmitButton";
+// steps: завесата между прозорците на „Как работи“ и тяхната страница.
+export { Curtain, CurtainLink } from "./Curtain";

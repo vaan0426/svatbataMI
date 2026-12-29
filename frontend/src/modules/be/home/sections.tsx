@@ -2,8 +2,8 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 
 import { t } from "@/i18n";
-import { routes } from "@/lib/routes";
-import { ButtonLink, Container, cx, Polaroid, RoseCorner, SectionHeading } from "@/ui";
+import { planStartHref, routes, searchByTown } from "@/lib/routes";
+import { ButtonLink, Container, CurtainLink, cx, Icon, Polaroid, RoseCorner, SectionHeading } from "@/ui";
 
 import { LookPicture, PlanPicture, SearchPicture, StepsPath, StepTurn, Wave } from "./drawings";
 import { freePhoto } from "./freePhotos";
@@ -37,14 +37,19 @@ export function HomeSection({
 }
 
 const STEPS = [
-  { id: "search", picture: <SearchPicture />, number: "text-rose" },
-  { id: "look", picture: <LookPicture />, number: "text-paid-text" },
-  { id: "plan", picture: <PlanPicture />, number: "text-main" },
+  // „Търсите“: първо градът, после видът фирма. „Разглеждате“: всички фирми, без филтър.
+  { id: "search", picture: <SearchPicture />, number: "text-rose", href: searchByTown, prefetch: undefined },
+  { id: "look", picture: <LookPicture />, number: "text-paid-text", href: routes.search, prefetch: undefined },
+  // Без предварително теглене: за влязъл човек адресът пренасочва и пазен отговор би сбъркал накъде.
+  { id: "plan", picture: <PlanPicture />, number: "text-main", href: planStartHref(), prefetch: false },
 ] as const;
 
 /**
  * Как работи — три стъпки с картинки в розов раздел с вълнисти краища. На компютър са една до
  * друга, средната малко по-ниско; на телефон картинката и текстът си сменят страната.
+ * Всяка стъпка е един прозорец — една връзка към своята страница. Оживяването при посочване и
+ * при фокус е само CSS (globals.css и drawings.tsx). След натискане пада завесата с цветчетата
+ * (ui/Curtain.tsx), докато дойде страницата.
  */
 export function HowItWorks() {
   return (
@@ -58,11 +63,18 @@ export function HowItWorks() {
             <ol className="relative grid gap-3 lg:grid-cols-3 lg:gap-12">
               {STEPS.map((step, index) => {
                 const swapped = index % 2 === 1;
+                const ids = { title: `step-${step.id}-title`, text: `step-${step.id}-text`, action: `step-${step.id}-action` };
+                // Отстъпите навън и навътре са равни: в покой стъпката стои, както стоеше без картата.
                 return (
                   <li key={step.id} className={cx(swapped && "lg:pt-9")}>
-                    <div
+                    <CurtainLink
+                      href={step.href}
+                      prefetch={step.prefetch}
+                      starting={t(`home.steps.${step.id}.starting`)}
+                      aria-labelledby={`${ids.title} ${ids.action}`}
+                      aria-describedby={ids.text}
                       className={cx(
-                        "flex items-center gap-5 lg:flex-col lg:gap-4 lg:text-center",
+                        "motion-lift motion-window -m-2 flex items-center gap-5 rounded-panel p-2 text-ink no-underline hover:bg-surface hover:text-ink hover:shadow-card focus-visible:bg-surface active:bg-surface lg:-m-3 lg:flex-col lg:gap-4 lg:p-3 lg:text-center",
                         swapped && "flex-row-reverse lg:flex-col",
                       )}
                     >
@@ -71,7 +83,7 @@ export function HowItWorks() {
                         <span
                           aria-hidden="true"
                           className={cx(
-                            "absolute -top-2 grid size-12 place-items-center rounded-full bg-surface font-script text-34 leading-none shadow-card lg:-left-3 lg:right-auto lg:size-15",
+                            "motion-hop absolute -top-2 grid size-12 place-items-center rounded-full bg-surface font-script text-34 leading-none shadow-card lg:-left-3 lg:right-auto lg:size-15",
                             swapped ? "right-0" : "-left-1",
                             step.number,
                           )}
@@ -80,10 +92,21 @@ export function HowItWorks() {
                         </span>
                       </div>
                       <div className="flex min-w-0 flex-1 flex-col gap-2">
-                        <h3 className="font-display text-21 font-semibold text-main sm:text-26">{t(`home.steps.${step.id}.title`)}</h3>
-                        <p className="max-w-[320px] text-16 text-pretty text-muted-strong lg:mx-auto">{t(`home.steps.${step.id}.text`)}</p>
+                        <h3 id={ids.title} className="font-display text-21 font-semibold text-main sm:text-26">
+                          {t(`home.steps.${step.id}.title`)}
+                        </h3>
+                        <p id={ids.text} className="max-w-[320px] text-16 text-pretty text-muted-strong lg:mx-auto">
+                          {t(`home.steps.${step.id}.text`)}
+                        </p>
+                        <span
+                          id={ids.action}
+                          className="flex items-center gap-1.5 text-14 font-bold text-link underline underline-offset-4 sm:text-16 lg:justify-center"
+                        >
+                          {t(`home.steps.${step.id}.action`)}
+                          <Icon name="arrow" className="size-[18px]" />
+                        </span>
                       </div>
-                    </div>
+                    </CurtainLink>
                     {index < STEPS.length - 1 ? <StepTurn flip={swapped} /> : null}
                   </li>
                 );
