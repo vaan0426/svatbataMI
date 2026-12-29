@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import {
   missingCoupleDealPath,
   missingFirmDealsPath,
+  missingFirmInquiryPath,
   missingFirmPath,
   missingOwnVenuePath,
 } from "@/lib/firmGate";
@@ -13,6 +14,7 @@ const SIGNED_IN_CHECKS: readonly SignedInGate[] = [
   missingOwnVenuePath,
   missingCoupleDealPath,
   missingFirmDealsPath,
+  missingFirmInquiryPath,
 ];
 
 const signedInGate: SignedInGate = async (pathname, access, headers) => {

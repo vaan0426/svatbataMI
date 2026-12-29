@@ -11,10 +11,19 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from apps.core.serializers import LARGEST_ID
+from apps.deals.services import conversation_closed
 from apps.directory.models import Business, City, ServiceCategory
 from apps.weddings.privacy import filter_visible
 
-from .models import Inquiry, InquiryRecipient, Message, Offer, OfferStatus
+from .models import (
+    Inquiry,
+    InquiryRecipient,
+    Message,
+    Offer,
+    OfferStatus,
+    RecipientStatus,
+    Side,
+)
 from .services import today_of
 
 TEXT_MAX_LENGTH = 4000
@@ -228,13 +237,24 @@ class ReceivedInquirySerializer(serializers.ModelSerializer):
 
 
 class FirmRecipientSerializer(serializers.ModelSerializer):
-    """Ред в списъка на фирмата. `id` е на получателя — нейния ред."""
+    """Ред в списъка на фирмата. `id` е на получателя — нейния ред.
+
+    Иска `last_side` от заявката (views.FirmInquiryViewSet).
+    """
 
     inquiry = ReceivedInquirySerializer()
+    awaits_reply = serializers.SerializerMethodField()
 
     class Meta:
         model = InquiryRecipient
-        fields = ["id", "status", "created_at", "first_reply_at", "inquiry"]
+        fields = ["id", "status", "created_at", "first_reply_at", "inquiry", "awaits_reply"]
+
+    def get_awaits_reply(self, recipient) -> bool:
+        """Чака ли фирмата: още без отговор или двойката е писала последна."""
+        if recipient.status in (RecipientStatus.DECLINED, RecipientStatus.CLOSED):
+            return False
+        unanswered = recipient.status in (RecipientStatus.NEW, RecipientStatus.SEEN)
+        return unanswered or recipient.last_side == Side.COUPLE
 
 
 class FirmRecipientDetailSerializer(FirmRecipientSerializer):
@@ -242,9 +262,14 @@ class FirmRecipientDetailSerializer(FirmRecipientSerializer):
 
     messages = MessageSerializer(many=True)
     offers = serializers.SerializerMethodField()
+    deal_cancelled = serializers.SerializerMethodField()
 
     class Meta(FirmRecipientSerializer.Meta):
-        fields = [*FirmRecipientSerializer.Meta.fields, "messages", "offers"]
+        fields = [*FirmRecipientSerializer.Meta.fields, "messages", "offers", "deal_cancelled"]
+
+    def get_deal_cancelled(self, recipient) -> bool:
+        """Отменена ли е сделката от този разговор: тогава тук нова оферта не се прави."""
+        return conversation_closed(recipient)
 
     def get_offers(self, recipient):
         context = {**self.context, "today": today_of(recipient.inquiry.wedding)}

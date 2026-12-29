@@ -195,3 +195,43 @@ export async function missingFirmDealsPath(
   // Сървърът не отговаря → страницата решава сама.
   return !found.ok && found.status === 404 ? NOT_FOUND_PATH : null;
 }
+
+// ——— „Запитвания“ на фирмата (/moyata-firma/<фирма>/zapitvania и …/<номер>), модул BE ———
+// За всеки вид фирма: чужда и липсваща фирма, чуждо и липсващо запитване и боклук вместо номер
+// дават „Няма такава страница“ с 404 и целия HTML.
+
+const OWN_INQUIRY_PATH = new RegExp(`^${routes.myFirm}/([^/]+)/zapitvania(?:/([^/]+))?/?$`);
+
+/**
+ * Същото като missingOwnVenuePath, но за запитванията. Четенето на едно запитване го отбелязва
+ * като отворено — proxy пита само при отваряне на страницата, не при предварително зареждане.
+ */
+export async function missingFirmInquiryPath(
+  pathname: string,
+  access: string,
+  headers: Pick<Headers, "get">,
+  lookup: FirmLookup = lookupFirm,
+): Promise<string | null> {
+  const match = OWN_INQUIRY_PATH.exec(pathname);
+  if (!match?.[1]) return null;
+  const firm = idOf(match[1]);
+  const inquiry = match[2] === undefined ? undefined : idOf(match[2]);
+  if (firm === null || inquiry === null) return NOT_FOUND_PATH;
+
+  const ask = (path: string) =>
+    lookup({
+      path,
+      token: access,
+      cache: "none",
+      clientIp: visitorIpFrom(headers, getEnv().clientIpHeader),
+      timeoutMs: FIRM_CHECK_TIMEOUT_MS,
+    });
+
+  const me = await ask("/api/auth/me/");
+  if (!me.ok) return null;
+  if (!(me.data as MeResponse).businesses.some((item) => item.id === firm)) return NOT_FOUND_PATH;
+  if (inquiry === undefined) return null;
+
+  const found = await ask(`/api/businesses/${firm}/inquiries/${inquiry}/`);
+  return !found.ok && found.status === 404 ? NOT_FOUND_PATH : null;
+}

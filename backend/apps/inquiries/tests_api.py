@@ -13,6 +13,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.accounts.models import AccountKind
 from apps.accounts.testing import make_user
 from apps.core.models import Setting
+from apps.deals.models import Deal
+from apps.deals.services import cancel
 from apps.directory.models import BusinessStatus, CategoryPolicy, ServiceCategory
 from apps.directory.testing import city, make_business
 from apps.guests.models import Guest, GuestPart
@@ -476,7 +478,10 @@ class FirmAccessTests(InquiryCase):
         detail = answers[1].data
         self.assertEqual(
             set(detail),
-            {"id", "status", "created_at", "first_reply_at", "inquiry", "messages", "offers"},
+            {
+                *("id", "status", "created_at", "first_reply_at", "inquiry", "awaits_reply"),
+                *("messages", "offers", "deal_cancelled"),
+            },
         )
         self.assertEqual(
             set(detail["inquiry"]),
@@ -970,6 +975,23 @@ class OfferTests(InquiryCase):
         # Другата фирма не е засегната.
         self.second.refresh_from_db()
         self.assertEqual(self.second.status, RecipientStatus.NEW)
+
+    def test_the_firm_learns_that_the_deal_was_cancelled(self):
+        offer = self.send_offer(self.first)
+        url = firm_url(self.firm_a, self.first.pk)
+        self.answer(offer, "accept")
+        self.login(self.owner_a)
+        self.assertIs(self.client.get(url).data["deal_cancelled"], False)
+        deal = Deal.objects.get()
+        cancel(deal, by=self.owner_a, side=Side.FIRM, reason="Не можем.")
+        response = self.client.get(url)
+        self.assertIs(response.data["deal_cancelled"], True)
+        self.assertEqual(self.draft(offer_fields()).data["code"], "deal_cancelled")
+        # Разговорът с другата фирма не е засегнат, а двойката не получава нищо ново.
+        self.login(self.owner_b)
+        other = self.client.get(firm_url(self.firm_b, self.second.pk))
+        self.assertIs(other.data["deal_cancelled"], False)
+        self.assertNotIn("deal_cancelled", self.couple_sees())
 
     def test_an_accepted_offer_stops_the_decline(self):
         offer = self.send_offer(self.first)

@@ -6,7 +6,7 @@ apps/weddings/rights.py. Без потвърден имейл само се гл
 го спира входът.
 """
 
-from django.db.models import Prefetch
+from django.db.models import OuterRef, Prefetch, Subquery
 from rest_framework import mixins, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -17,7 +17,7 @@ from apps.core.viewsets import BusinessScopedViewSet, WeddingScopedViewSet, find
 from apps.weddings.rights import Section
 
 from . import services
-from .models import Inquiry, InquiryRecipient, Offer, RecipientStatus, Side
+from .models import Inquiry, InquiryRecipient, Message, Offer, RecipientStatus, Side
 from .serializers import (
     FirmRecipientDetailSerializer,
     FirmRecipientSerializer,
@@ -125,6 +125,9 @@ class FirmInquiryViewSet(
         rows = without_real_couples(self.request.user, rows, "inquiry__wedding")
         if self.action != "list":
             rows = rows.prefetch_related("messages", "offers")
+        # От чия страна е последната реплика — за `awaits_reply`.
+        last = Message.objects.filter(recipient=OuterRef("pk")).order_by("-created_at", "-id")
+        rows = rows.annotate(last_side=Subquery(last.values("side")[:1]))
         return rows.order_by("-created_at", "-id")
 
     def get_serializer_class(self):
