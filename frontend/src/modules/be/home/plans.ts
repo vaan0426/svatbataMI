@@ -3,15 +3,15 @@ import { t } from "@/i18n";
 import type { PlanItem } from "./PlanCard";
 
 // Free and paid, in the owner's words. "coming": not on the site yet, the name carries the
-// "coming" mark. Ready: the search, the couple's inquiries and offers, and the firm's side of
-// the conversation. Nothing paid is made yet.
+// "coming" mark. Ready: the search, the couple's inquiries and offers, the basic costs (the
+// screen "Costs" in "My wedding") and the firm's side of the conversation. Nothing paid is made yet.
 
 export function couplePlan(): { free: PlanItem[]; paid: PlanItem[] } {
   return {
     free: [
       { id: "search", label: t("home.plans.couples.free.search") },
       { id: "offers", label: t("home.plans.couples.free.offers") },
-      { id: "basicCosts", label: t("home.plans.couples.free.basicCosts"), coming: true },
+      { id: "basicCosts", label: t("home.plans.couples.free.basicCosts") },
     ],
     paid: [
       { id: "detailedCosts", label: t("home.plans.couples.paid.detailedCosts"), coming: true },

@@ -14,6 +14,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.accounts import demo
 from apps.accounts.models import User
 from apps.accounts.testing import make_user
+from apps.budget.models import BudgetLine
 from apps.budget.services import summarize
 from apps.core.sql_depth import MAX_NESTING, nesting
 from apps.directory.models import Business
@@ -393,6 +394,17 @@ class QueryCountTests(TrackCase):
                 track="bride",
                 is_private=index % 2 == 0,
             )
+            # The lines of the budget: one of the task and one written by hand.
+            private_of = "bride" if index % 2 == 0 else ""
+            for extra in ({"task": task}, {}):
+                BudgetLine.objects.create(
+                    wedding=self.wedding,
+                    category="photo",
+                    title=f"Line {index}",
+                    planned=Decimal("1.00"),
+                    private_of=private_of,
+                    **extra,
+                )
             inquiry = make_inquiry(self.wedding, self.firm_a, self.firm_b, task=task)
             for recipient in inquiry.recipients.all():
                 offer = Offer.objects.create(recipient=recipient, **offer_fields())

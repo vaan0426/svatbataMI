@@ -300,6 +300,7 @@ def _make(wedding, couple, today) -> tuple[str, ...]:
 
     host = _firm(HOST_FIRM)
     wedding_part.fill_tasks(wedding, couple, today, host=host)
+    wedding_part.fill_costs(wedding, couple)
     leads = {
         "venue": venue_deal.business if venue_deal else None,
         "dj": dj_deal.business if dj_deal else None,

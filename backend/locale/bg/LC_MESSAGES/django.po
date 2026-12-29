@@ -1678,3 +1678,25 @@ msgstr "Пробна сватба: направени са задачите, п�
 #: apps/accounts/management/commands/seed_demo.py
 msgid "Some demo inquiries were not sent (a limit or a hidden firm): %(tasks)s"
 msgstr "Някои примерни запитвания не са пратени (ограничение или скрита фирма): %(tasks)s"
+
+# mg/simple-budget: редовете в разходите, вписани на ръка
+
+#: apps/budget/services.py
+msgid "Start your personal list first: only then you can keep a cost to yourself."
+msgstr "Първо подредете своя личен списък: едва тогава можете да запазите разход само за себе си."
+
+#: apps/budget/services.py
+msgid "This task is now for the venue, which is calculated separately. Delete the cost."
+msgstr "Задачата вече е за залата, а тя се смята отделно. Изтрийте разхода."
+
+#: apps/budget/serializers.py
+msgid "The venue and the food are calculated separately."
+msgstr "Залата и храната се смятат отделно."
+
+#: apps/budget/serializers.py
+msgid "A shared cost cannot be made private."
+msgstr "Споделен разход не може да стане скрит."
+
+#: apps/budget/serializers.py
+msgid "This comes from the task."
+msgstr "Това идва от задачата."

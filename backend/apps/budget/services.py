@@ -8,14 +8,19 @@
 
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
+from typing import NamedTuple
 
+from django.db import transaction
 from django.db.models import BooleanField, ExpressionWrapper, F, Q
+from django.utils.translation import gettext_lazy
+from rest_framework.exceptions import NotFound
 
+from apps.core.exceptions import Denied
 from apps.deals.totals import DealTotals, totals_for
 from apps.directory.models import ServiceCategory
 from apps.guests.models import RsvpStatus
-from apps.weddings.models import PERSONAL_TRACKS
-from apps.weddings.privacy import filter_visible
+from apps.weddings.models import PERSONAL_TRACKS, Task
+from apps.weddings.privacy import filter_visible, track_of
 
 from .models import BudgetLine
 
@@ -25,6 +30,31 @@ CENT = Decimal("0.01")
 
 def to_cents(amount: Decimal) -> Decimal:
     return amount.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+class NoPersonalList(Denied):
+    """Скрит разход може само в личен списък, а този човек още не е подредил своя."""
+
+    default_code = "no_personal_list"
+    default_detail = gettext_lazy(
+        "Start your personal list first: only then you can keep a cost to yourself."
+    )
+
+
+class VenueNotARow(Denied):
+    """Задачата вече е за залата: тя се смята отделно и редът ѝ не се променя."""
+
+    default_code = "venue_not_a_row"
+    default_detail = gettext_lazy(
+        "This task is now for the venue, which is calculated separately. Delete the cost."
+    )
+
+
+class BudgetGroup(NamedTuple):
+    """Сборът на видимите редове от един вид фирма."""
+
+    category: str
+    amount: Decimal
 
 
 @dataclass(frozen=True)
@@ -47,6 +77,14 @@ class BudgetSummary:
     # Залата на сватбата е „при запитване“: в сбора няма нито наем, нито
     # минимална консумация.
     hall_on_request: bool = False
+    # Бюджетът без общото; под нула — над бюджета. None — без бюджет.
+    budget_left: Decimal | None = None
+    # `services`, разделено: договорените суми и плануваното по редовете без
+    # договорена цена; и по видове фирми. Само от видимите редове, затова
+    # services == services_agreed + services_planned == сбора на `groups`.
+    services_agreed: Decimal = ZERO
+    services_planned: Decimal = ZERO
+    groups: tuple = ()
 
 
 def private_of_task(task) -> str:
@@ -123,6 +161,70 @@ def save_task_line(task, *, category: str = "", **amounts) -> BudgetLine | None:
     return line
 
 
+def add_line(wedding, user, *, is_private: bool = False, **fields) -> BudgetLine:
+    """Разход, вписан на ръка (без задача). Правото в сметката се пита преди това.
+
+    `fields`: category, title и по желание planned, agreed, paid, due_date —
+    вече проверени (залата не е ред, виж serializers). Скрит разход отива в
+    личния списък на този, който го вписва; без такъв — отказ.
+    """
+    private_of = ""
+    if is_private:
+        private_of = track_of(wedding, user)
+        if private_of not in PERSONAL_TRACKS:
+            raise NoPersonalList()
+    line = BudgetLine.objects.create(wedding=wedding, private_of=private_of, **fields)
+    line.refresh_from_db()
+    return line
+
+
+def _lock_line(wedding, user, line):
+    """Заключените задача и ред — в този ред, както навсякъде другаде.
+
+    Редът се чете наново през visible_lines: междувременно може да е изтрит или
+    скрит от този човек — тогава все едно го няма.
+    """
+    task = None
+    if line.task_id:
+        task = Task.objects.select_for_update().filter(pk=line.task_id).first()
+    current = (
+        visible_lines(wedding, user).select_for_update(of=("self",)).filter(pk=line.pk).first()
+    )
+    if current is None:
+        raise NotFound()
+    return current, task if current.task_id else None
+
+
+def change_line(wedding, user, line, **changes) -> BudgetLine:
+    """Променя ред, който човекът вижда; `changes` са вече проверени.
+
+    Ред от задача се пише само през save_task_line: тук се сменят плануваното,
+    даденото и срокът, а името, видът и дали е скрит идват от задачата.
+    Вписаният на ръка се променя изцяло; от скрит може да стане споделен
+    (обратното се отказва преди това).
+    """
+    with transaction.atomic():
+        current, task = _lock_line(wedding, user, line)
+        if task is not None:
+            if (task.category or current.category) == ServiceCategory.VENUE:
+                raise VenueNotARow()
+            return save_task_line(task, category=current.category, **changes)
+        if changes.pop("is_private", None) is False:
+            current.private_of = ""
+        for name, value in changes.items():
+            setattr(current, name, value)
+        current.save()
+        current.refresh_from_db()
+        return current
+
+
+def delete_line(wedding, user, line) -> None:
+    """Маха реда. Задачата му, фирмата ѝ и сделките не се пипат."""
+    with transaction.atomic():
+        current, _task = _lock_line(wedding, user, line)
+        current.delete()
+
+
 def summarize(wedding, user=None) -> BudgetSummary:
     """Сметката, както я вижда `user`: чуждият скрит ред не влиза и в сбора.
 
@@ -162,6 +264,18 @@ def summarize(wedding, user=None) -> BudgetSummary:
     total = to_cents(food + hall + services + reserve)
     paid = to_cents(wedding.venue_paid + sum((line.paid for line in lines), ZERO))
 
+    # Разбивките са от същите редове, без нова заявка: чуждият скрит ред не е тук.
+    agreed = sum((line.agreed for line in lines if line.agreed > 0), ZERO)
+    planned = sum((line.planned for line in lines if line.agreed <= 0), ZERO)
+    by_kind: dict[str, Decimal] = {}
+    for line in lines:
+        by_kind[line.category] = by_kind.get(line.category, ZERO) + line.amount
+    groups = tuple(
+        BudgetGroup(kind, to_cents(by_kind[kind]))
+        for kind in ServiceCategory.values
+        if kind in by_kind
+    )
+
     return BudgetSummary(
         currency=wedding.currency,
         guest_count=guest_count,
@@ -177,4 +291,8 @@ def summarize(wedding, user=None) -> BudgetSummary:
         lines=tuple(lines),
         deals=totals_for(wedding, user),
         hall_on_request=bool(hall_record) and not hall_record.prices_public,
+        budget_left=None if wedding.budget_total is None else wedding.budget_total - total,
+        services_agreed=to_cents(agreed),
+        services_planned=to_cents(planned),
+        groups=groups,
     )

@@ -371,6 +371,18 @@ export interface WeddingBudget {
   over_budget: boolean;
   /** Залата не е сметната: ресторантът казва сумите ѝ при запитване. */
   hall_on_request: boolean;
+  /** Бюджетът без общото; под нула — над него; null — без бюджет. По-стар сървър не праща тези четири. */
+  budget_left?: Money | null;
+  /** „Услуги“, разделени на договорени суми и само планувани. */
+  services_agreed?: Money;
+  services_planned?: Money;
+  /** „Услуги“ по видове фирми, по реда на сървъра; само видове с ред. */
+  groups?: BudgetGroup[];
+}
+
+export interface BudgetGroup {
+  category: string;
+  amount: Money;
 }
 
 // ——— Двойката на деня (началната страница) ———

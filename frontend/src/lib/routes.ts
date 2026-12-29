@@ -135,6 +135,35 @@ export function tasksHref({ show, list, page, edit, remove, done, turn, plan, ch
   return query ? `${TASKS_PATH}?${query}` : TASKS_PATH;
 }
 
+// „Разходи“ на сватбата (модул MG). Стъпките са в адреса — работят и без JavaScript.
+
+export const BUDGET_PATH = `${routes.myWedding}/razhodi`;
+export const BUDGET_TURN_PARAM = "hod";
+/** Мястото на формата за нов разход. */
+export const BUDGET_ADD_ANCHOR = "nov-razhod";
+
+export interface BudgetHrefOptions {
+  /** Номерът на реда за стъпката „промяна“. */
+  edit?: number;
+  /** Номерът на реда за потвърждението за триене. */
+  remove?: number;
+  /** Кодът на бележката „готово“ след записа. */
+  done?: string;
+  /** Кое поред действие е: всяко дава нов адрес, за да се види и второто еднакво. */
+  turn?: string;
+}
+
+/** Адрес на „Разходи“: budgetHref({ edit: 7 }) → "/moyata-svatba/razhodi?promyana=7" */
+export function budgetHref({ edit, remove, done, turn }: BudgetHrefOptions = {}): string {
+  const params = new URLSearchParams();
+  if (edit) params.set(EDIT_STEP_PARAM, String(edit));
+  if (remove) params.set(DELETE_STEP_PARAM, String(remove));
+  if (done) params.set(DONE_PARAM, done);
+  if (turn) params.set(BUDGET_TURN_PARAM, turn);
+  const query = params.toString();
+  return query ? `${BUDGET_PATH}?${query}` : BUDGET_PATH;
+}
+
 /** The anchor of one task: its title in the list and in „Моят план“. */
 export const taskTitleId = (task: number): string => `task-${task}-title`;
 

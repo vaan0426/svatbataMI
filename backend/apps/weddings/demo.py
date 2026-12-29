@@ -12,6 +12,8 @@ from decimal import Decimal
 
 from django.db.models import Sum
 
+from apps.budget.services import add_line
+from apps.directory.models import ServiceCategory
 from apps.venues.models import HallLayout, Menu
 
 from .agreements import agree
@@ -24,7 +26,7 @@ from .models import (
     TaskTrack,
     WeddingEvent,
 )
-from .privacy import partner_rows
+from .privacy import partner_rows, track_of
 from .programme import next_order
 from .tracks import start_track
 
@@ -107,6 +109,38 @@ def _set_status(task, status: str, couple) -> None:
     if status == TaskStatus.DONE:
         task.completed_by = couple
     task.save(update_fields=["status", "updated_at"])
+
+
+# --- Разходите, вписани на ръка -------------------------------------------------------
+
+# Само планувани суми; последният е изненада на булката и младоженецът не го вижда.
+COSTS = (
+    {
+        "category": ServiceCategory.FLOWERS,
+        "title": "Букетът и цветята по масите",
+        "planned": Decimal("900.00"),
+    },
+    {
+        "category": ServiceCategory.TRANSPORT,
+        "title": "Кола за младоженците",
+        "planned": Decimal("300.00"),
+    },
+    {
+        "category": ServiceCategory.GIFTS,
+        "title": "Часовник за Георги",
+        "planned": Decimal("250.00"),
+        "is_private": True,
+    },
+)
+
+
+def fill_costs(wedding, couple) -> None:
+    """Разходите без задача, през същата услуга, през която ги вписва двойката."""
+    has_list = track_of(wedding, couple) is not None
+    for cost in COSTS:
+        # Без личен списък изненадата отпада, вместо да стане споделена.
+        if has_list or not cost.get("is_private"):
+            add_line(wedding, couple, **cost)
 
 
 # --- Ресторантът ---------------------------------------------------------------------
@@ -212,11 +246,11 @@ def has_planning(wedding) -> bool:
 
 
 def clear(wedding) -> None:
-    """Маха задачите, програмата, вписаните фирми и избора на ресторант.
+    """Маха задачите, разходите, програмата, вписаните фирми и избора на ресторант.
 
-    Всичко, което остане без задача (редът в сметката), се маха заедно с нея.
+    Разходите се махат всички — и вписаните на ръка: иначе ново правене ги удвоява.
     """
-    wedding.budget_lines.filter(task__isnull=False).delete()
+    wedding.budget_lines.all().delete()
     wedding.tasks.all().delete()
     wedding.removed_task_keys.all().delete()
     wedding.events.all().delete()

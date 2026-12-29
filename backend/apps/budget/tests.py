@@ -106,6 +106,60 @@ class BudgetSummaryTests(TestCase):
         self.assertEqual(summary.food, Decimal("5000.00"))
         self.assertEqual(summary.total, Decimal("5500.00"))
 
+    def add_line(self, category, planned="0", agreed="0", **extra):
+        return BudgetLine.objects.create(
+            wedding=self.wedding,
+            category=category,
+            title="Ред",
+            planned=Decimal(planned),
+            agreed=Decimal(agreed),
+            **extra,
+        )
+
+    def test_services_are_split_into_agreed_and_planned_and_grouped_by_kind(self):
+        self.add_line(ServiceCategory.PHOTO, planned="1000", agreed="800")
+        self.add_line(ServiceCategory.OTHER, planned="50")
+        self.add_line(ServiceCategory.PHOTO, planned="120.50")
+        self.add_line(ServiceCategory.DECOR)
+
+        summary = summarize(self.wedding)
+
+        self.assertEqual(summary.services, Decimal("970.50"))
+        self.assertEqual(summary.services_agreed, Decimal("800.00"))
+        self.assertEqual(summary.services_planned, Decimal("170.50"))
+        # По реда на видовете, само тези с ред; ред без цена също държи вида си.
+        self.assertEqual(
+            summary.groups,
+            (
+                ("decor", Decimal("0.00")),
+                ("photo", Decimal("920.50")),
+                ("other", Decimal("50.00")),
+            ),
+        )
+
+    def test_without_lines_there_is_nothing_to_split(self):
+        summary = summarize(self.wedding)
+        self.assertEqual(
+            (summary.services_agreed, summary.services_planned, summary.groups),
+            (Decimal("0"), Decimal("0"), ()),
+        )
+
+    def test_what_is_left_of_the_budget(self):
+        self.assertIsNone(summarize(self.wedding).budget_left)
+        for budget, left in (("7000", "500"), ("6500", "0"), ("6000", "-500")):
+            with self.subTest(budget=budget):
+                self.wedding.budget_total = Decimal(budget)
+                summary = summarize(self.wedding)
+                self.assertEqual(summary.budget_left, Decimal(left))
+                self.assertEqual(summary.over_budget, summary.budget_left < 0)
+
+    def test_without_a_viewer_only_the_shared_lines_are_split(self):
+        self.add_line(ServiceCategory.DECOR, planned="100")
+        self.add_line(ServiceCategory.GIFTS, planned="900", private_of="bride")
+        summary = summarize(self.wedding)
+        self.assertEqual(summary.services_planned, Decimal("100.00"))
+        self.assertEqual(summary.groups, (("decor", Decimal("100.00")),))
+
     def test_remaining_never_goes_below_zero(self):
         self.wedding.venue_paid = Decimal("99999")
         self.wedding.save()
