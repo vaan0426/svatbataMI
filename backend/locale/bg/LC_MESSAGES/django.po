@@ -2124,3 +2124,19 @@ msgid "%(count)d change is no longer waiting: the firm changed or withdrew it, o
 msgid_plural "%(count)d changes are no longer waiting: the firms changed or withdrew them, or someone already decided them. Look at the list again."
 msgstr[0] "%(count)d промяна вече не чака: фирмата я е сменила или отказала, или някой вече е решил. Вижте списъка отново."
 msgstr[1] "%(count)d промени вече не чакат: фирмите са ги сменили или отказали, или някой вече е решил. Вижте списъка отново."
+
+#: apps/core/admin_tools.py
+msgid "Reason"
+msgstr "Причина"
+
+#: apps/core/templates/admin/action_with_reason.html
+msgid "This will be done for:"
+msgstr "Ще бъде направено за:"
+
+#: apps/core/templates/admin/action_with_reason.html
+msgid "The reason is written in the log of the team's actions. It cannot be changed or deleted later."
+msgstr "Причината се записва в дневника на действията на екипа. След това не може да се променя или изтрива."
+
+#: apps/core/templates/admin/action_with_reason.html
+msgid "Confirm"
+msgstr "Потвърждаване"
