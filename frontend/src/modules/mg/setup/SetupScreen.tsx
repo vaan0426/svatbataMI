@@ -89,7 +89,7 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
         <p className="text-13 font-bold text-balance uppercase tracking-[0.12em] text-rose">
           {t(step === "pregled" ? "setup.returning.title" : "setup.metaTitle")}
         </p>
-        <p className="text-pretty text-14 text-muted sm:text-16">{t("setup.lead")}</p>
+        {step === "pregled" ? null : <p className="text-pretty text-14 text-muted sm:text-16">{t("setup.lead")}</p>}
       </header>
       {done === SETUP_CLEARED && !draft ? <Notice tone="success">{t("setup.review.cleared")}</Notice> : null}
       <p role="status" className="sr-only">
