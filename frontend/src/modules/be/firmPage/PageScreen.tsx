@@ -81,6 +81,7 @@ export async function PageScreen({ rawFirm }: { rawFirm: string }) {
   // Центровете на градовете са за картата под адреса.
   const towns: FormTown[] = (cities.ok ? cities.data : []).map(({ slug, name, latitude, longitude }) => ({ slug, name, latitude, longitude }));
   if (!towns.some((town) => town.slug === page.city.slug)) towns.unshift(page.city);
+  // Точката: собственикът я мести във формата, а пробният профил само гледа къде стои фирмата.
   const pin = {
     styleUrl: getEnv().mapStyleUrl,
     latitude: page.latitude,
@@ -129,7 +130,6 @@ export async function PageScreen({ rawFirm }: { rawFirm: string }) {
                   [t("firmPage.page.place.address"), page.address],
                 ]}
               />
-              {/* Пробният профил гледа къде стои примерната фирма; точката не се мести. */}
               {session.isDemo ? <PlacePicker {...pin} town={page.city} disabled /> : null}
             </>
           )}
