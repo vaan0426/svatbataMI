@@ -192,7 +192,7 @@ def _side(name: str, value: str) -> str:
 
 
 def _moment(value) -> str:
-    return formats.date_format(timezone.localtime(value), "SHORT_DATETIME_FORMAT")
+    return formats.date_format(timezone.localtime(value), "DATETIME_FORMAT")
 
 
 class WaitingChangeMixin:

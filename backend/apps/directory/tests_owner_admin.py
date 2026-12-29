@@ -175,6 +175,9 @@ class WaitingChangesAdminTests(OwnerData):
         self.assertNotIn("<i>Нова</i>", page)
         self.assertNotIn("<b>Чужда</b>", page)
         self.assertIn("&lt;i&gt;Нова&lt;/i&gt;", page)
+        # Датата е изписана както в останалите списъци на таблото.
+        waiting_since = timezone.localtime(PageChange.objects.get(business=self.firm).waiting_since)
+        self.assertIn(formats.date_format(waiting_since, "DATETIME_FORMAT"), page)
         rows = response.context["cl"].result_list
         self.assertEqual([row.business_id for row in rows], [self.firm.pk, self.foreign.pk])
         self.assertNotEqual(rows[0].pk, first.pk)
