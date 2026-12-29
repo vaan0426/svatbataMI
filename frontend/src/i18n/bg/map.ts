@@ -164,7 +164,7 @@ export const map = {
     gifts: "Подаръци",
     flowers: "Цветя",
     invitations: "Покани",
-    agency: "Агенция",
+    agency: "Сватбена агенция",
     catering: "Кетъринг",
     cake: "Торти и сладкиши",
     transport: "Превоз",

@@ -6,6 +6,7 @@ import { cx } from "./cx";
 
 // Избор на едно от няколко: карти (с описание), сегменти (къси бутони в ред) или плочки
 // (много къси възможности: по две и на телефон, грешката е над тях, при първата).
+// Под 360px знакът на плочката застава над името — до него дългите думи се късаха по средата.
 // Истински радио бутони вътре — работи с клавиатурата и без JavaScript в Server Action форма.
 
 export interface RadioOption {
@@ -86,7 +87,7 @@ export function RadioCards({
                   "min-h-11 flex-1 items-center justify-center rounded-full border-2 border-transparent px-4 text-14 font-semibold text-ink has-[:checked]:border-main has-[:checked]:bg-tint has-[:checked]:text-main",
                 !segmented &&
                   "min-h-11 rounded-control border border-line-control bg-surface has-[:checked]:border-2 has-[:checked]:border-main has-[:checked]:bg-tint has-[:checked]:text-main",
-                tiles && "motion-host min-w-0 items-center px-2 py-1.5",
+                tiles && "motion-host min-w-0 items-center px-2 py-1.5 max-[359px]:justify-center",
                 !segmented && !tiles && "flex-col gap-1 p-4",
                 "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-main",
               )}
@@ -110,7 +111,8 @@ export function RadioCards({
               <span
                 className={cx(
                   !segmented && !tiles && "text-16 font-semibold",
-                  tiles && "flex min-w-0 items-center gap-2 text-14 font-semibold [overflow-wrap:anywhere]",
+                  tiles &&
+                    "flex min-w-0 items-center gap-2 text-14 font-semibold [overflow-wrap:anywhere] max-[359px]:flex-col max-[359px]:gap-1 max-[359px]:text-center",
                 )}
               >
                 {option.label}
