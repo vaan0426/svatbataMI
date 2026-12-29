@@ -59,10 +59,7 @@ export async function startSetupAction(previous: SetupFormState, formData: FormD
   redirect(searchFromSetup(typed, { withVenues: lists.kinds.some((kind) => kind.key === VENUE_KIND) }));
 }
 
-/**
- * Един въпрос на /zapochnete: записва отговора и отваря следващия, прегледа или стъпката, която
- * човекът е натиснал в реда отгоре („goto“).
- */
+/** Един въпрос на /zapochnete: записва отговора и отваря следващия (или прегледа). */
 export async function saveStepAction(previous: SetupFormState, formData: FormData): Promise<SetupFormState> {
   const step = SETUP_STEPS.find((item) => item === formData.get("step"));
   if (!step || step === "pregled") redirect(setupHref());
@@ -84,6 +81,7 @@ export async function saveStepAction(previous: SetupFormState, formData: FormDat
   }
   const fromReview = formData.get("from") === "pregled";
   const following: SetupStep = fromReview ? "pregled" : (SETUP_STEPS[SETUP_STEPS.indexOf(step) + 1] ?? "pregled");
+  // Натиснатата стъпка в реда отгоре („goto“) е преди следващата по ред; записът по-горе е същият.
   const next = SETUP_STEPS.find((item) => item === formData.get(GOTO_FIELD)) ?? following;
   refresh();
   // Натисната е самата отворена стъпка: остава и пътят обратно към прегледа.
