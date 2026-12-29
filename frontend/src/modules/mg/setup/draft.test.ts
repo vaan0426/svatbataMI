@@ -13,6 +13,10 @@ import { EMPTY_ANSWERS, type SetupAnswers, type SetupWhen } from "./answers";
 import {
   clearSetupDraft,
   decodeDraft,
+  dropSaveIntent,
+  markDraftToSave,
+  readDraftToSave,
+  SAVE_INTENT_MAX_AGE,
   encodeDraft,
   readSetupDraft,
   SETUP_COOKIE,
@@ -145,5 +149,38 @@ describe("четенето и записът на отговорите", () => {
       [SETUP_COOKIE, "", { httpOnly: true, sameSite: "lax", path: "/", secure: false, maxAge: 0 }],
       [SETUP_COOKIE, "", { httpOnly: true, sameSite: "lax", path: "/", secure: false, maxAge: 0 }],
     ]);
+  });
+});
+
+describe("„искам да ги запазя в профил“", () => {
+  const stored = (data: object) => jar.get.mockReturnValue({ value: cookie({ city: "ruse", ...data }) });
+
+  it("важи един час", async () => {
+    stored({ save: seconds });
+    expect(await readDraftToSave(NOW + SAVE_INTENT_MAX_AGE * 1000)).toMatchObject({ city: "ruse" });
+    expect(await readDraftToSave(NOW + (SAVE_INTENT_MAX_AGE + 1) * 1000)).toBeNull();
+  });
+
+  it("без бележката няма намерение, а отговорите се четат", async () => {
+    stored({});
+    expect(await readDraftToSave(NOW)).toBeNull();
+    expect(decodeDraft(cookie({ city: "ruse" }), NOW)).toMatchObject({ city: "ruse" });
+  });
+
+  it("повредена бележка прави бисквитката празна", () => {
+    for (const save of ["1", 1.5, seconds + 10 * 24 * 60 * 60]) expect(decodeDraft(cookie({ city: "ruse", save }), NOW)).toBeNull();
+  });
+
+  it("натискането я слага, смененият отговор и отказът я махат", async () => {
+    jar.get.mockReturnValue({ value: encodeDraft({ ...EMPTY_ANSWERS, city: "ruse" }) });
+    await markDraftToSave();
+    const marked = jar.set.mock.calls.at(-1)![1] as string;
+    expect(JSON.parse(marked).save).toBeTypeOf("number");
+
+    jar.get.mockReturnValue({ value: marked });
+    await writeSetupDraft({ ...EMPTY_ANSWERS, city: "varna" });
+    expect(JSON.parse(jar.set.mock.calls.at(-1)![1] as string).save).toBeUndefined();
+    await dropSaveIntent();
+    expect(JSON.parse(jar.set.mock.calls.at(-1)![1] as string).save).toBeUndefined();
   });
 });

@@ -369,6 +369,21 @@ export const DELETE_STEP_PARAM = "iztrivane";
 /** Бележката „готово“ след записа: ?gotovo=… */
 export const DONE_PARAM = "gotovo";
 
+// „Моята сватба“ след отговорите на въпросите за сватбата: ?gotovo= и кое поле (?pole=).
+export const ANSWERS_SAVED = "zapazeni";
+export const ANSWERS_HAVE_WEDDING = "ima-svatba";
+export const ANSWERS_CHECK = "proverete";
+export const ANSWERS_FIELD_PARAM = "pole";
+
+/** myWeddingHref({ done: ANSWERS_CHECK, field: "city" }) → "/moyata-svatba?gotovo=proverete&pole=city" */
+export function myWeddingHref({ done, field }: { done?: string; field?: string } = {}): string {
+  const params = new URLSearchParams();
+  if (done) params.set(DONE_PARAM, done);
+  if (field) params.set(ANSWERS_FIELD_PARAM, field);
+  const query = params.toString();
+  return query ? `${routes.myWedding}?${query}` : routes.myWedding;
+}
+
 /** Адрес на стъпка: stepHref("/moyata-firma/12/zali/3", "promyana", "zala"). */
 export function stepHref(base: string, param: string, value: string | number): string {
   return `${base}?${new URLSearchParams({ [param]: String(value) }).toString()}`;

@@ -1,6 +1,7 @@
 // Речникът на сайта и функциите за четене: t("area.key", { име: стойност }) и
 // tn("area.key", брой). Всеки видим текст е тук — не в src/app, src/modules, src/ui.
 import { isPlural, type Plural } from "./plural";
+import { answers } from "./bg/answers";
 import { auth } from "./bg/auth";
 import { brand } from "./bg/brand";
 import { common } from "./bg/common";
@@ -69,6 +70,8 @@ export const dictionary = {
   favourites,
   // Линия setup-home.
   setup,
+  // Линия setup-save.
+  answers,
 } as const;
 
 export type Dictionary = typeof dictionary;

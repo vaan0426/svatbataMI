@@ -62,6 +62,8 @@ export interface RegisterInput {
   /** Две главни латински букви, например "BG"; може и "". */
   country?: string;
   language?: string;
+  /** Отговорите на въпросите за сватбата — само за личен профил. */
+  wedding?: WeddingInput;
 }
 
 /** 201 от POST /api/auth/register/ (едно и също, дори имейлът да е зает). */
@@ -73,6 +75,11 @@ export interface RegisterResponse {
 /** Отговорите само с "detail" (на английски — не се показва на хората). */
 export interface DetailResponse {
   detail: string;
+}
+
+/** 200 от POST /api/auth/verify-email/; wedding — само когато са чакали отговори. */
+export interface VerifyEmailResponse extends DetailResponse {
+  wedding?: "saved" | "kept";
 }
 
 /** Правата в една сватба, например "guests:write". */
@@ -172,6 +179,8 @@ export interface MeUser {
   language: string;
   /** Общият пробен профил — само за разглеждане (сървърът отказва всеки запис с код demo_read_only). */
   is_demo: boolean;
+  /** Отговорите за сватбата в профила: чакат или вече са сватба (по-стар сървър не го праща). */
+  wedding_answers?: "" | "waiting" | "saved";
 }
 
 /** GET /api/auth/me/ */
