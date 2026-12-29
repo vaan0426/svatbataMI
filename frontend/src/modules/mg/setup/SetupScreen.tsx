@@ -122,12 +122,21 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
           )}
         </div>
       </Card>
-      {step === "pregled" ? null : <p className="text-pretty text-13 text-muted">{t("setup.keptLong")}</p>}
+      {step === "pregled" ? null : (
+        <p className="text-pretty text-13 text-muted">
+          {t("setup.keptLong")}{" "}
+          <Link href={routes.privacy} className="underline">
+            {t("nav.privacy")}
+          </Link>
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-x-5">
         {direct()}
-        <Link href={routes.privacy} className={quiet}>
-          {t("nav.privacy")}
-        </Link>
+        {step === "pregled" ? (
+          <Link href={routes.privacy} className={quiet}>
+            {t("nav.privacy")}
+          </Link>
+        ) : null}
       </div>
     </Frame>
   );

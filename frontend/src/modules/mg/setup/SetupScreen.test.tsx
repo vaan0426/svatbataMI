@@ -87,6 +87,15 @@ describe("/zapochnete: въпросите", () => {
     for (const part of [progress, ...parts]) expect(source).toContain(part);
   });
 
+  it("поверителността: на въпрос е в изречението за пазенето, на прегледа е отделна връзка", async () => {
+    const question = await html({ step: "gosti" });
+    expect(question.match(/href="\/poveritelnost"/g)).toHaveLength(1);
+    expect(question).toMatch(/около 30 дни\. <a [^>]*href="\/poveritelnost"/);
+    const review = await html({ step: "pregled" });
+    expect(review.match(/href="\/poveritelnost"/g)).toHaveLength(1);
+    expect(review).not.toContain("около 30 дни. <a");
+  });
+
   it("„Гости“: казва кой брой се търси и не обещава място за двамата отгоре", async () => {
     const source = await html({ step: "gosti" });
     expect(source).toContain("Ресторантите се търсят за по-големия брой гости.");
