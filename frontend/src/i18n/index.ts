@@ -9,6 +9,7 @@ import { firm } from "./bg/firm";
 import { firmHome } from "./bg/firmHome";
 import { forFirms } from "./bg/forFirms";
 import { home } from "./bg/home";
+import { inquiries } from "./bg/inquiries";
 import { kinds } from "./bg/kinds";
 import { legal } from "./bg/legal";
 import { look } from "./bg/look";
@@ -43,6 +44,7 @@ export const dictionary = {
   profile,
   res,
   look,
+  inquiries,
 } as const;
 
 export type Dictionary = typeof dictionary;

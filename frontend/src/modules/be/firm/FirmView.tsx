@@ -1,10 +1,12 @@
-import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { t, tn } from "@/i18n";
 import type { BusinessDetail } from "@/lib/api/types";
 import { formatNumber, formatPriceRange } from "@/lib/format";
 import { searchHref } from "@/lib/routes";
-import { Card, ComingSoon, Container, DemoMark, DemoNotice, Icon, KindChip, PageHeader } from "@/ui";
+import { Card, Container, DemoMark, DemoNotice, Icon, KindChip, PageHeader } from "@/ui";
+
+import { CarryingLink } from "../inquiries/CarriedLinks";
 
 import { FirmPhoto } from "./FirmPhoto";
 import {
@@ -20,9 +22,17 @@ import {
 } from "./helpers";
 
 // Видът на страницата на фирма — без връзка със сървъра (данните идват отвън).
-// „Запитване“ още го няма на сървъра — показва се като „Предстои“.
+// Главното действие („Изпратете запитване“ или защо не може) идва отвън — зависи кой гледа.
 
-export function FirmView({ firm, menusBelow = null }: { firm: BusinessDetail; menusBelow?: MenusBelow | null }) {
+export function FirmView({
+  firm,
+  menusBelow = null,
+  inquiry,
+}: {
+  firm: BusinessDetail;
+  menusBelow?: MenusBelow | null;
+  inquiry?: ReactNode;
+}) {
   const place = firmPlace(firm);
   const price = formatPriceRange(firm.price_from, firm.price_to, firm.currency);
   const phone = telHref(firm.phone);
@@ -38,19 +48,20 @@ export function FirmView({ firm, menusBelow = null }: { firm: BusinessDetail; me
   return (
     <Container className="flex flex-col gap-6 pb-12 pt-4">
       {firm.is_demo ? <DemoNotice /> : null}
-      <Link
+      <CarryingLink
         href={searchHref({ city: firm.city.slug, category: firm.category })}
         className="inline-flex min-h-11 items-center gap-1.5 self-start font-semibold text-link"
       >
         <Icon name="back" className="size-[18px]" />
         {t("firm.backToResults", { place })}
-      </Link>
+      </CarryingLink>
       <PageHeader title={firm.name}>
         <div className="flex flex-wrap items-center gap-2">
           <KindChip kind={firm.category} />
           {firm.is_demo ? <DemoMark /> : null}
           <span className="text-14 text-muted">{firm.city.name}</span>
         </div>
+        {inquiry}
       </PageHeader>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -161,9 +172,6 @@ export function FirmView({ firm, menusBelow = null }: { firm: BusinessDetail; me
               ) : null}
             </dl>
           </Card>
-          <ComingSoon module="BE" sign="inquiry" title={t("firm.inquiry.title")}>
-            {t("firm.inquiry.text")}
-          </ComingSoon>
         </aside>
       </div>
     </Container>

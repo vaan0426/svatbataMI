@@ -5,6 +5,9 @@ import type { BusinessListItem } from "@/lib/api/types";
 
 import { FirmCard } from "./FirmCard";
 
+const navigation = vi.hoisted(() => ({ params: new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => navigation.params }));
+
 vi.mock("next/link", () => ({
   default: ({ href, children, prefetch, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => (
     <a href={href} data-prefetch={String(prefetch ?? "auto")} {...rest}>
@@ -40,6 +43,13 @@ describe("FirmCard", () => {
   it("връзката не зарежда предварително страницата — търсенето не изчерпва заявките на посетителя", () => {
     render(<FirmCard firm={firm()} />);
     expect(screen.getByRole("link", { name: "Липите" })).toHaveAttribute("data-prefetch", "false");
+  });
+
+  it("връзката към фирмата носи избраните фирми и задачата", () => {
+    navigation.params = new URLSearchParams("izbrani=venue.63.64&zadacha=7");
+    render(<FirmCard firm={firm()} />);
+    expect(screen.getByRole("link", { name: "Липите" })).toHaveAttribute("href", "/firmi/7?izbrani=venue.63.64&zadacha=7");
+    navigation.params = new URLSearchParams();
   });
 
   it("име-връзка, вид, град, адрес и цена", () => {

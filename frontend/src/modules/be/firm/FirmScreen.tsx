@@ -8,6 +8,8 @@ import { getBusiness } from "@/lib/api";
 import { firmHref } from "@/lib/routes";
 import { Container, ErrorState } from "@/ui";
 
+import { FirmInquiryAction } from "../inquiries/FirmInquiryAction";
+
 import { FirmView } from "./FirmView";
 import { firmMetaDescription, parseFirmId, safeHttpUrl, type MenusBelow } from "./helpers";
 
@@ -57,5 +59,5 @@ export async function FirmScreen({ rawId, menusBelow }: { rawId: string; menusBe
       </Container>
     );
   }
-  return <FirmView firm={result.data} menusBelow={menusBelow} />;
+  return <FirmView firm={result.data} menusBelow={menusBelow} inquiry={<FirmInquiryAction firm={result.data.id} isDemo={result.data.is_demo} />} />;
 }

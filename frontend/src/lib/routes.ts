@@ -67,6 +67,28 @@ export function firmTermsHref(firm: number): string {
   return `${routes.myFirm}/${firm}/uslovia`;
 }
 
+// Запитванията на двойката (BE). Под „Моята сватба“ са, затова искат вход.
+
+/** Запитванията на сватбата: /moyata-svatba/zapitvania */
+export const inquiriesPath = `${routes.myWedding}/zapitvania`;
+/** Новото запитване: /moyata-svatba/zapitvania/novo */
+export const newInquiryPath = `${inquiriesPath}/novo`;
+/** Избраните фирми в адреса на новото запитване: ?firmi=12.15 */
+export const INQUIRY_FIRMS_PARAM = "firmi";
+/** Задачата, от която тръгва запитването: ?zadacha=7 */
+export const INQUIRY_TASK_PARAM = "zadacha";
+/** Изборът на няколко фирми в търсенето — видът и номерата: ?izbrani=venue.12.15 */
+export const CHOICE_PARAM = "izbrani";
+
+/** Новото запитване с избрани фирми: newInquiryHref([12, 15]) → /moyata-svatba/zapitvania/novo?firmi=12.15 */
+export function newInquiryHref(firms: readonly number[], task?: number | null): string {
+  const params = new URLSearchParams();
+  if (firms.length > 0) params.set(INQUIRY_FIRMS_PARAM, firms.join("."));
+  if (task) params.set(INQUIRY_TASK_PARAM, String(task));
+  const query = params.toString();
+  return query ? `${newInquiryPath}?${query}` : newInquiryPath;
+}
+
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";
 export const DELETE_STEP_PARAM = "iztrivane";

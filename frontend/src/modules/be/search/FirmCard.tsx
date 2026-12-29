@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { t, tn } from "@/i18n";
 import type { BusinessListItem } from "@/lib/api/types";
 import { formatDate, formatNumber, formatPriceRange } from "@/lib/format";
@@ -8,15 +6,26 @@ import { Badge, DemoMark, KindChip } from "@/ui";
 
 import { FirmPhoto } from "../firm/FirmPhoto";
 import { fullAddress, shownVenueFacts, type ShownVenueFacts } from "../firm/helpers";
+import { CarryingLink } from "../inquiries/CarriedLinks";
+import { ChoiceCheckbox } from "../inquiries/SearchChoice";
 
 import { formatKm } from "./filters";
 
 // Карта на фирма в резултатите: снимка, име (връзка към страницата), вид, адресът с
 // града (градът — веднъж, както на страницата на фирмата), за ресторант — места, куверт, градина и паркинг, цена, „Свободна на …“ (когато се търси по дата) и „Примерна фирма“.
-// Връзката към страницата е с prefetch={false}: иначе всяка видяна карта праща заявка, която се
+// Връзката към страницата (CarryingLink — носи избора) е с prefetch={false}: иначе всяка видяна карта праща заявка, която се
 // брои на посетителя, и след няколко страници с резултати менютата на ресторанта не се зареждат.
 
-export function FirmCard({ firm, freeOn }: { firm: BusinessListItem; freeOn?: string | null }) {
+export function FirmCard({
+  firm,
+  freeOn,
+  choiceMax,
+}: {
+  firm: BusinessListItem;
+  freeOn?: string | null;
+  /** Колко фирми побира едно запитване; без него картата няма отметка за избор. */
+  choiceMax?: number;
+}) {
   const price = formatPriceRange(firm.price_from, firm.price_to, firm.currency);
   const km = formatKm(firm.distance_km);
   const freeDate = formatDate(freeOn);
@@ -29,9 +38,9 @@ export function FirmCard({ firm, freeOn }: { firm: BusinessListItem; freeOn?: st
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-sans text-18 font-bold">
-            <Link href={firmHref(firm.id)} prefetch={false} className="text-ink underline-offset-4 hover:text-main hover:underline">
+            <CarryingLink href={firmHref(firm.id)} className="text-ink underline-offset-4 hover:text-main hover:underline">
               {firm.name}
-            </Link>
+            </CarryingLink>
           </h3>
           {firm.is_demo ? <DemoMark /> : null}
         </div>
@@ -50,6 +59,9 @@ export function FirmCard({ firm, freeOn }: { firm: BusinessListItem; freeOn?: st
             </Badge>
           ) : null}
         </div>
+        {choiceMax !== undefined ? (
+          <ChoiceCheckbox id={firm.id} kind={firm.category} name={firm.name} max={choiceMax} />
+        ) : null}
       </div>
     </article>
   );

@@ -8,8 +8,9 @@ apps/weddings/rights.py. Без потвърден имейл само се гл
 
 from django.db.models import Prefetch
 from rest_framework import mixins, status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.accounts.demo import is_demo_account, without_real_couples
 from apps.core.permissions import IsVerifiedEmail
@@ -34,6 +35,20 @@ def checked(serializer_class, data, **kwargs) -> dict:
     serializer = serializer_class(data=data, **kwargs)
     serializer.is_valid(raise_exception=True)
     return serializer.validated_data
+
+
+class InquiryLimitsView(APIView):
+    """GET /api/inquiry-limits/ — границите на запитванията, без вход.
+
+    {"firms_per_inquiry", "firms_per_kind", "firms_per_day"}: сайтът ги пита,
+    за да не предлага избор, който сървърът ще откаже. Нищо лично няма в тях.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response(services.inquiry_limits())
 
 
 class CoupleInquiryViewSet(

@@ -1,7 +1,12 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ getCities: vi.fn(), getCategories: vi.fn(), searchBusinesses: vi.fn() }));
+const api = vi.hoisted(() => ({
+  getCities: vi.fn(),
+  getCategories: vi.fn(),
+  searchBusinesses: vi.fn(),
+  loadInquiryLimits: vi.fn(),
+}));
 vi.mock("@/lib/api", () => api);
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -43,6 +48,7 @@ beforeEach(() => {
     data: [{ value: "venue", key: "venue", label: "Venue", module: "RES", is_open: true }],
   });
   api.searchBusinesses.mockResolvedValue(found(0));
+  api.loadInquiryLimits.mockResolvedValue({ firms_per_inquiry: 5, firms_per_kind: 10, firms_per_day: 15 });
 });
 
 describe("SearchScreen — празен резултат при ресторантите", () => {
