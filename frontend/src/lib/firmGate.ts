@@ -9,7 +9,7 @@
 import { apiRequest, visitorIpFrom, type ApiRequest, type ApiResult } from "@/lib/api/core";
 import { getEnv } from "@/lib/env";
 import type { MeResponse } from "@/lib/api/types";
-import { parseFirmId, routes } from "@/lib/routes";
+import { coupleDealsPath, parseFirmId, routes } from "@/lib/routes";
 
 /** Адрес, на който няма и не може да има страница (папките с "_" в src/app не са адреси). */
 export const NOT_FOUND_PATH = "/_nyama-takava-stranica";
@@ -119,4 +119,42 @@ export async function missingOwnVenuePath(
   if (layout === undefined) return null;
   const layouts = (found.data as { layouts: Array<{ id: number }> }).layouts;
   return layouts.some((item) => item.id === layout) ? null : NOT_FOUND_PATH;
+}
+
+// ——— Картонът на сделка на двойката (/moyata-svatba/sdelki/<номер>) ———
+// Чужда, липсваща и скрита от другия сделка дават едно и също „Няма такава страница“ с 404.
+// Адресът не носи номера на сватбата: пита се всяка, в която човекът е един от двамата.
+
+const COUPLE_DEAL_PATH = new RegExp(`^${coupleDealsPath}/([^/]+)/?$`);
+
+/** Адресът за „Няма такава страница“, ако сделката не е на този човек; иначе null. */
+export async function missingCoupleDealPath(
+  pathname: string,
+  access: string,
+  headers: Pick<Headers, "get">,
+  lookup: FirmLookup = lookupFirm,
+): Promise<string | null> {
+  const raw = COUPLE_DEAL_PATH.exec(pathname)?.[1];
+  if (!raw) return null;
+  const deal = idOf(raw);
+  if (deal === null) return NOT_FOUND_PATH;
+
+  const ask = (path: string) =>
+    lookup({
+      path,
+      token: access,
+      cache: "none",
+      clientIp: visitorIpFrom(headers, getEnv().clientIpHeader),
+      timeoutMs: FIRM_CHECK_TIMEOUT_MS,
+    });
+
+  const me = await ask("/api/auth/me/");
+  if (!me.ok) return null;
+  for (const wedding of (me.data as MeResponse).weddings) {
+    if (wedding.my_role === "helper") continue;
+    const found = await ask(`/api/weddings/${wedding.id}/deals/${deal}/`);
+    // Намерена е — или сървърът не отговаря и страницата ще реши сама.
+    if (found.ok || found.status !== 404) return null;
+  }
+  return NOT_FOUND_PATH;
 }

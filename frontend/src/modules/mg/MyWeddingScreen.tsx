@@ -5,7 +5,7 @@ import { errorMessage } from "@/i18n/errors";
 import { getCities, getWeddingBudget, listWeddings } from "@/lib/api";
 import type { MeWedding, WeddingBudget } from "@/lib/api/types";
 import { todayIso } from "@/lib/format";
-import { routes, signInHref } from "@/lib/routes";
+import { coupleDealsPath, routes, signInHref } from "@/lib/routes";
 import { getAccessToken, requireUser } from "@/lib/session";
 import { ButtonLink, Card, ErrorState, IconPad, KindIcon, Notice, PageHeader, type SelectOption } from "@/ui";
 
@@ -165,6 +165,21 @@ function PlanningParts({ me }: { me: MeWedding | null }) {
           text={t("wedding.parts.inquiries.text")}
           free
           noAccess={!hasRight(me, "inquiries:read")}
+        />
+        <PlanningTile
+          icon={<IconPad name="offer" />}
+          title={t("deals.tile.title")}
+          text={t("deals.tile.text")}
+          ready
+          free
+          noAccess={!hasRight(me, "inquiries:read")}
+          action={
+            hasRight(me, "inquiries:read") ? (
+              <ButtonLink href={coupleDealsPath} prefetch={false} variant="quiet">
+                {t("deals.tile.action")}
+              </ButtonLink>
+            ) : null
+          }
         />
       </div>
     </section>

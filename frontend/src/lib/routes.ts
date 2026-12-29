@@ -67,6 +67,16 @@ export function firmTermsHref(firm: number): string {
   return `${routes.myFirm}/${firm}/uslovia`;
 }
 
+// Сделките на двойката под „Моята сватба“. Защитени са от само себе си: пътят им е под myWedding.
+
+/** „Сделки“ на двойката: /moyata-svatba/sdelki */
+export const coupleDealsPath = `${routes.myWedding}/sdelki`;
+
+/** Картонът на една сделка на двойката: /moyata-svatba/sdelki/7 */
+export function coupleDealPath(deal: number): string {
+  return `${coupleDealsPath}/${deal}`;
+}
+
 /** Отделна стъпка на тези екрани: ?promyana=… — промяна, ?iztrivane=… — потвърждение за триене. */
 export const EDIT_STEP_PARAM = "promyana";
 export const DELETE_STEP_PARAM = "iztrivane";

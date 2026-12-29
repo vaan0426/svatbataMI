@@ -1,7 +1,18 @@
 import type { NextRequest } from "next/server";
 
-import { missingFirmPath, missingOwnVenuePath } from "@/lib/firmGate";
-import { callRefreshEndpoint, handleSession, isPrefetchRequest } from "@/lib/session/proxySession";
+import { missingCoupleDealPath, missingFirmPath, missingOwnVenuePath } from "@/lib/firmGate";
+import { callRefreshEndpoint, handleSession, isPrefetchRequest, type SignedInGate } from "@/lib/session/proxySession";
+
+// Проверките за 404 на защитените страници: всяка отговаря null за чужд за нея път.
+const SIGNED_IN_CHECKS: readonly SignedInGate[] = [missingOwnVenuePath, missingCoupleDealPath];
+
+const signedInGate: SignedInGate = async (pathname, access, headers) => {
+  for (const check of SIGNED_IN_CHECKS) {
+    const missing = await check(pathname, access, headers);
+    if (missing) return missing;
+  }
+  return null;
+};
 
 // Proxy (в Next.js 16 така се казва бившият middleware). Тече преди страниците:
 // подновява входа и пази защитените страници. Логиката е в src/lib/session/proxySession.ts.
@@ -11,7 +22,7 @@ export async function proxy(request: NextRequest) {
   const notFoundPath = isPrefetchRequest(request.headers)
     ? null
     : await missingFirmPath(request.nextUrl.pathname, request.headers);
-  return handleSession(request, callRefreshEndpoint, notFoundPath, missingOwnVenuePath);
+  return handleSession(request, callRefreshEndpoint, notFoundPath, signedInGate);
 }
 
 export const config = {

@@ -4,6 +4,7 @@ import { isPlural, type Plural } from "./plural";
 import { auth } from "./bg/auth";
 import { brand } from "./bg/brand";
 import { common } from "./bg/common";
+import { deals } from "./bg/deals";
 import { errors } from "./bg/errors";
 import { firm } from "./bg/firm";
 import { firmHome } from "./bg/firmHome";
@@ -43,6 +44,7 @@ export const dictionary = {
   profile,
   res,
   look,
+  deals,
 } as const;
 
 export type Dictionary = typeof dictionary;

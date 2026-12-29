@@ -17,6 +17,7 @@ from apps.inquiries.serializers import BusinessNameSerializer, CityNameSerialize
 
 from .models import Deal, DealPayment, DealStage, DealVersion, Instalment
 from .totals import CENT, current_instalments, left_of, marked_on, versions_of
+from .tracks import tracks_of
 
 REASON_MAX_LENGTH = 2000
 
@@ -188,10 +189,17 @@ class CoupleDealSerializer(DealRowSerializer):
     inquiry = serializers.IntegerField(
         source="recipient.inquiry_id", read_only=True, default=None
     )
+    # Сделката е от скрития списък на гледащия. Само за двойката: тук стигат само
+    # сделките, които човекът вижда (visibility.py), а скрита вижда само чийто е
+    # списъкът. Фирмата такова поле не получава.
+    hidden_from_partner = serializers.SerializerMethodField()
 
     class Meta:
         model = Deal
-        fields = [*DealRowSerializer.ROW, "business", "inquiry"]
+        fields = [*DealRowSerializer.ROW, "business", "inquiry", "hidden_from_partner"]
+
+    def get_hidden_from_partner(self, deal) -> bool:
+        return bool(tracks_of(deal))
 
 
 class CoupleDealDetailSerializer(CardFields, CoupleDealSerializer):
