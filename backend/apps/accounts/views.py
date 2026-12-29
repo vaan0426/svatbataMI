@@ -78,7 +78,10 @@ class VerifyEmailView(PublicView):
         try:
             outcome = services.confirm_email(user)
         except services.ChangedMeanwhile:
-            raise serializers.ValidationError({"password": [WRONG_PASSWORD]}) from None
+            # Същият отказ като при грешна парола (VerifyEmailSerializer).
+            raise serializers.ValidationError(
+                {"password": [WRONG_PASSWORD]}, code="wrong_password"
+            ) from None
         body = {"detail": EMAIL_CONFIRMED}
         if outcome:
             # Само когато е чакало нещо; вижда го този с връзката и паролата.

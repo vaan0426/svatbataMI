@@ -161,13 +161,26 @@ class RegistrationWithAnswersTests(AnswersTestCase):
         self.register()
         self.assertIsNone(self.stored())
 
+    def test_a_replacement_sets_both_the_kind_of_firm_and_the_answers(self):
+        self.register(wedding=self.wedding())
+        self.register(account_kind="business", firm_kind="dj")
+        user = User.objects.get()
+        self.assertEqual((user.account_kind, user.firm_kind, user.role), ("business", "dj", "vendor"))
+        self.assertIsNone(user.wedding_answers)
+        self.register(wedding=self.wedding())
+        user = User.objects.get()
+        self.assertEqual((user.account_kind, user.firm_kind, user.role), ("personal", "", "couple"))
+        self.assertEqual(user.wedding_answers["wedding"]["title"], "Калина и Стоян")
+
     def test_two_registrations_in_the_same_second_leave_no_answers_behind(self):
         with mock.patch.object(User.objects, "create_user", side_effect=IntegrityError):
             self.assertEqual(self.register(wedding=self.wedding()).status_code, 201)
         self.assertFalse(User.objects.exists())
 
     def test_a_business_registration_with_answers_is_refused(self):
-        response = self.register(account_kind="business", wedding=self.wedding())
+        response = self.register(
+            account_kind="business", firm_kind="dj", wedding=self.wedding()
+        )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json(), {"wedding": ["wedding_answers_personal_only"]})
         self.assertFalse(User.objects.exists())
@@ -262,6 +275,8 @@ class ConfirmingTests(AnswersTestCase):
             response = self.confirm()
         self.assertEqual(response.status_code, 400)
         self.assertIn("password", response.json())
+        # Същият отказ като при грешна парола — и по кода.
+        self.assertEqual(response.data["password"][0].code, "wrong_password")
         self.assertFalse(User.objects.get().email_verified)
         self.assertFalse(Wedding.objects.exists())
 

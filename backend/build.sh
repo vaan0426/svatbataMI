@@ -12,7 +12,7 @@ python -c "import sqlite3; print('SQLite library', sqlite3.sqlite_version)" || t
 # временен файл, в който нищо не се пази. Показва само вида на базата.
 python manage.py show_database
 python manage.py migrate --no-input
-# Двете стъпки по-долу не са нужни, за да тръгне сървърът. Ако някоя не успее
+# Трите стъпки по-долу не са нужни, за да тръгне сървърът. Ако някоя не успее
 # (например сгрешен ADMIN_EMAIL или слаба ADMIN_PASSWORD), в дневника на Render
 # остават причината и ред „... failed“, а качването продължава.
 #

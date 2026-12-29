@@ -1,6 +1,7 @@
 """Отговорите от въпросите за сватбата минават по правилата на самата сватба."""
 
 from datetime import timedelta
+from unittest import mock
 
 from django.utils import timezone
 from rest_framework import serializers
@@ -70,6 +71,15 @@ class AnswersRulesTests(APITestCase):
         with self.assertRaises(serializers.ValidationError):
             from_answers.make(self.user, data)
         self.assertFalse(Wedding.objects.exists())
+
+    def test_the_passed_day_is_judged_by_the_country_of_the_settings(self):
+        data = {"title": "Нашата сватба", "date": ahead().isoformat()}
+        with (
+            self.settings(DEFAULT_COUNTRY="RO"),
+            mock.patch.object(from_answers, "Wedding", wraps=Wedding) as judged,
+        ):
+            self.assertEqual(from_answers.problems(data), {})
+        self.assertEqual(judged.call_args.kwargs["country"], "RO")
 
     def test_only_one_active_wedding_of_a_personal_account(self):
         wedding = from_answers.make(self.user, {"title": "Нашата сватба"})

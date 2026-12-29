@@ -9,6 +9,7 @@
 from datetime import date
 from decimal import Decimal
 
+from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
@@ -42,7 +43,7 @@ class AnswersSerializer(WeddingSerializer):
     def validate(self, attrs):
         attrs = super().validate(attrs)
         day = attrs.get("date")
-        if day and not Wedding(date=day, country="BG").is_active:
+        if day and not Wedding(date=day, country=settings.DEFAULT_COUNTRY).is_active:
             message = _("A day that has passed cannot be chosen.")
             raise serializers.ValidationError({"date": [message]})
         return attrs
