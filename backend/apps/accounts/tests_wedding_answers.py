@@ -9,6 +9,7 @@ from datetime import timedelta
 from io import StringIO
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth import hashers
 from django.core import mail as django_mail
 from django.core.management import call_command
@@ -36,6 +37,7 @@ from .tokens import RESET_PASSWORD, make_token
 
 ANSWERS = "/api/auth/wedding-answers/"
 REFUSED = {"wedding": ["wedding_answers_refused"]}
+EXPIRED = {"expired": True}
 
 
 def ahead(days=200):
@@ -402,7 +404,7 @@ class KeepingTests(AnswersTestCase):
         self.assertEqual(answers.state(old), "")
         self.assertIsNone(answers.waiting(old))
         self.register(email="nov@example.com")
-        self.assertIsNone(self.stored(old.email))
+        self.assertEqual(self.stored(old.email), EXPIRED)
         self.assertIsNotNone(self.stored(fresh.email))
 
     def test_days_come_from_the_settings_and_zero_keeps_nothing(self):
@@ -412,7 +414,41 @@ class KeepingTests(AnswersTestCase):
         set_number("wedding_answers_keep_days", 0)
         self.register(wedding=self.wedding())
         self.assertIsNone(self.stored())
-        self.assertIsNone(self.stored(user.email))
+        self.assertEqual(self.stored(user.email), EXPIRED)
+
+    def late(self):
+        self.register(wedding=self.wedding())
+        User.objects.update(date_joined=timezone.now() - timedelta(days=31))
+
+    def assert_said_expired(self):
+        self.assertEqual(self.confirm().json()["wedding"], "expired")
+        self.assertTrue(User.objects.get(email=self.EMAIL).email_verified)
+        self.assertIsNone(self.stored())
+        self.assertFalse(Wedding.objects.exists())
+
+    def test_confirming_too_late_says_so_and_deletes_the_answers(self):
+        self.late()
+        self.assert_said_expired()
+
+    def test_confirming_after_the_sweep_still_says_so(self):
+        self.late()
+        out = StringIO()
+        call_command("sweep_wedding_answers", stdout=out)
+        self.assertIn("deleted: 1", out.getvalue())
+        self.assertEqual(self.stored(), EXPIRED)
+        # Само отметка, без лични данни, и не се брои втори път.
+        self.assertEqual(answers.sweep(), 0)
+        set_number("wedding_answers_keep_days", 60)
+        self.assertEqual(answers.state(User.objects.get()), "")
+        self.assert_said_expired()
+
+    def test_the_sweep_command_deletes_no_account_and_the_deploy_runs_it(self):
+        set_number("unverified_account_delete_days", 1)
+        old = self.aged("star@example.com", 31)
+        call_command("sweep_wedding_answers", stdout=StringIO())
+        self.assertTrue(User.objects.filter(pk=old.pk).exists())
+        build = (settings.BASE_DIR / "build.sh").read_text(encoding="utf-8")
+        self.assertIn("python manage.py sweep_wedding_answers || echo", build)
 
     def test_purge_command_deletes_old_answers_and_dry_run_only_counts(self):
         set_number("unverified_account_delete_days", 0)
@@ -425,7 +461,7 @@ class KeepingTests(AnswersTestCase):
         call_command("purge_unverified_accounts", stdout=out)
         self.assertIn("Deleted the wedding answers of 1 accounts", out.getvalue())
         self.assertNotIn("@", out.getvalue())
-        self.assertIsNone(self.stored(old.email))
+        self.assertEqual(self.stored(old.email), EXPIRED)
 
     def test_answers_are_not_in_the_admin_letters_or_email_log(self):
         self.register(wedding=self.wedding())

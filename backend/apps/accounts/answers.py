@@ -6,7 +6,10 @@
 
 Колко дни чакат, казва числото wedding_answers_keep_days в core.Setting,
 броено от регистрацията (date_joined); 0 — не се пазят. Часовник няма: старите
-не се четат и се трият при всяка регистрация и с purge_unverified_accounts.
+не се четат и се трият при всяка регистрация, при всяко качване
+(sweep_wedding_answers) и с purge_unverified_accounts. На мястото на изтрити
+чакащи отговори остава само {"expired": true} — без лични данни, за да чуе
+човекът при потвърждаването, че вече не се пазят.
 """
 
 import logging
@@ -59,7 +62,9 @@ def state(user) -> str:
     stored = user.wedding_answers
     if not stored or not _fresh(user):
         return ""
-    return "saved" if stored.get("saved") else "waiting"
+    if stored.get("saved"):
+        return "saved"
+    return "waiting" if "wedding" in stored else ""
 
 
 def _store(user, value) -> None:
@@ -76,7 +81,7 @@ def make_wedding(user) -> str | None:
     """Прави сватбата от чакащите отговори на потвърден личен профил.
 
     None — няма какво; „saved“ — направена е; „kept“ — не може, отговорите
-    остават. Потвърждаването на имейла никога не пада заради тях.
+    остават; „expired“ — чакали са твърде дълго и вече ги няма. Потвърждаването на имейла никога не пада заради тях.
     """
     # demo.py внася services, а той — този файл; weddings внася accounts.
     from apps.weddings import from_answers
@@ -87,6 +92,10 @@ def make_wedding(user) -> str | None:
         return None
     data = waiting(user)
     if data is None:
+        stored = user.wedding_answers or {}
+        if "wedding" in stored or "expired" in stored:
+            clear(user)
+            return "expired"
         return None
     try:
         with transaction.atomic():
@@ -108,4 +117,8 @@ def sweep(*, dry_run: bool = False) -> int:
     rows = User.objects.filter(wedding_answers__isnull=False)
     if keep_days() > 0:
         rows = rows.filter(date_joined__lt=_cutoff())
-    return rows.count() if dry_run else rows.update(wedding_answers=None)
+    pending = rows.filter(wedding_answers__has_key="wedding")
+    done = rows.filter(wedding_answers__has_key="saved")
+    if dry_run:
+        return pending.count() + done.count()
+    return pending.update(wedding_answers={"expired": True}) + done.update(wedding_answers=None)

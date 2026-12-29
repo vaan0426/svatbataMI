@@ -22,3 +22,6 @@ python manage.py ensure_admin || echo "ensure_admin failed (the reason is above)
 # Примерните фирми и пробната двойка следват DEMO_DATA: включено — правят се,
 # изключено — махат се (и от търсачката).
 python manage.py seed_demo --sync || echo "seed_demo failed (the reason is above); the deploy goes on without it."
+# Отговорите за сватба от непотвърдени регистрации, чакали по-дълго от срока.
+# Само те: никой профил не се трие.
+python manage.py sweep_wedding_answers || echo "sweep_wedding_answers failed (the reason is above); the deploy goes on without it."

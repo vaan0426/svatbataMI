@@ -115,7 +115,8 @@ class User(AbstractUser):
 
     # Отговорите за сватбата, пратени с регистрацията: {"wedding": {...}} чакат
     # потвърждаването на имейла, {"saved": true} — сватбата е направена и
-    # бележката още не е скрита. Лични данни: чете и пише ги само
+    # бележката още не е скрита; {"expired": true} — чакали са твърде дълго и са
+    # изтрити. Лични данни: чете и пише ги само
     # accounts/answers.py; в таблото, дневника и писмата не влизат.
     wedding_answers = models.JSONField(
         null=True, blank=True, editable=False, encoder=DjangoJSONEncoder
