@@ -1,16 +1,20 @@
 """Обхватът на фирмата: изборът ѝ, какво се показва и кой идва в търсения град."""
 
+import datetime
+
 from django.core import mail
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
+from django.test.utils import CaptureQueriesContext
+from rest_framework.test import APITestCase
 
 from apps.accounts.testing import make_staff
 from apps.core.models import AdminAction
 
 from .coverage import reach_of
-from .models import Business, BusinessCoverage, City, CoverageScope, ServiceCategory
-from .testing import city, make_business
+from .models import Business, BusinessCoverage, BusyDate, City, CoverageScope, ServiceCategory
+from .testing import city, hide_business, make_business
 from .tests_owner_admin import AdminForm
 from .tests_owner_page import OwnerData, business_user
 
@@ -213,6 +217,133 @@ class ReachTests(CoverageData):
         self.assertEqual(set(data["towns"][0]), {"slug", "name", "latitude", "longitude"})
         Business.objects.filter(pk=self.photo.pk).update(category=ServiceCategory.VENUE)
         self.assertIsNone(self.client.get(f"/api/businesses/{self.photo.pk}/").json()["coverage"])
+
+
+class SearchTests(APITestCase):
+    """Кой излиза в един град, когато сайтът пита и за гостуващите (visiting=1)."""
+
+    LIST = "/api/businesses/"
+    MAP = "/api/businesses/map/"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = business_user("tyrsene@example.com")
+
+        def firm(name, category=ServiceCategory.PHOTO, town="sofia", scope=None, towns=(), **more):
+            made = make_business(cls.owner, name, category, city=city(town), **more)
+            if scope:
+                cover(made, scope, *towns)
+            return made
+
+        cls.local = firm("Я местна", town="varna")
+        cls.local_dj = firm("А местен диджей", ServiceCategory.DJ, town="varna")
+        cls.chosen = firm("Б избрани", scope="towns", towns=("varna",))
+        cls.whole = firm("В цяла страна", town="plovdiv", scope="country")
+        cls.stays = firm("Г само у дома")
+        cls.elsewhere = firm("Д другаде", scope="towns", towns=("burgas",))
+        # Остатъчен ред на ресторант и фирми, които двойките не виждат.
+        cls.venue = firm("Е зала", ServiceCategory.VENUE, scope="country")
+        firm("Ж чакаща", scope="country", is_approved=False)
+        hide_business(firm("З скрита", scope="country"))
+        firm("И затворен вид", ServiceCategory.WINERY, scope="country")
+        firm("Й изключен град", town="ruse", scope="country")
+        City.objects.filter(slug="ruse").update(is_active=False)
+
+    VISITING = ["Б избрани", "В цяла страна"]
+    LOCAL = ["А местен диджей", "Я местна"]
+
+    def get(self, url=None, **params):
+        response = self.client.get(url or self.LIST, params)
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()
+
+    def names(self, **params):
+        return [row["name"] for row in self.get(**params)["results"]]
+
+    def test_local_first_then_the_visiting_ones(self):
+        data = self.get(city="varna", visiting="1")
+        self.assertEqual([row["name"] for row in data["results"]], self.LOCAL + self.VISITING)
+        self.assertEqual((data["count"], data["visiting_count"]), (4, 2))
+        # Гостуващата си стои в своя град.
+        self.assertEqual(data["results"][2]["city"]["slug"], "sofia")
+
+    def test_without_the_parameter_nothing_changes(self):
+        data = self.get(city="varna")
+        self.assertEqual([row["name"] for row in data["results"]], self.LOCAL)
+        self.assertEqual(set(data), {"count", "next", "previous", "results"})
+        self.assertEqual(self.names(city="varna", visiting="0"), self.LOCAL)
+        self.assertEqual(
+            set(self.get(visiting="1")), {"count", "next", "previous", "results"}
+        )
+        self.assertEqual(self.client.get(self.LIST, {"visiting": "abc"}).status_code, 400)
+
+    def test_unknown_or_switched_off_town_finds_nothing(self):
+        for town in ("nyama-takav", "ruse"):
+            with self.subTest(town=town):
+                self.assertEqual(self.names(city=town, visiting="1"), [])
+
+    def test_with_the_other_filters(self):
+        self.assertEqual(
+            self.names(city="varna", visiting="1", category="dj"), ["А местен диджей"]
+        )
+        self.assertEqual(
+            self.names(city="varna", visiting="1", q="цяла"), ["В цяла страна"]
+        )
+        day = datetime.date.today() + datetime.timedelta(days=90)
+        BusyDate.objects.create(business=self.chosen, date=day)
+        self.assertEqual(
+            self.names(city="varna", visiting="1", category="photo", free_on=day.isoformat()),
+            ["Я местна", "В цяла страна"],
+        )
+
+    def test_with_a_point_the_distance_rules(self):
+        Business.objects.filter(pk=self.local.pk).update(latitude=43.2, longitude=27.9)
+        data = self.get(city="varna", visiting="1", lat="43.2", lon="27.9")
+        self.assertEqual([row["name"] for row in data["results"]], ["Я местна"])
+        self.assertNotIn("visiting_count", data)
+
+    def test_the_map_gives_the_same_firms(self):
+        for params in (
+            {"city": "varna", "visiting": "1"},
+            {"city": "varna", "visiting": "1", "category": "photo"},
+            {"city": "varna"},
+        ):
+            with self.subTest(params=params):
+                data = self.get(self.MAP, **params)
+                self.assertEqual([firm["name"] for firm in data["firms"]], self.names(**params))
+
+    def test_the_searched_town_is_on_the_map_even_with_only_visiting_firms(self):
+        data = self.get(self.MAP, city="burgas", visiting="1", category="photo")
+        self.assertEqual([firm["city"] for firm in data["firms"]], ["plovdiv", "sofia"])
+        self.assertIn("burgas", [town["slug"] for town in data["cities"]])
+        empty = self.get(self.MAP, city="burgas", visiting="1", category="cake")
+        self.assertEqual(empty, {"cities": [], "firms": []})
+
+    def test_pages_lose_and_repeat_nothing(self):
+        for number in range(25):
+            made = make_business(
+                self.owner, f"Гост {number % 3}", ServiceCategory.CAKE, city=city("sofia")
+            )
+            cover(made, CoverageScope.TOWNS, "varna")
+        local = make_business(self.owner, "Ю местна", ServiceCategory.CAKE, city=city("varna"))
+        params = {"city": "varna", "visiting": "1", "category": "cake"}
+        first, second = self.get(**params), self.get(**params, page=2)
+        ids = [row["id"] for row in first["results"] + second["results"]]
+        self.assertEqual((len(ids), len(set(ids))), (26, 26))
+        self.assertEqual(ids[0], local.pk)
+        self.assertEqual((first["visiting_count"], second["visiting_count"]), (25, 25))
+
+    def test_the_number_of_queries_does_not_grow_with_the_firms(self):
+        def queries(url):
+            with CaptureQueriesContext(connection) as context:
+                self.get(url, city="varna", visiting="1")
+            return len(context.captured_queries)
+
+        before = queries(self.LIST), queries(self.MAP)
+        for number in range(10):
+            made = make_business(self.owner, f"Още {number}", ServiceCategory.CAKE)
+            cover(made, CoverageScope.COUNTRY)
+        self.assertEqual((queries(self.LIST), queries(self.MAP)), before)
 
 
 class DashboardTests(CoverageData):

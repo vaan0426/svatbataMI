@@ -1,9 +1,11 @@
 from django.db.models import Count, Q
 from django.utils import translation
+from django.utils.functional import cached_property
 from rest_framework import generics, permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import coverage
 from .models import Business, BusinessStatus, CategoryPolicy, City, ServiceCategory
 from .modules import categories_of, module_of
 from .serializers import (
@@ -71,8 +73,17 @@ class CityListView(PublicMixin, generics.ListAPIView):
         return cities.order_by("id")
 
 
+def read_search(request) -> dict:
+    """Проверените параметри на търсенето; „town“ е градът, за който се търсят и гостуващи."""
+    search = BusinessSearchSerializer(data=request.query_params)
+    search.is_valid(raise_exception=True)
+    params = dict(search.validated_data)
+    params["town"] = coverage.searched_town(params)
+    return params
+
+
 def matching(businesses, params: dict):
-    """Филтрите на търсенето (проверени от BusinessSearchSerializer) върху фирмите.
+    """Филтрите на търсенето (прочетени с read_search) върху фирмите.
 
     Един и същ отсев за списъка и за картата, за да дават едни и същи фирми.
     Разстоянието (lat, lon, radius_km) не е тук: то нарежда и мери, прилага го
@@ -80,7 +91,9 @@ def matching(businesses, params: dict):
     """
     if "q" in params:
         businesses = businesses.filter(name__icontains=params["q"])
-    if "city" in params:
+    if params.get("town"):
+        businesses = businesses.filter(coverage.reaches(params["town"]))
+    elif "city" in params:
         businesses = businesses.filter(city__slug=params["city"])
     if "category" in params:
         businesses = businesses.filter(category=params["category"])
@@ -110,14 +123,19 @@ class BusinessListView(PublicMixin, generics.ListAPIView):
     дата и — за ресторантите — брой места, куверт, градина и паркинг. Фирмите от затворен вид ги няма: търсене по такъв вид връща празен списък.
     С lat и lon резултатът е нареден от най-близката фирма и всяка носи
     разстоянието си в километри.
+
+    С city и visiting=1 излизат и фирмите, които идват в града отдругаде: след
+    местните, а visiting_count казва колко са.
     """
 
     serializer_class = BusinessSerializer
 
+    @cached_property
+    def params(self) -> dict:
+        return read_search(self.request)
+
     def get_queryset(self):
-        search = BusinessSearchSerializer(data=self.request.query_params)
-        search.is_valid(raise_exception=True)
-        params = search.validated_data
+        params = self.params
 
         businesses = (
             Business.objects.approved()
@@ -127,7 +145,17 @@ class BusinessListView(PublicMixin, generics.ListAPIView):
         businesses = matching(businesses, params)
         if "lat" in params:
             return businesses.near(params["lat"], params["lon"], params["radius_km"])
+        if params["town"]:
+            return coverage.local_first(businesses, params["town"])
         return businesses.order_by("name", "id")
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        town = self.params["town"]
+        if town:
+            found = self.filter_queryset(self.get_queryset())
+            response.data["visiting_count"] = found.exclude(city_id=town.pk).count()
+        return response
 
 
 class BusinessDetailView(PublicMixin, generics.RetrieveAPIView):
@@ -159,18 +187,19 @@ class BusinessMapView(PublicMixin, APIView):
     """
 
     def get(self, request):
-        search = BusinessSearchSerializer(data=request.query_params)
-        search.is_valid(raise_exception=True)
-        params = search.validated_data
+        params = read_search(request)
+        town = params["town"]
         businesses = matching(
             Business.objects.approved().filter(city__country=MAP_COUNTRY), params
         )
         if "lat" in params:
             near = businesses.near(params["lat"], params["lon"], params["radius_km"])
             businesses = businesses.filter(pk__in=[business.pk for business in near])
+        ordered = (
+            coverage.local_first(businesses, town) if town else businesses.order_by("name", "id")
+        )
         rows = (
-            businesses.order_by("name", "id")
-            .values(
+            ordered.values(
                 "id",
                 "name",
                 "category",
@@ -205,4 +234,12 @@ class BusinessMapView(PublicMixin, APIView):
                     "is_demo": row["is_demo"],
                 }
             )
+        # Само гостуващи фирми: търсеният град пак е тук, за да се отвори картата в него.
+        if town and firms and town.country == MAP_COUNTRY:
+            cities[town.pk] = {
+                "slug": town.slug,
+                "name": town.name,
+                "latitude": town.latitude,
+                "longitude": town.longitude,
+            }
         return Response({"cities": [cities[key] for key in sorted(cities)], "firms": firms})

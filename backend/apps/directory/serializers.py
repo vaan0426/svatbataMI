@@ -49,6 +49,8 @@ class BusinessSearchSerializer(serializers.Serializer):
     )
     garden = serializers.BooleanField(required=False)
     parking = serializers.BooleanField(required=False)
+    # С град: и фирмите, които идват в него отдругаде (coverage.py).
+    visiting = serializers.BooleanField(required=False)
 
     def validate(self, attrs):
         if ("lat" in attrs) != ("lon" in attrs):
