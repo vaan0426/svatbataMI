@@ -7,6 +7,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.accounts import answers
 from apps.budget.serializers import BudgetSummarySerializer
 from apps.budget.services import summarize
 from apps.core.exceptions import Denied
@@ -41,8 +42,14 @@ class WeddingViewSet(viewsets.ModelViewSet):
         )
 
     def perform_create(self, serializer):
-        """Сватба прави само личен профил и само една действаща наведнъж (create.py)."""
-        create_wedding(self.request.user, serializer)
+        """Сватба прави само личен профил и само една действаща наведнъж (create.py).
+
+        Направена на ръка, тя маха и отговорите, чакащи в профила.
+        """
+        user = self.request.user
+        with transaction.atomic():
+            create_wedding(user, serializer)
+            answers.clear(user)
 
     def perform_update(self, serializer):
         """Промяна на профила от двойката.

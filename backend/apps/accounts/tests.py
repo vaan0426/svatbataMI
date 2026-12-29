@@ -226,9 +226,11 @@ class AccountKindMigrationTests(TransactionTestCase):
 
         self.migrate(self.AFTER)
 
+        # Моделът от същото състояние на базата: днешният има и по-нови колони.
+        NewUser = self.migrate(self.AFTER).get_model("accounts", "User")
         for role, kind in expected.items():
             with self.subTest(role=role):
-                user = User.objects.get(pk=ids[role])
+                user = NewUser.objects.get(pk=ids[role])
                 # Ролята остава като подсказка; видът идва от нея.
                 self.assertEqual((user.role, user.account_kind), (role, kind))
                 # Никой не става „потвърден“ или „приел условията“ със задна дата.
@@ -1370,6 +1372,7 @@ class ThrottleTests(AuthTestCase):
 
 # Полетата на човека в „кой съм аз“.
 USER_FIELDS = {
+    "wedding_answers",
     "id",
     "email",
     "names",
@@ -1445,6 +1448,7 @@ class MeTests(MeTestCase):
                     "country": "",
                     "language": "",
                     "is_demo": False,
+                    "wedding_answers": "",
                 },
                 "weddings": [],
                 "businesses": [],
@@ -1468,6 +1472,7 @@ class MeTests(MeTestCase):
                 "country": "",
                 "language": "",
                 "is_demo": False,
+                "wedding_answers": "",
             },
         )
         shown = self.me(boss)["user"]

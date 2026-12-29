@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
-from rest_framework import permissions, status
+from rest_framework import permissions, serializers, status
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -10,7 +10,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from apps.core import mail
 from apps.core.throttling import ScopedRateThrottle, from_trusted_website
 
-from . import demo, services
+from . import answers, demo, services
 from .me import who_am_i
 from .serializers import (
     DemoTokenSerializer,
@@ -18,6 +18,7 @@ from .serializers import (
     PasswordResetConfirmSerializer,
     ProfileSerializer,
     RefreshSerializer,
+    WRONG_PASSWORD,
     RegisterSerializer,
     VerifyEmailSerializer,
 )
@@ -73,8 +74,16 @@ class VerifyEmailView(PublicView):
     throttle_scope = "auth_token"
 
     def post(self, request):
-        self.checked(VerifyEmailSerializer).user.mark_email_verified()
-        return Response({"detail": EMAIL_CONFIRMED})
+        user = self.checked(VerifyEmailSerializer).user
+        try:
+            outcome = services.confirm_email(user)
+        except services.ChangedMeanwhile:
+            raise serializers.ValidationError({"password": [WRONG_PASSWORD]}) from None
+        body = {"detail": EMAIL_CONFIRMED}
+        if outcome:
+            # Само когато е чакало нещо; вижда го този с връзката и паролата.
+            body["wedding"] = outcome
+        return Response(body)
 
 
 class ResendVerificationView(GuardedPublicView):
@@ -180,6 +189,25 @@ class LogoutAllView(APIView):
 
     def post(self, request):
         services.logout_everywhere(request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class WeddingAnswersView(APIView):
+    """Чакащите отговори за сватба — само собствените.
+
+    GET: {"wedding": {…} | null, "problems": {поле: […]}} (какво пречи днес).
+    DELETE: маха ги (и бележката, че вече са запазени). 204.
+    """
+
+    def get(self, request):
+        from apps.weddings import from_answers
+
+        data = answers.waiting(request.user)
+        found = from_answers.problems(data) if data else {}
+        return Response({"wedding": data, "problems": found})
+
+    def delete(self, request):
+        answers.clear(request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

@@ -17,6 +17,14 @@ from .tokens import RESET_PASSWORD, VERIFY_EMAIL, BadToken, read_token
 HINT_ROLES = [choice for choice in Role.choices if choice[0] != Role.ADMIN]
 
 BAD_LINK = _("This link is not valid any more. Ask for a new one.")
+WRONG_PASSWORD = _(
+    "This is not the password this account was registered with. "
+    "Register again or ask for a new password."
+)
+# Отказите за отговорите са кодове, не изречения: думите са на сайта, а
+# написаното от човека не се връща.
+ANSWERS_REFUSED = "wedding_answers_refused"
+ANSWERS_PERSONAL_ONLY = "wedding_answers_personal_only"
 RESERVED_EMAIL = _("This e-mail address cannot be used for an account. Use your own e-mail.")
 
 
@@ -54,6 +62,19 @@ class RegisterSerializer(serializers.Serializer):
     )
     language = serializers.CharField(max_length=8, required=False, allow_blank=True)
     accept_terms = serializers.BooleanField(write_only=True)
+    # Отговорите на въпросите за сватбата — по желание.
+    wedding = serializers.DictField(required=False, allow_null=True, write_only=True)
+
+    def validate_wedding(self, value):
+        # Преди да се търси имейлът: отказът е еднакъв за свободен и за зает.
+        if value is None:
+            return None
+        from apps.weddings import from_answers
+
+        try:
+            return from_answers.cleaned(value)
+        except serializers.ValidationError:
+            raise serializers.ValidationError(ANSWERS_REFUSED) from None
 
     def validate_email(self, value):
         # Тук нарочно не се проверява дали имейлът е зает: отговорът е един и
@@ -74,6 +95,8 @@ class RegisterSerializer(serializers.Serializer):
     def validate(self, attrs):
         role = attrs.get("role")
         kind = attrs["account_kind"]
+        if kind != AccountKind.PERSONAL and attrs.get("wedding") is not None:
+            raise serializers.ValidationError({"wedding": [ANSWERS_PERSONAL_ONLY]})
         if role is not None and not hint_fits_kind(role, kind):
             raise serializers.ValidationError(
                 {"role": _("This does not match the kind of account you chose.")}
@@ -156,13 +179,7 @@ class VerifyEmailSerializer(TokenSerializer):
     def validate(self, attrs):
         if not self.user.check_password(attrs["password"]):
             raise serializers.ValidationError(
-                {
-                    "password": _(
-                        "This is not the password this account was registered with. "
-                        "Register again or ask for a new password."
-                    )
-                },
-                code="wrong_password",
+                {"password": WRONG_PASSWORD}, code="wrong_password"
             )
         return attrs
 

@@ -7,6 +7,7 @@
 """
 
 from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -110,6 +111,14 @@ class User(AbstractUser):
     terms_accepted_at = models.DateTimeField(_("terms accepted at"), null=True, blank=True)
     privacy_version = models.CharField(
         _("privacy policy version"), max_length=16, blank=True, db_default=""
+    )
+
+    # Отговорите за сватбата, пратени с регистрацията: {"wedding": {...}} чакат
+    # потвърждаването на имейла, {"saved": true} — сватбата е направена и
+    # бележката още не е скрита. Лични данни: чете и пише ги само
+    # accounts/answers.py; в таблото, дневника и писмата не влизат.
+    wedding_answers = models.JSONField(
+        null=True, blank=True, editable=False, encoder=DjangoJSONEncoder
     )
 
     USERNAME_FIELD = "email"

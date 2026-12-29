@@ -11,6 +11,7 @@ from .views import (
     RegisterView,
     ResendVerificationView,
     VerifyEmailView,
+    WeddingAnswersView,
 )
 
 urlpatterns = [
@@ -30,4 +31,5 @@ urlpatterns = [
     path("demo-token/", DemoTokenView.as_view(), name="auth-demo-token"),
     path("logout-all/", LogoutAllView.as_view(), name="auth-logout-all"),
     path("me/", MeView.as_view(), name="auth-me"),
+    path("wedding-answers/", WeddingAnswersView.as_view(), name="auth-wedding-answers"),
 ]
