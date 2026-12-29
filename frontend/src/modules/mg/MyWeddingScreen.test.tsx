@@ -62,6 +62,7 @@ function makeSession(role: MeWedding["my_role"], isDemo: boolean): Session {
       email_verified: true,
       account_kind: "personal",
       role: "couple",
+      firm_kind: "",
       phone: "",
       country: "",
       language: "",

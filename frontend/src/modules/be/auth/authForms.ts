@@ -6,10 +6,14 @@ import { t } from "@/i18n";
 import type { ErrorContext } from "@/i18n/errors";
 import type { ApiFailure } from "@/lib/api/core";
 import type { AccountKind, RegisterInput } from "@/lib/api/types";
+import { isCategoryKey } from "@/lib/categories";
 import { failureState, formChecked, formRaw, formText, type FormState } from "@/lib/forms";
 import { routes } from "@/lib/routes";
 
-/** Какво предлага фирмата — подсказка към сървъра за първия екран (role). */
+/**
+ * Общата подсказка към сървъра (role) — само когато списъкът с видовете не се е заредил и
+ * формата показва трите общи групи. Иначе пътува точният вид (firm_kind).
+ */
 export const BUSINESS_ROLES = ["venue", "vendor", "agency"] as const;
 export type BusinessRole = (typeof BUSINESS_ROLES)[number];
 
@@ -36,16 +40,19 @@ export function readRegisterForm(formData: FormData): ReadResult<RegisterInput> 
   const password = formRaw(formData, "password");
   const kindRaw = formText(formData, "account_kind");
   const roleRaw = formText(formData, "role");
+  const firmKindRaw = formText(formData, "firm_kind");
   const firstName = formText(formData, "first_name");
   const lastName = formText(formData, "last_name");
   const accepted = formChecked(formData, "accept_terms");
 
   // При личен профил изборът за фирма се пренебрегва (иначе сървърът отказва „не отговаря на вида“).
-  const role = kindRaw === "business" && isBusinessRole(roleRaw) ? roleRaw : null;
+  const firmKind = kindRaw === "business" && isCategoryKey(firmKindRaw) ? firmKindRaw : null;
+  const role = kindRaw === "business" && !firmKind && isBusinessRole(roleRaw) ? roleRaw : null;
   const values: Record<string, string> = {
     email,
     account_kind: kindRaw,
     role: role ?? "",
+    firm_kind: firmKind ?? "",
     first_name: firstName,
     last_name: lastName,
     accept_terms: accepted ? "1" : "",
@@ -55,7 +62,8 @@ export function readRegisterForm(formData: FormData): ReadResult<RegisterInput> 
   if (!email) fieldErrors.email = t("auth.emailRequired");
   if (!password) fieldErrors.password = t("auth.passwordRequired");
   if (!isAccountKind(kindRaw)) fieldErrors.account_kind = t("errors.fields.account_kind");
-  else if (kindRaw === "business" && !role) fieldErrors.role = t("auth.register.roleRequired");
+  // Едно поле за двата вида списък: формата показва грешката на този, който е на екрана.
+  else if (kindRaw === "business" && !firmKind && !role) fieldErrors.firm_kind = t("auth.register.roleRequired");
   if (!accepted) fieldErrors.accept_terms = t("errors.fields.accept_terms");
   if (Object.keys(fieldErrors).length > 0 || !isAccountKind(kindRaw)) {
     return { ...invalid(fieldErrors, values), values };
@@ -70,6 +78,7 @@ export function readRegisterForm(formData: FormData): ReadResult<RegisterInput> 
     // Езикът на писмата.
     language: "bg",
   };
+  if (firmKind) input.firm_kind = firmKind;
   if (firstName) input.first_name = firstName;
   if (lastName) input.last_name = lastName;
   return { ok: true, input, values };

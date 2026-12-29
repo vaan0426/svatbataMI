@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
@@ -161,6 +161,59 @@ describe("RegisterForm", () => {
     await waitFor(() => expect(venue).toHaveFocus());
     // Изборът на вида профил е верен — той не е отбелязан.
     expect(screen.getByRole("radio", { name: new RegExp(t("auth.register.kindBusiness")) })).not.toHaveAttribute("data-invalid");
+  });
+
+  const KINDS = ["venue", "photo", "dj"];
+
+  it("с видовете: плочки на точните видове, сродните един до друг; изборът остава след отказ", async () => {
+    const sent: Array<Record<string, string>> = [];
+    actions.registerAction.mockImplementation(async (...args: unknown[]) => {
+      const values = Object.fromEntries([...(args[1] as FormData).entries()].map(([key, value]) => [key, String(value)]));
+      sent.push(values);
+      return { ok: false, message: t("errors.checkFields"), values };
+    });
+    render(<RegisterForm defaultKind="business" firmKinds={KINDS} />);
+    const group = screen.getByRole("group", { name: t("auth.register.roleLegend") });
+    const radios = within(group).getAllByRole("radio");
+    expect(radios.map((radio) => radio.getAttribute("value"))).toEqual(["venue", "dj", "photo"]);
+    for (const radio of radios) expect(radio).toHaveAttribute("name", "firm_kind");
+    expect(screen.queryByRole("radio", { name: new RegExp(t("auth.register.roleVendor")) })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: t("kinds.dj") }));
+    await submitRegister();
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await submitRegister();
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toMatchObject({ account_kind: "business", firm_kind: "dj" });
+  });
+
+  it("„За сватба“ не показва видовете; „За фирма“ ги показва", () => {
+    render(<RegisterForm firmKinds={KINDS} />);
+    expect(screen.queryByRole("group", { name: t("auth.register.roleLegend") })).toBeNull();
+    expect(screen.queryByRole("radio", { name: t("kinds.dj") })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: new RegExp(t("auth.register.kindBusiness")) }));
+    expect(screen.getByRole("radio", { name: t("kinds.dj") })).toBeInTheDocument();
+  });
+
+  it.each([null, []])("без списък (%j) → трите общи групи", (firmKinds) => {
+    render(<RegisterForm defaultKind="business" firmKinds={firmKinds} />);
+    const group = screen.getByRole("group", { name: t("auth.register.roleLegend") });
+    expect(within(group).getAllByRole("radio").map((radio) => radio.getAttribute("value"))).toEqual(["venue", "vendor", "agency"]);
+  });
+
+  it("грешка за вида → над плочките, а фокусът е на първата", async () => {
+    actions.registerAction.mockImplementation(async () => ({
+      ok: false,
+      message: t("errors.checkFields"),
+      fieldErrors: { firm_kind: t("errors.firmKindNotOffered") },
+      values: { account_kind: "business" },
+    }));
+    render(<RegisterForm defaultKind="business" firmKinds={KINDS} />);
+    await submitRegister();
+    const first = screen.getByRole("radio", { name: t("kinds.venue") });
+    expect(first).toHaveAccessibleDescription(t("errors.firmKindNotOffered"));
+    await waitFor(() => expect(first).toHaveFocus());
+    const error = screen.getByText(t("errors.firmKindNotOffered"));
+    expect(error.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("отказ без поле (например сървърът спи) → фокусът е на бележката с грешката", async () => {

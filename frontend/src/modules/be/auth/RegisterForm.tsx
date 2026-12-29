@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useActionState, useRef, useState, type FormEvent } from "react";
 
 import { t } from "@/i18n";
+import { categoryOf, isCategoryKey } from "@/lib/categories";
 import { initialFormState } from "@/lib/forms";
+import { FIRM_MODULES } from "@/lib/modules";
 import { routes } from "@/lib/routes";
-import { Checkbox, Field, Input, Notice, PasswordInput, RadioCards, SubmitButton, useFocusOnError } from "@/ui";
+import { Checkbox, Field, Input, KindIcon, Notice, PasswordInput, RadioCards, SubmitButton, useFocusOnError, type RadioOption } from "@/ui";
 
 import { registerAction } from "./actions";
 import { richText } from "./richText";
@@ -24,17 +26,47 @@ function LegalLink({ href, children }: { href: string; children: string }) {
 }
 
 /**
+ * Видовете за плочките: сродните (от един модул) един до друг, в реда на модулите; общите
+ * („Превоз“, „Други“) накрая. Непознат за сайта вид не се показва.
+ */
+function kindTiles(kinds: readonly string[]): RadioOption[] {
+  const place = (kind: string) => {
+    const at = FIRM_MODULES.indexOf(categoryOf(kind).module);
+    return at < 0 ? FIRM_MODULES.length : at;
+  };
+  return kinds
+    .filter(isCategoryKey)
+    .sort((one, other) => place(one) - place(other))
+    .map((kind) => ({
+      value: kind,
+      label: (
+        <>
+          <KindIcon kind={kind} size="xs" />
+          <span className="min-w-0">{categoryOf(kind).label}</span>
+        </>
+      ),
+    }));
+}
+
+/**
  * Регистрация: вид профил (за сватба / за фирма), при фирма — какво предлага,
  * имейл, парола, имена по желание и задължителното съгласие.
  * defaultKind: кой вид е избран в началото (от адреса, например от „Регистрация за фирма“).
+ * firmKinds: отворените видове фирми; null или празно — списъкът не се е заредил и
+ * формата пита с трите общи групи, за да не спре регистрацията.
  */
-export function RegisterForm({ defaultKind = "personal" }: { defaultKind?: Kind } = {}) {
+export function RegisterForm({
+  defaultKind = "personal",
+  firmKinds = null,
+}: { defaultKind?: Kind; firmKinds?: readonly string[] | null } = {}) {
   const [state, action] = useActionState(registerAction, initialFormState);
   const formRef = useRef<HTMLFormElement>(null);
   useFocusOnError(formRef, state);
   const values = state.values ?? {};
   const startKind: Kind = (values.account_kind || defaultKind) === "business" ? "business" : "personal";
   const [kind, setKind] = useState<Kind>(startKind);
+  const tiles = kindTiles(firmKinds ?? []);
+  const firmError = state.fieldErrors?.firm_kind;
 
   // Изборът на вид се следи на цялата форма — така RadioCards остава обикновено поле.
   const onChange = (event: FormEvent<HTMLFormElement>) => {
@@ -59,12 +91,22 @@ export function RegisterForm({ defaultKind = "personal" }: { defaultKind?: Kind 
         ]}
       />
 
-      {kind === "business" ? (
+      {kind === "business" && tiles.length > 0 ? (
+        <RadioCards
+          name="firm_kind"
+          variant="tiles"
+          legend={t("auth.register.roleLegend")}
+          defaultValue={values.firm_kind || undefined}
+          error={firmError ?? state.fieldErrors?.role}
+          options={tiles}
+        />
+      ) : null}
+      {kind === "business" && tiles.length === 0 ? (
         <RadioCards
           name="role"
           legend={t("auth.register.roleLegend")}
           defaultValue={values.role || undefined}
-          error={state.fieldErrors?.role}
+          error={state.fieldErrors?.role ?? firmError}
           options={[
             { value: "venue", label: t("auth.register.roleVenue") },
             { value: "vendor", label: t("auth.register.roleVendor"), description: t("auth.register.roleVendorText") },
