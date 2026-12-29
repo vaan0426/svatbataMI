@@ -24,6 +24,7 @@ from apps.deals import services as deals
 from apps.deals.models import InstalmentKind
 from apps.deals.totals import current_instalments
 from apps.directory.models import Business, ServiceCategory
+from apps.guests import demo as guest_part
 from apps.inquiries import services as inquiries
 from apps.inquiries.models import Inquiry, Side
 from apps.weddings import demo as wedding_part
@@ -277,6 +278,7 @@ def _firm(name: str) -> Business | None:
 
 def _make(wedding, couple, today) -> tuple[str, ...]:
     wedding_part.start_tasks(wedding, couple)
+    guest_part.add_sample_people(wedding)
     sent, refused = [], []
     for ask in ASKS:
         try:

@@ -1678,3 +1678,38 @@ msgstr "Пробна сватба: направени са задачите, п�
 #: apps/accounts/management/commands/seed_demo.py
 msgid "Some demo inquiries were not sent (a limit or a hidden firm): %(tasks)s"
 msgstr "Някои примерни запитвания не са пратени (ограничение или скрита фирма): %(tasks)s"
+
+# --- people: the simple list of names ---
+
+#: apps/guests/models.py
+msgid "The family is from another wedding."
+msgstr "Семейството е от друга сватба."
+
+#: apps/guests/services.py
+msgid "The guest list is full."
+msgstr "Списъкът с гости е пълен."
+
+#: apps/guests/services.py
+msgid "You can add and change people only on your own side."
+msgstr "Можете да вписвате и променяте хора само по своята страна."
+
+#: apps/guests/services.py
+msgid "This family is not in this wedding."
+msgstr "Това семейство не е в тази сватба."
+
+#: apps/guests/serializers.py
+#, python-format
+msgid "A name can be at most %(max)d characters."
+msgstr "Името е най-много %(max)d знака."
+
+#: apps/guests/serializers.py
+msgid "Choose the side: the bride's, the groom's or both."
+msgstr "Изберете страната: на булката, на младоженеца или общ."
+
+#: apps/guests/serializers.py
+msgid "Choose an existing family or write a new one, not both."
+msgstr "Изберете семейство от списъка или напишете ново — не и двете."
+
+#: apps/guests/serializers.py
+msgid "Write at least one name."
+msgstr "Напишете поне едно име."

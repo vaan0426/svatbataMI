@@ -29,3 +29,11 @@ class GuestAdmin(SuperuserOnly, admin.ModelAdmin):
     list_filter = ("rsvp", "side")
     search_fields = ("full_name", "email", "wedding__title")
     autocomplete_fields = ("user",)
+    # Семействата не се показват на екипа.
+    exclude = ("household",)
+
+    def get_readonly_fields(self, request, obj=None):
+        readonly = super().get_readonly_fields(request, obj)
+        # Човек със семейство не се мести в друга сватба: проверката на модела
+        # би сочила поле, което формата тук няма.
+        return (*readonly, "wedding") if obj and obj.household_id else readonly

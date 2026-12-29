@@ -5,7 +5,7 @@ import { errorMessage } from "@/i18n/errors";
 import { getCities, getWeddingBudget, listWeddings } from "@/lib/api";
 import type { MeWedding, WeddingBudget } from "@/lib/api/types";
 import { todayIso } from "@/lib/format";
-import { coupleDealsPath, inquiriesPath, programmeHref, routes, signInHref, TASKS_PATH } from "@/lib/routes";
+import { coupleDealsPath, inquiriesPath, peoplePath, programmeHref, routes, signInHref, TASKS_PATH } from "@/lib/routes";
 import { getAccessToken, requireUser } from "@/lib/session";
 import { ButtonLink, Card, ErrorState, IconPad, KindIcon, Notice, PageHeader, type SelectOption } from "@/ui";
 
@@ -96,6 +96,7 @@ function CreateWeddingSection({
 
 function PlanningParts({ me }: { me: MeWedding | null }) {
   const features = me?.features ?? {};
+  const detailedList = featureAllowance("guest_details", features.guest_details);
   const canBudget = hasRight(me, "budget:read");
   return (
     <section aria-labelledby="parts-title" className="flex flex-col gap-4">
@@ -120,8 +121,19 @@ function PlanningParts({ me }: { me: MeWedding | null }) {
           icon={<IconPad name="guests" />}
           title={t("wedding.parts.guests.title")}
           text={t("wedding.parts.guests.text")}
-          allowance={featureAllowance("guest_details", features.guest_details)}
+          ready
+          free
+          // Детайлният списък още го няма: без „Досега: 0 от …“ до пълния безплатен списък.
+          allowance={detailedList ? { ...detailedList, usage: null } : null}
+          allowanceLabel={t("wedding.allowance.detailedList")}
           noAccess={!hasRight(me, "guests:read")}
+          action={
+            hasRight(me, "guests:read") ? (
+              <ButtonLink href={peoplePath} prefetch={false} variant="quiet">
+                {t("wedding.parts.guests.action")}
+              </ButtonLink>
+            ) : null
+          }
         />
         <PlanningTile
           icon={<KindIcon kind="invitations" />}

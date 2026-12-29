@@ -32,6 +32,26 @@ class Invitation(TimeStamped):
         return f"{self.wedding}: {self.recipient_name}"
 
 
+class Household(TimeStamped):
+    """Семейство от списъка с хора: така по-късно една покана отива до цялото.
+
+    Прави се и се маха само заедно с хората си (guests.services). Няма страна и
+    бележки: страната е на всеки човек, а семейство без хора не остава.
+    """
+
+    wedding = models.ForeignKey(Wedding, on_delete=models.CASCADE, related_name="households")
+    name = models.CharField(max_length=160)
+
+    class Meta:
+        # Две семейства може да носят едно име (по едно от всяка страна).
+        ordering = ["name", "id"]
+
+    def __str__(self):
+        # Без името: семействата не се показват на екипа (таблото изписва свързаните
+        # редове при триене на сватба).
+        return f"household {self.pk} @ {self.wedding_id}"
+
+
 class RsvpStatus(models.TextChoices):
     PENDING = "pending", _("No answer yet")
     YES = "yes", _("Coming")
@@ -63,6 +83,9 @@ class Guest(TimeStamped):
         Invitation, null=True, blank=True, on_delete=models.SET_NULL, related_name="guests"
     )
     full_name = models.CharField(max_length=160)
+    household = models.ForeignKey(
+        Household, null=True, blank=True, on_delete=models.SET_NULL, related_name="people"
+    )
     email = models.EmailField(blank=True)
     phone = models.CharField(max_length=32, blank=True)
     side = models.CharField(max_length=8, choices=Side.choices, blank=True)
@@ -124,6 +147,8 @@ class Guest(TimeStamped):
 
     def clean(self):
         errors = {}
+        if self.household_id and self.household.wedding_id != self.wedding_id:
+            errors["household"] = _("The family is from another wedding.")
         if self.invitation_id and self.invitation.wedding_id != self.wedding_id:
             errors["invitation"] = _("The invitation is for another wedding.")
         if self.menu_choice_id and self.menu_choice.business_id != self.wedding.venue_id:

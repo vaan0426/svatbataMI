@@ -14,6 +14,7 @@ from django.db.models import BooleanField, ExpressionWrapper, F, Q
 from apps.deals.totals import DealTotals, totals_for
 from apps.directory.models import ServiceCategory
 from apps.guests.models import RsvpStatus
+from apps.guests.services import headcount
 from apps.weddings.models import PERSONAL_TRACKS
 from apps.weddings.privacy import filter_visible
 
@@ -128,22 +129,17 @@ def summarize(wedding, user=None) -> BudgetSummary:
 
     Без `user` влизат само споделените редове.
     """
-    # Гости: докато няма списък, смятаме с очаквания брой; после — с всички
-    # от списъка, които не са отказали. Така сметката следва потвържденията.
-    # Редовете на самите младоженци не са списък с гости и не сменят броя.
+    # Гости: по-голямото от очаквания брой и вписаните, които не са отказали
+    # (guests.services.headcount — единственото правило за този брой).
     guests = list(wedding.guests.without_partners().select_related("menu_choice"))
     attending = [guest for guest in guests if guest.rsvp != RsvpStatus.NO]
-    guest_count = len(attending) if guests else wedding.expected_guests
+    guest_count = headcount(wedding, guests)
 
-    # Храна: менюто на сватбата за всеки; гост, избрал друго меню, се смята по него.
+    # Храна: гост, избрал друго меню, се смята по него; всички останали — и тези,
+    # които още не са вписани — по менюто на сватбата.
     menu_price = wedding.menu.price_per_person if wedding.menu else ZERO
-    if guests:
-        food = sum(
-            (guest.menu_choice.price_per_person if guest.menu_choice else menu_price)
-            for guest in attending
-        ) or ZERO
-    else:
-        food = menu_price * guest_count
+    own_prices = [guest.menu_choice.price_per_person for guest in attending if guest.menu_choice]
+    food = sum(own_prices, ZERO) + menu_price * (guest_count - len(own_prices))
 
     # Зала: наемът, и минималната консумация, ако храната е под нея.
     # Скритите от ресторанта суми не влизат: иначе всеки би ги прочел от сметката,
