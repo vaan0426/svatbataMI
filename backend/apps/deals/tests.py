@@ -389,6 +389,7 @@ class FirmAccessTests(DealCase):
             "inquiry",
             "event_date",
             "city",
+            "waiting_marks",
         }
         self.assertEqual(set(rows["results"][0]), row_fields)
         self.assertEqual(
@@ -1029,3 +1030,47 @@ class TrialProfileTests(APITestCase):
         Business.objects.filter(pk=self.firm.pk).update(owner=manager)
         self.client.force_authenticate(manager)
         self.assertEqual(self.client.get(firm_deals(self.firm)).data["count"], 2)
+
+
+class HiddenFromPartnerFieldTests(DealCase):
+    """Полето `hidden_from_partner` — за знака на екрана на двойката."""
+
+    def flags(self, deal, user=None):
+        card = self.card(deal, user).data["hidden_from_partner"]
+        rows = {row["id"]: row for row in self.listed(user or self.couple)["results"]}
+        return card, rows[deal.pk]["hidden_from_partner"]
+
+    def test_a_shared_deal_is_not_hidden_and_a_surprise_is(self):
+        secret = Task.objects.create(
+            wedding=self.wedding, title="Изненада", track="bride", is_private=True
+        )
+        shared = self.deal_from(self.recipient())
+        surprise = self.deal_from(self.recipient(task=secret))
+        self.assertNotEqual(shared, surprise)
+        self.assertEqual(self.flags(shared), (False, False))
+        self.assertEqual(self.flags(shared, self.partner), (False, False))
+        self.assertEqual(self.flags(surprise), (True, True))
+
+        # След изтриването на задачата скритото си остава скрито.
+        secret.delete()
+        self.assertEqual(self.flags(surprise), (True, True))
+
+    def test_shown_again_it_is_not_hidden(self):
+        secret = Task.objects.create(
+            wedding=self.wedding, title="Изненада", track="bride", is_private=True
+        )
+        deal = self.deal_from(self.recipient(task=secret))
+        secret.is_private = False
+        secret.save()
+        self.assertEqual(self.flags(deal), (False, False))
+
+    def test_the_firm_is_never_told(self):
+        secret = Task.objects.create(
+            wedding=self.wedding, title="Изненада", track="bride", is_private=True
+        )
+        deal = self.deal_from(self.recipient(task=secret))
+        self.login(self.owner_a)
+        rows = self.client.get(firm_deals(self.firm_a)).data["results"]
+        card = self.client.get(firm_deals(self.firm_a, deal.pk)).data
+        self.assertNotIn("hidden_from_partner", rows[0])
+        self.assertNotIn("hidden_from_partner", card)

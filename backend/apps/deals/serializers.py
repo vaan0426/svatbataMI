@@ -17,6 +17,7 @@ from apps.inquiries.serializers import BusinessNameSerializer, CityNameSerialize
 
 from .models import Deal, DealPayment, DealStage, DealVersion, Instalment
 from .totals import CENT, current_instalments, left_of, marked_on, versions_of
+from .tracks import tracks_of
 
 REASON_MAX_LENGTH = 2000
 
@@ -188,10 +189,17 @@ class CoupleDealSerializer(DealRowSerializer):
     inquiry = serializers.IntegerField(
         source="recipient.inquiry_id", read_only=True, default=None
     )
+    # Сделката е от скрития списък на гледащия. Само за двойката: тук стигат само
+    # сделките, които човекът вижда (visibility.py), а скрита вижда само чийто е
+    # списъкът. Фирмата такова поле не получава.
+    hidden_from_partner = serializers.SerializerMethodField()
 
     class Meta:
         model = Deal
-        fields = [*DealRowSerializer.ROW, "business", "inquiry"]
+        fields = [*DealRowSerializer.ROW, "business", "inquiry", "hidden_from_partner"]
+
+    def get_hidden_from_partner(self, deal) -> bool:
+        return bool(tracks_of(deal))
 
 
 class CoupleDealDetailSerializer(CardFields, CoupleDealSerializer):
@@ -206,10 +214,21 @@ class FirmDealSerializer(DealRowSerializer):
         source="recipient.inquiry.event_date", read_only=True, default=None
     )
     city = CityNameSerializer(source="wedding.city", read_only=True, default=None)
+    # Колко отметки на двойката още чакат потвърждение от фирмата — за да се
+    # вижда още в списъка, без да се отваря всяка сделка.
+    waiting_marks = serializers.SerializerMethodField()
 
     class Meta:
         model = Deal
-        fields = [*DealRowSerializer.ROW, "inquiry", "event_date", "city"]
+        fields = [*DealRowSerializer.ROW, "inquiry", "event_date", "city", "waiting_marks"]
+
+    def get_waiting_marks(self, deal) -> int:
+        # Вноските и отметките са заредени предварително от изгледа: без нови заявки.
+        return sum(
+            mark.firm_marked_at is None
+            for instalment in current_instalments(deal)
+            for mark in instalment.marks.all()
+        )
 
 
 class FirmDealDetailSerializer(CardFields, FirmDealSerializer):

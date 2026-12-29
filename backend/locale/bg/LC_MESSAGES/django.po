@@ -1578,8 +1578,8 @@ msgid "A sum on your deal waits for your confirmation on svatbataMI"
 msgstr "Отбелязана сума по сделката ви чака потвърждение в svatbataMI"
 
 #: apps/core/templates/mail/deal_mark.body.txt
-msgid "The firm “%(firm)s” marked a sum as received on your deal."
-msgstr "Фирма „%(firm)s“ отбеляза получена сума по сделката ви."
+msgid "The firm “%(firm)s” marked a sum on your deal."
+msgstr "Фирма „%(firm)s“ отбеляза сума по сделката ви."
 
 #: apps/core/templates/mail/deal_mark.body.txt
 msgid "Open the site to confirm it:"

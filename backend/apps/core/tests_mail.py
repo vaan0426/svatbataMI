@@ -440,7 +440,7 @@ ENGLISH = {
     ),
     "deal_mark": (
         "A sum on your deal waits for your confirmation on svatbataMI",
-        "The firm “Зала Липа” marked a sum as received on your deal.",
+        "The firm “Зала Липа” marked a sum on your deal.",
         "Open the site to confirm it:",
     ),
     "deal_mark_firm": (
@@ -555,7 +555,7 @@ BULGARIAN = {
     "deal_mark": (
         "Отбелязана сума по сделката ви чака потвърждение в svatbataMI",
         "Здравейте,",
-        "Фирма „Зала Липа“ отбеляза получена сума по сделката ви.",
+        "Фирма „Зала Липа“ отбеляза сума по сделката ви.",
         "Отворете сайта, за да потвърдите:",
     ),
     "deal_mark_firm": (
