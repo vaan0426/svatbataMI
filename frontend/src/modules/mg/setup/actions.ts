@@ -58,7 +58,8 @@ export async function saveStepAction(previous: SetupFormState, formData: FormDat
   }
   const fromReview = formData.get("from") === "pregled";
   const following: SetupStep = fromReview ? "pregled" : (SETUP_STEPS[SETUP_STEPS.indexOf(step) + 1] ?? "pregled");
-  // Натиснатата стъпка в реда отгоре („goto“) е преди следващата по ред; записът по-горе е същият.
+  // Накъдето сочи натиснатото („goto“: стъпка в реда отгоре, „Назад“, „Пропуснете“) е преди следващата
+  // по ред; записът по-горе е същият.
   const next = SETUP_STEPS.find((item) => item === formData.get(GOTO_FIELD)) ?? following;
   refresh();
   // Натисната е самата отворена стъпка: остава и пътят обратно към прегледа.

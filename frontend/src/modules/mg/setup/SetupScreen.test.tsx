@@ -72,7 +72,9 @@ describe("/zapochnete: въпросите", () => {
     expect(source).toContain("За село или хижа изберете най-близкия град.");
     expect(source).toContain('<option value="plovdiv">Пловдив</option>');
     expect(source).toContain('<input type="hidden" name="step" value="kade"/>');
-    expect(source).toContain('href="/zapochnete?stapka=byudzhet"');
+    // „Пропуснете“ изпраща формата и записва — не е връзка към следващия въпрос.
+    expect(source).toMatch(/<button type="submit" value="byudzhet"[^>]*name="goto">Пропуснете<\/button>/);
+    expect(source).not.toContain('href="/zapochnete?stapka=byudzhet"');
     expect(source).toContain("около 30 дни");
     expect(source).not.toContain("Към прегледа");
   });

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useRef } from "react";
+import { useActionState, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 
 import { t } from "@/i18n";
 import type { City } from "@/lib/api/types";
@@ -11,17 +12,24 @@ import { cx, Field, Input, Notice, RadioCards, Select, SubmitButton, useFocusOnE
 import { saveStepAction, type SetupFormState } from "./actions";
 import { LIMITS, WHEN_KINDS, type SetupFields } from "./answers";
 import { RangeFields } from "./RangeFields";
-import { STEP_FORM_ID } from "./steps";
+import { GOTO_FIELD, STEP_FORM_ID } from "./steps";
 import { WhenDetails } from "./WhenDetails";
 
 // Един въпрос от настройката. Server Action записва отговора и отваря следващия; работи и без
-// JavaScript. Всеки въпрос може да остане празен („Напред“) или да се прескочи без запис
-// („Пропуснете“). Отворен от прегледа, „Запазете“ се връща там. Формата изпращат и стъпките над
-// нея (StepTabs).
+// JavaScript. „Напред“, „Назад“, „Пропуснете“ и стъпките над формата (StepTabs) я изпращат по един и
+// същи начин, затова написаното не се губи мълчаливо; „Назад“ и „Пропуснете“ само изглеждат като
+// връзки и казват накъде с полето „goto“. Всеки въпрос може да остане празен. Отворен от прегледа,
+// „Запазете“ се връща там, а връзката „Към прегледа“ не записва — тя е за отказ от промяната.
+//
+// Недописана дата (например без година) браузърът праща като празна и сървърът не може да я различи
+// от изтрита — записаната дата би изчезнала мълчаливо. Затова преди изпращане формата сама проверява
+// полетата за дата на избрания вариант. Без JavaScript тази проверка я няма.
 
 export type QuestionStep = Exclude<SetupStep, "pregled">;
 
 const quiet = "inline-flex min-h-11 items-center text-14 font-bold text-link underline hover:text-link-hover";
+// Бутон, който изглежда като тихата връзка: и показалецът, и разстоянието на чертата са като при връзка.
+const quietButton = cx(quiet, "cursor-pointer underline-offset-3");
 
 export function StepForm({
   step,
@@ -44,14 +52,36 @@ export function StepForm({
   const formRef = useRef<HTMLFormElement>(null);
   useFocusOnError(formRef, state);
   const fields = state.fields ?? initial;
-  const errors = state.fieldErrors ?? {};
+  // Грешките за недописана дата — намерени в браузъра, преди да се изпрати каквото и да е.
+  const [halfTyped, setHalfTyped] = useState<Record<string, string>>({});
+  const errors = { ...state.fieldErrors, ...halfTyped };
   const index = SETUP_STEPS.indexOf(step);
   const previous = SETUP_STEPS[index - 1];
   const next = SETUP_STEPS[index + 1] ?? "pregled";
 
+  function holdHalfTypedDate(event: FormEvent<HTMLFormElement>) {
+    const form = event.currentTarget;
+    const kind = form.querySelector<HTMLInputElement>('input[name="when"]:checked')?.value;
+    if (!kind) return;
+    const dates = [...form.querySelectorAll<HTMLInputElement>(`[data-when-detail="${kind}"] input[type="date"]`)];
+    const found: Record<string, string> = {};
+    let first: HTMLInputElement | undefined;
+    dates.forEach((input, at) => {
+      if (!input.validity.badInput) return;
+      // Ключът е като на сървъра: при няколко дати — по номера на полето.
+      found[input.name === "day" ? `day_${at}` : input.name] = t("setup.errors.date");
+      first ??= input;
+    });
+    // Грешката трябва да е на екрана, преди фокусът да отиде в полето — четецът я чете с него.
+    flushSync(() => setHalfTyped(found));
+    if (!first) return;
+    event.preventDefault();
+    first.focus();
+  }
+
   // key на полетата: след грешка се показват наново с написаното.
   return (
-    <form id={STEP_FORM_ID} ref={formRef} action={action} noValidate aria-labelledby={labelledBy} className="flex flex-col gap-5">
+    <form id={STEP_FORM_ID} ref={formRef} action={action} onSubmit={holdHalfTypedDate} noValidate aria-labelledby={labelledBy} className="flex flex-col gap-5">
       <input type="hidden" name="step" value={step} />
       {fromReview ? <input type="hidden" name="from" value="pregled" /> : null}
       {state.message ? <Notice tone="error">{state.message}</Notice> : null}
@@ -130,13 +160,13 @@ export function StepForm({
         ) : (
           <>
             {previous ? (
-              <Link href={setupHref({ step: previous })} className={quiet}>
+              <button type="submit" name={GOTO_FIELD} value={previous} className={quietButton}>
                 {t("setup.actions.back")}
-              </Link>
+              </button>
             ) : null}
-            <Link href={setupHref({ step: next })} className={cx(quiet, "ml-auto")}>
+            <button type="submit" name={GOTO_FIELD} value={next} className={cx(quietButton, "ml-auto")}>
               {t("setup.actions.skip")}
-            </Link>
+            </button>
           </>
         )}
       </div>
