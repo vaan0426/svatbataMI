@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import type { StreetMarker } from "./maplibre";
@@ -16,6 +16,7 @@ export function Mark({
   anchor = "center",
   offset,
   front = false,
+  onMoved,
   children,
 }: {
   street: Street;
@@ -26,6 +27,8 @@ export function Mark({
   offset?: readonly [number, number];
   /** Над другите значки. */
   front?: boolean;
+  /** С него значката се влачи; казва къде е оставена. */
+  onMoved?: (place: Place) => void;
   children: ReactNode;
 }) {
   const [element] = useState(() => {
@@ -38,19 +41,29 @@ export function Mark({
   const marker = useRef<StreetMarker | null>(null);
   const [x, y] = offset ?? [0, 0];
   const [longitude, latitude] = lngLat(at);
+  const draggable = onMoved !== undefined;
+  const moved = useRef(onMoved);
+
+  useLayoutEffect(() => {
+    moved.current = onMoved;
+  });
 
   useEffect(() => {
-    const created = new street.library.Marker({ element, anchor }).setLngLat([0, 0]).addTo(street.map);
+    const created = new street.library.Marker({ element, anchor, draggable }).setLngLat([0, 0]).addTo(street.map);
+    created.on("dragend", () => {
+      const { lat, lng } = created.getLngLat();
+      moved.current?.({ latitude: lat, longitude: lng });
+    });
     marker.current = created;
     return () => {
       created.remove();
       marker.current = null;
     };
-  }, [street, element, anchor]);
+  }, [street, element, anchor, draggable]);
 
   useEffect(() => {
     marker.current?.setLngLat([longitude, latitude]).setOffset([x, y]);
-  }, [street, element, anchor, longitude, latitude, x, y]);
+  }, [street, element, anchor, draggable, longitude, latitude, x, y]);
 
   useEffect(() => {
     element.classList.toggle("z-1", front);

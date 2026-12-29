@@ -35,7 +35,8 @@ export function useStreetMap(
   const [status, setStatus] = useState<MapStatus>("loading");
   const [attempt, setAttempt] = useState(0);
   const startRef = useRef(start);
-  const downloadFailed = useRef(false);
+  // Неизтеглен код: нов опит значи цялата страница наново — който пази написано, не го предлага.
+  const [needsReload, setNeedsReload] = useState(false);
 
   useLayoutEffect(() => {
     startRef.current = start;
@@ -71,7 +72,7 @@ export function useStreetMap(
       try {
         library = await import("./maplibre");
       } catch {
-        downloadFailed.current = true;
+        setNeedsReload(true);
         fail();
         return;
       }
@@ -145,13 +146,13 @@ export function useStreetMap(
 
   const retry = useCallback(() => {
     // Неизтегленият код не се тегли втори път от същата страница — тя се зарежда наново.
-    if (downloadFailed.current) {
+    if (needsReload) {
       window.location.reload();
       return;
     }
     setStatus("loading");
     setAttempt((count) => count + 1);
-  }, []);
+  }, [needsReload]);
 
-  return { street, status, retry };
+  return { street, status, retry, needsReload };
 }

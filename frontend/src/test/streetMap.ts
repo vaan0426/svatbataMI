@@ -214,12 +214,31 @@ class FakeMap {
 
   /** Човек приближава или отдалечава с бутоните, клавиатурата или колелцето: без влачене. */
   zoomByPerson(zoom: number) {
+    this.fire("zoomstart", { originalEvent: new MouseEvent("click") });
     this.move({ zoom }, { originalEvent: new MouseEvent("click") });
   }
 
-  /** Посочено място върху самата карта (значка или празно). */
-  click(target: Element = this.canvasContainer) {
-    this.fire("click", { originalEvent: { target } });
+  /** Посочено място върху самата карта (значка или празно). `clicks` е поредното щракване. */
+  click(target: Element = this.canvasContainer, at: LngLat = this.center, clicks = 1) {
+    this.fire("click", { originalEvent: { target, detail: clicks }, lngLat: { lng: at[0], lat: at[1] } });
+  }
+
+  /** Двойно щракване с мишката, както идва от библиотеката: две щраквания, после приближаване. */
+  doubleClick(at: LngLat, target: Element = this.canvasContainer) {
+    this.click(target, at, 1);
+    this.click(target, at, 2);
+    const originalEvent = new MouseEvent("dblclick");
+    this.fire("dblclick", { originalEvent, lngLat: { lng: at[0], lat: at[1] } });
+    this.fire("zoomstart", { originalEvent });
+    this.move({ zoom: this.zoom + 1 }, { originalEvent });
+  }
+
+  /** Двойно докосване: щракване идва само от първото, после картата се приближава. */
+  doubleTap(at: LngLat) {
+    this.click(this.canvasContainer, at, 1);
+    const originalEvent = { type: "touchend" };
+    this.fire("zoomstart", { originalEvent });
+    this.move({ zoom: this.zoom + 1 }, { originalEvent });
   }
 
   /** Значката, в която е този елемент. */
@@ -237,11 +256,30 @@ class FakeMarker {
   anchor: string;
   lngLat: LngLat | null = null;
   offset: [number, number] = [0, 0];
+  draggable: boolean;
   private map: FakeMap | null = null;
+  private listeners = new Map<string, Listener>();
 
-  constructor({ element, anchor }: { element: HTMLElement; anchor?: string }) {
+  constructor({ element, anchor, draggable }: { element: HTMLElement; anchor?: string; draggable?: boolean }) {
     this.element = element;
     this.anchor = anchor ?? "center";
+    this.draggable = draggable ?? false;
+  }
+
+  on(type: string, listener: Listener) {
+    this.listeners.set(type, listener);
+    return this;
+  }
+
+  getLngLat() {
+    return { lng: this.lngLat![0], lat: this.lngLat![1] };
+  }
+
+  /** Човек е провлачил значката и я е пуснал на това място. */
+  dragTo(lngLat: LngLat) {
+    if (!this.draggable) throw new Error("marker is not draggable");
+    this.lngLat = lngLat;
+    this.listeners.get("dragend")?.({ type: "dragend" });
   }
 
   setLngLat(lngLat: LngLat) {

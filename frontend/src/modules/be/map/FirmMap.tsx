@@ -13,6 +13,7 @@ import { inCity, type SearchQuery } from "../search/filters";
 
 import { townCamera } from "./camera";
 import { FirmRows, TownRows } from "./MapLists";
+import { MapSource } from "./MapSource";
 import { MapStage } from "./MapStage";
 import type { StreetMap } from "./maplibre";
 import { BULGARIA, kmBetween, lngLat } from "./mercator";
@@ -241,7 +242,6 @@ export function FirmMap({
   const asList = search
     ? searchHref({ ...search.filters, view: null, page: 1 })
     : searchHref({ category: kind || null, city: zoomed?.slug ?? null });
-  const host = new URL(styleUrl).host;
 
   return (
     <div ref={cardRef} className="relative flex flex-col gap-4 rounded-panel border border-line bg-surface p-4 shadow-card sm:p-6">
@@ -429,14 +429,7 @@ export function FirmMap({
               .join(" ")}
           </p>
         ) : null}
-        <p>
-          {t("map.note.sourceStart")}{" "}
-          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
-            {t("map.note.sourceName")}
-            <span className="sr-only"> {t("map.note.newTab")}</span>
-          </a>{" "}
-          {t("map.note.sourceEnd", { host })}
-        </p>
+        <MapSource styleUrl={styleUrl} />
       </div>
       {selected.some((firm) => firm.is_demo) ? <DemoNotice /> : null}
     </div>

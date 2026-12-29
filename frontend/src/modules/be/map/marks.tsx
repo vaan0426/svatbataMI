@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { t, tn } from "@/i18n";
 import { cx, KindIcon } from "@/ui";
 
@@ -20,7 +22,7 @@ const circle =
   "motion-nudge grid size-10 cursor-pointer place-items-center rounded-full border-2 border-main bg-surface font-sans text-16 font-extrabold text-ink shadow-float sm:size-11";
 
 /** „Ресторант „Липите“, Пловдив“; примерната фирма го казва и тук. */
-export function firmLabel(firm: PlacedFirm, town: string): string {
+export function firmLabel(firm: Pick<PlacedFirm, "kind" | "name" | "is_demo">, town: string): string {
   const label = `${t(`map.one.${firm.kind}`)} ${firm.name}, ${town}`;
   return firm.is_demo ? t("map.pinDemo", { name: label }) : label;
 }
@@ -77,6 +79,33 @@ export function GroupMark({ firms, onChoose }: { firms: readonly number[]; onCho
   );
 }
 
+/** Кутията на иглата: долният ѝ край стои на мястото. */
+export const PIN_BOX = "flex h-13 w-11 flex-col items-center";
+
+/** Самата игла — за бутона на голямата карта и за картите с една точка. */
+export function PinShape({ demo = false, open = false, children }: { demo?: boolean; open?: boolean; children: ReactNode }) {
+  // Примерната фирма е с прекъсната рамка: мястото ѝ е измислено.
+  const edge = demo ? "border-dashed" : "border-solid";
+  return (
+    <>
+      <span
+        data-demo={demo || undefined}
+        className={cx(
+          "grid size-11 place-items-center rounded-full bg-surface shadow-float",
+          edge,
+          open ? "border-[3px] border-main" : demo ? "border-2 border-line-control" : "border border-line-strong",
+        )}
+      >
+        {children}
+      </span>
+      <span
+        aria-hidden="true"
+        className={cx("-mt-[7px] size-3 rotate-45 border-b border-r bg-surface", open ? "border-main" : "border-line-strong")}
+      />
+    </>
+  );
+}
+
 export function FirmPin({
   firm,
   town,
@@ -88,8 +117,6 @@ export function FirmPin({
   open: boolean;
   onChoose: () => void;
 }) {
-  // Примерната фирма е с прекъсната рамка: мястото ѝ е измислено.
-  const edge = firm.is_demo ? "border-dashed" : "border-solid";
   return (
     <button
       type="button"
@@ -99,22 +126,11 @@ export function FirmPin({
       aria-expanded={open}
       title={firm.name}
       onClick={onChoose}
-      className="motion-host flex h-13 w-11 cursor-pointer flex-col items-center rounded-full"
+      className={cx("motion-host cursor-pointer rounded-full", PIN_BOX)}
     >
-      <span
-        data-demo={firm.is_demo || undefined}
-        className={cx(
-          "grid size-11 place-items-center rounded-full bg-surface shadow-float",
-          edge,
-          open ? "border-[3px] border-main" : firm.is_demo ? "border-2 border-line-control" : "border border-line-strong",
-        )}
-      >
+      <PinShape demo={firm.is_demo} open={open}>
         <KindIcon kind={firm.kind} size="xs" />
-      </span>
-      <span
-        aria-hidden="true"
-        className={cx("-mt-[7px] size-3 rotate-45 border-b border-r bg-surface", open ? "border-main" : "border-line-strong")}
-      />
+      </PinShape>
     </button>
   );
 }
