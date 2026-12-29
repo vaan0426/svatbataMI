@@ -79,7 +79,7 @@ export interface DetailResponse {
 
 /** 200 от POST /api/auth/verify-email/; wedding — само когато са чакали отговори. */
 export interface VerifyEmailResponse extends DetailResponse {
-  wedding?: "saved" | "kept";
+  wedding?: "saved" | "kept" | "expired";
 }
 
 /** Правата в една сватба, например "guests:write". */

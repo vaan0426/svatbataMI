@@ -16,7 +16,7 @@ import { formChecked, type FormState } from "@/lib/forms";
 import { routes } from "@/lib/routes";
 import { clearSessionCookies, firstPageFor, getSession, safeNext, signIn, signInDemo } from "@/lib/session";
 
-import { dropSaveIntent, markDraftToSave, readSetupDraft } from "../../mg/setup/draft";
+import { clearSetupDraft, draftWasSent, dropSaveIntent, markDraftSent, readSetupDraft } from "../../mg/setup/draft";
 import { weddingAfterSignIn } from "../../mg/setup/keep";
 import { weddingFromAnswers } from "../../mg/setup/toWedding";
 
@@ -67,7 +67,7 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
     }
     return kept(authFailure(result, "register", read.values, { hourly: true }));
   }
-  await (attach ? markDraftToSave() : dropSaveIntent());
+  await (attach ? markDraftSent() : dropSaveIntent());
   await rememberPendingEmail(result.data.email || read.input.email);
   redirect(routes.checkEmail);
 }
@@ -86,9 +86,8 @@ export async function signInAction(_prev: FormState, formData: FormData): Promis
     return result.status === 401 ? { ...state, fieldErrors: {} } : state;
   }
   const next = safeNext(formData.get("next"));
-  // Отговорите за сватбата: само когато отметката е била показана или вече са запазени.
-  const answered =
-    offered || result.data?.user?.wedding_answers === "saved" ? await weddingAfterSignIn(result.data, wants) : null;
+  // Отговорите за сватбата: само когато отметката е била показана или на устройството има отговори.
+  const answered = offered || (await readSetupDraft()) ? await weddingAfterSignIn(result.data, wants) : null;
   redirect(answered ?? next ?? firstPageFor({ account_kind: result.data?.kind }));
 }
 
@@ -142,6 +141,8 @@ export async function verifyEmailAction(_prev: FormState, formData: FormData): P
     return state;
   }
   const wedding = result.data?.wedding;
+  // Пратените от това устройство отговори вече са сватба: копието тук се маха, за да не ги предлагаме пак.
+  if (wedding === "saved" && (await draftWasSent())) await clearSetupDraft();
   return { ok: true, message: t("auth.verify.done"), ...(wedding ? { values: { wedding } } : {}) };
 }
 

@@ -13,7 +13,9 @@ import { EMPTY_ANSWERS, type SetupAnswers, type SetupWhen } from "./answers";
 import {
   clearSetupDraft,
   decodeDraft,
+  draftWasSent,
   dropSaveIntent,
+  markDraftSent,
   markDraftToSave,
   readDraftToSave,
   SAVE_INTENT_MAX_AGE,
@@ -182,5 +184,37 @@ describe("„искам да ги запазя в профил“", () => {
     expect(JSON.parse(jar.set.mock.calls.at(-1)![1] as string).save).toBeUndefined();
     await dropSaveIntent();
     expect(JSON.parse(jar.set.mock.calls.at(-1)![1] as string).save).toBeUndefined();
+  });
+});
+
+describe("бележката „пратени с регистрацията“", () => {
+  const keepLast = () => {
+    const value = jar.set.mock.calls.at(-1)![1] as string;
+    jar.get.mockReturnValue({ value });
+    return JSON.parse(value) as { sent?: unknown; save?: unknown };
+  };
+
+  it("остава при същите отговори и при отказ за запазване, пада при сменен", async () => {
+    jar.get.mockReturnValue({ value: encodeDraft(FULL) });
+    expect(await draftWasSent()).toBe(false);
+    await markDraftSent();
+    expect(keepLast()).toMatchObject({ sent: true });
+    expect(await draftWasSent()).toBe(true);
+
+    await writeSetupDraft({ ...FULL });
+    expect(keepLast().sent).toBe(true);
+    await markDraftToSave();
+    expect(keepLast().sent).toBe(true);
+    await dropSaveIntent();
+    expect(keepLast()).toMatchObject({ sent: true });
+    expect(keepLast().save).toBeUndefined();
+
+    await writeSetupDraft({ ...FULL, guestsTo: 121 });
+    expect(keepLast().sent).toBeUndefined();
+    expect(await draftWasSent()).toBe(false);
+  });
+
+  it("друга стойност на бележката прави бисквитката празна", () => {
+    for (const sent of [false, 1, "true"]) expect(decodeDraft(cookie({ city: "ruse", sent }), NOW)).toBeNull();
   });
 });

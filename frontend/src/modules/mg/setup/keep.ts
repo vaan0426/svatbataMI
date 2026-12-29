@@ -5,7 +5,7 @@ import { todayIso } from "@/lib/format";
 import { ANSWERS_CHECK, ANSWERS_HAVE_WEDDING, ANSWERS_SAVED, myWeddingHref } from "@/lib/routes";
 import { getAccessToken, type Session } from "@/lib/session";
 
-import { clearSetupDraft, dropSaveIntent, readSetupDraft } from "./draft";
+import { clearSetupDraft, draftWasSent, dropSaveIntent, readSetupDraft } from "./draft";
 import { weddingFromAnswers } from "./toWedding";
 
 // След вход: сватбата от отговорите на това устройство. Само когато човекът е оставил
@@ -30,8 +30,9 @@ const FIELDS = [
 export async function weddingAfterSignIn(session: Session | null, wanted: boolean): Promise<string | null> {
   if (!session || session.kind === "business" || session.isDemo) return null;
   const state = session.user.wedding_answers;
-  if (state === "saved") {
-    // Отговорите вече са станали сватба при потвърждаването — копието тук не трябва.
+  if (state === "saved" && (await draftWasSent())) {
+    // Пратените отговори вече са станали сватба при потвърждаването — копието тук не трябва.
+    // Непратени (нови или сменени) отговори не се трият мълчаливо.
     await clearSetupDraft();
     return null;
   }

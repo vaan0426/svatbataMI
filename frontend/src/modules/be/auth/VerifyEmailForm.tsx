@@ -36,6 +36,7 @@ export function VerifyEmailForm({
     const wedding = state.values?.wedding;
     let next = signedInHref ? t("auth.verify.doneSignedIn") : t("auth.verify.doneSignIn");
     if (wedding === "saved") next = t(signedInHref ? "answers.verify.savedSignedIn" : "answers.verify.saved");
+    if (wedding === "expired") next = t(signedInHref ? "answers.verify.expiredSignedIn" : "answers.verify.expired");
     if (wedding === "kept") next = t(signedInHref ? "answers.verify.keptSignedIn" : "answers.verify.kept");
     return (
       <div className="flex flex-col gap-4">

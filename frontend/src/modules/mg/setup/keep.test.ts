@@ -7,7 +7,12 @@ import type { Session } from "@/lib/session";
 const api = vi.hoisted(() => ({ createWedding: vi.fn(), getCities: vi.fn() }));
 vi.mock("@/lib/api", () => api);
 vi.mock("@/lib/session", () => ({ getAccessToken: async () => "at" }));
-const draft = vi.hoisted(() => ({ clearSetupDraft: vi.fn(), dropSaveIntent: vi.fn(), readSetupDraft: vi.fn() }));
+const draft = vi.hoisted(() => ({
+  clearSetupDraft: vi.fn(),
+  draftWasSent: vi.fn(),
+  dropSaveIntent: vi.fn(),
+  readSetupDraft: vi.fn(),
+}));
 vi.mock("./draft", () => draft);
 
 import { EMPTY_ANSWERS } from "./answers";
@@ -24,6 +29,7 @@ function session(more: { kind?: "business"; isDemo?: boolean; state?: "saved" | 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  draft.draftWasSent.mockResolvedValue(false);
   draft.readSetupDraft.mockResolvedValue({ ...EMPTY_ANSWERS, bride: "Калина", groom: "Стоян", city: "ruse" });
   api.getCities.mockResolvedValue({ ok: true, data: [{ slug: "ruse" }] });
   api.createWedding.mockResolvedValue({ ok: true, data: {} });
@@ -49,9 +55,17 @@ describe("weddingAfterSignIn", () => {
     expect(draft.dropSaveIntent).not.toHaveBeenCalled();
   });
 
-  it("вече запазени: само копието на устройството се маха", async () => {
+  it("вече запазени и пратени оттук: само копието на устройството се маха", async () => {
+    draft.draftWasSent.mockResolvedValue(true);
     expect(await weddingAfterSignIn(session({ state: "saved", weddings: 1 }), false)).toBeNull();
     expect(draft.clearSetupDraft).toHaveBeenCalled();
+    nothingAsked();
+  });
+
+  it("вече запазени, но тези отговори не са пращани: не се трият мълчаливо", async () => {
+    expect(await weddingAfterSignIn(session({ state: "saved", weddings: 1 }), true)).toBe("/moyata-svatba?gotovo=ima-svatba");
+    expect(await weddingAfterSignIn(session({ state: "saved", weddings: 1 }), false)).toBeNull();
+    expect(draft.clearSetupDraft).not.toHaveBeenCalled();
     nothingAsked();
   });
 

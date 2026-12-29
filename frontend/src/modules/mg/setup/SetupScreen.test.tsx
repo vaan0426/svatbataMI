@@ -141,6 +141,13 @@ describe("/zapochnete: прегледът", () => {
     expect(source).toContain(t("answers.block.moves"));
   });
 
+  it("пратените с регистрацията се казват и след часа за „Запазете“", async () => {
+    jar.values.sm_su = encodeDraft(FULL, Date.now(), undefined, true);
+    const source = await html();
+    expect(source).toContain(t("answers.block.sent"));
+    expect(source).not.toContain(t("answers.block.moves"));
+  });
+
   it("пропуснатите въпроси са „Още не е решено“; без отговори няма какво да се трие", async () => {
     const source = await html({ step: "pregled" });
     expect(source.match(/Още не е решено/g)).toHaveLength(5);

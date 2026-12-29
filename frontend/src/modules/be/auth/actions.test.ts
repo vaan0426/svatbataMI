@@ -38,7 +38,13 @@ vi.mock("@/lib/session", async () => ({
 const pending = vi.hoisted(() => ({ rememberPendingEmail: vi.fn(), readPendingEmail: vi.fn() }));
 vi.mock("./pendingEmail", () => pending);
 
-const draft = vi.hoisted(() => ({ readSetupDraft: vi.fn(), markDraftToSave: vi.fn(), dropSaveIntent: vi.fn() }));
+const draft = vi.hoisted(() => ({
+  clearSetupDraft: vi.fn(),
+  draftWasSent: vi.fn(),
+  dropSaveIntent: vi.fn(),
+  markDraftSent: vi.fn(),
+  readSetupDraft: vi.fn(),
+}));
 vi.mock("../../mg/setup/draft", () => draft);
 const keep = vi.hoisted(() => ({ weddingAfterSignIn: vi.fn() }));
 vi.mock("../../mg/setup/keep", () => keep);
@@ -270,7 +276,7 @@ describe("отговорите за сватбата при регистраци
   it("с отметка тръгват с регистрацията и намерението остава", async () => {
     await expect(registerAction(initialFormState, form(ticked))).rejects.toThrow("REDIRECT:/proveri-poshtata");
     expect(api.register.mock.calls[0]![0].wedding).toEqual({ title: "Ана и Иво", city: "ruse", expected_guests: 90 });
-    expect(draft.markDraftToSave).toHaveBeenCalled();
+    expect(draft.markDraftSent).toHaveBeenCalled();
   });
 
   it("без отметка и за фирма не тръгват", async () => {
@@ -308,7 +314,26 @@ describe("отговорите за сватбата при регистраци
     expect(keep.weddingAfterSignIn).toHaveBeenCalledWith(expect.anything(), true);
   });
 
-  it("вход без показана отметка не пита нищо; пробният вход — никога", async () => {
+  it("вход без отметка, но с отговори на устройството: решава weddingAfterSignIn", async () => {
+    session.signIn.mockResolvedValue({ ok: true, data: { kind: "personal", user: {} } });
+    await expect(signInAction(initialFormState, form({ email: "a@b.bg", password: "p" }))).rejects.toThrow("REDIRECT:");
+    expect(keep.weddingAfterSignIn).toHaveBeenCalledWith(expect.anything(), false);
+  });
+
+  it.each([
+    ["saved", true, 1],
+    ["saved", false, 0],
+    ["kept", true, 0],
+    ["expired", true, 0],
+  ])("потвърждаване (%s, пратени оттук: %s): копието на устройството", async (wedding, sent, cleared) => {
+    api.verifyEmail.mockResolvedValue({ ok: true, data: { wedding } });
+    draft.draftWasSent.mockResolvedValue(sent);
+    await verifyEmailAction(initialFormState, form({ token: "a:b", password: "parola-dulga-1" }));
+    expect(draft.clearSetupDraft).toHaveBeenCalledTimes(cleared);
+  });
+
+  it("вход без показана отметка и без отговори не пита нищо; пробният вход — никога", async () => {
+    draft.readSetupDraft.mockResolvedValue(null);
     session.signIn.mockResolvedValue({ ok: true, data: { kind: "personal", user: {} } });
     await expect(signInAction(initialFormState, form({ email: "a@b.bg", password: "p" }))).rejects.toThrow("REDIRECT:");
     session.signInDemo.mockResolvedValue({ ok: true, data: { kind: "personal" } });

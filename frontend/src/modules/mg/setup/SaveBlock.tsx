@@ -14,6 +14,7 @@ export function SaveBlock({
   citySlugs,
   letters,
   pressed = false,
+  sent = false,
 }: {
   answers: SetupAnswers;
   today: string;
@@ -22,6 +23,8 @@ export function SaveBlock({
   letters: boolean;
   /** Човекът преди малко е натиснал „Запазете“. */
   pressed?: boolean;
+  /** Тези отговори вече са пратени с регистрация. */
+  sent?: boolean;
 }) {
   const { skipped, savable } = weddingFromAnswers(answers, { today, citySlugs });
   return (
@@ -57,7 +60,9 @@ export function SaveBlock({
             {t("answers.block.signIn")}
           </button>
         </form>
-        {letters ? (
+        {sent ? (
+          <p className="text-13 text-muted">{t("answers.block.sent")}</p>
+        ) : letters ? (
           <p className="text-13 text-muted">{pressed ? t("answers.block.pressed") : t("answers.block.moves")}</p>
         ) : null}
       </section>

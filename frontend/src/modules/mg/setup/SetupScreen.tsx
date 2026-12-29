@@ -13,7 +13,7 @@ import { VENUE_KIND } from "../../be/search/filters";
 import { loadSearchLists } from "../../be/search/lists";
 
 import { EMPTY_ANSWERS, fieldsFromAnswers } from "./answers";
-import { readDraftToSave, readSetupDraft } from "./draft";
+import { draftWasSent, readDraftToSave, readSetupDraft } from "./draft";
 import { SaveBlock } from "./SaveBlock";
 import { SetupReview } from "./SetupReview";
 import { signedInStart } from "./signedIn";
@@ -87,7 +87,9 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
   const cleared = done === SETUP_CLEARED && !draft ? <Notice tone="success">{t("setup.review.cleared")}</Notice> : null;
 
   if (step === "pregled") {
-    const [letters, toSave] = draft ? await Promise.all([lettersAreSent(), readDraftToSave()]) : [false, null];
+    const [letters, toSave, sent] = draft
+      ? await Promise.all([lettersAreSent(), readDraftToSave(), draftWasSent()])
+      : [false, null, false];
     return (
       <Frame>
         <PageHeader eyebrow={t("setup.eyebrow")} title={t("setup.review.title")} lead={t("setup.review.lead")} />
@@ -105,6 +107,7 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
                 citySlugs={lists.cities?.map((city) => city.slug) ?? null}
                 letters={letters}
                 pressed={toSave !== null}
+                sent={sent}
               />
             ) : null
           }

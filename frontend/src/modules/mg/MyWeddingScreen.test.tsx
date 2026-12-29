@@ -242,6 +242,13 @@ describe("„Моята сватба“ и отговорите за сватб�
     expect(screen.getByText(t("answers.wedding.haveWedding"))).toBeInTheDocument();
   });
 
+  it("запазени, а новите отговори не са станали сватба: само „вече има сватба“", async () => {
+    signedIn("saved");
+    render(await MyWeddingScreen({ query: { gotovo: "ima-svatba" } }));
+    expect(screen.getByText(t("answers.wedding.haveWedding"))).toBeInTheDocument();
+    expect(screen.queryByText(t("answers.wedding.savedTitle"))).toBeNull();
+  });
+
   it("чакат и имейлът не е потвърден: без форма", async () => {
     noWedding("waiting", { verified: false });
     render(await MyWeddingScreen());

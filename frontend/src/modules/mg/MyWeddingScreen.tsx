@@ -423,7 +423,7 @@ export async function MyWeddingScreen({
 
   return (
     <div className="flex flex-col gap-8 pb-8">
-      {answers === "saved" || done === ANSWERS_SAVED ? <SavedNote canHide={answers === "saved"} /> : null}
+      {done !== ANSWERS_HAVE_WEDDING && (answers === "saved" || done === ANSWERS_SAVED) ? <SavedNote canHide={answers === "saved"} /> : null}
       {done === ANSWERS_HAVE_WEDDING ? <Notice>{t("answers.wedding.haveWedding")}</Notice> : null}
 
       <WeddingHero wedding={wedding} me={me} cityName={cityName} />

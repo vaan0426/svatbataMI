@@ -106,6 +106,8 @@ describe("VerifyEmailForm и ResetPasswordForm", () => {
   it.each([
     ["saved", null, "answers.verify.saved"],
     ["saved", "/moyata-svatba", "answers.verify.savedSignedIn"],
+    ["expired", null, "answers.verify.expired"],
+    ["expired", "/moyata-svatba", "answers.verify.expiredSignedIn"],
     ["kept", null, "answers.verify.kept"],
     ["kept", "/moyata-svatba", "answers.verify.keptSignedIn"],
   ] as const)("чакали са отговори (%s): казва какво е станало", async (wedding, signedInHref, key) => {
@@ -155,5 +157,17 @@ describe("регистрация с отговорите за сватбата",
     render(<RegisterForm />);
     expect(screen.queryByRole("checkbox", { name: t("answers.register.keep") })).toBeNull();
     expect(screen.getAllByRole("radio")).toHaveLength(2);
+  });
+});
+
+describe("обещанията за отговорите", () => {
+  it.each(["register", "signIn"] as const)("%s: преди съгласието се казва кой вижда имената", (screenName) => {
+    const seen = t("answers.wedding.whoSees").slice(t("answers.wedding.whoSees").indexOf("двамата"));
+    expect(t(`answers.${screenName}.hint`)).toContain(seen);
+  });
+
+  it("писмото не обещава отговорите завинаги, а без писма входът не се премълчава", () => {
+    expect(t("answers.checkEmail")).toContain("ограничено време");
+    expect(t("answers.block.lettersOff")).toContain("освен ако влезете");
   });
 });
