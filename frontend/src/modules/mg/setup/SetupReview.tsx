@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { t } from "@/i18n";
 import type { City } from "@/lib/api/types";
@@ -23,12 +24,15 @@ export function SetupReview({
   today,
   withVenues = true,
   sample = false,
+  save,
 }: {
   answers: SetupAnswers;
   cities: readonly City[] | null;
   today: string;
   withVenues?: boolean;
   sample?: boolean;
+  /** Блокът „Запазете отговорите в профил“ (SaveBlock) — под отговорите. */
+  save?: ReactNode;
 }) {
   const values: Record<QuestionStep, string | null> = {
     kade: cityText(answers, cities),
@@ -66,6 +70,8 @@ export function SetupReview({
           ))}
         </dl>
       </Card>
+
+      {save}
 
       <div className="flex flex-col gap-2">
         {sample ? (

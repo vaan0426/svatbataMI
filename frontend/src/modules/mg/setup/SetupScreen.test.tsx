@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
 
-const server = vi.hoisted(() => ({ getCities: vi.fn(), getCategories: vi.fn(), searchBusinesses: vi.fn() }));
+const server = vi.hoisted(() => ({ getCities: vi.fn(), getCategories: vi.fn(), searchBusinesses: vi.fn(), lettersAreSent: vi.fn() }));
 vi.mock("@/lib/api", () => server);
 const jar = vi.hoisted(() => ({ values: {} as Record<string, string>, set: vi.fn() }));
 vi.mock("next/headers", () => ({
@@ -59,6 +59,7 @@ const saved = (answers: SetupAnswers = FULL) => {
 beforeEach(() => {
   vi.clearAllMocks();
   jar.values = {};
+  server.lettersAreSent.mockResolvedValue(true);
   session.getSessionState.mockResolvedValue({ status: "signed-out" });
   server.getCities.mockResolvedValue({ ok: true, data: [{ slug: "plovdiv", name: "Пловдив" }] });
   server.getCategories.mockResolvedValue({ ok: true, data: [{ value: "venue", label: "Venue", module: "RES", is_open: true }] });
@@ -133,14 +134,28 @@ describe("/zapochnete: прегледът", () => {
     expect(source).toContain("Вижте ресторантите");
     expect(source).toContain("бюджетът още не отсяват фирмите");
     expect(source).toContain("Започнете отначало");
-    // Нищо не обещава запазване в профил.
-    expect(source).not.toMatch(/профил|регистрация/i);
+    // Запазването в профил се предлага, но нищо не тръгва само.
+    expect(source).toContain(t("answers.block.title"));
+    expect(source).toContain(t("answers.block.action"));
+    expect(source).toContain(t("answers.block.signIn"));
+    expect(source).toContain(t("answers.block.moves"));
   });
 
   it("пропуснатите въпроси са „Още не е решено“; без отговори няма какво да се трие", async () => {
     const source = await html({ step: "pregled" });
     expect(source.match(/Още не е решено/g)).toHaveLength(5);
     expect(source).not.toContain("Започнете отначало");
+    expect(source).not.toContain(t("answers.block.title"));
+  });
+
+  it("без писма от сайта няма бутон за регистрация; входът остава", async () => {
+    server.lettersAreSent.mockResolvedValue(false);
+    saved();
+    const source = await html();
+    expect(source).toContain(t("answers.block.lettersOff"));
+    expect(source).not.toContain(t("answers.block.action"));
+    expect(source).not.toContain(t("answers.block.text"));
+    expect(source).toContain(t("answers.block.signIn"));
   });
 
   it("след изтриване казва, че отговорите ги няма", async () => {

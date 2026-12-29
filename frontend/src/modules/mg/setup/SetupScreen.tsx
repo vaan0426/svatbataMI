@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { t } from "@/i18n";
+import { lettersAreSent } from "@/lib/api";
 import { todayIso } from "@/lib/format";
 import { routes, SETUP_CLEARED, SETUP_STEPS, setupHref, type SetupStep } from "@/lib/routes";
 import { getSessionState } from "@/lib/session";
@@ -12,7 +13,8 @@ import { VENUE_KIND } from "../../be/search/filters";
 import { loadSearchLists } from "../../be/search/lists";
 
 import { EMPTY_ANSWERS, fieldsFromAnswers } from "./answers";
-import { readSetupDraft } from "./draft";
+import { readDraftToSave, readSetupDraft } from "./draft";
+import { SaveBlock } from "./SaveBlock";
 import { SetupReview } from "./SetupReview";
 import { signedInStart } from "./signedIn";
 import { StepForm, type QuestionStep } from "./StepForm";
@@ -85,6 +87,7 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
   const cleared = done === SETUP_CLEARED && !draft ? <Notice tone="success">{t("setup.review.cleared")}</Notice> : null;
 
   if (step === "pregled") {
+    const [letters, toSave] = draft ? await Promise.all([lettersAreSent(), readDraftToSave()]) : [false, null];
     return (
       <Frame>
         <PageHeader eyebrow={t("setup.eyebrow")} title={t("setup.review.title")} lead={t("setup.review.lead")} />
@@ -94,6 +97,17 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
           cities={lists.cities}
           today={today}
           withVenues={lists.kinds.some((kind) => kind.key === VENUE_KIND)}
+          save={
+            draft ? (
+              <SaveBlock
+                answers={draft}
+                today={today}
+                citySlugs={lists.cities?.map((city) => city.slug) ?? null}
+                letters={letters}
+                pressed={toSave !== null}
+              />
+            ) : null
+          }
         />
         <div className="flex flex-wrap items-center gap-x-5">
           {direct()}
