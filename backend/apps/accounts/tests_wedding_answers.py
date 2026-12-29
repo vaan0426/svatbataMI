@@ -192,6 +192,10 @@ class RegistrationWithAnswersTests(AnswersTestCase):
             {"date": "2001-05-05"},
             {"guests_from": 500},
             {"city": "no-such-town"},
+            # PostgreSQL не приема нулев знак; без проверка тук е грешка 500.
+            {"city": "a\x00b"},
+            {"title": "a\x00b"},
+            {"city": ["probno-selo"]},
             {"title": ""},
         ):
             for email in ("nov@example.com", "zaet@example.com"):

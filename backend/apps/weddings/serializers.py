@@ -22,8 +22,18 @@ DATE_CHOICES_DEFAULT = 5
 ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
+class TownField(serializers.SlugRelatedField):
+    """Град по краткото му име. PostgreSQL не приема нулев знак и заявката би
+    паднала с грешка 500, затова такъв текст се отказва преди нея."""
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str) or "\x00" in data:
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
 class WeddingSerializer(serializers.ModelSerializer):
-    city = serializers.SlugRelatedField(
+    city = TownField(
         slug_field="slug",
         queryset=City.objects.filter(is_active=True),
         allow_null=True,
