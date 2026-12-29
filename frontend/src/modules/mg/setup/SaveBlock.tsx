@@ -12,7 +12,8 @@ import { weddingFromAnswers, type FromAnswersContext } from "./toWedding";
 // „Запазете отговорите в профил“ на прегледа. Обикновени форми — работят и без JavaScript.
 // Без писма от сайта няма бутон за регистрация, само честно изречение. Стои вътре в картата на
 // прегледа, затова е светла подложка, а не втора карта. След изпращането блокът води към писмото:
-// втора регистрация е само тих бутон („с друг имейл“).
+// втора регистрация е само тих бутон („с друг имейл“), а непълните отговори не се изброяват:
+// допълнени тук, те няма да влязат в изпратеното.
 
 const quiet = "inline-flex min-h-11 min-w-11 items-center text-14 font-bold text-link underline hover:text-link-hover";
 
@@ -63,7 +64,7 @@ export function SaveBlock({
             </Link>
           </p>
         ) : null}
-        {skipped.length > 0 ? (
+        {!sent && skipped.length > 0 ? (
           <div className="flex flex-col gap-1 text-14">
             <p className="font-bold">{t("answers.block.skippedTitle")}</p>
             <ul className="list-disc pl-5">
@@ -73,7 +74,7 @@ export function SaveBlock({
             </ul>
           </div>
         ) : null}
-        {letters && !savable ? <p className="text-14 font-semibold">{t("answers.block.nothing")}</p> : null}
+        {letters && !sent && !savable ? <p className="text-14 font-semibold">{t("answers.block.nothing")}</p> : null}
         {letters && savable ? (
           <form action={saveToProfileAction}>
             <input type="hidden" name="to" value="register" />

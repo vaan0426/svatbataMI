@@ -55,17 +55,18 @@ describe("weddingAfterSignIn", () => {
     expect(draft.dropSaveIntent).toHaveBeenCalledTimes(dropped);
   });
 
-  it("вече запазени и пратени оттук: само копието на устройството се маха", async () => {
+  it("вече запазени и пратени оттук, без отметка: нищо не се трие — може да са други отговори", async () => {
     draft.draftWasSent.mockResolvedValue(true);
     expect(await weddingAfterSignIn(session({ state: "saved", weddings: 1 }), false)).toBeNull();
-    expect(draft.clearSetupDraft).toHaveBeenCalled();
+    expect(draft.clearSetupDraft).not.toHaveBeenCalled();
+    expect(draft.dropSaveIntent).toHaveBeenCalled();
     nothingAsked();
   });
 
-  it("вече запазени, пратени оттук и с отметка: не се трият и се казва от кои отговори е сватбата", async () => {
+  it("вече запазени, пратени оттук и с отметка: не се трият и се отваря сватбата", async () => {
     // Втора регистрация със същия, зает имейл: пратените отговори не са влезли в никой профил.
     draft.draftWasSent.mockResolvedValue(true);
-    expect(await weddingAfterSignIn(session({ state: "saved", weddings: 1 }), true)).toBe("/moyata-svatba?gotovo=veche-ima");
+    expect(await weddingAfterSignIn(session({ state: "saved", weddings: 1 }), true)).toBe("/moyata-svatba");
     expect(draft.clearSetupDraft).not.toHaveBeenCalled();
     expect(draft.dropSaveIntent).toHaveBeenCalled();
     nothingAsked();
@@ -95,12 +96,31 @@ describe("weddingAfterSignIn", () => {
     expect(api.createWedding).toHaveBeenCalledWith("at", { title: "Калина и Стоян", city: "ruse" });
   });
 
+  it("чакащи в профила, а тези на устройството са пратени с втора регистрация: пак печелят те", async () => {
+    draft.draftWasSent.mockResolvedValue(true);
+    expect(await weddingAfterSignIn(session({ state: "waiting" }), true)).toBe("/moyata-svatba?gotovo=zapazeni");
+    expect(api.createWedding).toHaveBeenCalledTimes(1);
+    expect(draft.clearSetupDraft).toHaveBeenCalled();
+  });
+
   it.each([
-    ["непотвърден", session({ verified: false }), false],
-    ["непотвърден с чакащи", session({ verified: false, state: "waiting" }), false],
-    ["чакат точно пратените оттук", session({ state: "waiting" }), true],
-  ])("%s: нищо не се прави", async (_name, value, sent) => {
-    draft.draftWasSent.mockResolvedValue(sent);
+    ["минал ден", { when: { kind: "date", date: "2001-05-05" } }, "&pole=date"],
+    ["минал период", { when: { kind: "period", from: "2001-05-05", to: "2001-06-05" } }, "&pole=date_from"],
+    ["минал сезон", { when: { kind: "seasons", seasons: ["summer"], year: 2001 } }, "&pole=date_choices"],
+    ["затворен град", { city: "pernik" }, "&pole=city"],
+    ["само едно име", { groom: null }, ""],
+    ["няма какво да се запази", { bride: null, groom: null, city: null, guestsFrom: 80 }, ""],
+  ])("чакащи в профила, а на устройството: %s — формата, вместо сватба без този отговор", async (_name, answers, field) => {
+    draft.readSetupDraft.mockResolvedValue({ ...EMPTY_ANSWERS, bride: "Калина", groom: "Стоян", city: "ruse", ...answers });
+    expect(await weddingAfterSignIn(session({ state: "waiting" }), true)).toBe(`/moyata-svatba?gotovo=proverete${field}`);
+    expect(draft.clearSetupDraft).not.toHaveBeenCalled();
+    nothingAsked();
+  });
+
+  it.each([
+    ["непотвърден", session({ verified: false })],
+    ["непотвърден с чакащи", session({ verified: false, state: "waiting" })],
+  ])("%s: нищо не се прави", async (_name, value) => {
     expect(await weddingAfterSignIn(value, true)).toBeNull();
     nothingAsked();
   });

@@ -372,8 +372,6 @@ export const DONE_PARAM = "gotovo";
 // „Моята сватба“ след отговорите на въпросите за сватбата: ?gotovo= и кое поле (?pole=).
 export const ANSWERS_SAVED = "zapazeni";
 export const ANSWERS_HAVE_WEDDING = "ima-svatba";
-/** Сватбата в профила е от по-рано запазени отговори; тези на устройството са останали там. */
-export const ANSWERS_EARLIER = "veche-ima";
 export const ANSWERS_CHECK = "proverete";
 /** Човекът е поискал формата да се попълни от отговорите на устройството. */
 export const ANSWERS_FILL = "popalnete";

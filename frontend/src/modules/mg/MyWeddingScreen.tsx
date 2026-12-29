@@ -9,7 +9,6 @@ import type { MeWedding, WeddingBudget } from "@/lib/api/types";
 import { todayIso } from "@/lib/format";
 import {
   ANSWERS_CHECK,
-  ANSWERS_EARLIER,
   ANSWERS_FIELD_PARAM,
   ANSWERS_FILL,
   ANSWERS_HAVE_WEDDING,
@@ -30,7 +29,7 @@ import { getAccessToken, requireUser } from "@/lib/session";
 import { ButtonLink, Card, ErrorState, IconPad, KindIcon, Notice, PageHeader, type SelectOption } from "@/ui";
 
 import type { SetupAnswers } from "./setup/answers";
-import { readDraftToSave, readSetupDraft } from "./setup/draft";
+import { draftWasSent, readDraftToSave, readSetupDraft } from "./setup/draft";
 import { formValuesFromAnswers, formValuesFromInput } from "./setup/toWedding";
 import { SummaryBlock } from "./tasks/SummaryBlock";
 import { ForgetAnswers, SavedNote } from "./wedding/AnswersNotes";
@@ -305,11 +304,15 @@ function PlanningParts({ me }: { me: MeWedding | null }) {
   );
 }
 
-/** Отговорите чакат в профила, а имейлът не е потвърден: форма няма, само бележка и изтриване. */
-function WaitingNotice() {
+/**
+ * Отговорите чакат в профила, а имейлът не е потвърден: форма няма, само бележка и изтриване.
+ * others — на устройството има други (сменени след изпращането или нови): те не чакат.
+ */
+function WaitingNotice({ others }: { others: boolean }) {
   return (
     <Notice title={t("answers.wedding.waitingTitle")} action={<ForgetAnswers />}>
       {t("answers.wedding.waitingText")}
+      {others ? ` ${t("answers.wedding.waitingOther")}` : null}
     </Notice>
   );
 }
@@ -375,6 +378,7 @@ function deviceOffer({
   }
   const values = formValuesFromAnswers(draft, citySlugs);
   const errors = check?.field ? fieldTexts({ [check.field]: ["invalid"] }, values.when) : undefined;
+  if (errors?.date && (values.date ?? "") < todayIso()) errors.date = t("wedding.ranges.chosen.past");
   let text = t(check ? "answers.wedding.check" : "answers.wedding.offerText");
   if (!emailVerified) text = t("answers.wedding.offerUnverified");
   return {
@@ -393,6 +397,7 @@ async function firstWedding({
   cityOptions,
   emailVerified,
   waiting,
+  others,
   draft,
   wanted,
   check,
@@ -402,6 +407,8 @@ async function firstWedding({
   emailVerified: boolean;
   /** Отговорите чакат в профила. */
   waiting: boolean;
+  /** На устройството има отговори, различни от пратените с регистрацията. */
+  others: boolean;
   draft: SetupAnswers | null;
   /** Човекът е поискал отговорите от устройството. */
   wanted: boolean;
@@ -423,7 +430,7 @@ async function firstWedding({
     return (
       <>
         <PageHeader title={t("nav.pages.myWedding")} />
-        <WaitingNotice />
+        <WaitingNotice others={others} />
       </>
     );
   }
@@ -468,6 +475,8 @@ export async function MyWeddingScreen({
   const done = readOnly ? undefined : query[DONE_PARAM];
   // Поискал ги е: току-що при „Запазете“ или „Вход“, или с „Попълнете формата с тях“ тук.
   const wanted = draft !== null && (done === ANSWERS_CHECK || done === ANSWERS_FILL || (await readDraftToSave()) !== null);
+  const waiting = answers === "waiting";
+  const others = waiting && draft !== null && !(await draftWasSent());
   if (!picked) {
     if (readOnly) return <PageHeader title={t("nav.pages.myWedding")} />;
     const field = query[ANSWERS_FIELD_PARAM];
@@ -476,7 +485,8 @@ export async function MyWeddingScreen({
       token,
       cityOptions,
       emailVerified: session.user.email_verified,
-      waiting: answers === "waiting",
+      waiting,
+      others,
       draft,
       wanted,
       check: done === ANSWERS_CHECK ? { field: typeof field === "string" ? field : null } : null,
@@ -500,7 +510,6 @@ export async function MyWeddingScreen({
 
   // Отговорите в профила може още да чакат, макар че човекът вече вижда сватба (например е поканен
   // в чужда): той пак ги вижда и може да ги изтрие.
-  const waiting = answers === "waiting";
   const verified = session.user.email_verified;
   const citySlugs = cityOptions?.map((city) => city.value) ?? null;
   // Непотвърден имейл с чакащи отговори: сватбата ще стане сама, форма не се предлага.
@@ -508,15 +517,25 @@ export async function MyWeddingScreen({
   let offer: { prefill: Prefill | null; note: ReactNode } = { prefill: null, note: null };
   if (extra && waiting) offer = await waitingOffer(token, citySlugs);
   else if (extra && draft) offer = deviceOffer({ draft, wanted, emailVerified: verified, citySlugs, anchor: "#create-title" });
-  // Сватбата е от по-рано запазени отговори, а тези на устройството са си там.
-  const earlier = done === ANSWERS_EARLIER && draft !== null;
+  const have = done === ANSWERS_HAVE_WEDDING;
+  const saved = !have && (answers === "saved" || done === ANSWERS_SAVED);
+  // Копието на устройството никога не се трие мълчаливо: казва се, че е там, без имена и суми (общо
+  // устройство). Другите бележки с „Изтрийте отговорите“ махат и него.
+  const onDevice = draft !== null && !waiting && !offer.note;
 
   return (
     <div className="flex flex-col gap-8 pb-8">
-      {earlier ? <Notice action={<ForgetAnswers />}>{t("answers.wedding.earlier")}</Notice> : null}
-      {!earlier && done !== ANSWERS_HAVE_WEDDING && (answers === "saved" || done === ANSWERS_SAVED) ? <SavedNote canHide={answers === "saved"} /> : null}
-      {done === ANSWERS_HAVE_WEDDING ? <Notice>{t("answers.wedding.haveWedding")}</Notice> : null}
-      {waiting && !verified ? <WaitingNotice /> : null}
+      {saved ? <SavedNote canHide={answers === "saved"} /> : null}
+      {have ? (
+        <Notice action={onDevice ? <ForgetAnswers /> : null}>
+          {t("answers.wedding.haveWedding")}
+          {onDevice ? ` ${t("answers.wedding.stillHere")}` : null}
+        </Notice>
+      ) : null}
+      {onDevice && !have ? (
+        <Notice action={<ForgetAnswers />}>{t(saved ? "answers.wedding.stillHere" : "answers.wedding.onDevice")}</Notice>
+      ) : null}
+      {waiting && !verified ? <WaitingNotice others={others} /> : null}
       {waiting && verified && !extra ? <Notice action={<ForgetAnswers />}>{t("answers.wedding.leftover")}</Notice> : null}
 
       <WeddingHero wedding={wedding} me={me} cityName={cityName} />

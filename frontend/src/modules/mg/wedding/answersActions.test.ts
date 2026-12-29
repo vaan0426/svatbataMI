@@ -14,7 +14,7 @@ vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 const api = vi.hoisted(() => ({ createWedding: vi.fn(), updateWedding: vi.fn() }));
 vi.mock("@/lib/api", () => api);
 vi.mock("@/lib/session", () => ({ getSession: async () => ({ kind: "personal" }), getAccessToken: async () => "at" }));
-const draft = vi.hoisted(() => ({ clearSetupDraft: vi.fn(), draftWasSent: vi.fn() }));
+const draft = vi.hoisted(() => ({ clearSetupDraft: vi.fn() }));
 vi.mock("../setup/draft", () => draft);
 
 import { createWeddingAction } from "./actions";
@@ -28,17 +28,14 @@ const form = (entries: Record<string, string>) => {
 beforeEach(() => {
   vi.clearAllMocks();
   api.createWedding.mockResolvedValue({ ok: true, data: {} });
-  draft.draftWasSent.mockResolvedValue(false);
 });
 
 describe("createWeddingAction", () => {
   it.each([
-    ["от устройството", "device", false, 1],
-    // Поправените на устройството не са влезли в сватбата: не се трият мълчаливо.
-    ["от чакащите в профила, на устройството има други", "profile", false, 0],
-    ["от чакащите в профила, на устройството са същите", "profile", true, 1],
-  ])("%s: казва, че са запазени, а копието на устройството…", async (_name, source, sent, cleared) => {
-    draft.draftWasSent.mockResolvedValue(sent);
+    ["от устройството", "device", 1],
+    // Другите на устройството (дори пратени с втора регистрация) не са влезли в сватбата: не се трият.
+    ["от чакащите в профила", "profile", 0],
+  ])("%s: казва, че са запазени, а копието на устройството…", async (_name, source, cleared) => {
     const data = form({ title: "А и Б", when: "unknown", from_answers: source });
     await expect(createWeddingAction(initialFormState, data)).rejects.toThrow("REDIRECT:/moyata-svatba?gotovo=zapazeni");
     expect(draft.clearSetupDraft).toHaveBeenCalledTimes(cleared);

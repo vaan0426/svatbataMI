@@ -48,6 +48,33 @@ describe("„Запазете отговорите в профил“", () => {
     else expect(other).toBeNull();
   });
 
+  it.each([true, "old"] as const)("пратени непълни (%s): не кани да се допълват тук — няма да влязат в изпратеното", (sent) => {
+    render(
+      <SaveBlock answers={{ ...EMPTY_ANSWERS, guestsFrom: 80 }} today="2026-12-29" citySlugs={["ruse"]} letters sent={sent} />,
+    );
+    for (const key of ["answers.block.skippedTitle", "answers.skipped.guestsTo", "answers.block.nothing"] as const) {
+      expect(screen.queryByText(t(key))).toBeNull();
+    }
+  });
+
+  it("пратени: не твърди, че имейлът още не е потвърден — може да е станало на друго устройство", () => {
+    for (const key of ["sentText", "sentLettersOff"] as const) {
+      expect(t(`answers.block.${key}`)).toMatch(/ако още не сте|още не сте/i);
+      expect(t(`answers.block.${key}`)).toContain("Ако сте го потвърдили, влезте в профила си.");
+    }
+  });
+
+  it("без писма: не обещава докога стоят и кога писмата ще тръгнат", () => {
+    expect(t("answers.block.lettersOff")).not.toMatch(/дотогава|ще работи|започне/i);
+  });
+
+  it("натиснато, но недовършено: казва, че още не са запазени", () => {
+    render(
+      <SaveBlock answers={{ ...EMPTY_ANSWERS, city: "ruse" }} today="2026-12-29" citySlugs={["ruse"]} letters pressed />,
+    );
+    expect(screen.getByText(/Отговорите още не са запазени/)).toBeInTheDocument();
+  });
+
   it("казва предварително какво няма да се запази", () => {
     block({ guestsFrom: 80 });
     expect(screen.getByText(t("answers.skipped.guestsTo"))).toBeInTheDocument();

@@ -2,11 +2,12 @@ import "server-only";
 
 import { createWedding, getCities } from "@/lib/api";
 import { todayIso } from "@/lib/format";
-import { ANSWERS_CHECK, ANSWERS_EARLIER, ANSWERS_HAVE_WEDDING, ANSWERS_SAVED, myWeddingHref } from "@/lib/routes";
+import { ANSWERS_CHECK, ANSWERS_HAVE_WEDDING, ANSWERS_SAVED, myWeddingHref, routes } from "@/lib/routes";
 import { getAccessToken, type Session } from "@/lib/session";
 
+import type { SetupAnswers } from "./answers";
 import { clearSetupDraft, draftWasSent, dropSaveIntent, readSetupDraft } from "./draft";
-import { weddingFromAnswers } from "./toWedding";
+import { weddingFromAnswers, type SkippedAnswer } from "./toWedding";
 
 // След вход: сватбата от отговорите на това устройство. Само когато човекът е оставил
 // отметката, има личен профил с потвърден имейл и още няма сватба. Вика се само от Server Action.
@@ -26,6 +27,14 @@ const FIELDS = [
   "date_to",
 ];
 
+/** Полето във формата за отговор, който вече не може да се запази; иначе формата сама казва какво липсва. */
+function skippedField(skipped: readonly SkippedAnswer[], { when }: SetupAnswers): string | undefined {
+  if (skipped.includes("city")) return "city";
+  if (!skipped.includes("passed")) return undefined;
+  if (when.kind === "period") return "date_from";
+  return when.kind === "dates" || when.kind === "seasons" ? "date_choices" : "date";
+}
+
 /** Адресът, който да се отвори вместо обичайния; null — както обикновено. */
 export async function weddingAfterSignIn(session: Session | null, wanted: boolean): Promise<string | null> {
   if (!session) return null;
@@ -35,39 +44,32 @@ export async function weddingAfterSignIn(session: Session | null, wanted: boolea
     return null;
   }
   const state = session.user.wedding_answers;
-  const sent = await draftWasSent();
-  // Профилът има сватба от отговори, а тези на устройството са пратени с регистрация. Може да са
-  // същите (потвърдени на друго устройство) или други, пратени със зает имейл — оттук не личи.
-  const made = state === "saved" && sent && session.weddings.length > 0;
-  if (made && !wanted) {
-    // Човекът не иска да ги запазва: копието не остава за следващия на това устройство.
-    await clearSetupDraft();
-    return null;
-  }
   if (!wanted) {
+    // Отговорите не се трият: „Моята сватба“ казва, че са на устройството, и предлага да се изтрият.
     await dropSaveIntent();
     return null;
-  }
-  if (made) {
-    // Иска да ги запази: не се трият и се казва, че сватбата е от по-рано запазени отговори.
-    await dropSaveIntent();
-    return myWeddingHref({ done: ANSWERS_EARLIER });
   }
   if (session.weddings.length > 0) {
+    // Сватбата е от отговори, а тези са пратени с регистрация: може да са същите или други, пратени
+    // със зает имейл. „Моята сватба“ казва и двете — откъде е сватбата и че тези са си тук.
+    const made = state === "saved" && (await draftWasSent());
     await dropSaveIntent();
-    return myWeddingHref({ done: ANSWERS_HAVE_WEDDING });
+    return made ? routes.myWedding : myWeddingHref({ done: ANSWERS_HAVE_WEDDING });
   }
-  // Чакат в профила: пратените оттук са същите и ги показва „Моята сватба“. Нови или поправени
-  // отговори на устройството печелят — сървърът маха чакащите, щом сватбата стане.
-  if (!session.user.email_verified || (state === "waiting" && sent)) return null;
+  if (!session.user.email_verified) return null;
   const answers = await readSetupDraft();
   const token = await getAccessToken();
   if (!answers || !token) return null;
   const cities = await getCities();
-  const { input, savable } = weddingFromAnswers(answers, {
+  const { input, savable, skipped } = weddingFromAnswers(answers, {
     today: todayIso(),
     citySlugs: cities.ok ? cities.data.map((city) => city.slug) : null,
   });
+  // И в профила чакат отговори: тези от устройството печелят (сървърът маха чакащите, щом сватбата
+  // стане). Ако нещо от тях не може да влезе, човекът ги вижда във формата, вместо да се загуби.
+  if (state === "waiting" && (!savable || skipped.length > 0)) {
+    return myWeddingHref({ done: ANSWERS_CHECK, field: skippedField(skipped, answers) });
+  }
   if (!savable) return null;
   const result = await createWedding(token, input);
   if (result.ok) {
