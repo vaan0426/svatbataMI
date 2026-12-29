@@ -45,20 +45,29 @@ describe("weddingAfterSignIn", () => {
   });
 
   it.each([
-    ["фирма", session({ kind: "business" })],
-    ["пробен профил", session({ isDemo: true })],
-    ["без профил", null],
-  ])("%s: нищо не се чете и не се пипа", async (_name, value) => {
+    ["фирма", session({ kind: "business" }), 1],
+    ["пробен профил", session({ isDemo: true }), 1],
+    ["без профил", null, 0],
+  ])("%s: сватба не се прави, отговорите остават, желанието за запазване пада", async (_name, value, dropped) => {
     expect(await weddingAfterSignIn(value, true)).toBeNull();
     nothingAsked();
     expect(draft.clearSetupDraft).not.toHaveBeenCalled();
-    expect(draft.dropSaveIntent).not.toHaveBeenCalled();
+    expect(draft.dropSaveIntent).toHaveBeenCalledTimes(dropped);
   });
 
   it("вече запазени и пратени оттук: само копието на устройството се маха", async () => {
     draft.draftWasSent.mockResolvedValue(true);
     expect(await weddingAfterSignIn(session({ state: "saved", weddings: 1 }), false)).toBeNull();
     expect(draft.clearSetupDraft).toHaveBeenCalled();
+    nothingAsked();
+  });
+
+  it("вече запазени, пратени оттук и с отметка: не се трият и се казва от кои отговори е сватбата", async () => {
+    // Втора регистрация със същия, зает имейл: пратените отговори не са влезли в никой профил.
+    draft.draftWasSent.mockResolvedValue(true);
+    expect(await weddingAfterSignIn(session({ state: "saved", weddings: 1 }), true)).toBe("/moyata-svatba?gotovo=veche-ima");
+    expect(draft.clearSetupDraft).not.toHaveBeenCalled();
+    expect(draft.dropSaveIntent).toHaveBeenCalled();
     nothingAsked();
   });
 
@@ -81,7 +90,17 @@ describe("weddingAfterSignIn", () => {
     expect(draft.clearSetupDraft).not.toHaveBeenCalled();
   });
 
-  it.each([session({ verified: false }), session({ state: "waiting" })])("непотвърден или чакащи в профила", async (value) => {
+  it("чакащи в профила, но поправени на устройството: сватбата става от поправените", async () => {
+    expect(await weddingAfterSignIn(session({ state: "waiting" }), true)).toBe("/moyata-svatba?gotovo=zapazeni");
+    expect(api.createWedding).toHaveBeenCalledWith("at", { title: "Калина и Стоян", city: "ruse" });
+  });
+
+  it.each([
+    ["непотвърден", session({ verified: false }), false],
+    ["непотвърден с чакащи", session({ verified: false, state: "waiting" }), false],
+    ["чакат точно пратените оттук", session({ state: "waiting" }), true],
+  ])("%s: нищо не се прави", async (_name, value, sent) => {
+    draft.draftWasSent.mockResolvedValue(sent);
     expect(await weddingAfterSignIn(value, true)).toBeNull();
     nothingAsked();
   });

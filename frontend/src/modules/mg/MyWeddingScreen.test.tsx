@@ -19,7 +19,7 @@ const api = vi.hoisted(() => ({ listWeddings: vi.fn(), getCities: vi.fn(), getWe
 vi.mock("@/lib/api", () => api);
 const session = vi.hoisted(() => ({ requireUser: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("@/lib/session", () => session);
-const draft = vi.hoisted(() => ({ readSetupDraft: vi.fn() }));
+const draft = vi.hoisted(() => ({ readSetupDraft: vi.fn(), readDraftToSave: vi.fn() }));
 vi.mock("./setup/draft", () => draft);
 vi.mock("./wedding/actions", () => ({ createWeddingAction: vi.fn(), updateWeddingAction: vi.fn() }));
 
@@ -228,7 +228,13 @@ describe("„Моята сватба“ и отговорите за сватб�
     api.listWeddings.mockResolvedValue({ ok: true, data: { count: 0, next: null, previous: null, results: [] } });
   }
 
-  beforeEach(() => draft.readSetupDraft.mockResolvedValue(null));
+  /** Отговори на устройството; asked — човекът преди малко е поискал да ги запази. */
+  const onDevice = (answers: object | null, asked = false) => {
+    draft.readSetupDraft.mockResolvedValue(answers);
+    draft.readDraftToSave.mockResolvedValue(asked ? answers : null);
+  };
+
+  beforeEach(() => onDevice(null));
 
   it("запазени: бележка, следваща стъпка към плана и „Скрийте“", async () => {
     signedIn("saved");
@@ -251,6 +257,22 @@ describe("„Моята сватба“ и отговорите за сватб�
     expect(screen.queryByText(t("answers.wedding.savedTitle"))).toBeNull();
   });
 
+  it("?gotovo=veche-ima: сватбата е от по-рано запазени отговори, а тези на устройството са останали", async () => {
+    signedIn("saved");
+    onDevice(ANSWERS);
+    render(await MyWeddingScreen({ query: { gotovo: "veche-ima" } }));
+    expect(screen.getByText(t("answers.wedding.earlier"))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t("answers.wedding.forget") })).toBeInTheDocument();
+    expect(screen.queryByText(t("answers.wedding.savedTitle"))).toBeNull();
+  });
+
+  it("?gotovo=veche-ima, след като са изтрити: не твърди, че още са тук", async () => {
+    signedIn("saved");
+    render(await MyWeddingScreen({ query: { gotovo: "veche-ima" } }));
+    expect(screen.queryByText(t("answers.wedding.earlier"))).toBeNull();
+    expect(screen.getByText(t("answers.wedding.savedTitle"))).toBeInTheDocument();
+  });
+
   it("чакат и имейлът не е потвърден: без форма", async () => {
     noWedding("waiting", { verified: false });
     render(await MyWeddingScreen());
@@ -265,11 +287,23 @@ describe("„Моята сватба“ и отговорите за сватб�
       ok: true,
       data: { wedding: { title: "Ана и Иво", date: "2001-05-05" }, problems: { date: ["passed"] } },
     });
-    render(await MyWeddingScreen());
+    const { container } = render(await MyWeddingScreen());
     expect(screen.getByText(t("answers.wedding.kept"))).toBeInTheDocument();
     expect(screen.getByDisplayValue("Ана и Иво")).toBeInTheDocument();
     expect(screen.getByDisplayValue("2001-05-05")).toHaveAttribute("aria-invalid", "true");
     expect(screen.queryByText("passed")).toBeNull();
+    // Действието знае, че стойностите не са от устройството, и не трие копието там.
+    expect(container.querySelector('input[name="from_answers"]')).toHaveValue("profile");
+  });
+
+  it("чакат в профила, а поправените на устройството не станаха сватба при входа: показват се поправените", async () => {
+    noWedding("waiting");
+    onDevice({ ...ANSWERS, bride: "Поправена" }, true);
+    const { container } = render(await MyWeddingScreen({ query: { gotovo: "proverete" } }));
+    expect(screen.getByText(t("answers.wedding.check"))).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Поправена и Иво")).toBeInTheDocument();
+    expect(container.querySelector('input[name="from_answers"]')).toHaveValue("device");
+    expect(api.getWeddingAnswers).not.toHaveBeenCalled();
   });
 
   describe("чакат в профила, а човекът вече вижда сватба", () => {
@@ -325,12 +359,50 @@ describe("„Моята сватба“ и отговорите за сватб�
 
   it("отговори на устройството: „Създайте сватбата от отговорите си“, всичко написано", async () => {
     noWedding("");
-    draft.readSetupDraft.mockResolvedValue(ANSWERS);
+    onDevice(ANSWERS, true);
     const { container } = render(await MyWeddingScreen());
     expect(screen.getByText(t("answers.wedding.offerTitle"))).toBeInTheDocument();
+    expect(screen.getByText(t("answers.wedding.offerText"))).toBeInTheDocument();
     expect(screen.getByDisplayValue("Ана и Иво")).toBeInTheDocument();
     expect(container.querySelector('input[name="guests_from"]')).toHaveValue("80");
-    expect(container.querySelector('input[name="from_answers"]')).not.toBeNull();
+    expect(container.querySelector('input[name="from_answers"]')).toHaveValue("device");
+  });
+
+  describe("отговори на устройството, които този човек не е поискал (общо устройство)", () => {
+    const helper = () => session.requireUser.mockResolvedValue(makeSession("helper", false));
+
+    it.each([
+      ["без сватба", () => noWedding(""), "/moyata-svatba?gotovo=popalnete"],
+      ["поканен в чужда", helper, "/moyata-svatba?gotovo=popalnete#create-title"],
+    ])("%s: празна форма, само бележка — без имена и суми", async (_name, who, href) => {
+      who();
+      onDevice(ANSWERS);
+      const { container } = render(await MyWeddingScreen());
+      expect(screen.getByText(t("answers.wedding.onDevice"))).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: t("answers.wedding.fill") })).toHaveAttribute("href", href);
+      expect(screen.getByRole("button", { name: t("answers.wedding.forget") })).toBeInTheDocument();
+      expect(container.innerHTML).not.toMatch(/Ана|Иво/);
+      // Сватба, направена от празната форма, не трие чуждите отговори.
+      expect(container.querySelector('input[name="from_answers"]')).toBeNull();
+    });
+
+    it("поискани с „Попълнете формата с тях“: и до чужда сватба се казва откъде са", async () => {
+      helper();
+      onDevice(ANSWERS);
+      render(await MyWeddingScreen({ query: { gotovo: "popalnete" } }));
+      expect(screen.getByText(t("answers.wedding.offerText"))).toBeInTheDocument();
+      expect(screen.getByDisplayValue("Ана и Иво")).toBeInTheDocument();
+      expect(screen.queryByText(t("answers.wedding.onDevice"))).toBeNull();
+    });
+  });
+
+  it("непотвърден имейл и отговори само на устройството: не го праща към бутон, който ще откаже", async () => {
+    noWedding("", { verified: false });
+    onDevice(ANSWERS, true);
+    render(await MyWeddingScreen());
+    expect(screen.getByText(t("answers.wedding.offerUnverified"))).toBeInTheDocument();
+    expect(screen.queryByText(t("answers.wedding.offerText"))).toBeNull();
+    expect(screen.getByDisplayValue("Ана и Иво")).toBeInTheDocument();
   });
 
   it("пробният профил не чете нито устройството, нито сървъра", async () => {

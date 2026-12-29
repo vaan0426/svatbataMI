@@ -34,8 +34,8 @@ export interface WeddingFormProps {
   ranges?: boolean;
   /** Грешки при полетата още преди първото изпращане. */
   initialErrors?: Record<string, string>;
-  /** Формата е попълнена от отговорите на въпросите за сватбата. */
-  fromAnswers?: boolean;
+  /** Формата е попълнена от отговорите за сватбата: на това устройство или чакащите в профила. */
+  fromAnswers?: "device" | "profile";
 }
 
 // Стойностите, от които зависи какво показват полетата за „кога“.
@@ -65,7 +65,7 @@ export function WeddingForm({
   today,
   ranges = false,
   initialErrors,
-  fromAnswers = false,
+  fromAnswers,
 }: WeddingFormProps) {
   const [state, action] = useActionState(mode === "create" ? createWeddingAction : updateWeddingAction, initialFormState);
   const formRef = useRef<HTMLFormElement>(null);
@@ -121,7 +121,7 @@ export function WeddingForm({
         </Notice>
       ) : null}
       {mode === "edit" && weddingId !== undefined ? <input type="hidden" name="id" value={weddingId} /> : null}
-      {fromAnswers ? <input type="hidden" name="from_answers" value="1" /> : null}
+      {fromAnswers ? <input type="hidden" name="from_answers" value={fromAnswers} /> : null}
 
       <Field label={t("wedding.create.titleLabel")} hint={t("wedding.create.titleHint")} error={errors.title} required>
         <Input name="title" maxLength={TITLE_MAX} autoComplete="off" defaultValue={value("title")} />

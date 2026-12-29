@@ -10,7 +10,7 @@ import { formText, type FormState } from "@/lib/forms";
 import { ANSWERS_SAVED, basicsChosenHref, myWeddingHref, routes } from "@/lib/routes";
 import { getAccessToken, getSession } from "@/lib/session";
 
-import { clearSetupDraft } from "../setup/draft";
+import { clearSetupDraft, draftWasSent } from "../setup/draft";
 
 import { weddingFailureState, whenFailureState } from "./failure";
 import { parseWeddingForm, weddingFormValues } from "./form";
@@ -44,8 +44,11 @@ export async function createWeddingAction(_prev: FormState, formData: FormData):
     const state = weddingFailureState(result, parsed.values);
     return kind ? whenFailureState(state, kind) : state;
   }
-  if (formData.get("from_answers") !== "1") redirect(routes.myWedding);
-  await clearSetupDraft();
+  // Откъде са били стойностите във формата: от устройството или от чакащите в профила.
+  const source = formData.get("from_answers");
+  if (source !== "device" && source !== "profile") redirect(routes.myWedding);
+  // От профила: други (поправени) отговори на устройството не са влезли в сватбата и не се трият.
+  if (source === "device" || (await draftWasSent())) await clearSetupDraft();
   redirect(myWeddingHref({ done: ANSWERS_SAVED }));
 }
 
