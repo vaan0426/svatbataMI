@@ -501,6 +501,8 @@ class StartTests(TrackTestCase):
                 "default_private": None,
                 "two_logins": True,
                 "common_opened_at": None,
+                "common_opens_at": None,
+                "can_start": ["bride", "groom"],
                 "tracks": [
                     {"track": "bride", "ready_at": None, "mine": False},
                     {"track": "groom", "ready_at": None, "mine": False},
@@ -516,6 +518,54 @@ class StartTests(TrackTestCase):
         self.assertIsNotNone(data["tracks"][0]["ready_at"])
         self.login(self.stranger)
         self.assertEqual(self.client.get(self.url("tracks/")).status_code, 404)
+
+
+class StartScreenStateTests(TrackTestCase):
+    """Какво казва адресът на екрана: кой списък може да се започне и кога се отваря общият."""
+
+    def state(self, user):
+        self.login(user)
+        response = self.client.get(self.url("tracks/"))
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.data
+
+    def test_a_taken_list_is_not_offered_to_the_other(self):
+        self.assertEqual(self.started(self.bride, "bride")["can_start"], [])
+        self.assertEqual(self.state(self.groom)["can_start"], ["groom"])
+
+    def test_the_saved_side_says_which_list_is_offered(self):
+        WeddingMember.objects.filter(user=self.groom).update(side="bride")
+        self.assertEqual(self.state(self.groom)["can_start"], ["bride"])
+        self.assertEqual(self.state(self.bride)["can_start"], ["groom"])
+
+    def test_a_login_already_on_a_row_is_offered_only_that_list(self):
+        Guest.objects.create(
+            wedding=self.wedding, full_name="И", part=GuestPart.PARTNER, side="groom",
+            user=self.groom,
+        )
+        data = self.state(self.groom)
+        self.assertEqual((data["my_track"], data["can_start"]), ("groom", ["groom"]))
+        self.assertEqual(self.state(self.bride)["can_start"], ["bride"])
+
+    def test_helpers_are_offered_nothing(self):
+        for preset, user in self.helpers.items():
+            with self.subTest(preset=preset):
+                self.assertEqual(self.state(user)["can_start"], [])
+
+    def test_the_day_the_common_part_opens_by_itself(self):
+        self.assertIsNone(self.state(self.bride)["common_opens_at"])
+        first = timezone.now()
+        data = self.started(self.bride, "bride")
+        self.assertEqual(data["common_opens_at"], first + timedelta(days=7))
+        self.assertEqual(self.state(self.groom)["common_opens_at"], first + timedelta(days=7))
+        data = self.started(self.groom, "groom")
+        self.assertIsNotNone(data["common_opened_at"])
+        self.assertIsNone(data["common_opens_at"])
+
+    def test_no_day_without_the_setting(self):
+        Setting.objects.filter(key="common_part_wait_days").delete()
+        self.assertIsNone(self.started(self.bride, "bride")["common_opens_at"])
+        self.assertIsNone(self.opened_at())
 
 
 class CommonPartTests(TrackTestCase):

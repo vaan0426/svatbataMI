@@ -1,11 +1,12 @@
 import { t, type MessageKey } from "@/i18n";
-import type { Task, TaskQuery, TaskStatus } from "@/lib/api/tasks";
+import type { PersonalTrack, Task, TaskQuery, TaskStatus } from "@/lib/api/tasks";
 import { todayIso } from "@/lib/format";
 import {
   DELETE_STEP_PARAM,
   DONE_PARAM,
   EDIT_STEP_PARAM,
   TASKS_LIST_PARAM,
+  TASKS_PLAN_PARAM,
   TASKS_SHOW_PARAM,
   TASKS_TURN_PARAM,
   tasksHref,
@@ -22,6 +23,16 @@ export interface TaskView {
   show: ShowFilter;
   list: ListFilter;
   page: number;
+  /** Частта „Моят план“: само моят списък, без филтри. */
+  mine?: true;
+}
+
+/** Стойността на ?plan= за моя списък и тези за началните въпроси. */
+export const PLAN_VIEW = "moy";
+export const START_SLUGS: Record<PersonalTrack, string> = { bride: "bulka", groom: "mladozhenets" };
+
+function startOf(raw: string): PersonalTrack | null {
+  return (Object.keys(START_SLUGS) as PersonalTrack[]).find((track) => START_SLUGS[track] === raw) ?? null;
 }
 
 /** Филтър -> стойността му в адреса на сайта. */
@@ -58,18 +69,21 @@ function bySlug<K extends string>(slugs: Record<K, string | null>, raw: string):
 }
 
 export function readView(query: Query): TaskView {
-  const page = first(query.page);
+  const raw = first(query.page);
+  const page = /^\d{1,4}$/.test(raw) ? Math.max(1, Number(raw)) : 1;
+  const plan = first(query[TASKS_PLAN_PARAM]);
+  if (plan === PLAN_VIEW || startOf(plan)) return { show: "all", list: "all", page, mine: true };
   return {
     show: bySlug(SHOW_SLUGS, first(query[TASKS_SHOW_PARAM])),
     list: bySlug(LIST_SLUGS, first(query[TASKS_LIST_PARAM])),
-    page: /^\d{1,4}$/.test(page) ? Math.max(1, Number(page)) : 1,
+    page,
   };
 }
 
 /** Същият изглед от скритите полета на форма — адресът за връщане се сглобява, не се приема готов. */
 export function viewFromForm(formData: FormData): TaskView {
   const query: Query = {};
-  for (const name of [TASKS_SHOW_PARAM, TASKS_LIST_PARAM, "page"]) {
+  for (const name of [TASKS_PLAN_PARAM, TASKS_SHOW_PARAM, TASKS_LIST_PARAM, "page"]) {
     const value = formData.get(name);
     if (typeof value === "string") query[name] = value;
   }
@@ -81,6 +95,7 @@ export function viewFields(view: TaskView): Record<string, string> {
   const fields: Record<string, string> = {};
   const show = SHOW_SLUGS[view.show];
   const list = LIST_SLUGS[view.list];
+  if (view.mine) fields[TASKS_PLAN_PARAM] = PLAN_VIEW;
   if (show) fields[TASKS_SHOW_PARAM] = show;
   if (list) fields[TASKS_LIST_PARAM] = list;
   if (view.page > 1) fields.page = String(view.page);
@@ -88,7 +103,8 @@ export function viewFields(view: TaskView): Record<string, string> {
 }
 
 export function viewHref(view: TaskView, extra: Pick<TasksHrefOptions, "edit" | "remove" | "done" | "turn"> = {}): string {
-  return tasksHref({ show: SHOW_SLUGS[view.show], list: LIST_SLUGS[view.list], page: view.page, ...extra });
+  const plan = view.mine ? PLAN_VIEW : undefined;
+  return tasksHref({ show: SHOW_SLUGS[view.show], list: LIST_SLUGS[view.list], page: view.page, plan, ...extra });
 }
 
 /** Параметрите за GET …/tasks/. */
@@ -111,6 +127,7 @@ export const DONE = {
   saved: "zapisana",
   deleted: "iztrita",
   missing: "lipsva",
+  started: "zapochnat",
 } as const;
 
 const DONE_TEXTS: Record<string, MessageKey> = {
@@ -121,6 +138,13 @@ const DONE_TEXTS: Record<string, MessageKey> = {
   [DONE.saved]: "tasks.done.saved",
   [DONE.deleted]: "tasks.done.deleted",
   [DONE.missing]: "tasks.done.missing",
+  [DONE.started]: "tasks.plan.done.started",
+};
+
+/** В „Моят план“ няма филтър „Готови“, затова тези бележки казват друго. */
+const PLAN_DONE_TEXTS: Record<string, MessageKey> = {
+  [DONE.done]: "tasks.plan.done.done",
+  [DONE.skipped]: "tasks.plan.done.skipped",
 };
 
 export interface Step {
@@ -136,13 +160,16 @@ export interface Step {
   turn: string | undefined;
   /** Бележката е за задача, която вече я няма. */
   missing: boolean;
+  /** За кой личен списък са началните въпроси; null — не са поискани. */
+  start: PersonalTrack | null;
 }
 
 const taskId = (raw: string): number | null => (/^\d{1,12}$/.test(raw) && Number(raw) > 0 ? Number(raw) : null);
 
 export function readStep(query: Query): Step {
   const code = first(query[DONE_PARAM]);
-  const key = Object.prototype.hasOwnProperty.call(DONE_TEXTS, code) ? DONE_TEXTS[code] : undefined;
+  const texts = readView(query).mine ? { ...DONE_TEXTS, ...PLAN_DONE_TEXTS } : DONE_TEXTS;
+  const key = Object.prototype.hasOwnProperty.call(texts, code) ? texts[code] : undefined;
   const turn = first(query[TASKS_TURN_PARAM]);
   return {
     edit: taskId(first(query[EDIT_STEP_PARAM])),
@@ -151,6 +178,7 @@ export function readStep(query: Query): Step {
     code: key ? code : undefined,
     turn: key && /^[0-9a-z]{1,16}$/.test(turn) ? turn : undefined,
     missing: code === DONE.missing,
+    start: startOf(first(query[TASKS_PLAN_PARAM])),
   };
 }
 

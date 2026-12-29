@@ -1,8 +1,8 @@
 import { t } from "@/i18n";
-import type { Task, TaskInput, TaskTrack } from "@/lib/api/tasks";
+import type { PersonalTrack, StartAnswers, Task, TaskInput, TaskTrack } from "@/lib/api/tasks";
 import { isCategoryKey } from "@/lib/categories";
 import { parseIsoDate } from "@/lib/format";
-import { formText, type FormState } from "@/lib/forms";
+import { formChecked, formText, type FormState } from "@/lib/forms";
 
 // Формата на задачата: четене, проверка и превръщане в тялото на заявката.
 
@@ -30,6 +30,34 @@ export function taskFormValues(task: Task): Record<TaskFormField, string> {
     category: task.category,
     notes: task.notes,
   };
+}
+
+export type ParsedStart =
+  | { ok: true; track: PersonalTrack; answers: StartAnswers; values: Record<string, string> }
+  | { ok: false; state: FormState; values: Record<string, string> };
+
+/** Въпросите с „да“, които сървърът брои за всеки списък (apps/weddings/tracks.py). */
+export const START_CONDITIONS = {
+  bride: ["has_bridesmaids", "rented_dress"],
+  groom: ["rented_suit"],
+} as const;
+
+/** Формата с началните въпроси; null — списъкът от скритото поле не е личен. */
+export function parseStartForm(formData: FormData): ParsedStart | null {
+  const track = formText(formData, "track");
+  if (track !== "bride" && track !== "groom") return null;
+  const values: Record<string, string> = { default_private: formText(formData, "default_private") };
+  const answers: StartAnswers = { default_private: values.default_private === "1" };
+  for (const name of START_CONDITIONS[track]) {
+    const yes = formChecked(formData, name);
+    answers[name] = yes;
+    if (yes) values[name] = "1";
+  }
+  if (values.default_private !== "0" && values.default_private !== "1") {
+    const fieldErrors = { default_private: t("tasks.plan.start.choose") };
+    return { ok: false, state: { ok: false, message: t("errors.checkFields"), fieldErrors, values }, values };
+  }
+  return { ok: true, track, answers, values };
 }
 
 export type ParsedTask =

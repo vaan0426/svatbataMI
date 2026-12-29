@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { t } from "@/i18n";
 import { ORIGIN_COUPLE, type Task, type TaskStatus } from "@/lib/api/tasks";
@@ -33,11 +34,14 @@ export function TaskRow({
   wedding,
   view,
   canWrite,
+  plan,
 }: {
   task: Task;
   wedding: number;
   view: TaskView;
   canWrite: boolean;
+  /** Ред в „Моят план“: ключът „само аз / двамата“. Списъкът и „скрита“ тогава не се повтарят. */
+  plan?: ReactNode;
 }) {
   const titleId = `task-${task.id}-title`;
   const own = task.origin === ORIGIN_COUPLE;
@@ -54,7 +58,7 @@ export function TaskRow({
         <p className="flex flex-wrap items-center gap-2">
           <Badge tone={STATUS_TONES[task.status] ?? "tint"}>{t(`tasks.status.${task.status}`)}</Badge>
           {isOverdue(task) ? <Badge tone="error">{t("tasks.row.overdue")}</Badge> : null}
-          {task.is_private && task.track !== "both" ? (
+          {!plan && task.is_private && task.track !== "both" ? (
             <Badge tone="outline">
               <Icon name="lock" className="size-4" />
               {t(task.track === "bride" ? "tasks.row.hiddenFromGroom" : "tasks.row.hiddenFromBride")}
@@ -63,7 +67,7 @@ export function TaskRow({
         </p>
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-14">
           <span className="font-semibold">{dueText(task)}</span>
-          <span className="text-muted">{t(`tasks.row.list.${task.track}`)}</span>
+          {plan ? null : <span className="text-muted">{t(`tasks.row.list.${task.track}`)}</span>}
           {task.category ? (
             <span className="inline-flex items-center gap-1.5 text-muted">
               <KindIcon kind={task.category} size="xs" />
@@ -73,6 +77,7 @@ export function TaskRow({
         </p>
         {task.notes ? <p className="whitespace-pre-line text-14 text-muted [overflow-wrap:anywhere]">{task.notes}</p> : null}
       </div>
+      {plan}
       {canWrite ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {closed ? (

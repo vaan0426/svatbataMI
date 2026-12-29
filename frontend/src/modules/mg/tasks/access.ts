@@ -21,6 +21,8 @@ export type TaskWedding =
       token: string;
       wedding: Wedding;
       canRead: boolean;
+      /** Един от двамата: само те имат „Моят план“ и крият редове (apps/weddings/rights.py). */
+      isCouple: boolean;
       /** Показват ли се формите: право да променя, не е пробният профил и имейлът е потвърден. */
       canWrite: boolean;
       /** Има право, но имейлът не е потвърден — вместо формите се казва защо. */
@@ -47,6 +49,7 @@ export async function findTaskWedding(): Promise<TaskWedding> {
     token,
     wedding,
     canRead: hasRight(me, "tasks:read"),
+    isCouple: me?.my_role === "owner" || me?.my_role === "partner",
     canWrite: allowed && session.user.email_verified,
     unverified: allowed && !session.user.email_verified,
   };

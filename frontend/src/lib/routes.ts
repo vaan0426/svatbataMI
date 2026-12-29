@@ -73,6 +73,8 @@ export const TASKS_PATH = `${routes.myWedding}/zadachi`;
 export const TASKS_SHOW_PARAM = "pokazhi";
 export const TASKS_LIST_PARAM = "spisak";
 export const TASKS_TURN_PARAM = "hod";
+/** „Моят план“: ?plan=moy — моят списък; ?plan=bulka и ?plan=mladozhenets — началните въпроси. */
+export const TASKS_PLAN_PARAM = "plan";
 
 export interface TasksHrefOptions {
   /** Кое се показва: "sedmitsa", "prosrocheni", "gotovi"; нищо — всички. */
@@ -88,11 +90,14 @@ export interface TasksHrefOptions {
   done?: string;
   /** Кое поред действие е: всяко дава нов адрес, за да се види и второто еднакво. */
   turn?: string;
+  /** Частта „Моят план“: "moy" или списъкът, за който са началните въпроси. */
+  plan?: string;
 }
 
 /** Адрес на екрана „Задачи“: tasksHref({ show: "gotovi" }) → "/moyata-svatba/zadachi?pokazhi=gotovi" */
-export function tasksHref({ show, list, page, edit, remove, done, turn }: TasksHrefOptions = {}): string {
+export function tasksHref({ show, list, page, edit, remove, done, turn, plan }: TasksHrefOptions = {}): string {
   const params = new URLSearchParams();
+  if (plan) params.set(TASKS_PLAN_PARAM, plan);
   if (show) params.set(TASKS_SHOW_PARAM, show);
   if (list) params.set(TASKS_LIST_PARAM, list);
   if (page && page > 1) params.set("page", String(page));

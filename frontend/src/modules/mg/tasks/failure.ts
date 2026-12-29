@@ -9,6 +9,8 @@ const REFUSALS: Record<string, MessageKey> = {
   not_track_owner: "tasks.refusals.notTrackOwner",
   couple_only: "tasks.refusals.coupleOnly",
   module_row_stays: "tasks.refusals.moduleRowStays",
+  track_taken: "tasks.refusals.trackTaken",
+  other_track_is_yours: "tasks.refusals.otherTrackIsYours",
 };
 
 /** Полето на сървъра -> полето на формата и текстът му. */
@@ -19,6 +21,7 @@ const FIELDS: Record<string, [string, MessageKey]> = {
   is_private: ["list", "tasks.errors.list"],
   category: ["category", "tasks.errors.category"],
   notes: ["notes", "tasks.errors.notes"],
+  default_private: ["default_private", "tasks.plan.start.choose"],
 };
 
 export function taskFailureState(failure: ApiFailure, values?: Record<string, string>): FormState {

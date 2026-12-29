@@ -1,19 +1,20 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import type { ReactNode } from "react";
 
 import { t, tn } from "@/i18n";
 import { errorMessage } from "@/i18n/errors";
-import { getCategories, getTask, getTrackState, listTasks } from "@/lib/api";
-import { ORIGIN_COUPLE, type Task, type TrackState } from "@/lib/api/tasks";
-import { categoryLabel, isCategoryKey, openCategories } from "@/lib/categories";
+import { getTask, listTasks } from "@/lib/api";
+import { ORIGIN_COUPLE, type Task } from "@/lib/api/tasks";
 import { routes } from "@/lib/routes";
-import { ButtonLink, Card, EmptyState, ErrorState, Icon, Notice, PAGE_SIZE, Pagination, pageCount, type SelectOption } from "@/ui";
+import { ButtonLink, Card, EmptyState, ErrorState, Notice, PAGE_SIZE, Pagination, pageCount } from "@/ui";
 
 import { findTaskWedding } from "./access";
 import { ActionNote } from "./ActionNote";
+import { formContext, keptList } from "./context";
 import { DeleteTask } from "./DeleteTask";
 import { taskFormValues } from "./form";
+import { Head, ScreenHead } from "./Head";
+import { PlanScreen } from "./PlanScreen";
+import { PlanTabs } from "./PlanTabs";
 import { TaskFilters } from "./TaskFilters";
 import { TaskForm } from "./TaskForm";
 import { TaskRow } from "./TaskRow";
@@ -23,85 +24,12 @@ import { isFiltered, readStep, readView, viewFields, viewHref, viewQuery, type Q
 // Пробният профил и помощник без право за промяна виждат списъка без форми. Промяната и
 // триенето на своя задача са отделни стъпки на същия адрес (?promyana=…, ?iztrivane=…).
 //
-// Тук по-късно идват началните въпроси и личният план (над списъка), а изборът на фирма за
-// задача и „Нищо не е забравено“ — в реда на задачата и под списъка.
+// „Моят план“ (?plan=…) е отделна част на екрана, само за двамата — PlanScreen.
+// Изборът на фирма за задача и „Нищо не е забравено“ по-късно идват в реда на задачата
+// и под списъка.
 
 /** Мястото на формата за нова задача в страницата. */
 const ADD_ANCHOR = "nova-zadacha";
-
-function Head({ back, backLabel, eyebrow, title, children }: {
-  back: string;
-  backLabel: string;
-  eyebrow?: string;
-  title: string;
-  children?: ReactNode;
-}) {
-  return (
-    <header className="motion-rise flex min-w-0 flex-col gap-2">
-      <Link href={back} prefetch={false} className="inline-flex min-h-11 items-center gap-1.5 self-start font-bold underline">
-        <Icon name="back" className="size-[18px]" />
-        {backLabel}
-      </Link>
-      {eyebrow ? (
-        <p className="text-13 font-bold uppercase tracking-[0.12em] text-main [overflow-wrap:anywhere]">{eyebrow}</p>
-      ) : null}
-      <h1 className="text-26 sm:text-34">{title}</h1>
-      {children}
-    </header>
-  );
-}
-
-function ScreenHead({ eyebrow, children }: { eyebrow?: string; children?: ReactNode }) {
-  return (
-    <Head back={routes.myWedding} backLabel={t("tasks.back")} eyebrow={eyebrow} title={t("nav.pages.tasks")}>
-      {children}
-    </Head>
-  );
-}
-
-/** Видовете фирми, които сайтът показва днес; вече избраният вид на задачата остава в списъка. */
-async function kindOptions(current = ""): Promise<SelectOption[]> {
-  const result = await getCategories();
-  const keys = result.ok
-    ? result.data.filter((option) => option.is_open && isCategoryKey(option.value)).map((option) => option.value)
-    : openCategories().map((category) => category.key as string);
-  if (current && !keys.includes(current)) keys.push(current);
-  return keys.map((key) => ({ value: key, label: categoryLabel(key) }));
-}
-
-interface FormContext {
-  kinds: SelectOption[];
-  tracks: TrackState | null;
-  myTrack: TrackState["my_track"];
-  defaultHidden: boolean;
-}
-
-/**
- * Какво трябва на формата: видовете фирми и личните списъци — кой е на човека и кой е зает.
- * Пита се за всеки, който може да пише: и кумът не мести задача от зает личен списък.
- */
-async function formContext(token: string, wedding: number, category = ""): Promise<FormContext> {
-  const [kinds, tracks] = await Promise.all([kindOptions(category), getTrackState(token, wedding)]);
-  const state = tracks.ok ? tracks.data : null;
-  return {
-    kinds,
-    tracks: state,
-    myTrack: state?.my_track ?? null,
-    defaultHidden: state?.default_private === true,
-  };
-}
-
-/**
- * Защо списъкът на задачата не се сменя от тук (иначе undefined). Чуждият зает личен списък мести
- * само собственикът му; а ако личните списъци не се прочетат, скрит ред не бива да стане видим.
- */
-function keptList(task: Task, context: FormContext): "bride" | "groom" | "other" | undefined {
-  if (task.track === "both") return undefined;
-  if (!context.tracks) return "other";
-  if (task.track === context.myTrack) return undefined;
-  const taken = context.tracks?.tracks.some((row) => row.track === task.track && row.ready_at !== null);
-  return taken ? task.track : undefined;
-}
 
 function NoWedding() {
   return (
@@ -123,7 +51,7 @@ function NoWedding() {
 
 export async function TasksScreen({ query }: { query: Query }) {
   const found = await findTaskWedding();
-  const view = readView(query);
+  let view = readView(query);
   if (found.status === "none") return <NoWedding />;
   if (found.status === "failed") {
     return (
@@ -134,7 +62,7 @@ export async function TasksScreen({ query }: { query: Query }) {
     );
   }
 
-  const { session, token, wedding, canRead, canWrite, unverified } = found;
+  const { session, token, wedding, canRead, canWrite, isCouple, unverified } = found;
   if (!canRead) {
     return (
       <div className="flex flex-col gap-6 pb-8">
@@ -144,6 +72,8 @@ export async function TasksScreen({ query }: { query: Query }) {
     );
   }
 
+  // Помощникът няма „Моят план“: за него такъв адрес показва общия списък.
+  if (view.mine && !isCouple) view = { show: "all", list: "all", page: 1 };
   const step = readStep(query);
   const here = viewHref(view);
   const fields = viewFields(view);
@@ -200,6 +130,19 @@ export async function TasksScreen({ query }: { query: Query }) {
     }
   }
 
+  if (view.mine) {
+    // Извиква се като функция: екранът се сглобява докрай тук, както останалите стъпки.
+    return PlanScreen({
+      view,
+      step: missing ? { ...step, note: t("tasks.done.missing"), missing: true } : step,
+      token,
+      wedding,
+      canWrite,
+      unverified,
+      isDemo: session.isDemo,
+    });
+  }
+
   const list = await listTasks(token, wedding.id, viewQuery(view));
   if (!list.ok) {
     // Страница след последната (например след триене на единствения ред на нея): към първата,
@@ -221,6 +164,7 @@ export async function TasksScreen({ query }: { query: Query }) {
     <div className="flex flex-col gap-8 pb-8">
       <ScreenHead eyebrow={wedding.title}>
         <p className="max-w-lead text-16 text-muted">{t("tasks.lead")}</p>
+        {isCouple ? <PlanTabs mine={false} /> : null}
         {canWrite ? (
           <div className="pt-1">
             <a
@@ -244,6 +188,18 @@ export async function TasksScreen({ query }: { query: Query }) {
       ) : null}
       {unverified ? <Notice tone="warning">{t("tasks.unverified")}</Notice> : null}
       {!canWrite && !unverified && !session.isDemo ? <Notice>{t("tasks.onlyLook")}</Notice> : null}
+      {isCouple && context?.tracks?.can_start?.length ? (
+        <Notice
+          title={t("tasks.plan.notice.title")}
+          action={
+            <ButtonLink href={viewHref({ show: "all", list: "all", page: 1, mine: true })} prefetch={false} variant="quiet">
+              {t("tasks.plan.notice.action")}
+            </ButtonLink>
+          }
+        >
+          {t("tasks.plan.notice.text")}
+        </Notice>
+      ) : null}
 
       <TaskFilters view={view} />
 

@@ -3,13 +3,14 @@
 import { useActionState, useEffect, useRef } from "react";
 
 import { t } from "@/i18n";
-import type { TrackState } from "@/lib/api/tasks";
+import type { PersonalTrack, TrackState } from "@/lib/api/tasks";
 import { initialFormState } from "@/lib/forms";
 import {
   ButtonLink,
   Field,
   Input,
   Notice,
+  RadioCards,
   Select,
   SubmitButton,
   Textarea,
@@ -20,6 +21,7 @@ import {
 import { createTaskAction, updateTaskAction } from "./actions";
 import { TASK_ADDED_EVENT } from "./ActionNote";
 import { NOTES_MAX, TITLE_MAX, type ListChoice, type TaskFormField } from "./form";
+import { visibilityText } from "./PrivacySwitch";
 
 // Формата на задачата: „create“ — нова; „edit“ — промяна. Работи и без JavaScript.
 // Полетата са само тези, които сървърът приема и хората разбират.
@@ -57,6 +59,10 @@ export interface TaskFormProps {
   /** Списъкът не може да се смени от този човек: казва се защо и полето го няма. */
   keptList?: "bride" | "groom" | "other";
   wasPrivate?: boolean;
+  /** Нова задача в „Моят план“: списъкът е този, избира се само кой ще я вижда. */
+  planTrack?: PersonalTrack;
+  /** Другият от двойката още не влиза — казва се честно какво ще види. */
+  alone?: boolean;
   /** Изгледът на списъка (филтри и страница), към който да се върнем. */
   view: Record<string, string>;
   initial?: Partial<Record<TaskFormField, string>>;
@@ -72,6 +78,8 @@ export function TaskForm({
   defaultHidden,
   keptList,
   wasPrivate,
+  planTrack,
+  alone = false,
   view,
   initial,
   cancelHref,
@@ -123,7 +131,22 @@ export function TaskForm({
           <Select name="category" options={kinds} placeholder={t("tasks.form.categoryNone")} defaultValue={value("category")} />
         </Field>
       </div>
-      {keptList ? (
+      {planTrack ? (
+        <RadioCards
+          name="list"
+          legend={t("tasks.plan.switch.label")}
+          defaultValue={value("list") || (defaultHidden ? `${planTrack}_private` : planTrack)}
+          error={errors.list}
+          options={[
+            {
+              value: `${planTrack}_private`,
+              label: t("tasks.plan.switch.mine"),
+              description: visibilityText(planTrack, true, alone),
+            },
+            { value: planTrack, label: t("tasks.plan.switch.both"), description: visibilityText(planTrack, false, alone) },
+          ]}
+        />
+      ) : keptList ? (
         <p className="text-14 text-muted">{t(`tasks.form.keptList.${keptList}`)}</p>
       ) : (
         <Field label={t("tasks.form.list")} error={errors.list}>

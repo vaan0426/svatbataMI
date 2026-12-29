@@ -4,13 +4,13 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { t } from "@/i18n";
-import { createTask, deleteTask, updateTask } from "@/lib/api";
+import { createTask, deleteTask, startTrack, updateTask } from "@/lib/api";
 import type { TaskStatus } from "@/lib/api/tasks";
 import { formText, type FormState } from "@/lib/forms";
 import { getAccessToken, getSession } from "@/lib/session";
 
 import { taskFailureState } from "./failure";
-import { parseTaskForm } from "./form";
+import { parseStartForm, parseTaskForm } from "./form";
 import { DONE, isFiltered, viewFromForm, viewHref, type TaskView } from "./view";
 
 // Действията на екрана „Задачи“. Всяко проверява входа наново; пробният профил не стига до
@@ -101,6 +101,42 @@ export async function setTaskStateAction(_prev: FormState, formData: FormData): 
     return taskFailureState(result);
   }
   back(view, result.data.budget_row_kept ? DONE.reopenedKeptCost : note);
+}
+
+/** Началните въпроси на „Моят план“. Пускането не се връща назад — след него се отива в плана. */
+export async function startPlanAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseStartForm(formData);
+  const auth = await writer();
+  if (auth.refusal !== undefined) return { ok: false, message: auth.refusal, values: parsed?.values };
+  if (!parsed) return broken();
+  if (!parsed.ok) return parsed.state;
+  const wedding = formId(formData, "wedding");
+  if (wedding === null) return broken(parsed.values);
+
+  const result = await startTrack(auth.token, wedding, parsed.track, parsed.answers);
+  if (!result.ok) return taskFailureState(result, parsed.values);
+  back({ show: "all", list: "all", page: 1, mine: true }, DONE.started);
+}
+
+/**
+ * Ключът „само аз / двамата“ на ред от моя план. Без пренасочване: човекът остава на реда,
+ * а новото състояние се чете от сървъра и изречението под ключа го казва.
+ */
+export async function setVisibilityAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const auth = await writer();
+  if (auth.refusal !== undefined) return { ok: false, message: auth.refusal };
+  const wedding = formId(formData, "wedding");
+  const task = formId(formData, "task");
+  const hidden = formText(formData, "hidden");
+  if (wedding === null || task === null || (hidden !== "0" && hidden !== "1")) return broken();
+
+  const result = await updateTask(auth.token, wedding, task, { is_private: hidden === "1" });
+  if (!result.ok) {
+    if (result.status === 404) back(viewFromForm(formData), DONE.missing);
+    return taskFailureState(result);
+  }
+  refresh();
+  return { ok: true };
 }
 
 export async function deleteTaskAction(_prev: FormState, formData: FormData): Promise<FormState> {

@@ -60,7 +60,24 @@ export interface TrackState {
   default_private: boolean | null;
   /** Влиза ли и другият от двойката със свой профил. */
   two_logins: boolean;
-  tracks: Array<{ track: "bride" | "groom"; ready_at: IsoDateTime | null; mine: boolean }>;
+  /** Кога се е отворила общата част; null — още не е. */
+  common_opened_at: IsoDateTime | null;
+  /** Кога се отваря сама, ако вторият не започне; null — не чака по време. */
+  common_opens_at: IsoDateTime | null;
+  /** Кои лични списъци може да започне този човек; празно — нито един; null — сървърът не казва. */
+  can_start: PersonalTrack[] | null;
+  tracks: Array<{ track: PersonalTrack; ready_at: IsoDateTime | null; mine: boolean }>;
+}
+
+export type PersonalTrack = "bride" | "groom";
+
+/** Отговорите на началните въпроси (POST …/tracks/<списък>/start/). */
+export interface StartAnswers {
+  /** „Скрий моя списък по начало“. */
+  default_private: boolean;
+  has_bridesmaids?: boolean;
+  rented_dress?: boolean;
+  rented_suit?: boolean;
 }
 
 const base = (wedding: number) => `/api/weddings/${encodeURIComponent(String(wedding))}`;
@@ -96,7 +113,27 @@ export function deleteTask(token: string, wedding: number, task: number): Promis
   return api<null>({ method: "DELETE", path: one(wedding, task), token });
 }
 
+/**
+ * Сайтът може да тръгне преди сървъра. По-стар отговор няма `can_start` и `common_opens_at`:
+ * стават null, за да не падне страницата.
+ */
+function trackState(result: ApiResult<TrackState>): ApiResult<TrackState> {
+  if (!result.ok) return result;
+  const { can_start = null, common_opens_at = null } = result.data;
+  return { ...result, data: { ...result.data, can_start, common_opens_at } };
+}
+
 /** GET …/tracks/ — кой личен списък е на този човек. */
-export function getTrackState(token: string, wedding: number): Promise<ApiResult<TrackState>> {
-  return api<TrackState>({ path: `${base(wedding)}/tracks/`, token });
+export async function getTrackState(token: string, wedding: number): Promise<ApiResult<TrackState>> {
+  return trackState(await api<TrackState>({ path: `${base(wedding)}/tracks/`, token }));
+}
+
+/** POST …/tracks/<списък>/start/ — пуска личния списък; не може да се върне назад. */
+export async function startTrack(
+  token: string,
+  wedding: number,
+  track: PersonalTrack,
+  answers: StartAnswers,
+): Promise<ApiResult<TrackState>> {
+  return trackState(await api<TrackState>({ method: "POST", path: `${base(wedding)}/tracks/${track}/start/`, token, body: answers }));
 }

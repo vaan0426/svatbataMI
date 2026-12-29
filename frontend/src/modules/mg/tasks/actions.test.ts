@@ -5,7 +5,7 @@ import { toFailure } from "@/lib/api/core";
 import type { FormState } from "@/lib/forms";
 import { TASKS_PATH } from "@/lib/routes";
 
-const api = vi.hoisted(() => ({ createTask: vi.fn(), updateTask: vi.fn(), deleteTask: vi.fn() }));
+const api = vi.hoisted(() => ({ createTask: vi.fn(), updateTask: vi.fn(), deleteTask: vi.fn(), startTrack: vi.fn() }));
 vi.mock("@/lib/api", () => api);
 const session = vi.hoisted(() => ({ getSession: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("@/lib/session", () => session);
@@ -18,7 +18,14 @@ const navigation = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => navigation);
 
-import { createTaskAction, deleteTaskAction, setTaskStateAction, updateTaskAction } from "./actions";
+import {
+  createTaskAction,
+  deleteTaskAction,
+  setTaskStateAction,
+  setVisibilityAction,
+  startPlanAction,
+  updateTaskAction,
+} from "./actions";
 
 type Action = (prev: FormState, data: FormData) => Promise<FormState>;
 
@@ -30,6 +37,8 @@ const WRITES: Array<[string, Action, Record<string, string>]> = [
   ["промяна", updateTaskAction, TASK],
   ["смяна на състоянието", setTaskStateAction, { ...IDS, status: "done" }],
   ["триене", deleteTaskAction, IDS],
+  ["ключът „само аз / двамата“", setVisibilityAction, { ...IDS, hidden: "1" }],
+  ["пускане на личен списък", startPlanAction, { wedding: "7", track: "bride", default_private: "0" }],
 ];
 
 function form(entries: Record<string, string>): FormData {
@@ -187,5 +196,79 @@ describe("промяна и триене", () => {
   ] as const)("липсваща задача при %# → бележка, не грешка", async (action, call) => {
     api[call].mockResolvedValue(toFailure(404, null));
     await expect(action({}, form(TASK))).rejects.toThrow("gotovo=lipsva");
+  });
+});
+
+describe("ключът „само аз / двамата“", () => {
+  it.each([
+    ["1", true],
+    ["0", false],
+  ])("hidden=%s праща само is_private и чете страницата наново, без пренасочване", async (hidden, is_private) => {
+    expect(await setVisibilityAction({}, form({ ...IDS, hidden, plan: "moy" }))).toEqual({ ok: true });
+    expect(api.updateTask).toHaveBeenCalledWith("at", 7, 21, { is_private });
+    expect(cache.refresh).toHaveBeenCalled();
+    expect(navigation.redirect).not.toHaveBeenCalled();
+  });
+
+  it("друга стойност → без заявка", async () => {
+    expect((await setVisibilityAction({}, form({ ...IDS, hidden: "true" }))).ok).toBe(false);
+    expect(api.updateTask).not.toHaveBeenCalled();
+  });
+
+  it("изтрит или чужд ред → обратно в плана с бележка", async () => {
+    api.updateTask.mockResolvedValue(toFailure(404, { detail: "Not found." }));
+    await expect(setVisibilityAction({}, form({ ...IDS, hidden: "1", plan: "moy" }))).rejects.toThrow(
+      `redirect:${TASKS_PATH}?plan=moy&gotovo=lipsva`,
+    );
+  });
+
+  it("отказът на сървъра е на български", async () => {
+    api.updateTask.mockResolvedValue(toFailure(403, { code: "not_track_owner", detail: "Only the owner." }));
+    expect(await setVisibilityAction({}, form({ ...IDS, hidden: "1" }))).toMatchObject({
+      ok: false,
+      message: t("tasks.refusals.notTrackOwner"),
+    });
+  });
+});
+
+describe("пускане на личен списък", () => {
+  const BRIDE = { wedding: "7", track: "bride", default_private: "1", rented_dress: "1", rented_suit: "1" };
+
+  it("праща отговорите само за своя списък и отива в плана", async () => {
+    await expect(startPlanAction({}, form(BRIDE))).rejects.toThrow(`redirect:${TASKS_PATH}?plan=moy&gotovo=zapochnat`);
+    expect(api.startTrack).toHaveBeenCalledWith("at", 7, "bride", {
+      default_private: true,
+      has_bridesmaids: false,
+      rented_dress: true,
+    });
+  });
+
+  it("младоженецът: само костюмът", async () => {
+    await expect(startPlanAction({}, form({ ...BRIDE, track: "groom", default_private: "0" }))).rejects.toThrow("redirect:");
+    expect(api.startTrack).toHaveBeenCalledWith("at", 7, "groom", { default_private: false, rented_suit: true });
+  });
+
+  it("без избор кой да вижда → грешка на полето, отметките остават, без заявка", async () => {
+    const state = await startPlanAction({}, form({ wedding: "7", track: "bride", rented_dress: "1" }));
+    expect(state).toMatchObject({
+      ok: false,
+      fieldErrors: { default_private: t("tasks.plan.start.choose") },
+      values: { rented_dress: "1" },
+    });
+    expect(api.startTrack).not.toHaveBeenCalled();
+  });
+
+  it.each(["both", "common", "", "bride/start/../x"])("списък „%s“ → без заявка", async (track) => {
+    expect((await startPlanAction({}, form({ ...BRIDE, track }))).ok).toBe(false);
+    expect(api.startTrack).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["track_taken", "tasks.refusals.trackTaken"],
+    ["other_track_is_yours", "tasks.refusals.otherTrackIsYours"],
+    ["couple_only", "tasks.refusals.coupleOnly"],
+  ] as const)("отказ %s → текст на български", async (code, key) => {
+    api.startTrack.mockResolvedValue(toFailure(403, { code, detail: "Refused." }));
+    expect(await startPlanAction({}, form(BRIDE))).toMatchObject({ ok: false, message: t(key) });
   });
 });

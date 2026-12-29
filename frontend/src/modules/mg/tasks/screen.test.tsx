@@ -35,6 +35,8 @@ vi.mock("./actions", () => ({
   updateTaskAction: vi.fn(),
   deleteTaskAction: vi.fn(),
   setTaskStateAction: vi.fn(),
+  setVisibilityAction: vi.fn(),
+  startPlanAction: vi.fn(),
 }));
 
 import { TASK_ADDED_EVENT } from "./ActionNote";
@@ -72,6 +74,9 @@ const TRACKS: TrackState = {
   my_track: "bride",
   default_private: false,
   two_logins: true,
+  common_opened_at: "2026-12-02T10:00:00Z",
+  common_opens_at: null,
+  can_start: [],
   tracks: [
     { track: "bride", ready_at: "2026-12-01T10:00:00Z", mine: true },
     { track: "groom", ready_at: "2026-12-02T10:00:00Z", mine: false },
@@ -344,6 +349,13 @@ describe("формата", () => {
   it("който крие по подразбиране, вижда скрития вариант пръв", () => {
     expect(listOptions("groom", true).map((o) => o.value)).toEqual(["both", "bride", "groom_private", "groom"]);
     expect(listOptions(null, false).map((o) => o.value)).toEqual(["both", "bride", "groom"]);
+  });
+
+  // На телефон (390 px) в менюто се виждат около 28 знака; по-дълъг избор се реже и не се чете кой вижда задачата.
+  it("изборите в „Чий списък“ са достатъчно къси за телефон", () => {
+    for (const track of ["bride", "groom", null] as const) {
+      for (const option of listOptions(track, false)) expect(String(option.label).length).toBeLessThanOrEqual(27);
+    }
   });
 
   it("всяко поле има видим етикет", async () => {
