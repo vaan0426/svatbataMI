@@ -2,6 +2,7 @@ import "server-only";
 
 import { api } from "./client";
 import type { ApiResult } from "./core";
+import type { BusinessSearchParams } from "./types";
 
 // Точките за картата на България (BE; backend/apps/directory, GET /api/businesses/map/).
 // Всички фирми идват в един лек отговор: само това, което картата рисува. Подробностите за
@@ -33,7 +34,19 @@ export interface MapData {
   firms: MapFirm[];
 }
 
-/** GET /api/businesses/map/ — общ за всички посетители, пази се около минута. */
-export function getMapPoints(): Promise<ApiResult<MapData>> {
-  return api<MapData>({ path: "/api/businesses/map/", cache: "listing" });
+/** Филтрите на търсенето, които адресът на картата приема — имената са като на GET /api/businesses/. */
+export type MapFilters = Pick<
+  BusinessSearchParams,
+  "city" | "category" | "q" | "free_on" | "seats" | "price_to" | "garden" | "parking"
+>;
+
+/**
+ * GET /api/businesses/map/ — общ за всички посетители, пази се около минута. Без филтри — всички
+ * фирми; с филтри — точно намерените от търсенето, без страници.
+ */
+export function getMapPoints(filters: MapFilters = {}): Promise<ApiResult<MapData>> {
+  // Поле по поле: страницата и изгледът от адреса на сайта не са филтри на сървъра.
+  const { city, category, q, free_on, seats, price_to, garden, parking } = filters;
+  const query = { city, category, q, free_on, seats, price_to, garden, parking };
+  return api<MapData>({ path: "/api/businesses/map/", query, cache: "listing" });
 }

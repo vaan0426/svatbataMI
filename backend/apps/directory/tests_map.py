@@ -1,12 +1,23 @@
 """Точките за картата на сайта: GET /api/businesses/map/."""
 
+from datetime import date
+from decimal import Decimal
+
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import Role, User
 
-from .models import Business, BusinessStatus, CategoryPolicy, City, ServiceCategory
+from .models import (
+    Business,
+    BusinessStatus,
+    BusyDate,
+    CategoryPolicy,
+    City,
+    ServiceCategory,
+    VenueFacts,
+)
 from .testing import city, hide_business, make_business
 
 URL = "/api/businesses/map/"
@@ -139,3 +150,88 @@ class BusinessMapTests(APITestCase):
 
     def test_the_map_address_does_not_write(self):
         self.assertEqual(self.client.post(URL, {}).status_code, 405)
+
+
+class BusinessMapFilterTests(APITestCase):
+    """Със същите параметри картата дава същите фирми като търсачката."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user(email="filtri@example.com", role=Role.VENUE)
+        cls.big = make_business(cls.owner, "Голяма зала", latitude=42.70, longitude=23.32)
+        cls.small = make_business(cls.owner, "Малка зала", city=city("plovdiv"))
+        cls.bare = make_business(cls.owner, "Зала без данни", latitude=42.65, longitude=23.27)
+        cls.photo = make_business(cls.owner, "Кадър", ServiceCategory.PHOTO)
+        VenueFacts.objects.create(
+            business=cls.big,
+            seats_min=50,
+            seats_max=200,
+            price_per_person_from=Decimal("60.00"),
+            has_garden=True,
+        )
+        VenueFacts.objects.create(
+            business=cls.small,
+            seats_max=80,
+            price_per_person_from=Decimal("40.00"),
+            has_parking=True,
+        )
+        BusyDate.objects.create(business=cls.big, date=date(2027, 6, 12))
+
+    def ids(self, url, query):
+        response = self.client.get(url, query)
+        self.assertEqual(response.status_code, 200, response.data)
+        data = response.data
+        rows = data["firms"] if url == URL else data["results"]
+        return [row["id"] for row in rows]
+
+    def test_each_filter_gives_the_same_firms_as_the_search(self):
+        big, small, bare, photo = self.big.pk, self.small.pk, self.bare.pk, self.photo.pk
+        cases = [
+            ({}, {big, small, bare, photo}),
+            ({"city": "plovdiv"}, {small}),
+            ({"category": "photo"}, {photo}),
+            ({"module": "FV"}, {photo}),
+            ({"q": "голяма"}, {big}),
+            ({"free_on": "2027-06-12"}, {small, bare, photo}),
+            ({"category": "venue", "seats": 100}, {big}),
+            ({"category": "venue", "price_to": 45}, {small}),
+            ({"category": "venue", "garden": 1}, {big}),
+            ({"category": "venue", "parking": 1}, {small}),
+            ({"category": "venue", "garden": 0, "parking": 0}, {big, small, bare}),
+            ({"category": "venue", "city": "sofia", "seats": 50, "price_to": 70}, {big}),
+            ({"lat": 42.70, "lon": 23.32, "radius_km": 20}, {big, bare}),
+            ({"q": "няма такава"}, set()),
+        ]
+        for query, expected in cases:
+            with self.subTest(query=query):
+                on_map = self.ids(URL, query)
+                self.assertEqual(set(on_map), expected)
+                self.assertEqual(len(on_map), len(expected))
+                self.assertEqual(set(self.ids("/api/businesses/", query)), expected)
+
+    def test_the_towns_follow_the_filtered_firms(self):
+        data = self.client.get(URL, {"category": "venue", "parking": 1}).data
+        self.assertEqual([town["slug"] for town in data["cities"]], ["plovdiv"])
+        self.assertEqual(set(data["firms"][0]), FIRM_KEYS)
+
+    def test_a_filtered_map_has_no_pages(self):
+        for number in range(25):
+            make_business(self.owner, f"Още {number:02d}")
+        self.assertEqual(len(self.ids(URL, {"category": "venue", "page": 2})), 28)
+
+    def test_the_search_rules_of_who_is_seen_stay(self):
+        hide_business(self.big)
+        self.assertEqual(self.ids(URL, {"category": "venue", "seats": 100}), [])
+        CategoryPolicy.objects.filter(category=ServiceCategory.PHOTO).update(is_open=False)
+        self.assertEqual(self.ids(URL, {"category": "photo"}), [])
+
+    def test_a_wrong_parameter_is_refused_as_in_the_search(self):
+        for query in (
+            {"category": "boats"},
+            {"free_on": "утре"},
+            {"seats": "много"},
+            {"price_to": "-1"},
+            {"lat": "42"},
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get(URL, query).status_code, 400)

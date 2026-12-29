@@ -34,7 +34,8 @@ function searchFor(filters: SearchQuery): Promise<ApiResult<Paginated<BusinessLi
     category: filters.category,
     q: filters.q,
     free_on: filters.free_on,
-    page: filters.page,
+    // „Карта“ показва всички намерени наведнъж: от списъка трябва само колко са.
+    page: filters.view ? 1 : filters.page,
     seats: filters.seats,
     price_to: filters.price_to,
     garden: filters.garden,

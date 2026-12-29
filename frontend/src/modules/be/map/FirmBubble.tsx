@@ -132,7 +132,7 @@ export function FirmBubble({
       className={cx(
         "relative mt-3 flex scroll-my-4 flex-col gap-1.5 rounded-card border border-line-strong bg-surface p-4 shadow-float",
         floating
-          ? "md:absolute md:left-(--bubble-left) md:top-(--bubble-top) md:z-20 md:mt-0 md:w-[320px]"
+          ? "md:absolute md:left-(--bubble-left) md:top-(--bubble-top) md:z-20 md:mt-0 md:w-[360px]"
           : "max-w-[420px]",
       )}
     >
@@ -194,10 +194,25 @@ export function FirmBubble({
         </p>
       ) : null}
       {details?.summary ? <p className="text-14 [overflow-wrap:anywhere]">{details.summary}</p> : null}
-      {details?.price ? (
-        <Badge tone="tint" shape="box" className="self-start">
-          {details.price}
-        </Badge>
+      {details?.venue?.words ? <p className="text-14 font-semibold">{details.venue.words}</p> : null}
+      {details?.price || details?.venue?.garden || details?.venue?.parking ? (
+        <div className="flex flex-wrap gap-2">
+          {details.price ? (
+            <Badge tone="tint" shape="box">
+              {details.price}
+            </Badge>
+          ) : null}
+          {details.venue?.garden ? (
+            <Badge tone="outline" shape="box">
+              {t("search.card.garden")}
+            </Badge>
+          ) : null}
+          {details.venue?.parking ? (
+            <Badge tone="outline" shape="box">
+              {t("search.card.parking")}
+            </Badge>
+          ) : null}
+        </div>
       ) : null}
       {loaded.status === "gone" ? null : (
         <div className="mt-1 flex flex-col items-start gap-1">

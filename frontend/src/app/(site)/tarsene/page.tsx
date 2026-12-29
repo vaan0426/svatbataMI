@@ -9,8 +9,9 @@ import { SearchScreen, searchPageTitle } from "@/modules/be/search/SearchScreen"
 
 export async function generateMetadata(props: PageProps<"/tarsene">): Promise<Metadata> {
   const raw = parseSearchFilters(await props.searchParams);
-  // Търсене по име, по дата, по гости и куверт или следващите страници не се показват в търсачките.
-  const narrow = Boolean(raw.q || raw.free_on || hasVenueFilter(raw) || (raw.page ?? 1) > 1);
+  // Търсене по име, по дата, по гости и куверт, следващите страници и изгледът на картата
+  // (същите фирми като списъка) не се показват в търсачките.
+  const narrow = Boolean(raw.q || raw.free_on || hasVenueFilter(raw) || (raw.page ?? 1) > 1 || raw.view);
   return {
     title: await searchPageTitle(raw),
     description: t("search.metaDescription"),

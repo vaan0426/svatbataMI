@@ -9,6 +9,8 @@ import type { Category } from "@/lib/categories";
 import { searchHref } from "@/lib/routes";
 import { buttonClasses, Chip, cx, DemoNotice, Field, Icon, KindIcon, Select } from "@/ui";
 
+import { inCity } from "../search/filters";
+
 import { FirmBubble } from "./FirmBubble";
 import { placeLabels } from "./labels";
 import { MapDrawing } from "./MapDrawing";
@@ -22,6 +24,8 @@ import { kmBetween, nearTown, TOWN_RADIUS_KM, toStage, townView, WHOLE_VIEW, typ
 // доближава, виждат се отделните игли, а под картата всичките му фирми са изброени — дори две
 // игли да се покриват, нищо не остава недостъпно. Всичко се отсява тук, без нови заявки;
 // подробностите за една фирма се четат чак когато човек я посочи (FirmBubble).
+// Същата карта е на началната страница и в търсенето (SearchMap): там фирмите идват вече
+// отсети по филтрите, а редът с видовете и полето за град ги няма.
 
 /** Приблизително колко пиксела е половин знак от надписа „Център на …“ (12 px). */
 const CENTRE_HALF_LETTER = 3.6;
@@ -32,10 +36,20 @@ type Opener = "firm" | "row";
 /** Размерът на сцената, преди да е измерена (и на сървъра). */
 const UNMEASURED: Size = { width: WHOLE_VIEW.width, height: WHOLE_VIEW.height };
 
-export function FirmMap({ data, kinds }: { data: MapData; kinds: readonly Category[] }) {
+export function FirmMap({
+  data,
+  kinds = [],
+  search,
+}: {
+  data: MapData;
+  /** Видовете за реда над картата (началната страница). */
+  kinds?: readonly Category[];
+  /** Картата е в търсенето; town е градът от филтрите — картата се отваря край него. */
+  search?: { town: string | null };
+}) {
   const places = useMemo(() => placeAll(data), [data]);
   const [kind, setKind] = useState("");
-  const [town, setTown] = useState("");
+  const [town, setTown] = useState(search?.town ?? "");
   const [openId, setOpenId] = useState<number | null>(null);
   const [stage, setStage] = useState<Size>(UNMEASURED);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -48,6 +62,13 @@ export function FirmMap({ data, kinds }: { data: MapData; kinds: readonly Catego
   const selected = selectFirms(places.firms, kind, zoomed?.slug ?? null);
   const { exact, byTown } = splitByPlace(selected);
   const open = selected.find((firm) => firm.id === openId) ?? null;
+  // Град от филтрите се сменя оттам, затова тогава няма „Цяла България“: тя би показала само него.
+  const townLocked = Boolean(search?.town);
+  // В търсенето филтрите може да оставят в града само фирми без точно място. Отблизо тогава няма нито
+  // игла, нито бряг — празна рамка изглежда като незаредила карта. Вместо нея стои ред с обяснение, а
+  // бележката под картата (тя говори за рисунката) я няма.
+  // Сцената само се скрива: наблюдателят на размера ѝ е закачен за същия елемент веднъж.
+  const unplaced = Boolean(search && zoomed) && selected.length > 0 && exact.length === 0;
   const townName = (slug: string) => places.towns.find((item) => item.slug === slug)?.name ?? "";
 
   // Изгледът се смята по всички фирми край града, за да не подскача при смяна на вида.
@@ -202,50 +223,57 @@ export function FirmMap({ data, kinds }: { data: MapData; kinds: readonly Catego
   // Появяването (motion-rise) е само украса и важи за значките: ключът го пуска за всеки изглед.
   return (
     <div ref={cardRef} className="relative flex flex-col gap-4 rounded-panel border border-line bg-surface p-4 shadow-card sm:p-6">
-      <div
-        role="group"
-        aria-label={t("map.kindsLabel")}
-        // На телефон видовете са един ред, който се плъзга; по-широко се пренасят.
-        className="-m-1 flex gap-2 overflow-x-auto p-1 sm:flex-wrap"
-      >
-        <Chip selected={kind === ""} onClick={() => chooseKind("")} className="shrink-0 cursor-pointer">
-          {t("map.allKinds")}
-        </Chip>
-        {kinds.map((item) => (
-          <Chip
-            key={item.key}
-            selected={kind === item.key}
-            onClick={() => chooseKind(item.key)}
-            icon={<KindIcon kind={item.key} size="xs" className="-ml-2" />}
-            className="motion-host shrink-0 cursor-pointer whitespace-nowrap"
+      {search ? (
+        // В търсенето видът и градът се избират от филтрите над картата — тук не се повтарят.
+        zoomed ? null : <p className="text-14 text-muted">{t("map.search.hint")}</p>
+      ) : (
+        <>
+          <div
+            role="group"
+            aria-label={t("map.kindsLabel")}
+            // На телефон видовете са един ред, който се плъзга; по-широко се пренасят.
+            className="-m-1 flex gap-2 overflow-x-auto p-1 sm:flex-wrap"
           >
-            {item.label}
-          </Chip>
-        ))}
-      </div>
+            <Chip selected={kind === ""} onClick={() => chooseKind("")} className="shrink-0 cursor-pointer">
+              {t("map.allKinds")}
+            </Chip>
+            {kinds.map((item) => (
+              <Chip
+                key={item.key}
+                selected={kind === item.key}
+                onClick={() => chooseKind(item.key)}
+                icon={<KindIcon kind={item.key} size="xs" className="-ml-2" />}
+                className="motion-host shrink-0 cursor-pointer whitespace-nowrap"
+              >
+                {item.label}
+              </Chip>
+            ))}
+          </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <Field label={t("map.town")} className="sm:w-[260px]">
-          <Select
-            value={zoomed?.slug ?? ""}
-            onChange={(event) => chooseTown(event.target.value)}
-            placeholder={t("map.allTowns")}
-            options={places.towns.map((item) => ({ value: item.slug, label: item.name }))}
-          />
-        </Field>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <p className="text-16 font-bold" aria-live="polite">
-            {tn("map.shown", selected.length)}
-          </p>
-          <Link
-            href={searchHref({ category: kind || null, city: zoomed?.slug ?? null })}
-            prefetch={false}
-            className="inline-flex min-h-11 items-center text-14 font-bold underline"
-          >
-            {t("map.asList")}
-          </Link>
-        </div>
-      </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <Field label={t("map.town")} className="sm:w-[260px]">
+              <Select
+                value={zoomed?.slug ?? ""}
+                onChange={(event) => chooseTown(event.target.value)}
+                placeholder={t("map.allTowns")}
+                options={places.towns.map((item) => ({ value: item.slug, label: item.name }))}
+              />
+            </Field>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <p className="text-16 font-bold" aria-live="polite">
+                {tn("map.shown", selected.length)}
+              </p>
+              <Link
+                href={searchHref({ category: kind || null, city: zoomed?.slug ?? null })}
+                prefetch={false}
+                className="inline-flex min-h-11 items-center text-14 font-bold underline"
+              >
+                {t("map.asList")}
+              </Link>
+            </div>
+          </div>
+        </>
+      )}
 
       {places.firms.length === 0 ? (
         <p className="text-14 font-semibold text-muted">{t("map.noFirms")}</p>
@@ -257,22 +285,29 @@ export function FirmMap({ data, kinds }: { data: MapData; kinds: readonly Catego
         {zoomed ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-21 font-semibold text-main">{zoomed.name}</h3>
-            <button
-              type="button"
-              data-map-target="back"
-              className={buttonClasses("quiet", "md", false, "cursor-pointer")}
-              onClick={() => {
-                focusNext.current = `town-${zoomed.slug}`;
-                chooseTown("");
-              }}
-            >
-              <Icon name="back" />
-              {t("map.wholeCountry")}
-            </button>
+            {townLocked ? null : (
+              <button
+                type="button"
+                data-map-target="back"
+                className={buttonClasses("quiet", "md", false, "cursor-pointer")}
+                onClick={() => {
+                  focusNext.current = `town-${zoomed.slug}`;
+                  chooseTown("");
+                }}
+              >
+                <Icon name="back" />
+                {t("map.wholeCountry")}
+              </button>
+            )}
           </div>
         ) : null}
 
         <div className="relative">
+          {unplaced ? (
+            <p className="mx-2 rounded-control bg-tint px-3 py-2 text-14 font-semibold sm:mx-0">
+              {tn("map.search.unplaced", selected.length)}
+            </p>
+          ) : null}
           <div
             ref={stageRef}
             role="group"
@@ -280,6 +315,7 @@ export function FirmMap({ data, kinds }: { data: MapData; kinds: readonly Catego
             className={cx(
               "relative w-full rounded-card border bg-page",
               zoomed ? "aspect-[4/5] border-line-strong sm:aspect-[1000/658]" : "aspect-[1000/658] border-transparent",
+              unplaced && "hidden",
             )}
           >
             <MapDrawing view={view} close={zoomed !== null} />
@@ -330,7 +366,7 @@ export function FirmMap({ data, kinds }: { data: MapData; kinds: readonly Catego
       {zoomed && selected.length > 0 ? (
         <section aria-labelledby="map-town-list" className="flex flex-col gap-2">
           <h3 id="map-town-list" className="text-16 font-bold">
-            {t("map.list.title", { town: zoomed.name })}
+            {inCity(t("map.list.firms"), zoomed.name)}
           </h3>
           <p className="text-14 text-muted">{t("map.list.text")}</p>
           <ul className="flex flex-wrap gap-2">
@@ -365,19 +401,21 @@ export function FirmMap({ data, kinds }: { data: MapData; kinds: readonly Catego
         </section>
       ) : null}
 
-      <p className="max-w-prose text-13 text-muted">
-        {[
-          t("map.note.drawing"),
-          zoomed ? t("map.note.close") : null,
-          exact.length > 0 ? tn("map.note.exact", exact.length) : null,
-          byTown.length > 0 ? tn("map.note.byTown", byTown.length) : null,
-          farAway > 0 ? tn("map.note.far", farAway) : null,
-          drawn.length > 1 ? t("map.note.spread") : null,
-          exact.length > 0 ? t("map.note.street") : null,
-        ]
-          .filter(Boolean)
-          .join(" ")}
-      </p>
+      {unplaced ? null : (
+        <p className="max-w-prose text-13 text-muted">
+          {[
+            t("map.note.drawing"),
+            zoomed ? t("map.note.close") : null,
+            exact.length > 0 ? tn("map.note.exact", exact.length) : null,
+            byTown.length > 0 ? tn("map.note.byTown", byTown.length) : null,
+            farAway > 0 ? tn("map.note.far", farAway) : null,
+            drawn.length > 1 ? t("map.note.spread") : null,
+            exact.length > 0 ? t("map.note.street") : null,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        </p>
+      )}
       {selected.some((firm) => firm.is_demo) ? <DemoNotice /> : null}
     </div>
   );

@@ -36,6 +36,7 @@ describe("какво стига до балончето", () => {
       photo: "https://example.com/1.jpg",
       summary: "Зала с градина край София, с място за много гости.",
       price: "Цена от 40 до 70\u00a0€",
+      venue: null,
       is_demo: false,
     });
   });
@@ -45,6 +46,28 @@ describe("какво стига до балончето", () => {
     expect(bubbleDetails(bare as BusinessDetail)).toMatchObject({ address: "София", photo: null, price: null });
     const odd = { ...FIRM, photos: [{ id: 1, image_url: "javascript:alert(1)", caption: "" }] };
     expect(bubbleDetails(odd as BusinessDetail).photo).toBeNull();
+  });
+
+  it("ресторант: места, градина и паркинг като на картата в търсенето; куверт — веднъж", () => {
+    const facts = { seats_min: 80, seats_max: 220, price_per_person_from: "45.00", has_garden: true, has_parking: true };
+    const withRange = bubbleDetails({ ...FIRM, venue_facts: facts } as BusinessDetail);
+    expect(withRange.venue).toEqual({ words: "от 80 до 220 места · куверт от 45\u00a0€", garden: true, parking: true });
+    // Без диапазон кувертът вече е цената — не се пише втори път.
+    const noRange = bubbleDetails({ ...FIRM, price_from: null, price_to: null, venue_facts: facts } as BusinessDetail);
+    expect(noRange.venue?.words).toBe("от 80 до 220 места");
+    expect(noRange.price).toBe("Куверт от 45\u00a0€");
+  });
+
+  it("нула и липса не се пишат; друг вид фирма няма такива факти", () => {
+    const zero = { seats_min: 0, seats_max: 0, price_per_person_from: "0.00", has_garden: false, has_parking: false };
+    expect(bubbleDetails({ ...FIRM, venue_facts: zero } as BusinessDetail).venue).toBeNull();
+    const garden = { ...zero, has_garden: true };
+    expect(bubbleDetails({ ...FIRM, venue_facts: garden } as BusinessDetail).venue).toEqual({
+      words: null,
+      garden: true,
+      parking: false,
+    });
+    expect(bubbleDetails({ ...FIRM, category: "photo", venue_facts: garden } as BusinessDetail).venue).toBeNull();
   });
 
   it("ресторант без ценови диапазон показва куверта си", () => {
