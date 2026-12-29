@@ -53,6 +53,7 @@ def _user(user) -> dict:
         # По вида на профила сайтът решава кой е първият екран след входа.
         "account_kind": user.account_kind,
         "role": user.role,
+        "firm_kind": user.firm_kind,
         "phone": user.phone,
         "country": user.country,
         "language": user.language,
