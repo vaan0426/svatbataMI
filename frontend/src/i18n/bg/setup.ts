@@ -4,8 +4,8 @@ import { plural } from "../plural";
 // на началната страница за човек, който вече е отговарял. Четат се с t("setup.<ключ>"). „Основни данни“ пита същото със същите
 // думи и в същия ред (wedding.basics.rows, wedding.ranges) — сменят се заедно.
 export const setup = {
-  metaTitle: "Започнете със своята сватба",
-  eyebrow: "Започнете със своята сватба",
+  // Същото име като поканата на началната (home.start.title).
+  metaTitle: "Започнете да планирате своята сватба",
   progress: "Въпрос {number} от {total}",
   questions: {
     kade: "Къде ще е сватбата?",

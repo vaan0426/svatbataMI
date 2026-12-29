@@ -18,6 +18,10 @@ import { StartBlock, StartBlockSkeleton } from "./StartBlock";
 const FIELDS = "form, input, select, textarea, button";
 
 describe("поканата „Започнете да планирате своята сватба“", () => {
+  it("поканата и страницата с въпросите носят едно и също име", () => {
+    expect(dictionary.setup.metaTitle).toBe(dictionary.home.start.title);
+  });
+
   it("четирите неща са с думите и в реда на въпросите и не са връзки", () => {
     render(<StartBlock />);
     const words = screen.getAllByRole("listitem").map((item) => item.textContent);

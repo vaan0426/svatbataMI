@@ -87,7 +87,7 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
   if (step === "pregled") {
     return (
       <Frame>
-        <PageHeader eyebrow={t("setup.eyebrow")} title={t("setup.review.title")} lead={t("setup.review.lead")} />
+        <PageHeader eyebrow={t("setup.returning.title")} title={t("setup.review.title")} lead={t("setup.review.lead")} />
         {cleared}
         <SetupReview
           answers={draft ?? EMPTY_ANSWERS}
