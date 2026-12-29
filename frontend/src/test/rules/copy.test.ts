@@ -59,6 +59,16 @@ const ACTIONS: MessageKey[] = [
   "home.mine.findFirms",
   "home.mine.create",
   "home.mine.searchDirect",
+  // Линия setup-home: настройката без регистрация.
+  "setup.actions.save",
+  "setup.actions.skip",
+  "setup.actions.change",
+  "setup.actions.restart",
+  "setup.actions.see",
+  "setup.actions.seeAll",
+  "setup.actions.allQuestions",
+  "setup.returning.continue",
+  "setup.returning.change",
 ];
 
 describe("текстовете в речника", () => {

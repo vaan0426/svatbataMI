@@ -64,11 +64,17 @@ describe("HomeScreen", () => {
     expect(page.match(/<h1/g)).toHaveLength(1);
   });
 
-  it("на мястото на търсачката е картата за началото: градове от сървъра, дата и гости към /tarsene", async () => {
+  it("на мястото на търсачката е картата за началото: градове от сървъра, кога, гости и бюджет", async () => {
     const page = await html();
     expect(page).toContain("Започнете със своята сватба");
-    expect(page).toMatch(/<form[^>]*action="\/tarsene"/);
     expect(page).toContain('<option value="plovdiv">Пловдив</option>');
+    for (const name of ["when", "guests_from", "guests_to", "budget_from", "budget_to"]) {
+      expect(page).toContain(`name="${name}"`);
+    }
+    // Имената не се питат на началната страница.
+    expect(page).not.toMatch(/name="(bride|groom)"/);
+    // Без JavaScript остава краткият вариант към търсенето.
+    expect(page).toMatch(/<noscript><form[^>]*action="\/tarsene"/);
     expect(page).toContain('name="free_on"');
     expect(page).toContain('name="seats"');
     expect(page).toContain('<input type="hidden" name="category" value="venue"/>');
@@ -98,6 +104,18 @@ describe("HomeScreen", () => {
     // Без JavaScript тази сива карта остава: в нея има обикновена форма към търсенето.
     expect(first).toMatch(/<noscript><form[^>]*action="\/tarsene"/);
     expect(first.match(/<h1/g)).toHaveLength(1);
+  });
+
+  it("върнал се посетител: отговорите от устройството, накратко и без сумата на бюджета", async () => {
+    jar.values = {
+      sm_su: JSON.stringify({ v: 1, at: Math.floor(Date.now() / 1000), city: "plovdiv", guestsTo: 120, budgetTo: 18000 }),
+    };
+    const page = await html();
+    expect(page).toContain("Вашата сватба дотук");
+    expect(page).toContain("до 120 гости");
+    expect(page).not.toContain("18 000");
+    expect(page).not.toContain("18000");
+    expect(server.getMe).not.toHaveBeenCalled();
   });
 
   it("личната част е в <Suspense>: докато входът се проверява, заглавието и снимките вече са там", async () => {

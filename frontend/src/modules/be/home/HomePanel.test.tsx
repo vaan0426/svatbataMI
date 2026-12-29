@@ -14,6 +14,7 @@ const server = vi.hoisted(() => ({
   listWeddings: vi.fn(),
 }));
 vi.mock("@/lib/api", () => server);
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 // Входът е истинският (getSessionState); подменени са само бисквитките и заглавките.
 const request = vi.hoisted(() => ({ cookies: {} as Record<string, string>, headers: {} as Record<string, string> }));
 vi.mock("next/headers", () => ({
@@ -33,6 +34,9 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
+
+import { encodeDraft, SETUP_COOKIE } from "../../mg/setup/draft";
+import { EMPTY_ANSWERS, type SetupAnswers } from "../../mg/setup/answers";
 
 import { HomePanel } from "./HomePanel";
 
@@ -142,11 +146,30 @@ const cityNames = () =>
     .getAllByRole("option")
     .map((option) => option.textContent);
 
+const ANSWERS: SetupAnswers = {
+  ...EMPTY_ANSWERS,
+  city: "plovdiv",
+  budgetFrom: 10000,
+  budgetTo: 18000,
+  guestsFrom: 80,
+  guestsTo: 120,
+  when: { kind: "seasons", seasons: ["summer"], year: 2099 },
+  bride: "Елена",
+  groom: "Георги",
+};
+
+const saved = (answers: SetupAnswers = ANSWERS) => {
+  request.cookies[SETUP_COOKIE] = encodeDraft(answers);
+};
+
 describe("HomePanel: посетител", () => {
-  it("формата с градовете от сървъра; не търси фирми предварително", async () => {
-    await show();
+  it("пълната карта с градовете от сървъра; не пита за имена и не търси фирми предварително", async () => {
+    const { container } = await show();
     expect(cityNames()).toEqual(["Още не знаем", "Пловдив"]);
-    expect(screen.getByLabelText("Гости, най-много")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Гости, без вас двамата" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Бюджет в евро" })).toBeInTheDocument();
+    expect(container.querySelector('[name="bride"], [name="groom"]')).toBeNull();
+    expect(screen.getByRole("button", { name: "Вижте ресторантите" })).toHaveAttribute("type", "submit");
     expect(server.searchBusinesses).not.toHaveBeenCalled();
   });
 
@@ -157,11 +180,18 @@ describe("HomePanel: посетител", () => {
     expect(screen.queryByText(t("home.mine.unavailable"))).not.toBeInTheDocument();
   });
 
-  it("екипът е затворил „Ресторанти“: картата не пита за гости", async () => {
+  it("екипът е затворил „Ресторанти“: бутонът е „Търсете“", async () => {
     server.getCategories.mockResolvedValue({ ok: true, data: [{ ...venue, is_open: false }, photo] });
-    await show();
-    expect(screen.queryByLabelText("Гости, най-много")).not.toBeInTheDocument();
+    const { container } = await show();
     expect(screen.getByRole("button", { name: "Търсете" })).toBeInTheDocument();
+    expect(container.querySelector('[name="category"]')).toBeNull();
+  });
+
+  it("развалена бисквитка: пак празната карта, без грешка", async () => {
+    request.cookies[SETUP_COOKIE] = "{не е отговор";
+    await show();
+    expect(screen.getByRole("heading", { name: t("home.setup.title") })).toBeInTheDocument();
+    expect(screen.queryByText(t("setup.returning.title"))).not.toBeInTheDocument();
   });
 
   it("градовете не са дошли: пак формата, само с „Още не знаем“", async () => {
@@ -169,6 +199,79 @@ describe("HomePanel: посетител", () => {
     server.getCategories.mockResolvedValue({ ok: false });
     await show();
     expect(cityNames()).toEqual(["Още не знаем"]);
+    expect(screen.getByRole("button", { name: "Вижте ресторантите" })).toBeInTheDocument();
+  });
+});
+
+describe("HomePanel: върнал се посетител", () => {
+  it("отговорите накратко: кога, град и гости; без сумата и без имената", async () => {
+    saved();
+    const { container } = await show();
+    expect(screen.getByRole("heading", { level: 2, name: "Вашата сватба дотук" })).toHaveAttribute("id", "home-search");
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Лято 2099",
+      "Пловдив",
+      "80 – 120 гости",
+    ]);
+    expect(container.textContent).not.toMatch(/18[\s\u00a0]?000|10[\s\u00a0]?000|€|Елена|Георги/);
+    expect(server.getMe).not.toHaveBeenCalled();
+  });
+
+  it("казва направо кое отсява: градът, гостите и една точна дата; останалото още не", async () => {
+    saved();
+    const { container } = await show();
+    expect(container.textContent).toContain(
+      "„Продължете“ отваря ресторантите по града, гостите и датата, ако е точно една. " +
+        "Сезонът, периодът, месецът, няколко дати и бюджетът още не отсяват.",
+    );
+    expect(container.textContent).not.toContain("които отговарят");
+  });
+
+  it("екипът е затворил „Ресторанти“: изречението не обещава отсяване по гости", async () => {
+    server.getCategories.mockResolvedValue({ ok: true, data: [{ ...venue, is_open: false }, photo] });
+    saved();
+    const { container } = await show();
+    expect(container.textContent).toContain(
+      "„Продължете“ отваря търсенето по града и датата, ако е точно една. Останалото още не отсява.",
+    );
+  });
+
+  it("„Продължете“ отваря ресторантите с отговорите; „Променете“, „Започнете отначало“ и „Търсете направо“", async () => {
+    saved();
+    const { container } = await show();
+    expect(link("Продължете")).toHaveAttribute("href", "/tarsene?city=plovdiv&category=venue&seats=120");
+    expect(link("Променете отговорите")).toHaveAttribute("href", "/zapochnete");
+    expect(link("Трябва ви само една фирма? Търсете направо")).toHaveAttribute("href", "/tarsene");
+    const restart = screen.getByRole("button", { name: "Започнете отначало" });
+    expect(restart).toHaveAttribute("type", "submit");
+    expect(container.querySelector('form input[name="from"]')).toHaveAttribute("value", "home");
+    expect(screen.getByText("Пазим отговорите на това устройство.", { exact: false })).toBeInTheDocument();
+    expect(link("Правила за поверителност")).toHaveAttribute("href", "/poveritelnost");
+  });
+
+  it("само имена: честно казва, че датата и градът още не са избрани", async () => {
+    saved({ ...EMPTY_ANSWERS, bride: "Елена" });
+    await show();
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Датата още не е избрана",
+      "Градът още не е избран",
+    ]);
+  });
+
+  it("влязъл човек не вижда отговорите от устройството", async () => {
+    signedIn(me({ weddings: [meWedding()] }), WEDDING);
+    saved();
+    await show();
+    expect(screen.queryByText("Вашата сватба дотук")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Елена и Георги" })).toBeInTheDocument();
+  });
+
+  it("сървърът не отговаря: отговорите не се показват — не знаем кой гледа", async () => {
+    saved();
+    request.cookies[ACCESS_COOKIE] = "secret-access-token";
+    server.getMe.mockResolvedValue({ ok: false, status: 503, code: "unreachable" });
+    await show();
+    expect(screen.queryByText("Вашата сватба дотук")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Вижте ресторантите" })).toBeInTheDocument();
   });
 });

@@ -79,8 +79,11 @@ describe("LookScreen (/vizia)", () => {
     render(<LookScreen />);
     const section = document.getElementById("nachalo") as HTMLElement;
     expect(within(section).getAllByRole("heading", { level: 3, name: t("home.setup.title") })).toHaveLength(2);
-    expect(within(section).getAllByText(t("look.setupSample.mark"))).toHaveLength(3);
-    // Третата мостра е картата на влязла двойка.
+    expect(within(section).getAllByText(t("look.setupSample.mark"))).toHaveLength(5);
+    // Мостри на върналия се посетител и на прегледа на отговорите.
+    expect(within(section).getByRole("heading", { level: 3, name: t("setup.returning.title") })).toBeInTheDocument();
+    expect(within(section).getByText("Елена и Георги")).toBeInTheDocument();
+    // Последната мостра е картата на влязла двойка.
     expect(within(section).getByRole("heading", { level: 3, name: t("look.setupSample.names") })).toBeInTheDocument();
     expect(within(section).getByText(t("home.mine.continue")).closest("a, button")).toBeNull();
     expect(section.querySelectorAll("form, a, button[type='submit']")).toHaveLength(0);

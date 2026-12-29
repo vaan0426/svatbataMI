@@ -28,6 +28,8 @@ import { states } from "./bg/states";
 import { tasks } from "./bg/tasks";
 import { wedding } from "./bg/wedding";
 import { firmInquiries } from "./bg/firmInquiries";
+// Линия setup-home.
+import { setup } from "./bg/setup";
 
 export { plural, type Plural } from "./plural";
 
@@ -59,6 +61,8 @@ export const dictionary = {
   inquiries,
   budget,
   people,
+  // Линия setup-home.
+  setup,
 } as const;
 
 export type Dictionary = typeof dictionary;

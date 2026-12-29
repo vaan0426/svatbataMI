@@ -127,26 +127,20 @@ describe("SetupPanel (картата „Започнете със своята �
     expect(screen.queryByText(/ресторантите/)).not.toBeInTheDocument();
   });
 
-  it("мострата не изпраща и не води никъде", () => {
-    const { container } = render(<SetupPanel cities={cities} sample={{ titleId: "mostra" }} />);
-    expect(container.querySelectorAll("form, a, button[type='submit']")).toHaveLength(0);
-    expect(screen.getByRole("group", { name: "Започнете със своята сватба" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3 })).toHaveAttribute("id", "mostra");
-  });
-
   it("сивата карта носи същото заглавие, още няма полета, а долният ред вече е истинският", () => {
     const { container } = render(<SetupPanelSkeleton />);
     expect(screen.getByRole("heading", { level: 2, name: "Започнете със своята сватба" })).toBeInTheDocument();
     expect(container.querySelectorAll("input, select, button")).toHaveLength(0);
-    // Същият ред като във формата — иначе всичко отдолу подскача, когато тя дойде.
-    expect(screen.getByText("Не записваме отговорите — те само отсяват ресторантите.")).toBeInTheDocument();
+    // Долният ред на пълната карта — иначе всичко отдолу подскача, когато тя дойде.
+    expect(screen.getByText("Сезонът, периодът и бюджетът още не отсяват фирмите.")).toBeInTheDocument();
+    expect(screen.getByText("Пазим отговорите на това устройство.", { exact: false })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Трябва ви само една фирма? Търсете направо" })).toHaveAttribute(
       "href",
       "/tarsene",
     );
   });
 
-  it("без JavaScript: в сивата карта на сървъра има обикновена GET форма към търсенето, без град", () => {
+  it("без JavaScript: в сивата карта на сървъра има обикновена GET форма към търсенето, без град, и път към въпросите", () => {
     const html = renderToStaticMarkup(<SetupPanelSkeleton />);
     // Съдържанието на <noscript> — каквото вижда браузър с изключен JavaScript.
     const page = document.createElement("div");
@@ -162,5 +156,8 @@ describe("SetupPanel (картата „Започнете със своята �
     expect(plain.querySelector('[name="category"]')).toHaveAttribute("value", "venue");
     expect(plain.querySelector("button")).toHaveAttribute("type", "submit");
     expect(plain.querySelector("button")).toHaveTextContent("Вижте ресторантите");
+    // Въпросите работят и без JavaScript; тук нищо не се записва и това се казва.
+    expect(page.querySelector('a[href="/zapochnete"]')).toHaveTextContent("Вижте всички въпроси");
+    expect(page.textContent).toContain("Не записваме отговорите");
   });
 });

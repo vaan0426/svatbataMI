@@ -24,12 +24,14 @@ export interface BriefCardProps {
   /** Тихата връзка до него. */
   more?: BriefLink;
   isDemo?: boolean;
+  /** Още тихи връзки под бутона (картата на върналия се посетител). */
+  footer?: ReactNode;
   /** Само за мострата на /vizia: свое id на заглавието; бутонът и връзката не водят никъде. */
   sample?: { titleId: string };
   children?: ReactNode;
 }
 
-export function BriefCard({ eyebrow, title, action, more, isDemo = false, sample, children }: BriefCardProps) {
+export function BriefCard({ eyebrow, title, action, more, isDemo = false, footer, sample, children }: BriefCardProps) {
   const titleId = sample?.titleId ?? SETUP_TITLE_ID;
   const Heading = sample ? "h3" : "h2";
   const wide = "w-full @min-[440px]:w-auto";
@@ -66,6 +68,7 @@ export function BriefCard({ eyebrow, title, action, more, isDemo = false, sample
             )
           ) : null}
         </div>
+        {footer}
         {isDemo ? <p className="text-13 text-muted">{t("states.demoProfile")}</p> : null}
       </section>
     </Plate>

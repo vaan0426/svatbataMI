@@ -307,6 +307,29 @@ export function stepHref(base: string, param: string, value: string | number): s
   return `${base}?${new URLSearchParams({ [param]: String(value) }).toString()}`;
 }
 
+// Линия setup-home: въпросите за сватбата без регистрация (/zapochnete). Страницата е публична;
+// отговорите не влизат в адреса — само стъпката.
+
+export const setupPath = "/zapochnete";
+/** Въпросите по реда им; „pregled“ е прегледът на отговорите. */
+export const SETUP_STEPS = ["kade", "byudzhet", "gosti", "koga", "imena", "pregled"] as const;
+export type SetupStep = (typeof SETUP_STEPS)[number];
+export const SETUP_STEP_PARAM = "stapka";
+/** ?ot=pregled — въпросът е отворен от прегледа и „Запазете“ се връща там. */
+export const SETUP_FROM_PARAM = "ot";
+/** ?gotovo=iztrito — отговорите току-що са изтрити. */
+export const SETUP_CLEARED = "iztrito";
+
+/** setupHref({ step: "kade", fromReview: true }) → "/zapochnete?stapka=kade&ot=pregled" */
+export function setupHref({ step, fromReview, done }: { step?: SetupStep; fromReview?: boolean; done?: string } = {}): string {
+  const params = new URLSearchParams();
+  if (step) params.set(SETUP_STEP_PARAM, step);
+  if (fromReview) params.set(SETUP_FROM_PARAM, "pregled");
+  if (done) params.set(DONE_PARAM, done);
+  const query = params.toString();
+  return query ? `${setupPath}?${query}` : setupPath;
+}
+
 /** Пътищата, за които трябва вход. Без вход — към /vhod?next=… */
 export const PROTECTED_PATHS: readonly string[] = [routes.myWedding, routes.myFirm, routes.profile];
 

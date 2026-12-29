@@ -492,3 +492,19 @@ body:has([data-theme-area][data-theme="team"]) {
   :is(a, button, .motion-host):is(:hover, :focus-visible) .motion-pulse { animation: motion-pulse 0.9s ease; }
   :is(a, button, .motion-host):is(:hover, :focus-visible) .motion-draw * { animation: motion-draw 1.1s ease-out; }
 }
+
+/*
+  Линия setup-home: подробностите под „Кога“ (картата горе на началната и /zapochnete). Вижда
+  се само блокът на избраното — без JavaScript. Браузър без :has() показва всички, всеки с
+  етикета си; сървърът чете само избрания вариант.
+*/
+@supports selector(:has(*)) {
+  [data-when-detail] { display: none; }
+  [data-when]:has([name="when"] option[value="seasons"]:checked, [name="when"][value="seasons"]:checked) [data-when-detail="seasons"],
+  [data-when]:has([name="when"][value="date"]:checked) [data-when-detail="date"],
+  [data-when]:has([name="when"] option[value="dates"]:checked, [name="when"][value="dates"]:checked) [data-when-detail="dates"],
+  [data-when]:has([name="when"] option[value="period"]:checked, [name="when"][value="period"]:checked) [data-when-detail="period"],
+  [data-when]:has([name="when"][value="month"]:checked) [data-when-detail="month"] {
+    display: flex;
+  }
+}
