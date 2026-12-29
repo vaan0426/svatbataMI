@@ -89,6 +89,9 @@ SEEDED_NUMBERS = {
     "common_part_wait_days": 7,
     "deal_terms_version": 1,
     "deal_mark_letter_minutes": 60,
+    # Мястото на фирмите по адрес (directory 0014).
+    "place_lookups_per_firm_day": 5,
+    "place_max_km_from_town": 40,
     # Изключвателите на модулите с фирми: всички са включени.
     "module_on_res": 1,
     "module_on_muz": 1,
@@ -117,6 +120,8 @@ class SettingSeedTests(TestCase):
             "report_answer_days",
             "offer_letter_gap_hours",
             "deal_mark_letter_minutes",
+            "place_lookups_per_firm_day",
+            "place_max_km_from_town",
         ):
             with self.subTest(key=key):
                 self.assertIn("Provisional", Setting.objects.get(key=key).description)

@@ -74,6 +74,7 @@ from apps.directory.models import (
     Business,
     BusinessStatus,
     City,
+    PlaceSource,
     PriceUnit,
     ServiceCategory,
     ServicePackage,
@@ -695,6 +696,8 @@ def _firm_values(plan: FirmPlan, city: City) -> dict:
         "address": plan.address,
         "latitude": plan.latitude,
         "longitude": plan.longitude,
+        # Мястото на примерна фирма е измислено и никога не се търси по адреса.
+        "place_source": PlaceSource.SAMPLE,
         "currency": "EUR",
         "price_from": plan.price_from,
         "price_to": plan.price_to,
