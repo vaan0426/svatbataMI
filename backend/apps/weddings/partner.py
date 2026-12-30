@@ -327,7 +327,10 @@ def accept(user, raw_token) -> Wedding:
 
 def _accept(user, found) -> Wedding:
     # FOR NO KEY UPDATE: не пречи на чужд ред, който само сочи към този профил.
-    get_user_model().objects.select_for_update(no_key=True).get(pk=user.pk)
+    locked = get_user_model().objects.select_for_update(no_key=True).filter(pk=user.pk).first()
+    if locked is None:
+        # Профилът е изтрит, след като входът му е проверен.
+        raise NotFound()
     weddings = list(
         Wedding.objects.select_for_update()
         .filter(Q(pk=found.wedding_id) | Q(owner=user))
@@ -430,6 +433,9 @@ def state_for(wedding, user, *, is_owner: bool) -> dict:
     """Какво вижда един от двамата в „Планирайте заедно“. Нищо не записва."""
     member = partner_of(wedding)
     if not is_owner:
+        if member is None or member.user_id != user.pk:
+            # Достъпът е спрян, след като правата са прочетени.
+            raise NotFound()
         return {"state": "joined", "owner": _person(wedding.owner), "since": member.created_at}
     latest = PartnerInvitation.objects.filter(
         wedding=wedding, preset=MemberPreset.PARTNER

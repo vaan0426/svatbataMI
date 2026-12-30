@@ -9,6 +9,7 @@ from django.conf import settings
 from django.core import mail as django_mail
 from django.test import override_settings
 from django.utils import timezone
+from rest_framework.exceptions import NotFound
 from rest_framework.test import APITestCase
 
 from apps.accounts.answers import packed
@@ -424,6 +425,16 @@ class AcceptTests(PartnerTestCase):
         self.assertEqual(self.client.post(ACCEPT, {"token": token}).status_code, 401)
         self.assertFalse(WeddingMember.objects.exists())
         self.assertEqual(PartnerInvitation.objects.get().state, "waiting")
+
+    def test_a_profile_deleted_in_the_meantime(self):
+        token = self.invited()
+        guest = make_user(GUEST_EMAIL)
+        User.objects.filter(pk=guest.pk).delete()
+        with self.assertRaises(NotFound):
+            partner.accept(guest, token)
+        self.assertFalse(WeddingMember.objects.exists())
+        self.assertEqual(PartnerInvitation.objects.get().state, "waiting")
+
     def test_waiting_answers_stay_and_no_wedding_is_made(self):
         token = self.invited()
         guest = make_user(GUEST_EMAIL, terms_accepted_at=timezone.now())
@@ -529,6 +540,19 @@ class EndingTests(PartnerTestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(base + path).status_code, 404)
         self.assertEqual(self.client.get("/api/weddings/").data["results"], [])
+
+    def test_removed_while_his_block_is_being_read(self):
+        """Правата са прочетени, а достъпът е спрян преди второто четене: 404 като навсякъде."""
+        guest = self.joined()
+        newer = WeddingMember(
+            wedding=self.wedding, user=make_user("nov@example.com"), preset="partner"
+        )
+        self.login(guest)
+        for found in (None, newer):
+            with self.subTest(found=found):
+                with mock.patch("apps.weddings.partner.partner_of", return_value=found):
+                    self.assertEqual(self.client.get(self.url()).status_code, 404)
+
     def test_leaving_does_not_remove_a_newer_partner(self):
         guest = make_user(GUEST_EMAIL)
         newer = make_user("nov@example.com")
