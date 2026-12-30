@@ -618,9 +618,9 @@ describe("Заети дни", () => {
     server("2027-06-10");
     await show();
     expect(heading()).toBe("Юни 2027 г.");
-    const busy = screen.getByRole("button", { name: "12 юни 2027 г.: зает" });
+    const busy = screen.getByRole("button", { name: "12 юни 2027\u00a0г.: зает" });
     expect(busy).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "14 юни 2027 г.: свободен" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "14 юни 2027\u00a0г.: свободен" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByRole("button", { name: /^9 юни/ })).toBeNull();
     expect(screen.queryByRole("link", { name: t("firmPage.busy.previous") })).toBeNull();
     expect(screen.getByRole("link", { name: t("firmPage.busy.next") })).toHaveAttribute("href", "/moyata-firma/5/zaeti-dni?mesets=2027-07");
@@ -659,8 +659,8 @@ describe("Заети дни", () => {
   it("месецът от адреса; минал и боклук се връщат в позволеното", async () => {
     const later = await show({ mesets: "2027-06" });
     expect(heading()).toBe("Юни 2027 г.");
-    expect(screen.getByRole("button", { name: t("firmPage.busy.freeName", { date: "12 юни 2027 г." }) })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: t("firmPage.busy.noteName", { date: "12 юни 2027 г." }) })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: t("firmPage.busy.freeName", { date: "12 юни 2027\u00a0г." }) })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: t("firmPage.busy.noteName", { date: "12 юни 2027\u00a0г." }) })).toHaveAttribute(
       "href",
       "/moyata-firma/5/zaeti-dni?mesets=2027-06&promyana=2027-06-12",
     );

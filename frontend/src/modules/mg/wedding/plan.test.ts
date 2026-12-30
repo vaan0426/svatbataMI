@@ -70,7 +70,7 @@ describe("plan", () => {
     expect(free.name).toBe(t("wedding.planCard.free"));
     expect(free.note).toBe(t("wedding.planCard.freeNote"));
     const paid = planCard({ code: "wedding_package", state: "active", valid_until: "2027-06-14T21:00:00Z" });
-    expect(paid.note).toBe("Важи до 15 юни 2027 г.");
+    expect(paid.note).toBe("Важи до 15 юни 2027\u00a0г.");
     expect(`${free.name}${free.note}${paid.name}${paid.note}`).not.toMatch(/€|\d+\s*лв/);
   });
 });

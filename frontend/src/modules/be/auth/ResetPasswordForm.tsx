@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef } from "react";
+import { useActionState, useRef, type ReactNode } from "react";
 
 import { t } from "@/i18n";
 import { initialFormState } from "@/lib/forms";
@@ -8,6 +8,7 @@ import { routes } from "@/lib/routes";
 import { ButtonLink, Field, Notice, PasswordInput, SubmitButton, useFocusOnError } from "@/ui";
 
 import { resetPasswordAction } from "./actions";
+import { AuthShell } from "./AuthShell";
 
 /**
  * Нова парола два пъти; ключът от писмото е в скрито поле. Успех → входът с бележка; ако чакащите
@@ -18,8 +19,17 @@ export function ResetPasswordForm({ token }: { token: string }) {
   const formRef = useRef<HTMLFormElement>(null);
   useFocusOnError(formRef, state);
 
+  // Рамката е тук, а не на страницата: подканата горе важи само докато действието предстои —
+  // след успех и при мъртва връзка остава само вярното. Така е и без JavaScript.
+  const dead = Boolean(state.fieldErrors?.token);
+  const shell = (content: ReactNode) => (
+    <AuthShell title={t("nav.pages.resetPassword")} lead={state.ok || dead ? undefined : t("auth.reset.lead")}>
+      {content}
+    </AuthShell>
+  );
+
   if (state.ok) {
-    return (
+    return shell(
       <div className="flex flex-col gap-4">
         <Notice tone="success">{t("auth.signIn.passwordChanged")}</Notice>
         {state.values?.wedding === "expired" ? <Notice tone="warning">{t("answers.verify.expired")}</Notice> : null}
@@ -31,7 +41,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   }
 
   if (state.fieldErrors?.token) {
-    return (
+    return shell(
       <div className="flex flex-col gap-4">
         <Notice tone="warning">{t("auth.reset.linkDead")}</Notice>
         <div>
@@ -43,7 +53,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
     );
   }
 
-  return (
+  return shell(
     <form ref={formRef} action={action} noValidate className="flex flex-col gap-4">
       {state.message ? <Notice tone="error">{state.message}</Notice> : null}
       <input type="hidden" name="token" value={token} />

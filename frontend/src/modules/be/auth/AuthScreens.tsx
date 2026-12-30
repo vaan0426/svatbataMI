@@ -180,14 +180,12 @@ export async function VerifyEmailScreen({ token }: { token: string | null }) {
     );
   }
   return (
-    <AuthShell title={t("nav.pages.verifyEmail")} lead={t("auth.verify.lead")}>
-      <VerifyEmailForm
-        token={token}
-        signedInHref={session ? firstPageFor({ account_kind: session.kind }) : null}
-        signInHref={routes.signIn}
-        email={email}
-      />
-    </AuthShell>
+    <VerifyEmailForm
+      token={token}
+      signedInHref={session ? firstPageFor({ account_kind: session.kind }) : null}
+      signInHref={routes.signIn}
+      email={email}
+    />
   );
 }
 
@@ -205,9 +203,5 @@ export function ResetPasswordScreen({ token }: { token: string | null }) {
       </AuthShell>
     );
   }
-  return (
-    <AuthShell title={t("nav.pages.resetPassword")} lead={t("auth.reset.lead")}>
-      <ResetPasswordForm token={token} />
-    </AuthShell>
-  );
+  return <ResetPasswordForm token={token} />;
 }

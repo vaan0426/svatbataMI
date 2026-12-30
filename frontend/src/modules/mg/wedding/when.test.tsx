@@ -101,7 +101,7 @@ describe("„кога“ с думи", () => {
 
   it("в бележка завършва с една точка", () => {
     expect(whenSentence(MONTH)).toBe("Юни 2099.");
-    expect(whenSentence(DATES)).toBe("12 или 19 юни 2099 г.");
+    expect(whenSentence(DATES)).toBe("12 или 19 юни 2099\u00a0г.");
     expect(whenSentence(NOTHING)).toBe("");
   });
 

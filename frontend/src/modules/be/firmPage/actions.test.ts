@@ -255,7 +255,7 @@ describe("след успех", () => {
   it("ден: зает без бележка (старата остава) и освободен", async () => {
     const busy = (await run(busyDayAction, { firm: "5", day: "2027-06-14", step: "busy", from: "grid" })) as FormState;
     expect(api.markBusyDay).toHaveBeenCalledWith("at", 5, "2027-06-14");
-    expect(busy.message).toBe("14 юни 2027 г. е отбелязан за зает.");
+    expect(busy.message).toBe("14 юни 2027\u00a0г. е отбелязан за зает.");
     const free = (await run(busyDayAction, { firm: "5", day: "2027-06-14", step: "free" })) as FormState;
     expect(api.freeBusyDay).toHaveBeenCalledWith("at", 5, "2027-06-14");
     expect(free.message).toContain("свободен");

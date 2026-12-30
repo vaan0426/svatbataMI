@@ -249,6 +249,12 @@ def confirm_email(user) -> str | None:
 def set_new_password(user, password: str) -> str | None:
     """Сменя паролата след връзка от писмо.
 
+    `user` е профилът, за който ключът от писмото току-що е проверен. Редът се
+    заключва и се чете наново (както в register и confirm_email): ако междувременно
+    паролата е сменена (друга регистрация, друга нова парола), връзката вече не
+    важи — ChangedMeanwhile. Имейл, потвърден междувременно, е потвърден: от
+    отговорите му може вече да има сватба и те не се пипат.
+
     Който е отворил връзката, чете пощата на този имейл — затова имейлът се
     брои и за потвърден. Смяната на паролата спира всички отворени входове
     (виж User.save).
@@ -259,17 +265,27 @@ def set_new_password(user, password: str) -> str | None:
     (confirm_email): „Проверете пощата“ е обещала, че ще чуе, ако вече ги няма.
     None — няма какво да се казва (и за отговори от чужда регистрация).
     """
+    read = user.password
+    # Отпечатъкът се смята преди заключването: малката база (SQLite) спира другите
+    # записи за цялата операция.
     user.set_password(password)
-    fields = ["password"]
-    outcome = None
-    if not user.email_verified:
-        # Имейлът се потвърждава тук, затова отметка не остава: друга стъпка няма да я каже.
-        if user.is_personal and answers.discarded(user):
-            outcome = "expired"
-        user.email_verified_at = timezone.now()
-        user.wedding_answers = None
-        fields += ["email_verified_at", "wedding_answers"]
-    user.save(update_fields=fields)
+    with transaction.atomic():
+        locked = User.objects.select_for_update().filter(pk=user.pk).first()
+        if locked is None or not locked.is_active or locked.password != read:
+            raise ChangedMeanwhile
+        locked.password = user.password
+        # Написаната парола: от нея Django казва на правилата за пароли, че е сменена.
+        locked._password = user._password
+        fields = ["password"]
+        outcome = None
+        if not locked.email_verified:
+            # Имейлът се потвърждава тук, затова отметка не остава: друга стъпка няма да я каже.
+            if locked.is_personal and answers.discarded(locked):
+                outcome = "expired"
+            locked.email_verified_at = timezone.now()
+            locked.wedding_answers = None
+            fields += ["email_verified_at", "wedding_answers"]
+        locked.save(update_fields=fields)
     return outcome
 
 

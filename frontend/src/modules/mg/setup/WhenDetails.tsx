@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 import { formatMonthYear } from "@/lib/format";
 import { Field, Input, Select } from "@/ui";
 
-import { LIMITS, SEASONS, seasonYears, type SetupFields } from "./answers";
+import { isMonth, LIMITS, SEASONS, seasonYears, type SetupFields } from "./answers";
 
 // Подробностите под „Кога“. Всички са във формата; вижда се само избраното — с CSS
 // (globals.css: [data-when] и [data-when-detail]), без JavaScript. В браузър без :has() се
@@ -25,7 +25,11 @@ interface DetailProps {
 
 function Seasons({ fields, errors, today }: DetailProps) {
   const id = `s${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const years = seasonYears(today).map(String);
+  const offered = seasonYears(today).map(String);
+  // Записана година, която вече е минала, остава в списъка: иначе полето би се показало празно и
+  // следващото изпращане мълчаливо би я изтрило.
+  const gone = /^\d{4}$/.test(fields.year) && fields.year < (offered[0] as string);
+  const years = gone ? [fields.year, ...offered] : offered;
   return (
     <div data-when-detail="seasons" className={block}>
       <fieldset className="flex min-w-0 flex-col">
@@ -121,6 +125,10 @@ function Month({ fields, errors, today }: DetailProps) {
     const value = `${year + Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, "0")}`;
     return { value, label: formatMonthYear(`${value}-01`) ?? value };
   });
+  // Както при годината: записаният минал месец се вижда, докато човекът не го смени.
+  if (isMonth(fields.month) && fields.month < today.slice(0, 7)) {
+    months.unshift({ value: fields.month, label: formatMonthYear(`${fields.month}-01`) ?? fields.month });
+  }
   return (
     <div data-when-detail="month" className={block}>
       <Field label={t("setup.when.month")} error={errors.month} className="max-w-[260px]">

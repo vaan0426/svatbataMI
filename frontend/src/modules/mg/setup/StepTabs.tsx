@@ -30,10 +30,13 @@ const icons: Record<SetupStep, SignName> = {
 export function StepTabs({
   open,
   answered,
+  passed = [],
   sample = false,
 }: {
   open: SetupStep;
   answered: readonly SetupStep[];
+  /** Отговорени, но казаното време вече е минало: вместо отметка — знак за поглед. */
+  passed?: readonly SetupStep[];
   sample?: boolean;
 }) {
   const Frame = sample ? "div" : "nav";
@@ -72,18 +75,24 @@ export function StepTabs({
             },
             className: cx(look, "hover:text-main"),
           };
+          // Знакът се различава по форма, не само по цвят, а четецът казва и защо.
+          const mark = passed.includes(step)
+            ? ({ sign: "warning", color: "text-warning", words: "setup.tabs.passed" } as const)
+            : answered.includes(step)
+              ? ({ sign: "check", color: "text-icon", words: "setup.tabs.answered" } as const)
+              : null;
           const content = (
             <>
               <span className="relative">
                 <IconPad name={icons[step]} size="sm" className={current ? undefined : "bg-surface!"} />
-                {answered.includes(step) ? (
-                  <span className="absolute -top-1 -right-1.5 rounded-full bg-surface text-icon">
-                    <Icon name="check" className="size-5" />
+                {mark ? (
+                  <span className={cx("absolute -top-1 -right-1.5 rounded-full bg-surface", mark.color)}>
+                    <Icon name={mark.sign} className="size-5" />
                   </span>
                 ) : null}
               </span>
               <span className={cx("border-b-2 pb-0.5", current ? "border-main" : "border-transparent")}>{stepName(step)}</span>
-              {answered.includes(step) ? <span className="sr-only">{t("setup.tabs.answered")}</span> : null}
+              {mark ? <span className="sr-only">{t(mark.words)}</span> : null}
             </>
           );
           return (

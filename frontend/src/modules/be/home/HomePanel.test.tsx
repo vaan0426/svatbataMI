@@ -288,7 +288,7 @@ describe("HomePanel: двойка", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Елена и Георги" })).toHaveAttribute("id", "home-start");
     expect(screen.getByText(t("home.mine.eyebrow"))).toBeInTheDocument();
     const facts = screen.getAllByRole("listitem").map((item) => item.textContent);
-    expect(facts[0]).toBe("24 септември 2099 г.");
+    expect(facts[0]).toBe("24 септември 2099\u00a0г.");
     expect(facts[1]).toMatch(/^остават .+ дни$/);
     expect(facts.slice(2)).toEqual(["Пловдив", "120 гости"]);
     expect(link("Продължете подготовката")).toHaveAttribute("href", "/moyata-svatba");

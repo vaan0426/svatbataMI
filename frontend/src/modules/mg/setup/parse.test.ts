@@ -147,9 +147,11 @@ describe("„Кога“", () => {
   it("месец: само от списъка", () => {
     expect(when("month", ["month", "2026-12"]).errors).toEqual({});
     expect(when("month", ["month", "2029-12"]).errors).toEqual({});
-    for (const bad of ["2026-11", "2030-01", "юни"]) {
+    for (const bad of ["2030-01", "юни"]) {
       expect(when("month", ["month", bad]).errors, bad).toEqual({ month: errorText("setup.errors.month") });
     }
+    // Миналият месец (записан отдавна) се казва с истинската причина.
+    expect(when("month", ["month", "2026-11"]).errors).toEqual({ month: errorText("setup.errors.monthPassed") });
   });
 
   it("сезони: по реда на годината; годината може да е неизвестна", () => {
@@ -180,6 +182,6 @@ describe("„Кога“", () => {
       expect(inMonth(today, "winter").errors, today).toEqual({});
       expect(inMonth(today, "summer").errors, today).toEqual({ season: errorText("setup.errors.seasonPassed") });
     }
-    expect(inMonth("2027-03-01", "winter").errors).toEqual({ year: errorText("setup.errors.year") });
+    expect(inMonth("2027-03-01", "winter").errors).toEqual({ season: errorText("setup.errors.seasonPassed") });
   });
 });

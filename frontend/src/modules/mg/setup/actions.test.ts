@@ -190,3 +190,59 @@ describe("„Започнете отначало“", () => {
     expect(next.refresh).toHaveBeenCalled();
   });
 });
+
+// Записан отговор, остарял с времето, не задържа човека на въпроса.
+describe("непипнат въпрос с остарял отговор", () => {
+  const old: Array<[string, SetupAnswers["when"], Array<[string, string]>]> = [
+    ["точна дата", { kind: "date", date: "2020-05-01" }, [["date", "2020-05-01"]]],
+    ["минал ден сред възможните", { kind: "dates", dates: ["2020-05-01", "2099-05-01"] }, [["day", "2020-05-01"], ["day", "2099-05-01"], ["day", ""]]],
+    ["минали дни", { kind: "dates", dates: ["2020-05-01", "2020-05-02"] }, [["day", "2020-05-01"], ["day", "2020-05-02"]]],
+    ["период", { kind: "period", from: "2020-05-01", to: "2099-05-01" }, [["period_from", "2020-05-01"], ["period_to", "2099-05-01"]]],
+    ["месец", { kind: "month", month: "2020-05" }, [["month", "2020-05"]]],
+    ["сезон", { kind: "seasons", seasons: ["spring", "summer"], year: 2020 }, [["season", "spring"], ["season", "summer"], ["year", "2020"]]],
+  ];
+  // Както я праща браузърът: полетата на другите видове са празни.
+  const sent = (when: SetupAnswers["when"], own: Array<[string, string]>, more: Array<[string, string]>) => {
+    const rest = ["date", "day", "period_from", "period_to", "month", "year"].filter((key) => !own.some(([name]) => name === key));
+    return form([["step", "koga"], ["when", when.kind], ...own, ...rest.map((key): [string, string] => [key, ""]), ...more]);
+  };
+
+  it.each(old)("%s: „Назад“, „Пропуснете“ и стъпките минават, а отговорът остава", async (_name, when, own) => {
+    saved({ city: "plovdiv", when });
+    for (const to of ["gosti", "imena", "kade", "pregled"]) {
+      expect(await target(saveStepAction({}, sent(when, own, [["goto", to]])))).toBe(`/zapochnete?stapka=${to}`);
+    }
+    expect(written()).toEqual(Array(4).fill({ ...EMPTY_ANSWERS, city: "plovdiv", when }));
+  });
+
+  it.each(old)("%s: „Напред“ обяснява какво не е наред", async (_name, when, own) => {
+    saved({ when });
+    const state = await saveStepAction({}, sent(when, own, []));
+    expect(Object.keys(state.fieldErrors ?? {})).not.toEqual([]);
+    expect(jar.set).not.toHaveBeenCalled();
+  });
+
+  it("пипнато поле се проверява и при „Назад“", async () => {
+    saved({ when: { kind: "month", month: "2020-05" } });
+    const state = await saveStepAction({}, form([["step", "koga"], ["when", "month"], ["month", "2020-06"], ["goto", "gosti"]]));
+    expect(state.fieldErrors).toEqual({ month: t("setup.errors.monthPassed") });
+    const other = await saveStepAction({}, form([["step", "koga"], ["when", "date"], ["date", "2020-06-01"], ["goto", "gosti"]]));
+    expect(other.fieldErrors).toEqual({ date: t("setup.errors.datePassed") });
+    expect(jar.set).not.toHaveBeenCalled();
+  });
+
+  it("другите въпроси: непипнати се напускат без запис; затворен град не се губи мълчаливо", async () => {
+    const answers: Partial<SetupAnswers> = { city: "selo", budgetTo: 5000, guestsFrom: 10, bride: "Ана" };
+    saved(answers);
+    const untouched: Array<Array<[string, string]>> = [
+      [["step", "kade"], ["city", ""]],
+      [["step", "byudzhet"], ["budget_from", ""], ["budget_to", "5000"]],
+      [["step", "gosti"], ["guests_from", "10"], ["guests_to", ""]],
+      [["step", "imena"], ["bride", "Ана"], ["groom", ""]],
+    ];
+    for (const fields of untouched) {
+      expect(await target(saveStepAction({}, form([...fields, ["goto", "pregled"]])))).toBe("/zapochnete?stapka=pregled");
+    }
+    expect(written()).toEqual(Array(4).fill({ ...EMPTY_ANSWERS, ...answers }));
+  });
+});

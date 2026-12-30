@@ -40,7 +40,8 @@ export const common = {
       "ноември",
       "декември",
     ],
-    full: "{day} {month} {year} г.",
+    // Годината и „г.“ не се разделят на два реда (непрекъсваем интервал).
+    full: "{day} {month} {year}\u00a0г.",
     dayMonth: "{day} {month}",
     today: "днес",
     tomorrow: "утре",
