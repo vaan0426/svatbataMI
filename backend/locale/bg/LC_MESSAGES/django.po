@@ -2137,6 +2137,10 @@ msgstr "Може да ги промените отново в „Моята фи
 msgid "The change of the name, town or address that was waiting is dropped."
 msgstr "Промяната на името, града или адреса, която чакаше преглед, отпада."
 
+#: apps/core/templates/mail
+msgid "The earlier change of the name, town or address, which the team did not accept, is no longer kept."
+msgstr "По-ранната промяна на името, града или адреса, която екипът не прие, вече не се пази."
+
 #: apps/directory/admin.py
 #, python-format
 msgid "%(count)d time"

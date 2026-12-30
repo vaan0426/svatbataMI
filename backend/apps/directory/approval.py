@@ -91,6 +91,7 @@ def decide(business_id: int, to: str, *, actor, reason: str) -> str:
     Връщане за поправка на фирма с чакаща промяна се отказва: то би я махнало от
     търсенето, а върната трябва да е само промяната. Скриването минава винаги и
     маха чакащата промяна — по-късно одобрение не бива да покаже непроверено.
+    По-рано върната промяна отпада и при двете; дневникът и писмото го казват.
     """
     decision = DECISIONS[to]
     with transaction.atomic():
@@ -101,18 +102,20 @@ def decide(business_id: int, to: str, *, actor, reason: str) -> str:
         if before not in decision.allowed_from:
             return REFUSED
         change = PageChange.objects.filter(business=business).first()
-        # Ред, чиито данни екипът сам е вписал на страницата, вече не е промяна.
-        waits = (
-            change is not None
-            and change.state == PageChangeState.WAITING
-            and bool(page_changes.changed_fields(business, change))
-        )
-        if waits and to == BusinessStatus.RETURNED and before == BusinessStatus.APPROVED:
+        # Състоянието на промяната, която ще отпадне, или празно. Ред, чиито данни
+        # екипът сам е вписал на страницата, вече не е промяна.
+        dropped = ""
+        if change is not None and page_changes.changed_fields(business, change):
+            dropped = change.state
+        if (
+            dropped == PageChangeState.WAITING
+            and to == BusinessStatus.RETURNED
+            and before == BusinessStatus.APPROVED
+        ):
             return CHANGE_WAITS
         details = f"status: {before} → {to}"
-        dropped = waits and to == BusinessStatus.HIDDEN
         if dropped:
-            details += "; waiting change dropped"
+            details += f"; {dropped} change dropped"
         # Ред има само докато фирмата е одобрена.
         if change is not None:
             change.delete()
@@ -287,7 +290,7 @@ def _tell_the_owner(
     letter: str,
     reason: str,
     *,
-    change_dropped: bool = False,
+    change_dropped: str = "",
     town_before: City | None = None,
 ) -> None:
     # Тук, а не горе: coverage.py стига до този файл през owner_page.py.
@@ -302,6 +305,7 @@ def _tell_the_owner(
         "reason": reason,
         # „Одобрена“ не значи „видима“: писмото не обещава повече, отколкото е.
         "listed": Business.objects.approved().filter(pk=business.pk).exists(),
+        # Състоянието на отпадналата с това решение промяна: "waiting", "returned" или "".
         "change_dropped": change_dropped,
         # Старият град е отпаднал от „Къде работите“ заедно със смяната: казва се.
         "town": business.city.name,

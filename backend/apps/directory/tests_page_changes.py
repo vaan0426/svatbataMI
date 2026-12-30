@@ -423,6 +423,23 @@ class TeamDecisionTests(ChangeData):
                 self.assertNotIn("Промяната на името", django_mail.outbox[-1].body)
                 Business.objects.filter(pk=self.firm.pk).update(status=BusinessStatus.APPROVED)
 
+    def test_a_returned_change_is_not_dropped_without_a_word(self):
+        for to in (BusinessStatus.HIDDEN, BusinessStatus.RETURNED):
+            with self.subTest(to=to):
+                self.patch(name=NEW_NAME)
+                self.team(approve=False)
+                django_mail.outbox.clear()
+                self.assertEqual(self.decide_page(to), approval.DONE)
+                self.assertIsNone(self.row())
+                log = AdminAction.objects.order_by("-id").first()
+                self.assertEqual(
+                    log.details, f"status: approved → {to}; returned change dropped"
+                )
+                (letter,) = django_mail.outbox
+                self.assertIn("която екипът не прие, вече не се пази.", letter.body)
+                self.assertNotIn("чакаше преглед", letter.body)
+                Business.objects.filter(pk=self.firm.pk).update(status=BusinessStatus.APPROVED)
+
     def test_a_sample_firm_gets_no_letter(self):
         Business.objects.filter(pk=self.firm.pk).update(is_demo=True)
         self.patch(name=NEW_NAME)
