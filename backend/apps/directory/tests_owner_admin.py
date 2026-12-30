@@ -4,6 +4,7 @@
 
 from datetime import timedelta
 from html.parser import HTMLParser
+from unittest import mock
 
 from django.utils import formats, timezone
 
@@ -11,7 +12,7 @@ from apps.accounts.testing import make_staff
 from apps.core.models import AdminAction
 from apps.core.templatetags.team_home import waiting_for
 
-from . import owner_page
+from . import approval, owner_page
 from .models import Business, BusyDate, PageChange
 from .testing import make_business
 from .tests_owner_page import OwnerData
@@ -226,6 +227,38 @@ class WaitingChangesAdminTests(OwnerData):
         said = self.messages(self.apply("return_changes", [row]))
         self.assertIn("на страницата вече са същите данни", said)
         self.assertFalse(AdminAction.objects.exists())
+
+    def test_both_screens_take_the_firms_in_one_order(self):
+        """Иначе двама от екипа върху едни и същи фирми се чакат взаимно и единият
+        получава грешка (PostgreSQL: deadlock detected)."""
+        second = self.ask(self.foreign, name="Нова")
+        first = self.ask(name="Зала Рози")
+        # По-новата фирма чака отпреди: в списъка е първа.
+        PageChange.objects.filter(pk=second.pk).update(
+            waiting_since=timezone.now() - timedelta(days=1)
+        )
+        ordered = sorted([self.firm.pk, self.foreign.pk])
+        taken = []
+
+        def business_of(row_id, **kwargs):
+            taken.append(PageChange.objects.get(pk=row_id).business_id)
+            return approval.GONE
+
+        with mock.patch.object(approval, "decide_change", business_of):
+            self.apply("approve_changes", [second, first])
+        self.assertEqual(taken, ordered)
+
+        with mock.patch.object(approval, "decide", return_value=approval.SAME) as decide:
+            self.client.post(
+                "/admin/directory/business/",
+                {
+                    "action": "hide",
+                    "_selected_action": [str(pk) for pk in ordered],
+                    "apply": "1",
+                    "reason": "Да.",
+                },
+            )
+        self.assertEqual([call.args[0] for call in decide.call_args_list], ordered)
 
     def test_billing_only_looks_and_nothing_can_be_edited_or_deleted(self):
         row = self.ask(name="Зала Рози")

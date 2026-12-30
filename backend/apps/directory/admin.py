@@ -441,7 +441,9 @@ class BusinessAdmin(
         still_waiting = []
         chosen = []
         with transaction.atomic():
-            for business in queryset:
+            # По номер, както в PageChangeAdmin._decide: двама от екипа заключват
+            # едни и същи фирми в един ред и не се чакат взаимно.
+            for business in queryset.order_by("pk"):
                 # Номерата се събират тук: след записа филтърът на списъка
                 # може вече да не намира фирмата.
                 chosen.append(business.pk)
@@ -598,7 +600,8 @@ class PageChangeAdmin(admin.ModelAdmin):
 
         done = []
         with transaction.atomic():
-            for row in rows:
+            # По фирма, както в BusinessAdmin._decide (виж бележката там).
+            for row in sorted(rows, key=lambda row: row.business_id):
                 result = approval.decide_change(
                     row.pk, approve=approve, actor=request.user, reason=reason
                 )
