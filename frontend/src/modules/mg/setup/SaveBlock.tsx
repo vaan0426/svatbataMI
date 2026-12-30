@@ -43,7 +43,8 @@ export function SaveBlock({
   const { skipped, savable } = weddingFromAnswers(answers, { today, citySlugs });
   // Обещава ли се още нещо за изпратеното. При "past" блокът предлага запазването наново, без да
   // твърди, че отговорите са само на устройството, и без „довършете регистрацията“: натискането
-  // отпреди е свършило с нея.
+  // отпреди е свършило с нея. Под бутоните при "past" няма ред: изпратените вече не чакат, а за
+  // копието на устройството казва „Започнете отначало“.
   const waits = sent === true || sent === "old";
   let title = t("answers.block.title");
   let text = t(letters ? "answers.block.text" : sent === "past" ? "answers.block.lettersOffPast" : "answers.block.lettersOff");
@@ -100,7 +101,6 @@ export function SaveBlock({
             {t("answers.block.signIn")}
           </button>
         </form>
-        {/* При "past" нищо: изпратените вече не чакат, а реда за това устройство го казва „Започнете отначало“. */}
         {waits ? (
           <p className="text-13 text-muted">{t("answers.block.sent")}</p>
         ) : letters && sent !== "past" ? (
