@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { t, tn } from "@/i18n";
 import { errorMessage } from "@/i18n/errors";
-import { getTrackState, listTasks } from "@/lib/api";
+import { getOwnerPartner, getTrackState, listTasks } from "@/lib/api";
 import type { PersonalTrack, Task, TrackState } from "@/lib/api/tasks";
 import { tasksHref } from "@/lib/routes";
 import { ButtonLink, Card, EmptyState, ErrorState, Notice, PAGE_SIZE, Pagination, pageCount } from "@/ui";
@@ -43,12 +43,38 @@ interface PlanProps {
   canSeeInquiries: boolean;
 }
 
+/**
+ * Чака ли вече покана към другия. Без него в сватбата тук стига само собственикът ѝ. Без отговор
+ * от сървъра — не: подсказката „поканете“ води пак там, където поканата се вижда.
+ */
+async function invitationWaits(token: string, wedding: number): Promise<boolean> {
+  const result = await getOwnerPartner(token, wedding);
+  return result.ok && result.data.state === "waiting";
+}
+
 /** Другият още не влиза. Който само гледа, не чува какво „можете“ да правите. */
-function Alone({ state, canWrite, started = false }: { state: TrackState; canWrite: boolean; started?: boolean }) {
+function Alone({
+  state,
+  canWrite,
+  waits,
+  started = false,
+}: {
+  state: TrackState;
+  canWrite: boolean;
+  /** Поканата към другия вече е направена и чака. */
+  waits: boolean;
+  started?: boolean;
+}) {
   if (state.two_logins) return null;
   // При пуснат план не се казва „можете да го започнете“.
   const can = started ? "tasks.plan.alone.startedText" : "tasks.plan.alone.text";
-  return <Notice title={t("tasks.plan.alone.title")}>{t(canWrite ? can : "tasks.plan.alone.invite")}</Notice>;
+  const invite = waits ? "tasks.plan.alone.waits" : canWrite ? "tasks.plan.alone.inviteHim" : "tasks.plan.alone.invite";
+  return (
+    <Notice title={t("tasks.plan.alone.title")}>
+      {canWrite ? `${t(can)} ` : null}
+      {t(invite)}
+    </Notice>
+  );
 }
 
 /** Списъкът не е пуснат: какво ще стане и кой от двамата е човекът. */
@@ -148,6 +174,9 @@ export async function PlanScreen({
     canSeeInquiries,
   });
 
+  const active = isActiveWedding(wedding);
+  const waits = active && !state.two_logins && !isDemo && (await invitationWaits(token, wedding.id));
+
   return (
     <div className="flex flex-col gap-8 pb-8">
       <ScreenHead eyebrow={wedding.title}>
@@ -177,7 +206,7 @@ export async function PlanScreen({
               <p className="text-14">{commonSentence(state)}</p>
               <p className="text-14">{t(`tasks.plan.legend.${mine}`)}</p>
             </Card>
-            {isActiveWedding(wedding) ? <Alone state={state} canWrite={canWrite} started /> : null}
+            {active ? <Alone state={state} canWrite={canWrite} waits={waits} started /> : null}
             {form ? (
               <a
                 href={`#${ADD_ANCHOR}`}
@@ -199,7 +228,7 @@ export async function PlanScreen({
           </>
         ) : (
           <>
-            {isActiveWedding(wedding) ? <Alone state={state} canWrite={canWrite} /> : null}
+            {active ? <Alone state={state} canWrite={canWrite} waits={waits} /> : null}
             <Intro state={state} canWrite={canWrite} isDemo={isDemo} />
           </>
         )}

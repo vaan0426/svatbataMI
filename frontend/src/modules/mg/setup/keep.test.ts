@@ -55,6 +55,18 @@ describe("weddingAfterSignIn", () => {
     expect(draft.dropSaveIntent).toHaveBeenCalledTimes(dropped);
   });
 
+  it("приел е покана: сватба не се прави и се казва за общата, дори своята да е от същите отговори", async () => {
+    draft.draftWasSent.mockResolvedValue(true);
+    const both = session({ state: "saved" });
+    both.weddings = [
+      { id: 1, my_role: "owner", date: null },
+      { id: 2, my_role: "partner", date: "2099-06-14" },
+    ] as Session["weddings"];
+    expect(await weddingAfterSignIn(both, true)).toBe("/moyata-svatba?gotovo=ima-svatba");
+    nothingAsked();
+    expect(draft.clearSetupDraft).not.toHaveBeenCalled();
+  });
+
   it("вече запазени и пратени оттук, без отметка: нищо не се трие — може да са други отговори", async () => {
     draft.draftWasSent.mockResolvedValue(true);
     expect(await weddingAfterSignIn(session({ state: "saved", weddings: 1 }), false)).toBeNull();

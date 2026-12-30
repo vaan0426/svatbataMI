@@ -1,4 +1,5 @@
 import { t, type MessageKey } from "@/i18n";
+import type { OwnerPartnerState } from "@/lib/api/partner";
 import type { MeWedding } from "@/lib/api/types";
 import { DELETE_STEP_PARAM, DONE_PARAM, PARTNER_DONE, PARTNER_STEPS, routes, stepHref, type PartnerDone, type PartnerStep } from "@/lib/routes";
 
@@ -25,9 +26,31 @@ const DONE_TEXTS = new Map<string, MessageKey>(
   (Object.keys(PARTNER_DONE) as (keyof typeof PARTNER_DONE)[]).map((name) => [PARTNER_DONE[name], `partner.done.${name}`]),
 );
 
-export function readDone(query: Query): string | null {
-  const key = DONE_TEXTS.get(first(query[DONE_PARAM]));
-  return key ? t(key) : null;
+/** Какво е станало с поканата според адреса; дали още е вярно, казва doneNote. */
+export function readDone(query: Query): PartnerDone | null {
+  const value = first(query[DONE_PARAM]);
+  return DONE_TEXTS.has(value) ? (value as PartnerDone) : null;
+}
+
+/**
+ * Бележката след действие — само ако още е вярна: адресът може да е отворен наново, запазен или
+ * написан на ръка. `state` е положението при собственика; null — не е той или не е прочетено.
+ */
+export function doneNote(
+  done: PartnerDone,
+  role: "owner" | "partner" | null,
+  state: OwnerPartnerState["state"] | null,
+): string | null {
+  const isTrue = {
+    [PARTNER_DONE.joined]: role === "partner",
+    [PARTNER_DONE.left]: role !== "partner",
+    [PARTNER_DONE.invited]: state === "waiting",
+    [PARTNER_DONE.invitedNoLetter]: state === "waiting",
+    [PARTNER_DONE.again]: state === "waiting",
+    [PARTNER_DONE.withdrawn]: state !== null && state !== "waiting" && state !== "joined",
+    [PARTNER_DONE.removed]: state !== null && state !== "joined",
+  }[done];
+  return isTrue ? t(DONE_TEXTS.get(done) as MessageKey) : null;
 }
 
 /**

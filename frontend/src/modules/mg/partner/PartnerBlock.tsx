@@ -95,6 +95,8 @@ function Invite({ state, letters }: { state: OwnerPartnerState; letters: boolean
   );
 }
 
+const together = (name: string, passed: boolean) => t(passed ? "partner.joined.withPassed" : "partner.joined.with", { name });
+
 async function ownerContent({ token, wedding, query, verified, passed }: Props): Promise<ReactNode> {
   const result = await getOwnerPartner(token, wedding);
   if (!result.ok) return <Notice tone="warning">{t("partner.block.loadFailed")}</Notice>;
@@ -108,7 +110,7 @@ async function ownerContent({ token, wedding, query, verified, passed }: Props):
     }
     return (
       <>
-        <p className="text-21 font-bold [overflow-wrap:anywhere]">{t("partner.joined.with", { name })}</p>
+        <p className="text-21 font-bold [overflow-wrap:anywhere]">{together(name, passed)}</p>
         <p className="text-14 text-muted [overflow-wrap:anywhere]">
           {t("partner.joined.since", { email: state.partner.email, date: formatDateTime(state.partner.since) ?? "" })}
         </p>
@@ -160,7 +162,7 @@ async function ownerContent({ token, wedding, query, verified, passed }: Props):
   return <Invite state={state} letters={await lettersAreSent()} />;
 }
 
-async function partnerContent({ token, wedding, query, ownTitle }: Props): Promise<ReactNode> {
+async function partnerContent({ token, wedding, query, passed, ownTitle }: Props): Promise<ReactNode> {
   const result = await getJoinedPartner(token, wedding);
   if (!result.ok) return <Notice tone="warning">{t("partner.block.loadFailed")}</Notice>;
   const { owner, since } = result.data;
@@ -170,7 +172,7 @@ async function partnerContent({ token, wedding, query, ownTitle }: Props): Promi
   return (
     <>
       <p className="text-21 font-bold [overflow-wrap:anywhere]">
-        {t("partner.joined.with", { name: owner.name || owner.email })}
+        {together(owner.name || owner.email, passed)}
       </p>
       <p className="text-14 text-muted [overflow-wrap:anywhere]">
         {t("partner.joined.since", { email: owner.email, date: formatDateTime(since) ?? "" })}

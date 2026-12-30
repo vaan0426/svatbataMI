@@ -19,9 +19,9 @@ const chip = "rounded-full bg-tint px-3 py-1 text-14 font-semibold text-ink";
 const eyebrowFor = (role: WeddingRole | undefined) =>
   t(role === "helper" ? "home.mine.helperEyebrow" : "home.mine.eyebrow");
 
-function RoleLine({ role }: { role: WeddingRole | undefined }) {
+function RoleLine({ role, passed = false }: { role: WeddingRole | undefined; passed?: boolean }) {
   if (role !== "partner") return null;
-  return <p className="text-14 text-muted">{t("wedding.summary.rolePartner")}</p>;
+  return <p className="text-14 text-muted">{t(passed ? "wedding.summary.rolePartnerPassed" : "wedding.summary.rolePartner")}</p>;
 }
 
 const toWedding = () => ({ href: routes.myWedding, label: t("home.mine.toWedding") });
@@ -69,7 +69,7 @@ export function WeddingBrief({
         {guests ? <li className={chip}>{guests}</li> : null}
       </ul>
       {passed ? <p className="text-14 font-semibold text-ink">{t("home.mine.passed")}</p> : null}
-      <RoleLine role={me?.my_role} />
+      <RoleLine role={me?.my_role} passed={passed} />
     </BriefCard>
   );
 }

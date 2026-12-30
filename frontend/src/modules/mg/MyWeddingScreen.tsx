@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import { t } from "@/i18n";
 import { describeError, errorMessage } from "@/i18n/errors";
-import { getCities, getWeddingAnswers, getWeddingBudget, listWeddings } from "@/lib/api";
+import { getCities, getOwnerPartner, getWeddingAnswers, getWeddingBudget, listWeddings } from "@/lib/api";
 import type { MeWedding, WeddingBudget } from "@/lib/api/types";
 import { todayIso } from "@/lib/format";
 import {
@@ -29,11 +29,11 @@ import { getAccessToken, requireUser } from "@/lib/session";
 import { ButtonLink, Card, ErrorState, IconPad, KindIcon, Notice, PageHeader, type SelectOption } from "@/ui";
 
 import type { SetupAnswers } from "./setup/answers";
-import { draftWasSent, readDraftToSave, readSetupDraft } from "./setup/draft";
+import { readDraftToSave, readSentMark, readSetupDraft } from "./setup/draft";
 import { formValuesFromAnswers, formValuesFromInput } from "./setup/toWedding";
 import { InvitationNote } from "./partner/InvitationNote";
 import { PartnerBlock } from "./partner/PartnerBlock";
-import { coupleRole, readDone } from "./partner/view";
+import { coupleRole, doneNote, readDone } from "./partner/view";
 import { SummaryBlock } from "./tasks/SummaryBlock";
 import { ForgetAnswers, SavedNote } from "./wedding/AnswersNotes";
 import { BudgetSummary } from "./wedding/BudgetSummary";
@@ -458,6 +458,19 @@ async function firstWedding({
   return form(prefill, note);
 }
 
+/** Бележката след действие с поканата, проверена с положението сега. */
+async function partnerNote(
+  token: string,
+  query: Record<string, string | string[] | undefined>,
+  role: ReturnType<typeof coupleRole>,
+  wedding: number | undefined,
+): Promise<string | null> {
+  const done = readDone(query);
+  if (!done) return null;
+  const now = role === "owner" && wedding !== undefined ? await getOwnerPartner(token, wedding) : null;
+  return doneNote(done, role, now?.ok ? now.data.state : null);
+}
+
 export async function MyWeddingScreen({
   query = {},
 }: { query?: Record<string, string | string[] | undefined> } = {}) {
@@ -489,9 +502,12 @@ export async function MyWeddingScreen({
   // Поискал ги е: току-що при „Запазете“ или „Вход“, или с „Попълнете формата с тях“ тук.
   const wanted = draft !== null && (done === ANSWERS_CHECK || done === ANSWERS_FILL || (await readDraftToSave()) !== null);
   const waiting = answers === "waiting";
-  const others = waiting && draft !== null && !(await draftWasSent());
+  // След „не се пазят“ ("past") не се знае чии са чакащите: за тези на устройството не се твърди нищо.
+  const mark = waiting && draft ? await readSentMark() : true;
+  const others = mark === false || mark === "old";
+  const role = coupleRole(picked?.me);
   // Какво стана с поканата (?gotovo=) — и без сватба: напусналият може да остане без своя.
-  const partnerDone = readOnly ? null : readDone(query);
+  const partnerDone = readOnly ? null : await partnerNote(token, query, role, picked?.wedding.id);
   const invited =
     !readOnly && session.user.email_verified ? await InvitationNote({ token }) : null;
   const partnerNotes =
@@ -548,11 +564,12 @@ export async function MyWeddingScreen({
   if (extra && waiting) offer = await waitingOffer(token, citySlugs, draft !== null);
   else if (extra && draft) offer = deviceOffer({ draft, wanted, emailVerified: verified, citySlugs, anchor: "#create-title" });
   const have = done === ANSWERS_HAVE_WEDDING;
-  const saved = !have && (answers === "saved" || done === ANSWERS_SAVED);
+  // При приелия поканата сватбата от отговорите е неговата, а тя стои скрита (казва го PartnerBlock).
+  const saved = !have && role !== "partner" && (answers === "saved" || done === ANSWERS_SAVED);
+  const shared = role === "partner" && !passed;
   // Копието на устройството никога не се трие мълчаливо: казва се, че е там, без имена и суми (общо
   // устройство). Другите бележки с „Изтрийте отговорите“ махат и него и сами го казват.
   const onDevice = draft !== null && !waiting && !offer.note;
-  const role = coupleRole(me);
   // Своята сватба на другия от двойката: запазена, но не се показва.
   const ownTitle =
     role === "partner"
@@ -570,8 +587,8 @@ export async function MyWeddingScreen({
       {saved ? <SavedNote canHide={answers === "saved"} /> : null}
       {have ? (
         <Notice action={onDevice ? <ForgetAnswers /> : null}>
-          {t("answers.wedding.haveWedding")}
-          {onDevice ? ` ${t("answers.wedding.stillHere")}` : null}
+          {t(shared ? "answers.wedding.haveShared" : "answers.wedding.haveWedding")}
+          {onDevice ? ` ${t(role === "partner" ? "answers.wedding.stillHereShared" : "answers.wedding.stillHere")}` : null}
           {onDevice && verified && hasRight(me, "profile:write") ? ` ${t("answers.wedding.changeInBasics")}` : null}
         </Notice>
       ) : null}

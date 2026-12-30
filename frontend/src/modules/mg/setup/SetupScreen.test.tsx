@@ -364,6 +364,8 @@ describe("/zapochnete: влезлите", () => {
     ["двойка", "personal", [wedding()], PATH.basics],
     ["двойка без дата", "personal", [wedding({ date: null })], PATH.basics],
     ["другият от двойката", "personal", [wedding({ my_role: "partner" })], PATH.basics],
+    // Отваря се общата: своята му, без право на промяна в пробата, би пратила другаде.
+    ["приел покана, със своя сватба", "personal", [wedding({ rights: [] }), wedding({ my_role: "partner" })], PATH.basics],
     ["човек без сватба", "personal", [], PATH.wedding],
     ["човек с минала сватба", "personal", [wedding({ date: "2020-06-12" })], PATH.wedding],
     ["помощник без право на промяна", "personal", [wedding({ my_role: "helper", rights: ["profile:read"] })], PATH.wedding],

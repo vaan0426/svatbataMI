@@ -205,7 +205,24 @@ describe("„Планирайте заедно“ при собственика"
   });
 });
 
+describe("срокът на поканата", () => {
+  it("последният ден е казан и влиза в срока", async () => {
+    // Сървърът дава края на деня по българско време: датата не се мести на следващия ден.
+    const invitation = { ...WAITING.invitation!, expires_at: "2027-01-15T21:59:59.999999Z" };
+    await block({ state: { ...WAITING, invitation } });
+    expect(document.body.textContent).toContain("Поканихте georgi@primer.bg. Поканата може да се приеме до 15 януари 2027\u00a0г. включително.");
+  });
+});
+
 describe("„Планирайте заедно“ при другия от двойката", () => {
+  it("минала сватба: „Планирахте“, и при двамата", async () => {
+    const mine = await block({ role: "partner", passed: true });
+    expect(screen.getByText(t("partner.joined.withPassed", { name: "elena@primer.bg" }))).toBeInTheDocument();
+    mine.unmount();
+    await block({ state: JOINED, passed: true });
+    expect(screen.getByText(t("partner.joined.withPassed", { name: "Георги Петров" }))).toBeInTheDocument();
+  });
+
   it("с кого планира, своята му сватба и „Напуснете“", async () => {
     await block({ role: "partner", ownTitle: "Моята" });
     expect(screen.getByText(t("partner.joined.with", { name: "elena@primer.bg" }))).toBeInTheDocument();
@@ -305,6 +322,9 @@ describe("страницата на поканата", () => {
       screen.getByText(t("partner.page.invites", { name: "Елена", email: "elena@primer.bg", title: "Нашата сватба" })),
     ).toBeInTheDocument();
     expect(screen.getByText(t("partner.page.theySee"))).toBeInTheDocument();
+    expect(document.body.textContent).toContain("Поканата може да се приеме до 15 януари 2027\u00a0г. включително.");
+    expect(document.body.textContent).toContain("Датата на сватбата е 14 юни 2027\u00a0г.");
+    expect(document.body.textContent).not.toMatch(/\.\./);
     expect(screen.getByText(t("partner.page.ownWedding", { title: "Моята" }))).toBeInTheDocument();
     expect(button(t("partner.page.accept"))).toBeInTheDocument();
   });

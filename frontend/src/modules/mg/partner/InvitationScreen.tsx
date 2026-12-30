@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { t } from "@/i18n";
 import { errorMessage } from "@/i18n/errors";
 import { lettersAreSent, lookAtInvitation, type InvitationLook } from "@/lib/api";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { invitationPath, routes, signInHref } from "@/lib/routes";
 import { getAccessToken, getSessionState } from "@/lib/session";
 import { ButtonLink, buttonClasses, ErrorState, Notice } from "@/ui";
@@ -72,6 +72,7 @@ function Ready({ found, link }: { found: Extract<InvitationLook, { state: "ready
           <p>{t("partner.page.what")}</p>
           <p>{t("partner.page.theySee")}</p>
           <p>{t("partner.page.mayLeave")}</p>
+          <p>{t("partner.page.until", { date: formatDateTime(found.expires_at) ?? "" })}</p>
           {found.own_wedding ? (
             <Notice tone="warning">
               {withTitle("partner.page.ownWedding", "partner.page.ownWeddingPlain", found.own_wedding.title)}
