@@ -538,6 +538,15 @@ describe("Услуги и цени", () => {
   ];
   const show = async (query: Record<string, string> = {}) => render(await PackagesScreen({ rawFirm: "5", query }));
 
+  // Чернова, чакаща, върната и скрита страница двойките не я виждат — каквото и да пише за услугата.
+  it("нищо на екрана не обещава, че двойките виждат услугите на неодобрена страница", async () => {
+    page({ status: "draft", is_listed: false });
+    await show();
+    const lead = screen.getByText(t("firmPage.packages.lead"));
+    expect(lead).toHaveTextContent("щом страницата на фирмата е одобрена");
+    expect(t("firmPage.packages.done.shown")).not.toMatch(/вижда от двойките/);
+  });
+
   it("празен списък и формата за нова услуга", async () => {
     await show();
     expect(screen.getByText(t("firmPage.packages.emptyTitle"))).toBeInTheDocument();
