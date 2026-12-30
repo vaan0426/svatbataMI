@@ -47,6 +47,8 @@ class ServicePackageInline(admin.TabularInline):
     model = ServicePackage
     extra = 0
     readonly_fields = ("price_shown",)
+    # Описанието е накрая: полето му е широко и изкарваше цената извън екрана.
+    fields = ("name", "price_shown", "price", "unit", "is_active", "order", "description")
 
     @admin.display(description=_("price as shown"))
     def price_shown(self, obj):

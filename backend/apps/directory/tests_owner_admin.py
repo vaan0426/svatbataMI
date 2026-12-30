@@ -113,6 +113,12 @@ class TeamAdminTests(OwnerData):
         page = self.client.get(self.change_page()).content.decode()
         self.assertIn("При запитване (без цена)", page)
         self.assertIn("40.00 EUR на човек", page)
+        # Цената е веднага след името: широкото описание я изкарваше извън екрана.
+        name, shown, price, about = (
+            page.index(f'class="column-{field}')
+            for field in ("name ", 'price_shown"', 'price"', 'description"')
+        )
+        self.assertTrue(name < shown < price < about)
         body = AdminForm(page).body()
         body["phone"] = ["02 111 111"]
         saved = self.client.post(self.change_page(), body, format="multipart")
