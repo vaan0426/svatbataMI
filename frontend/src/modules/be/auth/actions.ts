@@ -106,6 +106,8 @@ export async function demoSignInAction(_prev: FormState, formData: FormData): Pr
   const venue = formData.get("profile") === "venue";
   const result = await signInDemo(venue ? "venue" : "couple");
   if (!result.ok) return authFailure(result, "demo");
+  // Както при обикновения вход в пробен профил: желанието да се запазят отговорите не остава за следващия.
+  await dropSaveIntent();
   // Пробният ресторант отива винаги в „Моята фирма“: „next“ може да е страница за двойки.
   if (venue) redirect(routes.myFirm);
   const next = safeNext(formData.get("next"));

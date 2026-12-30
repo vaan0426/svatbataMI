@@ -156,6 +156,16 @@ describe("demoSignInAction", () => {
     expect(session.signInDemo).toHaveBeenCalledWith("venue");
   });
 
+  it.each(["couple", "venue"])("%s: желанието да се запазят отговорите пада, самите отговори остават", async (profile) => {
+    session.signInDemo.mockResolvedValueOnce({ ok: false, status: 404 });
+    await demoSignInAction(initialFormState, form({ profile }));
+    expect(draft.dropSaveIntent).not.toHaveBeenCalled();
+    session.signInDemo.mockResolvedValue({ ok: true, data: { kind: profile === "venue" ? "business" : "personal" } });
+    await expect(demoSignInAction(initialFormState, form({ profile }))).rejects.toThrow("REDIRECT:");
+    expect(draft.dropSaveIntent).toHaveBeenCalledTimes(1);
+    expect(draft.clearSetupDraft).not.toHaveBeenCalled();
+  });
+
   it("непозната стойност за профила → на двойка", async () => {
     session.signInDemo.mockResolvedValue({ ok: false, status: 404 });
     await demoSignInAction(initialFormState, form({ profile: "admin" }));
