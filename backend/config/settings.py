@@ -323,6 +323,11 @@ REST_FRAMEWORK = {
         # Сигналите (POST /api/reports/): адресът е отворен и за гости, а всеки
         # сигнал праща писмо — затова са броени по посетител.
         "report": None if TESTING else "10/hour",
+        # Поканата към другия от двойката: гледане и приемане на връзката и
+        # изпращане (то праща писмо до адрес, написан от човек).
+        "partner_look": None if TESTING else "60/min",
+        "partner_accept": None if TESTING else "10/min",
+        "partner_invite": None if TESTING else "20/hour",
     },
 }
 

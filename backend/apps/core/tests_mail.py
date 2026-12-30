@@ -77,7 +77,7 @@ class SendTests(TestCase):
         for key in WITH_LINK:
             with self.subTest(key=key):
                 django_mail.outbox.clear()
-                mail.send(key, TO, CONTEXT)
+                mail.send(key, TO, context_of(key))
                 self.assertIn(f"\n{URL}\n", django_mail.outbox[0].body)
 
     def test_every_letter_is_listed_and_has_both_templates(self):
@@ -102,6 +102,8 @@ class SendTests(TestCase):
                 "deal_cancelled_firm",
                 "deal_mark",
                 "deal_mark_firm",
+                "partner_invitation",
+                "partner_joined",
             ),
         )
         for key in mail.TEMPLATES:
@@ -447,6 +449,20 @@ ENGLISH = {
         "A sum waits for the confirmation of your firm on svatbataMI",
         "The couple marked a sum on the deal with your firm “Зала Липа”.",
     ),
+    "partner_invitation": (
+        "An invitation to plan a wedding together",
+        "Hello,",
+        "Someone invites you to plan your wedding together at svatbataMI.",
+        "You need a profile with this same e-mail address.",
+        "The invitation can be accepted for 14 days.",
+        "Nothing happens unless you accept.",
+    ),
+    "partner_joined": (
+        "Your invitation was accepted",
+        "Hello,",
+        "The person you invited accepted your invitation",
+        "you can end the access there at any time.",
+    ),
 }
 BULGARIAN = {
     "verify_email": (
@@ -563,6 +579,20 @@ BULGARIAN = {
         "Здравейте,",
         "Младоженците отбелязаха сума по сделката с вашата фирма „Зала Липа“.",
     ),
+    "partner_invitation": (
+        "Покана да планирате сватба заедно",
+        "Здравейте,",
+        "Човек, с когото се жените, ви кани да планирате сватбата си заедно в svatbataMI.",
+        "Нужен е профил със същия този имейл адрес.",
+        "Поканата може да се приеме до 14 дни.",
+        "Нищо не се случва, ако не приемете.",
+    ),
+    "partner_joined": (
+        "Поканата ви е приета",
+        "Здравейте,",
+        "Човекът, когото поканихте, прие поканата и вече планира сватбата заедно с вас.",
+        "там може да премахнете достъпа му по всяко време.",
+    ),
 }
 # С какво се пълни всяко писмо и кои писма носят връзка.
 LETTER_CONTEXT = {
@@ -587,6 +617,8 @@ WITH_LINK = (
     "deal_cancelled_firm",
     "deal_mark",
     "deal_mark_firm",
+    "partner_invitation",
+    "partner_joined",
 )
 # Писмата за запитванията и сделките носят и връзка, и името на фирмата.
 INQUIRY_LETTERS = (
@@ -603,6 +635,8 @@ INQUIRY_LETTERS = (
 
 
 def context_of(key):
+    if key == "partner_invitation":
+        return {**CONTEXT, "days": 14}
     if key in INQUIRY_LETTERS:
         return {**LETTER_CONTEXT, **CONTEXT}
     return CONTEXT if key in WITH_LINK else LETTER_CONTEXT

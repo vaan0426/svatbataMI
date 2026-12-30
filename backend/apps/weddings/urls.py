@@ -1,6 +1,15 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
+from .partner_views import (
+    AcceptInvitationView,
+    LeaveWeddingView,
+    LookAtInvitationView,
+    MyInvitationView,
+    PartnerInvitationAgainView,
+    PartnerInvitationView,
+    PartnerView,
+)
 from .programme_views import ScenarioBlockViewSet, WeddingEventViewSet, WeddingProgrammeViewSet
 from .task_views import WeddingHomeViewSet, WeddingTaskViewSet
 from .track_views import WeddingTrackViewSet
@@ -86,4 +95,32 @@ urlpatterns = router.urls + [
         ScenarioBlockViewSet.as_view({"post": "move"}),
         name="wedding-block-move",
     ),
+    # Другият от двойката: поканата, приемането и краят на достъпа.
+    path("weddings/<int:wedding_pk>/partner/", PartnerView.as_view(), name="wedding-partner"),
+    path(
+        "weddings/<int:wedding_pk>/partner/invitation/",
+        PartnerInvitationView.as_view(),
+        name="wedding-partner-invitation",
+    ),
+    path(
+        "weddings/<int:wedding_pk>/partner/invitation/again/",
+        PartnerInvitationAgainView.as_view(),
+        name="wedding-partner-invitation-again",
+    ),
+    path(
+        "weddings/<int:wedding_pk>/partner/leave/",
+        LeaveWeddingView.as_view(),
+        name="wedding-partner-leave",
+    ),
+    path(
+        "partner-invitations/look/",
+        LookAtInvitationView.as_view(),
+        name="partner-invitation-look",
+    ),
+    path(
+        "partner-invitations/accept/",
+        AcceptInvitationView.as_view(),
+        name="partner-invitation-accept",
+    ),
+    path("partner-invitations/mine/", MyInvitationView.as_view(), name="partner-invitation-mine"),
 ]

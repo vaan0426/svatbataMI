@@ -76,7 +76,10 @@ class WeddingViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         if not rights_for(instance, self.request.user).can_delete_wedding:
             raise PermissionDenied(_("Only the owner can delete the wedding."))
-        instance.delete()
+        with transaction.atomic():
+            # Заключена, за да не влезе другият от двойката, докато се трие.
+            Wedding.objects.select_for_update().filter(pk=instance.pk).first()
+            instance.delete()
 
     @action(detail=True, methods=["get"], section=Section.BUDGET)
     def budget(self, request, pk=None):
