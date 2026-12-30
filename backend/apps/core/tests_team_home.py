@@ -10,7 +10,7 @@ from django.utils import timezone, translation
 
 from apps.accounts.models import User
 from apps.accounts.testing import make_staff, make_user
-from apps.directory.models import CategoryPolicy, ServiceCategory
+from apps.directory.models import CategoryPolicy, PageChange, ServiceCategory
 from apps.directory.testing import make_business
 from apps.inquiries.models import Message, Offer
 from apps.inquiries.testing import make_inquiry
@@ -30,6 +30,13 @@ class TeamHomeTests(TestCase):
         cls.billing = make_staff("billing@example.com", "billing")
         for number, status in enumerate(["pending"] * 3 + ["returned"] * 2 + ["approved"]):
             cls.firm = make_business(owner, f"Фирма {number}", status=status)
+        now = timezone.now()
+        # Една чакаща промяна; върнатата не чака екипа и не се брои.
+        for firm_name, state in (("С чакаща", "waiting"), ("С върната", "returned")):
+            firm = make_business(owner, firm_name, status="approved")
+            PageChange.objects.create(
+                business=firm, name="Ново име", state=state, sent_at=now, waiting_since=now
+            )
         now = timezone.now()
         for days, status in ((2, "new"), (-1, "new"), (-2, "in_work"), (-3, "decided")):
             Report.objects.create(
@@ -69,6 +76,7 @@ class TeamHomeTests(TestCase):
             [
                 (3, f"{firms}pending"),
                 (2, f"{firms}returned"),
+                (1, "/admin/directory/pagechange/"),
                 (3, "/admin/core/report/?state=open"),
                 (2, "/admin/core/report/?state=overdue"),
                 (2, "/admin/suggested-firms/"),
@@ -77,10 +85,10 @@ class TeamHomeTests(TestCase):
         )
 
     def test_links_only_to_what_the_person_may_open(self):
-        for user, linked in ((self.moderator, 5), (self.billing, 2)):
+        for user, linked in ((self.moderator, 6), (self.billing, 3)):
             with self.subTest(user=user.email):
                 numbers = self.numbers(user)
-                self.assertEqual([number for number, _url in numbers], [3, 2, 3, 2, 2, 1])
+                self.assertEqual([number for number, _url in numbers], [3, 2, 1, 3, 2, 2, 1])
                 urls = [url for _number, url in numbers if url]
                 self.assertEqual(len(urls), linked)
                 self.assertFalse([url for url in urls if "inquir" in url])

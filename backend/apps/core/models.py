@@ -117,6 +117,9 @@ class AdminAction(models.Model):
     BUSINESS_APPROVED = "business_approved"
     BUSINESS_HIDDEN = "business_hidden"
     BUSINESS_RETURNED = "business_returned"
+    # Решение за ново име, град или адрес на одобрена фирма.
+    BUSINESS_CHANGE_APPROVED = "business_change_approved"
+    BUSINESS_CHANGE_RETURNED = "business_change_returned"
     # Решение по сигнал: приет или отхвърлен.
     REPORT_UPHELD = "report_upheld"
     REPORT_REJECTED = "report_rejected"

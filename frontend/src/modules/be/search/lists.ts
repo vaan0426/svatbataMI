@@ -1,7 +1,7 @@
 import { cache } from "react";
 
 import { getCategories, getCities, searchBusinesses, type ApiResult } from "@/lib/api";
-import type { BusinessListItem, City, Paginated } from "@/lib/api/types";
+import type { City, SearchResults } from "@/lib/api/types";
 import type { Category } from "@/lib/categories";
 import type { SearchFilters } from "@/lib/routes";
 
@@ -28,7 +28,7 @@ export const loadSearchLists = cache(async (): Promise<SearchLists> => {
   };
 });
 
-function searchFor(filters: SearchQuery): Promise<ApiResult<Paginated<BusinessListItem>>> {
+function searchFor(filters: SearchQuery): Promise<ApiResult<SearchResults>> {
   return searchBusinesses({
     city: filters.city,
     category: filters.category,
@@ -40,12 +40,14 @@ function searchFor(filters: SearchQuery): Promise<ApiResult<Paginated<BusinessLi
     price_to: filters.price_to,
     garden: filters.garden,
     parking: filters.parking,
+    // С град: и фирмите, които идват в него отдругаде.
+    visiting: filters.city ? "1" : undefined,
   });
 }
 
 export interface SearchPageData extends CleanFilters {
   lists: SearchLists;
-  result: ApiResult<Paginated<BusinessListItem>>;
+  result: ApiResult<SearchResults>;
 }
 
 /**

@@ -9,14 +9,25 @@ from django.core.validators import URLValidator
 from django.db.models import Q
 from rest_framework import serializers
 
-from . import approval, owner_page, places
-from .models import Business, BusyDate, City, ServiceCategory, ServicePackage
+from . import approval, owner_page, page_changes, places
+from .models import (
+    Business,
+    BusyDate,
+    City,
+    PageChangeState,
+    ServiceCategory,
+    ServicePackage,
+)
 from .serializers import BusinessPhotoSerializer
 from .views import shown_kinds
 
 # Колко дълго описание побира страницата и една услуга.
 DESCRIPTION_MAX = 5000
 NOTE_MAX = BusyDate._meta.get_field("note").max_length
+
+
+def _moment(value) -> str:
+    return serializers.DateTimeField().to_representation(value)
 
 
 class NewFirmSerializer(serializers.Serializer):
@@ -82,11 +93,15 @@ class OwnerPageChangeSerializer(serializers.Serializer):
         if len(given) == 1:
             # Само едното число би оставило половин точка, дори и когато е празно.
             code = "place_incomplete"
-        elif not places.pin_unmoved(self.instance, latitude, longitude):
+        else:
             # Формата праща точката с всеки запис. Непреместена не се проверява:
             # при нов град или адрес тя така или иначе пада, а стара точка не
-            # бива да пречи да се смени името.
-            code = places.check_pin(attrs.get("city") or self.instance.city, latitude, longitude)
+            # бива да пречи да се смени името. При чакаща промяна формата показва
+            # новия град и новата точка.
+            waiting = page_changes.waiting_for(self.instance)
+            now = page_changes.wanted(self.instance, waiting)
+            if page_changes.pin_touched(self.instance, now, latitude, longitude):
+                code = places.check_pin(attrs.get("city") or now.city, latitude, longitude)
         if code:
             # На полето стои самият код: думите за хората са на сайта (i18n/errors.ts).
             raise serializers.ValidationError({"latitude": [code]}, code=code)
@@ -97,7 +112,12 @@ class OwnerPageChangeSerializer(serializers.Serializer):
         # Изключен град не се избира наново, но фирма, която вече е в него,
         # може да запази страницата си, без да го сменя.
         current = getattr(self.instance, "city_id", None)
-        fields["city"].queryset = City.objects.filter(Q(is_active=True) | Q(pk=current))
+        kept = Q(is_active=True) | Q(pk=current)
+        # И градът от чакащата промяна: формата го праща обратно.
+        waiting = page_changes.waiting_for(self.instance) if self.instance else None
+        if waiting is not None and waiting.city_id:
+            kept |= Q(pk=waiting.city_id)
+        fields["city"].queryset = City.objects.filter(kept)
         return fields
 
 
@@ -124,6 +144,8 @@ class OwnerPageSerializer(serializers.ModelSerializer):
     photos = BusinessPhotoSerializer(many=True, read_only=True)
     menu_price_from = serializers.SerializerMethodField()
     sent_for_check = serializers.SerializerMethodField()
+    change = serializers.SerializerMethodField()
+    change_withdrawn = serializers.SerializerMethodField()
 
     class Meta:
         model = Business
@@ -157,6 +179,8 @@ class OwnerPageSerializer(serializers.ModelSerializer):
             "menu_price_from",
             "is_demo",
             "sent_for_check",
+            "change",
+            "change_withdrawn",
         ]
         read_only_fields = fields
 
@@ -177,8 +201,7 @@ class OwnerPageSerializer(serializers.ModelSerializer):
         row = approval.last_reason(business)
         if row is None:
             return None
-        decided_at = serializers.DateTimeField().to_representation(row.created_at)
-        return {"reason": row.reason, "decided_at": decided_at}
+        return {"reason": row.reason, "decided_at": _moment(row.created_at)}
 
     def _missing(self, business) -> list[str]:
         if not hasattr(business, "_missing_for_approval"):
@@ -200,6 +223,39 @@ class OwnerPageSerializer(serializers.ModelSerializer):
 
     def get_sent_for_check(self, business):
         return self.context.get("sent_for_check", False)
+
+    def get_change(self, business):
+        """Новото, което чака или е върнато; полетата горе остават тези, които
+        се виждат сега."""
+        change = page_changes.change_of(business)
+        if change is None:
+            return None
+        now = page_changes.wanted(business, change)
+        decision = None
+        if change.state == PageChangeState.RETURNED:
+            row = approval.last_change_reason(business)
+            if row is not None:
+                decision = {
+                    "reason": row.reason,
+                    "decided_at": _moment(row.created_at),
+                }
+        return {
+            "state": change.state,
+            "fields": page_changes.changed_fields(business, change),
+            "name": now.name,
+            "address": now.address,
+            "city": OwnerCitySerializer(now.city).data,
+            # Само точка за новия адрес или град.
+            "latitude": change.latitude if now.moves_place else None,
+            "longitude": change.longitude if now.moves_place else None,
+            "moves_place": now.moves_place,
+            "place_reason": page_changes.place_reason(business, change),
+            "sent_at": _moment(change.sent_at),
+            "decision": decision,
+        }
+
+    def get_change_withdrawn(self, business):
+        return self.context.get("change_withdrawn", False)
 
 
 class OwnerPackageSerializer(serializers.ModelSerializer):

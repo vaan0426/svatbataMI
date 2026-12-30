@@ -29,6 +29,7 @@ from apps.core.services import country_time_zone
 from apps.deals.models import Deal
 from apps.directory.models import (
     Business,
+    BusinessCoverage,
     BusinessPhoto,
     BusinessStatus,
     BusyDate,
@@ -104,6 +105,11 @@ def snapshot() -> dict:
                 "updated_at",
             )
         ),
+        "coverage": list(
+            BusinessCoverage.objects.order_by("business", "towns").values_list(
+                "business", "scope", "towns", "updated_at"
+            )
+        ),
         "packages": list(
             ServicePackage.objects.order_by("pk").values_list(
                 "pk", "business", "name", "price", "unit", "is_active", "updated_at"
@@ -125,6 +131,42 @@ def run(*args, **options) -> tuple[str, str]:
 
 
 # --- seed_demo: какво прави --------------------------------------------------------------
+
+
+class SampleCoverageTests(TestCase):
+    def test_the_table_names_only_firms_that_travel(self):
+        kinds = {nickname: category for _, category, _, nickname in demo.CATALOGUE}
+        self.assertEqual(set(demo.SAMPLE_COVERAGE) - set(kinds), set())
+        self.assertNotIn(
+            ServiceCategory.VENUE, {kinds[name] for name in demo.SAMPLE_COVERAGE}
+        )
+        slugs = {slug for slug, *_ in demo.CATALOGUE}
+        for towns in demo.SAMPLE_COVERAGE.values():
+            if towns != "country":
+                self.assertEqual(set(towns) - slugs, set())
+
+    def test_every_kind_of_coverage_is_seeded_and_put_back(self):
+        demo.seed()
+        rows = BusinessCoverage.objects.all()
+        self.assertEqual(rows.count(), len(demo.SAMPLE_COVERAGE))
+        self.assertEqual({row.scope for row in rows}, {"towns", "country"})
+        self.assertFalse(rows.filter(business__category=ServiceCategory.VENUE).exists())
+        self.assertTrue(
+            Business.objects.filter(is_demo=True, coverage__isnull=True).exists()
+        )
+        changed = rows.get(business__name="Примерно фото студио „Светлина“")
+        changed.towns.set([city("varna")])
+        own = Business.objects.get(name="Примерна украса „Божур“")
+        BusinessCoverage.objects.filter(business=own).delete()
+        extra = Business.objects.get(name="Примерен салон за рокли „Дантела“")
+        BusinessCoverage.objects.create(business=extra, scope="country")
+        self.assertEqual(demo.seed().firms.updated, 3)
+        self.assertEqual(
+            [town.slug for town in changed.towns.order_by("id")],
+            ["plovdiv", "pleven", "blagoevgrad"],
+        )
+        self.assertTrue(BusinessCoverage.objects.filter(business=own).exists())
+        self.assertFalse(BusinessCoverage.objects.filter(business=extra).exists())
 
 
 class SeedTests(TestCase):

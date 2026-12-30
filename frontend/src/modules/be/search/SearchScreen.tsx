@@ -25,6 +25,7 @@ import { cityName, cleanFilters, hasAnyFilter, hasVenueFilter, searchTitle, VENU
 import { FirmCard } from "./FirmCard";
 import { loadSearchLists, loadSearchPage } from "./lists";
 import { IgnoredFiltersNotice, SearchFiltersForm } from "./SearchFiltersForm";
+import { VisitingCount, VisitingHead } from "./visiting";
 import { ViewSwitch } from "./ViewSwitch";
 
 // Търсенето на фирми (/tarsene): филтри, бройка, карти и страници — всичко на сървъра.
@@ -96,29 +97,52 @@ export async function SearchScreen({ raw }: { raw: SearchFilters }) {
       </EmptyState>
     );
   } else if (filters.view) {
-    const points = await getMapPoints(filters);
+    const points = await getMapPoints({ ...filters, visiting: filters.city ? "1" : undefined });
     kindsShown = points.ok ? placeAll(points.data).firms.map((firm) => firm.category) : [];
-    body = <SearchMap filters={filters} total={result.data.count} points={points} choiceMax={choiceMax} />;
+    body = (
+      <SearchMap
+        filters={filters}
+        total={result.data.count}
+        visiting={result.data.visiting_count}
+        points={points}
+        choiceMax={choiceMax}
+      />
+    );
   } else {
-    const { count, results } = result.data;
+    const { count, results, visiting_count: visiting = 0 } = result.data;
+    // Местните и гостуващите идват вече подредени от сървъра: местните са първи.
+    const away = visiting > 0 ? results.filter((firm) => firm.city.slug !== filters.city) : [];
+    const local = results.filter((firm) => !away.includes(firm));
+    const town = cityName(cities, filters.city);
+    const cards = (firms: typeof results) => (
+      <ul className="flex flex-col gap-4">
+        {firms.map((firm) => (
+          <li key={firm.id} id={searchResultId(firm.id)} className="scroll-mt-4">
+            <FirmCard
+              firm={firm}
+              freeOn={filters.free_on}
+              choiceMax={choiceMax}
+              visitingFrom={away.includes(firm) ? firm.city.name : undefined}
+              footer={<Heart firm={firm.id} name={firm.name} />}
+            />
+          </li>
+        ))}
+      </ul>
+    );
     body = (
       <>
         {results.some((firm) => firm.is_demo) ? <DemoNotice /> : null}
         <p className="text-16 font-bold" aria-live="polite">
           {tn("search.total", count)}
         </p>
-        <ul className="flex flex-col gap-4">
-          {results.map((firm) => (
-            <li key={firm.id} id={searchResultId(firm.id)} className="scroll-mt-4">
-              <FirmCard
-                firm={firm}
-                freeOn={filters.free_on}
-                choiceMax={choiceMax}
-                footer={<Heart firm={firm.id} name={firm.name} />}
-              />
-            </li>
-          ))}
-        </ul>
+        {visiting > 0 && town ? <VisitingCount town={town} total={count} visiting={visiting} /> : null}
+        {local.length > 0 ? cards(local) : null}
+        {away.length > 0 ? (
+          <section aria-labelledby="search-visiting" className="flex flex-col gap-3">
+            <VisitingHead id="search-visiting" />
+            {cards(away)}
+          </section>
+        ) : null}
         <ChoicePagination filters={filters} page={filters.page} totalPages={pageCount(count)} className="pt-2" />
       </>
     );

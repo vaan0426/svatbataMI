@@ -3,20 +3,21 @@
 import { useActionState, useRef, useState } from "react";
 
 import { t } from "@/i18n";
+import type { ChangeState } from "@/lib/api/firmPage";
 import { initialFormState, type FormState } from "@/lib/forms";
 import { Field, Input, Notice, Select, SubmitButton, Textarea, useFocusOnError } from "@/ui";
 
 import { saveDetailsAction, savePlaceAction } from "./actions";
 import { ADDRESS_MAX, NAME_MAX, PHONE_MAX, WEBSITE_MAX } from "./form";
 import { useShowSuccess } from "../firmInquiries/useShowSuccess";
-import { PlacePicker, type PlacePickerProps } from "../map/PlacePicker";
+import { PlacePicker, type PlacePickerProps, type WaitingPlace } from "../map/PlacePicker";
 
 // Двете форми на „Страница на фирмата“. Работят и без JavaScript (Server Actions) и остават на
 // екрана след запис — бележката стои над полетата на своята форма.
 
 type SaveAction = (prev: FormState, formData: FormData) => Promise<FormState>;
 
-function useSaveForm(save: SaveAction, initial: Record<string, string>) {
+export function useSaveForm(save: SaveAction, initial: Record<string, string>) {
   const [state, action] = useActionState(save, initialFormState);
   const formRef = useRef<HTMLFormElement>(null);
   useFocusOnError(formRef, state);
@@ -42,6 +43,8 @@ export function PlaceForm({
   cities,
   venue,
   approved,
+  change = "",
+  placeWaits,
   pin,
 }: {
   firm: number;
@@ -49,8 +52,12 @@ export function PlaceForm({
   /** Градовете за избор; градът на фирмата винаги е сред тях. */
   cities: readonly FormTown[];
   venue: boolean;
-  /** Одобрена страница: смяната на име, град или адрес я връща за проверка. */
+  /** Одобрена страница: новите име, град или адрес чакат преглед. */
   approved: boolean;
+  /** Има ли чакаща или върната промяна. */
+  change?: "" | ChangeState;
+  /** Чака нов град или адрес: точката във формата е за него. */
+  placeWaits?: WaitingPlace;
   /** Точката на картата, както сървърът я е записал. */
   pin: Pick<PlacePickerProps, "styleUrl" | "latitude" | "longitude" | "source" | "byAddress" | "reason">;
 }) {
@@ -58,15 +65,24 @@ export function PlaceForm({
   // Избраният град, още преди записа: картата под адреса отива при него.
   const [chosen, setChosen] = useState(initial.city);
   const town = cities.find((city) => city.slug === chosen) ?? cities[0]!;
+  // След запис или отказ градът е този, който формата вече показва.
+  const [shownSave, setShownSave] = useState(saved);
+  if (saved !== shownSave) {
+    setShownSave(saved);
+    if (saved?.values?.city) setChosen(saved.values.city);
+  }
   return (
     <form ref={formRef} action={action} noValidate className="flex flex-col gap-4">
       {note}
       <input type="hidden" name="firm" value={firm} />
+      {change === "waiting" ? <p className="text-14 font-semibold">{t("firmPage.page.place.waitingNote")}</p> : null}
       <Field label={t("firmPage.page.place.name")} error={errors.name} required>
         <Input name="name" maxLength={NAME_MAX} autoComplete="organization" defaultValue={value("name")} />
       </Field>
       <Field label={t("firmPage.page.place.city")} error={errors.city} required>
         <Select
+          // Списъкът пази стария си избор, когато само подразбирането се смени.
+          key={value("city")}
           name="city"
           options={cities.map((city) => ({ value: city.slug, label: city.name }))}
           defaultValue={value("city")}
@@ -81,13 +97,27 @@ export function PlaceForm({
         >
           <Input name="address" maxLength={ADDRESS_MAX} autoComplete="street-address" defaultValue={value("address")} />
         </Field>
-        <PlacePicker {...pin} town={town} error={errors.latitude} saved={saved} />
+        {placeWaits ? <p className="text-14 font-semibold">{t("firmPage.page.place.pinWaits")}</p> : null}
+        <PlacePicker
+          {...pin}
+          town={town}
+          error={errors.latitude}
+          saved={saved}
+          afterCheck={approved}
+          waiting={placeWaits}
+        />
       </div>
       {approved ? (
         <Notice tone="warning">{t("firmPage.page.place.warning")}</Notice>
       ) : null}
-      <div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <SubmitButton size="lg">{t(approved ? "firmPage.page.place.submitCheck" : "firmPage.page.place.submit")}</SubmitButton>
+        {change ? (
+          // Втори по ред: Enter в поле продължава да значи „запази“.
+          <SubmitButton variant="quiet" name="step" value="withdraw">
+            {t(change === "waiting" ? "firmPage.page.place.withdraw" : "firmPage.page.place.keepOld")}
+          </SubmitButton>
+        ) : null}
       </div>
     </form>
   );

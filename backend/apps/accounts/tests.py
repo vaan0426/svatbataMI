@@ -1804,6 +1804,7 @@ class MeTests(MeTestCase):
                 "status",
                 "my_role",
                 "is_listed",
+                "change_state",
                 "entitlements",
                 "features",
                 "modules",

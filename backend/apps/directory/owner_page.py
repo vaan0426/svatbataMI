@@ -8,6 +8,7 @@
 """
 
 from calendar import monthrange
+from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -22,20 +23,17 @@ from rest_framework.exceptions import NotFound, ValidationError
 from apps.core.services import country_time_zone, get_setting
 from apps.core.viewsets import find_or_404
 
-from . import approval
+from . import approval, page_changes
 from .models import (
     Business,
     BusinessStatus,
     BusyDate,
+    PageChangeState,
     ServiceCategory,
     ServicePackage,
     VenueFacts,
 )
 
-# Смяната на кое от тези на одобрена страница иска нова проверка: по тях
-# двойките познават фирмата и я намират.
-# Преместената точка не е тук: тя само показва къде е вече провереният адрес.
-CHECKED_AGAIN = ("name", "city", "address")
 # Най-голямото, което полето за мястото в списъка побира.
 LAST_PLACE = 32_767
 
@@ -116,28 +114,21 @@ def create_firm(user, *, name: str, category: str, city) -> Business:
         )
 
 
-def _words(text: str) -> str:
-    return " ".join(text.split())
+@dataclass(frozen=True)
+class Saved:
+    """Какво е станало с промяната на име, град и адрес на одобрена фирма."""
+
+    # Тръгнала е нова промяна за преглед.
+    sent: bool = False
+    # Чакащата е махната: човекът е върнал досегашните стойности.
+    withdrawn: bool = False
 
 
-def _needs_new_check(business: Business, changes: dict) -> bool:
-    """Наистина ли се сменя име, град или адрес — разлика само в интервалите не е."""
-    for name in CHECKED_AGAIN:
-        if name not in changes:
-            continue
-        before, after = getattr(business, name), changes[name]
-        if isinstance(after, str):
-            before, after = _words(before), _words(after)
-        if before != after:
-            return True
-    return False
-
-
-def save_page(user, business_id, changes: dict) -> bool:
+def save_page(user, business_id, changes: dict) -> Saved:
     """Записва подадените полета (вече проверени едно по едно).
 
-    Връща True, когато одобрена страница е тръгнала за нова проверка и вече
-    не се вижда в търсенето.
+    На одобрена фирма новите име, град и адрес не отиват на страницата, а чакат
+    екипа (page_changes.py); всичко друго се записва веднага.
     """
     with transaction.atomic():
         business = lock_firm(user, business_id)
@@ -147,16 +138,41 @@ def save_page(user, business_id, changes: dict) -> bool:
             raise ValidationError(
                 {"price_to": [_("The highest price is below the lowest price.")]}
             )
-        changed = {
-            name: value for name, value in changes.items() if getattr(business, name) != value
-        }
-        if not changed:
-            return False
-        sent_for_check = _needs_new_check(business, changed) and approval.recheck(business)
-        for name, value in changed.items():
-            setattr(business, name, value)
-        business.save()
-    return sent_for_check
+        if business.status != BusinessStatus.APPROVED:
+            _write(business, changes)
+            return Saved()
+
+        row = page_changes.row_of(business)
+        waiting = row if row and row.state == PageChangeState.WAITING else None
+        held = bool(waiting and page_changes.changed_fields(business, waiting))
+        plan = page_changes.plan(business, waiting, changes)
+        _write(business, plan.direct)
+        if not plan.values:
+            # Върната промяна остава, докато не бъде махната с бутона.
+            if waiting is not None:
+                approval.withdraw_change(business)
+            return Saved(withdrawn=held)
+        if waiting and page_changes.same_change(business, waiting, plan.values, plan.pin):
+            return Saved()
+        approval.ask_for_change(business, plan.values, plan.pin)
+    return Saved(sent=True)
+
+
+def _write(business: Business, changes: dict) -> None:
+    changed = {
+        name: value for name, value in changes.items() if getattr(business, name) != value
+    }
+    if not changed:
+        return
+    for name, value in changed.items():
+        setattr(business, name, value)
+    business.save()
+
+
+def withdraw_change(user, business_id) -> bool:
+    """„Откажете промяната“: чакащото или върнатото се маха, страницата не мърда."""
+    with transaction.atomic():
+        return approval.withdraw_change(lock_firm(user, business_id))
 
 
 def send_for_approval(user, business_id) -> None:

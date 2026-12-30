@@ -14,6 +14,7 @@ export * from "./budget";
 export * from "./people";
 export * from "./partner";
 export * from "./firmPage";
+export * from "./coverage";
 export * from "./reports";
 export * from "./favourites";
 export * from "./answers";

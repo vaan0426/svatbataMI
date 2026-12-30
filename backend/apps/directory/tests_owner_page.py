@@ -65,6 +65,8 @@ PAGE_KEYS = {
     "menu_price_from",
     "is_demo",
     "sent_for_check",
+    "change",
+    "change_withdrawn",
 }
 # Публичната страница: точно каквото работещият сайт вече чете.
 PUBLIC_DETAIL_KEYS = {
@@ -87,6 +89,7 @@ PUBLIC_DETAIL_KEYS = {
     "venue_facts",
     "photos",
     "packages",
+    "coverage",
 }
 # Всичко задължително за одобрение.
 COMPLETE = {
@@ -149,6 +152,7 @@ class OwnerData(APITestCase):
         return [
             ("page/", ("get", "patch", "delete")),
             ("submit/", ("post",)),
+            ("page/change/", ("delete",)),
             ("packages/", ("get", "post")),
             (f"packages/{package.pk}/", ("get", "patch", "delete")),
             (f"packages/{package.pk}/move/", ("post",)),
@@ -263,7 +267,7 @@ class AccessTests(OwnerData):
         self.assertNotIn("place_reason", detail)
         self.assertEqual(set(detail), PUBLIC_DETAIL_KEYS)
         (row,) = self.client.get("/api/businesses/", {"q": self.firm.name}).json()["results"]
-        self.assertEqual(set(row), PUBLIC_DETAIL_KEYS - {"photos", "packages"})
+        self.assertEqual(set(row), PUBLIC_DETAIL_KEYS - {"photos", "packages", "coverage"})
         self.assertEqual(set(detail["packages"][0]), {"id", "name", "description", "price", "unit"})
 
 
@@ -530,6 +534,7 @@ class PageTests(OwnerData):
             saved.append(business.address)
             return save(business, *args, **kwargs)
 
+        self.put("draft")
         with mock.patch.object(Business, "save", spy):
             self.assertEqual(self.patch(address="ул. Нова 2").status_code, 200)
         self.assertEqual(saved, ["ул. Нова 2"])
@@ -569,7 +574,7 @@ class PageTests(OwnerData):
                     self.assertNotIn(secret, response.content.decode())
 
 
-# --- Новата проверка ----------------------------------------------------------------------
+# --- Какво чака проверка (смяната на име, град и адрес — tests_page_changes.py) ---------------
 
 
 class RecheckTests(OwnerData):
@@ -578,27 +583,6 @@ class RecheckTests(OwnerData):
 
     def patch(self, **body):
         return self.client.patch(self.url("page/"), body, format="json")
-
-    def test_a_new_name_city_or_address_takes_an_approved_page_off_the_search(self):
-        for body in ({"name": "Зала Рози"}, {"city": "plovdiv"}, {"address": "ул. Друга 5"}):
-            with self.subTest(body=body):
-                self.put("approved", submitted_at=None)
-                response = self.patch(**body)
-                self.assertEqual(response.status_code, 200, response.content)
-                answer = response.json()
-                self.assertEqual(
-                    (answer["status"], answer["sent_for_check"], answer["is_listed"]),
-                    ("pending", True, False),
-                )
-                self.assertIsNotNone(answer["submitted_at"])
-                firm = self.fresh()
-                self.assertEqual(firm.status, BusinessStatus.PENDING)
-                self.assertIsNotNone(firm.submitted_at)
-                self.assertFalse(Business.objects.approved().filter(pk=firm.pk).exists())
-                self.assertEqual(self.client.get(f"/api/businesses/{firm.pk}/").status_code, 404)
-        # Ходът на собственика не е действие на екипа и не праща писмо.
-        self.assertFalse(AdminAction.objects.exists())
-        self.assertEqual(django_mail.outbox, [])
 
     def test_the_same_value_or_only_other_spaces_is_not_a_change(self):
         for body in (

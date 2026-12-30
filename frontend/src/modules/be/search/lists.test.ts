@@ -22,6 +22,14 @@ beforeEach(() => {
 });
 
 describe("loadSearchPage", () => {
+  it("с град пита и за гостуващите; без град — не", async () => {
+    api.getCities.mockResolvedValue({ ok: true, data: [SOFIA] });
+    await loadSearchPage({ city: "sofia", page: 1 });
+    expect(api.searchBusinesses).toHaveBeenLastCalledWith(expect.objectContaining({ visiting: "1" }));
+    await loadSearchPage({ category: "venue", page: 1 });
+    expect(api.searchBusinesses).toHaveBeenLastCalledWith(expect.objectContaining({ visiting: undefined }));
+  });
+
   it("търсенето тръгва, преди градовете да са дошли (не чака два пъти поред)", async () => {
     let answerCities: (value: unknown) => void = () => {};
     api.getCities.mockReturnValue(new Promise((resolve) => (answerCities = resolve)));

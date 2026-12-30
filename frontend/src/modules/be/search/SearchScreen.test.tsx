@@ -305,3 +305,44 @@ describe("SearchScreen — сърцата", () => {
     expect(screen.queryByRole("link", { name: /^Любими:/ })).toBeNull();
   });
 });
+
+describe("SearchScreen — фирми, които идват от друг град", () => {
+  const LOCAL = { ...FIRM, id: 1, name: "Местна", category: "photo", city: { slug: "varna", name: "Варна" } };
+  const AWAY = { ...FIRM, id: 2, name: "Гостуваща", category: "photo" };
+  const answer = (results: unknown[], visiting?: number) => ({
+    ok: true,
+    data: { count: results.length, next: null, previous: null, results, visiting_count: visiting },
+  });
+  const show = async (result: unknown, city: string | null = "varna") => {
+    api.getCities.mockResolvedValue({
+      ok: true,
+      data: [{ slug: "varna", name: "Варна", latitude: 43.2, longitude: 27.9, business_count: 1 }],
+    });
+    api.searchBusinesses.mockResolvedValue(result);
+    render(await SearchScreen({ raw: { city, page: 1 } }));
+  };
+
+  it("местните са горе, а другите — под свое заглавие, със знак откъде идват и с двете числа", async () => {
+    await show(answer([LOCAL, AWAY], 1));
+    expect(screen.getByText("От Варна: 1. Идват от друг град: 1.")).toBeInTheDocument();
+    const section = screen.getByRole("region", { name: "Идват от друг град" });
+    expect(within(section).getByText("Гостуваща")).toBeInTheDocument();
+    expect(within(section).getByText("Идва от София")).toBeInTheDocument();
+    expect(within(section).queryByText("Местна")).toBeNull();
+    expect(screen.getAllByText(/^Идва от/)).toHaveLength(1);
+  });
+
+  it("страница само с гостуващи", async () => {
+    await show(answer([AWAY], 1));
+    expect(screen.getByText("Няма намерени от Варна. Идват от друг град: 1.")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Идват от друг град" })).toBeInTheDocument();
+  });
+
+  it("само местни или по-стар сървър: както досега", async () => {
+    await show(answer([LOCAL], 0));
+    expect(screen.queryByText(/Идват от друг град/)).toBeNull();
+    cleanup();
+    await show(answer([LOCAL, AWAY]));
+    expect(screen.queryByText(/Идват? от/)).toBeNull();
+  });
+});

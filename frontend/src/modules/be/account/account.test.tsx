@@ -166,3 +166,20 @@ describe("FirmOffer", () => {
     expect(document.body.textContent).not.toContain("€");
   });
 });
+
+describe("FirmCard — нови име или място, които чакат", () => {
+  it.each([
+    ["waiting", true, "changeWaiting"],
+    ["waiting", false, "changeWaitingHidden"],
+    ["returned", true, "changeReturned"],
+  ] as const)("%s, показвана %s: казва го, а значката остава „Одобрена“", (state, listed, key) => {
+    render(<FirmCard firm={{ ...firm("approved", "venue", listed), change_state: state }} />);
+    expect(screen.getByText(t(`firmHome.list.${key}`))).toBeInTheDocument();
+    expect(screen.getByText(t("firmHome.list.approved"))).toBeInTheDocument();
+  });
+
+  it("без промяна и от стар сървър не се пише нищо", () => {
+    render(<FirmCard firm={firm("approved")} />);
+    expect(screen.queryByText(/Промяна на името/)).toBeNull();
+  });
+});

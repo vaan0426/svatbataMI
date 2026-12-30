@@ -42,7 +42,11 @@ class SuperuserOnly:
 
 class ReasonForm(forms.Form):
     reason = forms.CharField(
-        label=_("Reason"), widget=forms.Textarea(attrs={"rows": 4, "cols": 60})
+        label=_("Reason"),
+        # На телефон 60 знака са по-широки от екрана: полето се свива до него.
+        widget=forms.Textarea(
+            attrs={"rows": 4, "cols": 60, "style": "max-width: 100%; box-sizing: border-box"}
+        ),
     )
 
 

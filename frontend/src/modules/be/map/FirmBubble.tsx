@@ -9,6 +9,7 @@ import { Badge, buttonClasses, cx, DemoMark, IconButton, KindIcon, Skeleton } fr
 import { Heart } from "../favourites/Heart";
 import { CarryingLink } from "../inquiries/CarriedLinks";
 import { ChoiceCheckbox } from "../inquiries/SearchChoice";
+import { VisitingBadge } from "../search/visiting";
 
 import { placeBubble, type Placement } from "./bubble";
 import type { MapFirmDetails } from "./details";
@@ -39,6 +40,7 @@ export function FirmBubble({
   stageRef,
   cardRef,
   choiceMax,
+  visitingFrom,
   onClose,
 }: {
   firm: PlacedFirm;
@@ -56,6 +58,8 @@ export function FirmBubble({
    * remembers the search (?ot=).
    */
   choiceMax?: number;
+  /** Фирмата е от друг град и идва в търсения: името на нейния град. */
+  visitingFrom?: string;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -177,6 +181,7 @@ export function FirmBubble({
           {details?.name ?? firm.name}
         </h3>
         {sample ? <DemoMark /> : null}
+        {visitingFrom ? <VisitingBadge city={visitingFrom} /> : null}
       </div>
       <p className="text-14 text-muted [overflow-wrap:anywhere]">{details?.address ?? town}</p>
       {located ? null : <p className="rounded-control bg-tint px-3 py-2 text-13 font-semibold">{t("map.bubble.noPlace")}</p>}

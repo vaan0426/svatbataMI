@@ -3,9 +3,9 @@ import "server-only";
 import { api } from "./client";
 import { firmTag, type ApiResult } from "./core";
 import type {
+  SearchResults,
   ApiInfo,
   BusinessDetail,
-  BusinessListItem,
   BusinessSearchParams,
   CategoryOption,
   City,
@@ -153,8 +153,8 @@ export function getCities(): Promise<ApiResult<City[]>> {
 }
 
 /** GET /api/businesses/ — търсене на фирми, по 20 на страница. */
-export function searchBusinesses(params: BusinessSearchParams = {}): Promise<ApiResult<Paginated<BusinessListItem>>> {
-  return api<Paginated<BusinessListItem>>({
+export function searchBusinesses(params: BusinessSearchParams = {}): Promise<ApiResult<SearchResults>> {
+  return api<SearchResults>({
     path: "/api/businesses/",
     query: {
       q: params.q,
@@ -169,6 +169,7 @@ export function searchBusinesses(params: BusinessSearchParams = {}): Promise<Api
       price_to: params.price_to,
       garden: params.garden,
       parking: params.parking,
+      visiting: params.visiting,
     },
     cache: "listing",
   });

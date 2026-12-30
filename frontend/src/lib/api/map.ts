@@ -37,7 +37,7 @@ export interface MapData {
 /** Филтрите на търсенето, които адресът на картата приема — имената са като на GET /api/businesses/. */
 export type MapFilters = Pick<
   BusinessSearchParams,
-  "city" | "category" | "q" | "free_on" | "seats" | "price_to" | "garden" | "parking"
+  "city" | "category" | "q" | "free_on" | "seats" | "price_to" | "garden" | "parking" | "visiting"
 >;
 
 /**
@@ -46,7 +46,7 @@ export type MapFilters = Pick<
  */
 export function getMapPoints(filters: MapFilters = {}): Promise<ApiResult<MapData>> {
   // Поле по поле: страницата и изгледът от адреса на сайта не са филтри на сървъра.
-  const { city, category, q, free_on, seats, price_to, garden, parking } = filters;
-  const query = { city, category, q, free_on, seats, price_to, garden, parking };
+  const { city, category, q, free_on, seats, price_to, garden, parking, visiting } = filters;
+  const query = { city, category, q, free_on, seats, price_to, garden, parking, visiting };
   return api<MapData>({ path: "/api/businesses/map/", query, cache: "listing" });
 }

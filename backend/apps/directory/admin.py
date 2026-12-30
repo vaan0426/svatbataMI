@@ -1,16 +1,19 @@
 from django.contrib import admin, messages
+from django.contrib.admin import helpers
 from django.db import transaction
 from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
+from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
 from apps.core.admin_tools import ReasonedForm, ask_reason, is_superuser
 from apps.core.models import AdminAction
 
-from . import approval, places
+from . import approval, page_changes, places
+from .coverage import reach_of
 from .models import (
     Business,
     BusinessPhoto,
@@ -18,6 +21,9 @@ from .models import (
     BusyDate,
     CategoryPolicy,
     City,
+    CoverageScope,
+    PageChange,
+    PageChangeState,
     PlaceSource,
     ServicePackage,
 )
@@ -174,8 +180,87 @@ class BusyDaysLinkMixin:
         return format_html('<a href="{}?business__id__exact={}">{}</a>', url, obj.pk, text)
 
 
+class CoverageMixin:
+    """Докъде работи фирмата — само за четене: сменя го самата фирма от сайта."""
+
+    def get_readonly_fields(self, request, obj=None):
+        readonly = super().get_readonly_fields(request, obj)
+        return readonly if obj is None else (*readonly, "works_where")
+
+    @admin.display(description=_("where it works"))
+    def works_where(self, obj):
+        reach = reach_of(obj)
+        if reach is None:
+            return "—"
+        words = CoverageScope(reach["scope"]).label
+        towns = ", ".join(town.name for town in reach["towns"])
+        return f"{words}: {towns}"
+
+
+def _what_changes(business, change):
+    """Всеки сменен ред: какво, от → на. Всичко от фирмата минава екранирано."""
+    return _lines(page_changes.as_lines(business, change))
+
+
+def _lines(lines):
+    """Всеки ред на свой ред; всичко, което не е сглобено тук, минава екранирано."""
+    return format_html_join(mark_safe("<br>"), "{}", ((line,) for line in lines))
+
+
+def _side(name: str, value: str) -> str:
+    return f"{page_changes.field_label(name)}: {value or _('(empty)')}"
+
+
+def _moment(value) -> str:
+    return formats.date_format(timezone.localtime(value), "DATETIME_FORMAT")
+
+
+class WaitingChangeMixin:
+    """Чакащата промяна на страницата на фирмата, с връзка към списъка с тях."""
+
+    def get_readonly_fields(self, request, obj=None):
+        readonly = super().get_readonly_fields(request, obj)
+        if obj is None or page_changes.waiting_for(obj) is None:
+            return readonly
+        return (*readonly, "waiting_change")
+
+    @admin.display(description=_("waiting change"))
+    def waiting_change(self, obj):
+        change = page_changes.waiting_for(obj)
+        if change is None:
+            return "—"
+        return format_html(
+            '{}<br><a href="{}">{}</a>',
+            _what_changes(obj, change),
+            reverse("admin:directory_pagechange_changelist"),
+            _("See it in the list of waiting changes"),
+        )
+
+
+def warn_hidden(modeladmin, request, chosen):
+    """Казва кои от одобрените фирми младоженците пак не виждат."""
+    hidden = (
+        Business.objects.filter(pk__in=chosen)
+        .exclude(pk__in=Business.objects.approved().values("pk"))
+        .order_by("name", "id")
+    )
+    names = ", ".join(hidden.values_list("name", flat=True))
+    if names:
+        warning = _(
+            "Approved, but not shown to couples — the kind is closed or the city is "
+            "switched off: %(names)s"
+        )
+        modeladmin.message_user(request, warning % {"names": names}, messages.WARNING)
+
+
 @admin.register(Business)
-class BusinessAdmin(SentForApprovalMixin, BusyDaysLinkMixin, admin.ModelAdmin):
+class BusinessAdmin(
+    SentForApprovalMixin,
+    BusyDaysLinkMixin,
+    CoverageMixin,
+    WaitingChangeMixin,
+    admin.ModelAdmin,
+):
     """Фирмите в таблото.
 
     Чия е фирмата, решава само главният администратор: за останалите от
@@ -203,6 +288,19 @@ class BusinessAdmin(SentForApprovalMixin, BusyDaysLinkMixin, admin.ModelAdmin):
     readonly_fields = ("status", "is_demo")
     inlines = [BusinessPhotoInline, ServicePackageInline]
     actions = ["approve", "return_for_corrections", "hide"]
+
+    def get_deleted_objects(self, objs, request):
+        """Чакащата или върнатата промяна си отива с фирмата.
+
+        Отделно право за триенето ѝ няма (PageChangeAdmin не позволява да се
+        трие сама), а без това Django отказва да изтрие и самата фирма.
+        """
+        to_delete, counts, perms_needed, protected = super().get_deleted_objects(
+            objs, request
+        )
+        own = str(PageChange._meta.verbose_name)
+        perms_needed = {name for name in perms_needed if str(name) != own}
+        return to_delete, counts, perms_needed, protected
 
     def get_readonly_fields(self, request, obj=None):
         readonly = super().get_readonly_fields(request, obj)
@@ -293,6 +391,8 @@ class BusinessAdmin(SentForApprovalMixin, BusyDaysLinkMixin, admin.ModelAdmin):
         if change:
             old_owner = Business.objects.filter(pk=obj.pk).values_list("owner", flat=True).first()
         super().save_model(request, obj, form, change)
+        if change:
+            self._drop_settled_change(request, obj)
         if change and old_owner != obj.owner_id:
             AdminAction.record(
                 actor=request.user,
@@ -301,6 +401,22 @@ class BusinessAdmin(SentForApprovalMixin, BusyDaysLinkMixin, admin.ModelAdmin):
                 reason=form.cleaned_data.get("reason", ""),
                 details=f"owner: user #{old_owner} → user #{obj.owner_id}",
             )
+
+    def _drop_settled_change(self, request, obj):
+        dropped = approval.drop_settled_change(obj)
+        if dropped == PageChangeState.WAITING:
+            text = _(
+                "The change this firm asked for is already on its page, so it no longer "
+                "waits for a decision."
+            )
+        elif dropped:
+            text = _(
+                "The change returned earlier is already on the page of this firm, so it "
+                "is no longer kept."
+            )
+        else:
+            return
+        self.message_user(request, text, messages.WARNING)
 
     @admin.action(description=_("Approve — show to couples"), permissions=["change"])
     def approve(self, request, queryset):
@@ -334,10 +450,19 @@ class BusinessAdmin(SentForApprovalMixin, BusyDaysLinkMixin, admin.ModelAdmin):
         if page is not None:
             return page
 
-        results = {approval.DONE: [], approval.SAME: [], approval.REFUSED: []}
+        results = {
+            approval.DONE: [],
+            approval.SAME: [],
+            approval.REFUSED: [],
+            approval.CHANGE_WAITS: [],
+        }
+        # Вече одобрени, с чакаща промяна: „Одобряване“ на фирмата не я решава.
+        still_waiting = []
         chosen = []
         with transaction.atomic():
-            for business in queryset:
+            # По номер, както в PageChangeAdmin._decide: двама от екипа заключват
+            # едни и същи фирми в един ред и не се чакат взаимно.
+            for business in queryset.order_by("pk"):
                 # Номерата се събират тук: след записа филтърът на списъка
                 # може вече да не намира фирмата.
                 chosen.append(business.pk)
@@ -345,6 +470,9 @@ class BusinessAdmin(SentForApprovalMixin, BusyDaysLinkMixin, admin.ModelAdmin):
                 results[result].append(business.name)
                 if result == approval.DONE:
                     self.log_change(request, business, note % {"reason": reason})
+                elif result == approval.SAME and to == BusinessStatus.APPROVED:
+                    if page_changes.waiting_for(business) is not None:
+                        still_waiting.append(business.name)
 
         changed, untouched = len(results[approval.DONE]), len(results[approval.SAME])
         if changed:
@@ -361,23 +489,180 @@ class BusinessAdmin(SentForApprovalMixin, BusyDaysLinkMixin, admin.ModelAdmin):
             refused = _("This cannot be done in their current state, left as they were: %(names)s")
             names = ", ".join(sorted(results[approval.REFUSED]))
             self.message_user(request, refused % {"names": names}, messages.WARNING)
-        if to == BusinessStatus.APPROVED:
-            self._warn_hidden(request, chosen)
-
-    def _warn_hidden(self, request, chosen):
-        """Казва кои от одобрените фирми младоженците пак не виждат."""
-        hidden = (
-            Business.objects.filter(pk__in=chosen)
-            .exclude(pk__in=Business.objects.approved().values("pk"))
-            .order_by("name", "id")
-        )
-        names = ", ".join(hidden.values_list("name", flat=True))
-        if names:
-            warning = _(
-                "Approved, but not shown to couples — the kind is closed or the city is "
-                "switched off: %(names)s"
+        waits = results[approval.CHANGE_WAITS] + still_waiting
+        if waits:
+            text = _(
+                "A change of these firms is waiting. Decide it first in “Waiting "
+                "changes”: %(names)s"
             )
-            self.message_user(request, warning % {"names": names}, messages.WARNING)
+            names = ", ".join(sorted(waits))
+            self.message_user(request, text % {"names": names}, messages.WARNING)
+        if to == BusinessStatus.APPROVED:
+            warn_hidden(self, request, chosen)
+
+
+@admin.register(PageChange)
+class PageChangeAdmin(admin.ModelAdmin):
+    """Чакащи промени: нови име, град или адрес на одобрени фирми.
+
+    Само списък: сегашното и новото в две колони една до друга и две действия — одобряване и
+    връщане, с писмена причина. Редът е точно тази версия: ако фирмата я е
+    сменила или отказала, нейният номер вече го няма и нищо не се одобрява
+    невидяно. Правата са тези за фирмите (directory.view_business и
+    change_business) — без отделни.
+    """
+
+    list_display = ("firm", "on_the_page", "asked", "since")
+    list_display_links = None
+    ordering = ("waiting_since", "id")
+    actions = ["approve_changes", "return_changes"]
+
+    def changelist_view(self, request, extra_context=None):
+        # Готовото заглавие на Django би било „Изберете чакаща промяна за промяна“.
+        title = capfirst(self.opts.verbose_name_plural)
+        return super().changelist_view(request, {"title": title, **(extra_context or {})})
+
+    def get_queryset(self, request):
+        waiting = super().get_queryset(request).filter(pk__in=page_changes.to_decide())
+        return waiting.select_related("business__city", "business__owner", "city")
+
+    def has_module_permission(self, request):
+        return self.has_view_permission(request)
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.has_perm("directory.view_business")
+
+    def has_change_permission(self, request, obj=None):
+        # Няма форма за промяна: само действията от списъка.
+        return obj is None and request.user.has_perm("directory.change_business")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description=_("firm"))
+    def firm(self, obj):
+        url = reverse("admin:directory_business_change", args=[obj.business_id])
+        return format_html('<a href="{}">{}</a>', url, obj.business.name)
+
+    @admin.display(description=_("on the page now"))
+    def on_the_page(self, obj):
+        rows = page_changes.differences(obj.business, obj)
+        return _lines(_side(name, before) for name, before, _after in rows)
+
+    @admin.display(description=_("the new one"))
+    def asked(self, obj):
+        rows = page_changes.differences(obj.business, obj)
+        lines = [_side(name, after) for name, _before, after in rows]
+        if page_changes.moves_place(obj.business, obj) and obj.latitude is not None:
+            point = f"{obj.latitude:.5f}, {obj.longitude:.5f}"
+            lines.append(_("point on the map: %(point)s") % {"point": point})
+        if obj.replaced:
+            # Знакът стои при самото ново: екипът да не реши по стар спомен.
+            times = ngettext(
+                "%(count)d time", "%(count)d times", obj.replaced
+            ) % {"count": obj.replaced}
+            lines.append(
+                format_html("<strong>{}: {}</strong>", _("changed while waiting"), times)
+            )
+        return _lines(lines)
+
+    @admin.display(description=_("waiting since"), ordering="waiting_since")
+    def since(self, obj):
+        lines = [_moment(obj.waiting_since)]
+        if obj.sent_at != obj.waiting_since:
+            lines.append(_("last sent: %(date)s") % {"date": _moment(obj.sent_at)})
+        return _lines(lines)
+
+    @admin.action(
+        description=_("Approve the change — show the new details"), permissions=["change"]
+    )
+    def approve_changes(self, request, queryset):
+        return self._decide(request, queryset, approve=True)
+
+    @admin.action(
+        description=_("Return the change — keep the old details"), permissions=["change"]
+    )
+    def return_changes(self, request, queryset):
+        return self._decide(request, queryset, approve=False)
+
+    def _decide(self, request, queryset, *, approve: bool):
+        if approve:
+            name, title = "approve_changes", _("Approve the change — show the new details")
+            note = _("Approved. Reason: %(reason)s")
+        else:
+            name, title = "return_changes", _("Return the change — keep the old details")
+            note = _("Returned for corrections. Reason: %(reason)s")
+
+        # Избраните номера, както са пратени: сменена или отказана промяна вече
+        # не е в списъка и трябва да се каже, а не да се подмине.
+        posted = set(request.POST.getlist(helpers.ACTION_CHECKBOX_NAME))
+        rows = list(queryset)
+        stale = len(posted - {str(row.pk) for row in rows})
+        if not rows:
+            self._say_gone(request, stale)
+            return None
+
+        reason, page = ask_reason(
+            self,
+            request,
+            rows,
+            action=name,
+            title=title,
+            note=_("The reason is also sent to the owner of the firm by e-mail."),
+        )
+        if page is not None:
+            self._say_gone(request, stale)
+            return page
+
+        done = []
+        with transaction.atomic():
+            # По фирма, както в BusinessAdmin._decide (виж бележката там).
+            for row in sorted(rows, key=lambda row: row.business_id):
+                result = approval.decide_change(
+                    row.pk, approve=approve, actor=request.user, reason=reason
+                )
+                if result == approval.DONE:
+                    done.append(row.business_id)
+                    self.log_change(request, row.business, note % {"reason": reason})
+                else:
+                    stale += 1
+
+        if done:
+            if approve:
+                text = ngettext(
+                    "The new details of %(count)d firm were approved.",
+                    "The new details of %(count)d firms were approved.",
+                    len(done),
+                )
+            else:
+                text = ngettext(
+                    "The change of %(count)d firm was returned; its page stays as it was.",
+                    "The changes of %(count)d firms were returned; their pages stay as "
+                    "they were.",
+                    len(done),
+                )
+            self.message_user(request, text % {"count": len(done)}, messages.SUCCESS)
+        self._say_gone(request, stale)
+        if approve:
+            warn_hidden(self, request, done)
+        return None
+
+    def _say_gone(self, request, count: int):
+        if not count:
+            return
+        text = ngettext(
+            "%(count)d change is no longer waiting: the firm changed or withdrew it, "
+            "someone already decided it, or the page already has the same details. Look "
+            "at the list again.",
+            "%(count)d changes are no longer waiting: the firms changed or withdrew them, "
+            "someone already decided them, or the pages already have the same details. "
+            "Look at the list again.",
+            count,
+        )
+        self.message_user(request, text % {"count": count}, messages.WARNING)
 
 
 @admin.register(CategoryPolicy)
