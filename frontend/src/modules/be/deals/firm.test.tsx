@@ -60,7 +60,6 @@ function signedIn({ demo = false, verified = true, firm = meFirm() } = {}) {
     user: { email_verified: verified },
     weddings: [],
     businesses: [firm],
-    plan: null,
     kind: "business",
     isDemo: demo,
   } as unknown as Session);

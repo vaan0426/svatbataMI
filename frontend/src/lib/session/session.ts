@@ -6,7 +6,7 @@ import { cache } from "react";
 
 import { getMe } from "@/lib/api";
 import type { ApiFailure } from "@/lib/api/core";
-import type { AccountKind, MeBusiness, MeResponse, MeUser, MeWedding, WeddingPlan } from "@/lib/api/types";
+import type { AccountKind, MeBusiness, MeResponse, MeUser, MeWedding } from "@/lib/api/types";
 import { signInHref } from "@/lib/routes";
 
 import { ACCESS_COOKIE, REFRESH_COOKIE } from "./cookies";
@@ -22,8 +22,6 @@ export interface Session {
   user: MeUser;
   weddings: MeWedding[];
   businesses: MeBusiness[];
-  /** Планът на сватбата: първата, на която човекът е собственик, иначе първата изобщо; null без сватба. */
-  plan: WeddingPlan | null;
   /** Видът на профила (user.account_kind). */
   kind: AccountKind;
   /**
@@ -48,12 +46,10 @@ export class SessionUnavailableError extends Error {
 }
 
 export function toSession(me: MeResponse): Session {
-  const own = me.weddings.find((wedding) => wedding.my_role === "owner") ?? me.weddings[0];
   return {
     user: me.user,
     weddings: me.weddings,
     businesses: me.businesses,
-    plan: own?.plan ?? null,
     kind: me.user.account_kind,
     isDemo: me.user.is_demo,
   };

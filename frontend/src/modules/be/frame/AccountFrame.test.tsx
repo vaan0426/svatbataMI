@@ -48,7 +48,6 @@ function makeSession(user: Partial<MeUser> = {}, isDemo = false): Session {
     },
     weddings: [],
     businesses: [],
-    plan: null,
     kind: "personal",
     isDemo,
   };

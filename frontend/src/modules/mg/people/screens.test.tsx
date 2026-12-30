@@ -113,7 +113,6 @@ function signedIn({ role = "owner", rights = EVERYTHING, isDemo = false, verifie
     },
     weddings: [me],
     businesses: [],
-    plan: null,
     kind,
     isDemo,
   };

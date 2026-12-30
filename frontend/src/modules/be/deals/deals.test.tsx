@@ -65,7 +65,6 @@ function signedIn({ demo = false, verified = true, weddings = [meWedding(7)], ki
     user: { email_verified: verified },
     weddings,
     businesses: [],
-    plan: null,
     kind,
     isDemo: demo,
   } as unknown as Session);

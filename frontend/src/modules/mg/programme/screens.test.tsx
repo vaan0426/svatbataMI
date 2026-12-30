@@ -100,7 +100,6 @@ function signedIn(role: WeddingRole, extra: { isDemo?: boolean; verified?: boole
     },
     weddings: [me(role)],
     businesses: [],
-    plan: null,
     kind,
     isDemo: extra.isDemo ?? false,
   };

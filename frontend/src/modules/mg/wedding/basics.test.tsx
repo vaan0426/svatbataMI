@@ -91,7 +91,6 @@ function makeSession(
     },
     weddings,
     businesses: [],
-    plan: null,
     kind,
     isDemo,
   };
