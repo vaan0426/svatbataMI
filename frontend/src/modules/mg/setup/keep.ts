@@ -5,6 +5,8 @@ import { todayIso } from "@/lib/format";
 import { ANSWERS_CHECK, ANSWERS_HAVE_WEDDING, ANSWERS_SAVED, myWeddingHref, routes } from "@/lib/routes";
 import { getAccessToken, type Session } from "@/lib/session";
 
+import { chooseWedding } from "../wedding/plan";
+
 import type { SetupAnswers } from "./answers";
 import { clearSetupDraft, draftWasSent, dropSaveIntent, readSetupDraft } from "./draft";
 import { weddingFromAnswers, type SkippedAnswer } from "./toWedding";
@@ -52,7 +54,9 @@ export async function weddingAfterSignIn(session: Session | null, wanted: boolea
   if (session.weddings.length > 0) {
     // Сватбата е от отговори, а тези са пратени с регистрация: може да са същите или други, пратени
     // със зает имейл. „Моята сватба“ казва и двете — откъде е сватбата и че тези са си тук.
-    const made = state === "saved" && (await draftWasSent());
+    // Приелият покана вижда общата сватба, а не своята, направена от отговорите: казва се за нея.
+    const shared = chooseWedding(session.weddings)?.my_role === "partner";
+    const made = !shared && state === "saved" && (await draftWasSent());
     await dropSaveIntent();
     return made ? routes.myWedding : myWeddingHref({ done: ANSWERS_HAVE_WEDDING });
   }

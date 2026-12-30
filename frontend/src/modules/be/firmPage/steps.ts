@@ -12,6 +12,7 @@ export const DONE = {
   draftDeleted: "iztrita",
   packageSaved: "zapazena",
   packageRemoved: "premahnata",
+  packageOnRequest: "po-zapitvane",
   noteSaved: "belezhka",
   marked: "otbelyazani",
 } as const;
@@ -28,6 +29,7 @@ const DONE_TEXTS: Record<string, MessageKey> = {
   [DONE.draftDeleted]: "firmPage.list.deleted",
   [DONE.packageSaved]: "firmPage.packages.done.saved",
   [DONE.packageRemoved]: "firmPage.packages.done.removed",
+  [DONE.packageOnRequest]: "firmPage.packages.done.priceRemoved",
   [DONE.noteSaved]: "firmPage.busy.done.noteSaved",
 };
 

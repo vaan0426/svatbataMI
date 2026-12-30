@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
@@ -288,7 +288,7 @@ describe("HomePanel: двойка", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Елена и Георги" })).toHaveAttribute("id", "home-start");
     expect(screen.getByText(t("home.mine.eyebrow"))).toBeInTheDocument();
     const facts = screen.getAllByRole("listitem").map((item) => item.textContent);
-    expect(facts[0]).toBe("24 септември 2099 г.");
+    expect(facts[0]).toBe("24 септември 2099\u00a0г.");
     expect(facts[1]).toMatch(/^остават .+ дни$/);
     expect(facts.slice(2)).toEqual(["Пловдив", "120 гости"]);
     expect(link("Продължете подготовката")).toHaveAttribute("href", "/moyata-svatba");
@@ -367,7 +367,7 @@ describe("HomePanel: двойка", () => {
   });
 
   it.each<[WeddingRole, string, string]>([
-    ["partner", "Вашата сватба", "Вие сте партньор в тази сватба."],
+    ["partner", "Вашата сватба", "Планирате тази сватба заедно с другия от двойката."],
     ["helper", "Сватба, в която помагате", "Сватба, в която помагате"],
   ])("поканен (%s) вижда същото с думите за ролята си", async (role, eyebrow, words) => {
     signedIn(me({ weddings: [meWedding(role)] }), WEDDING);
@@ -375,6 +375,21 @@ describe("HomePanel: двойка", () => {
     expect(screen.getByText(eyebrow)).toBeInTheDocument();
     expect(screen.getByText(words)).toBeInTheDocument();
     expect(curtainOf("Продължете подготовката")).toBe(STARTING);
+  });
+
+  it("приелият покана вижда общата сватба, дори да има и своя; след деня ѝ — „Планирахте“", async () => {
+    const both = [
+      { ...WEDDING, id: 1, title: "Своя", date: "2098-05-01" },
+      { ...WEDDING, id: 2, title: "Обща" },
+    ];
+    signedIn(me({ weddings: [meWedding("owner", 1, "Своя"), meWedding("partner", 2, "Обща")] }), ...both);
+    await show();
+    expect(screen.getByRole("heading", { name: "Обща" })).toBeInTheDocument();
+    expect(screen.queryByText("Своя")).not.toBeInTheDocument();
+    cleanup();
+    signedIn(me({ weddings: [meWedding("partner", 2, "Обща")] }), { ...WEDDING, id: 2, title: "Обща", date: "2020-05-01" });
+    await show();
+    expect(screen.getByText("Планирахте тази сватба заедно с другия от двойката.")).toBeInTheDocument();
   });
 
   it("при две сватби показва тази, която човекът води (както „Моята сватба“ и „Задачи“)", async () => {

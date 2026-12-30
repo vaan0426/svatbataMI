@@ -87,8 +87,9 @@ export function RadioCards({
                   "min-h-11 flex-1 items-center justify-center rounded-full border-2 border-transparent px-4 text-14 font-semibold text-ink has-[:checked]:border-main has-[:checked]:bg-tint has-[:checked]:text-main",
                 !segmented &&
                   "min-h-11 rounded-control border border-line-control bg-surface has-[:checked]:border-2 has-[:checked]:border-main has-[:checked]:bg-tint has-[:checked]:text-main",
-                tiles && "motion-host min-w-0 items-center px-2 py-1.5 max-[359px]:justify-center",
-                !segmented && !tiles && "flex-col gap-1 p-4",
+                // Избраната рамка е с 1px по-дебела: отстъпът намалява със същото и нищо не помръдва.
+                tiles && "motion-host min-w-0 items-center px-2 py-1.5 has-[:checked]:px-[7px] has-[:checked]:py-[5px] max-[359px]:justify-center",
+                !segmented && !tiles && "flex-col gap-1 p-4 has-[:checked]:p-[15px]",
                 "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-main",
               )}
             >

@@ -179,6 +179,21 @@ describe("/zapochnete: редът със стъпките", () => {
     expect(await marked("pregled")).toEqual([true, true, true, true, true, false]);
   });
 
+  it.each<[string, SetupAnswers["when"]]>([
+    ["точна дата", { kind: "date", date: "2020-05-01" }],
+    ["няколко дати", { kind: "dates", dates: ["2020-05-01", "2020-05-02"] }],
+    ["период", { kind: "period", from: "2020-05-01", to: "2020-05-20" }],
+    ["месец", { kind: "month", month: "2020-05" }],
+    ["сезон", { kind: "seasons", seasons: ["summer"], year: 2020 }],
+  ])("минало време (%s): на въпрос и на прегледа „Кога“ е „вече мина“, а не отговорено", async (_name, when) => {
+    saved({ ...FULL, when });
+    for (const step of ["gosti", "koga", "pregled"]) {
+      const row = tabs(await html({ step }));
+      expect(row.map((tab) => tab.includes("(вече мина)"))).toEqual([false, false, false, true, false, false]);
+      expect(row.map((tab) => tab.includes("(има отговор)"))).toEqual([true, true, true, false, true, false]);
+    }
+  });
+
   it("редът не издава сумата и имената", async () => {
     saved();
     expect(tabs(await html({ step: "kade" })).map(words)).toEqual(NAMES);
@@ -246,6 +261,22 @@ describe("/zapochnete: прегледът", () => {
       const gold = [...source.matchAll(/<(?:a|button)[^>]*class="[^"]*\bbg-gold\b[^"]*"[^>]*>(?:<span>)?([^<]*)/g)].map((match) => match[1]);
       expect(gold).toEqual([t("setup.actions.see")]);
       expect(source).toContain(t("answers.block.otherEmail"));
+    }
+  });
+
+  it("след „не се пазят“ нищо не се обещава и не се твърди „само на това устройство“; златна е регистрацията", async () => {
+    jar.values.sm_su = encodeDraft(FULL, Date.now(), undefined, "past");
+    const review = await html();
+    expect(review).toContain(t("setup.review.leadPast"));
+    const gold = [...review.matchAll(/<(?:a|button)[^>]*class="[^"]*\bbg-gold\b[^"]*"[^>]*>(?:<span>)?([^<]*)/g)].map((match) => match[1]);
+    expect(gold).toEqual([t("answers.block.action")]);
+    const question = await html({ step: "gosti" });
+    expect(question).toContain(t("setup.kept"));
+    for (const source of [review, question, await html({ step: "imena" })]) {
+      for (const key of ["answers.block.sentLead", "answers.block.sent", "answers.block.sentText", "setup.names.kept"] as const) {
+        expect(source).not.toContain(t(key));
+      }
+      expect(source).not.toMatch(/само на това устройство/);
     }
   });
 
@@ -333,6 +364,8 @@ describe("/zapochnete: влезлите", () => {
     ["двойка", "personal", [wedding()], PATH.basics],
     ["двойка без дата", "personal", [wedding({ date: null })], PATH.basics],
     ["другият от двойката", "personal", [wedding({ my_role: "partner" })], PATH.basics],
+    // Отваря се общата: своята му, без право на промяна в пробата, би пратила другаде.
+    ["приел покана, със своя сватба", "personal", [wedding({ rights: [] }), wedding({ my_role: "partner" })], PATH.basics],
     ["човек без сватба", "personal", [], PATH.wedding],
     ["човек с минала сватба", "personal", [wedding({ date: "2020-06-12" })], PATH.wedding],
     ["помощник без право на промяна", "personal", [wedding({ my_role: "helper", rights: ["profile:read"] })], PATH.wedding],

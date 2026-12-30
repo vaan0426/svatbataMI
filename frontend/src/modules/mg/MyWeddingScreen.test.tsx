@@ -15,15 +15,19 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 
-const api = vi.hoisted(() => ({ listWeddings: vi.fn(), getCities: vi.fn(), getWeddingBudget: vi.fn(), getWeddingAnswers: vi.fn() }));
+const api = vi.hoisted(() => ({ listWeddings: vi.fn(), getOwnerPartner: vi.fn(), getCities: vi.fn(), getWeddingBudget: vi.fn(), getWeddingAnswers: vi.fn() }));
 vi.mock("@/lib/api", () => api);
+// Поканата към другия от двойката има свои проби (mg/partner).
+vi.mock("./partner/InvitationNote", () => ({ InvitationNote: async () => null }));
+vi.mock("./partner/PartnerBlock", () => ({ PartnerBlock: async () => null }));
 const session = vi.hoisted(() => ({ requireUser: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("@/lib/session", () => session);
-const draft = vi.hoisted(() => ({ readSetupDraft: vi.fn(), readDraftToSave: vi.fn(), draftWasSent: vi.fn() }));
+const draft = vi.hoisted(() => ({ readSetupDraft: vi.fn(), readDraftToSave: vi.fn(), readSentMark: vi.fn() }));
 vi.mock("./setup/draft", () => draft);
 vi.mock("./wedding/actions", () => ({ createWeddingAction: vi.fn(), updateWeddingAction: vi.fn() }));
 
 import { MyWeddingScreen } from "./MyWeddingScreen";
+import type { SentMark } from "./setup/draft";
 
 const WEDDING = {
   id: 7,
@@ -73,7 +77,6 @@ function makeSession(role: MeWedding["my_role"], isDemo: boolean): Session {
     },
     weddings: [meWedding(role)],
     businesses: [],
-    plan: null,
     kind: "personal",
     isDemo,
   };
@@ -203,6 +206,47 @@ describe("„Моята сватба“", () => {
   });
 });
 
+describe("бележките за поканата (?gotovo=): само докато са верни", () => {
+  const show = async (role: MeWedding["my_role"], gotovo: string) => {
+    session.requireUser.mockResolvedValue(makeSession(role, false));
+    const view = render(await MyWeddingScreen({ query: { gotovo } }));
+    const text = view.container.textContent ?? "";
+    view.unmount();
+    return text;
+  };
+
+  it("„Вече планирате заедно“ чува само приелият", async () => {
+    expect(await show("partner", "zaedno")).toContain(t("partner.done.joined"));
+    for (const role of ["owner", "helper"] as const) expect(await show(role, "zaedno")).not.toContain(t("partner.done.joined"));
+  });
+
+  it("и без сватба не се твърди, че е обща", async () => {
+    const value = makeSession("owner", false);
+    session.requireUser.mockResolvedValue({ ...value, weddings: [] });
+    api.listWeddings.mockResolvedValue({ ok: true, data: { count: 0, next: null, previous: null, results: [] } });
+    const view = render(await MyWeddingScreen({ query: { gotovo: "zaedno" } }));
+    expect(view.container.textContent).not.toContain(t("partner.done.joined"));
+    view.unmount();
+    render(await MyWeddingScreen({ query: { gotovo: "napusnato" } }));
+    expect(screen.getByText(t("partner.done.left"))).toBeInTheDocument();
+  });
+
+  it.each([
+    ["pokaneno", "invited", "waiting", "joined"],
+    ["pokaneno-bez-pismo", "invitedNoLetter", "waiting", "expired"],
+    ["pokaneno-pak", "again", "waiting", "none"],
+    ["ottegleno", "withdrawn", "none", "waiting"],
+    ["premahnat", "removed", "ended", "joined"],
+  ] as const)("%s: според поканата сега", async (address, name, now, later) => {
+    api.getOwnerPartner.mockResolvedValue({ ok: true, data: { state: now } });
+    expect(await show("owner", address)).toContain(t(`partner.done.${name}`));
+    api.getOwnerPartner.mockResolvedValue({ ok: true, data: { state: later } });
+    expect(await show("owner", address)).not.toContain(t(`partner.done.${name}`));
+    api.getOwnerPartner.mockResolvedValue({ ok: false, status: 0 });
+    expect(await show("owner", address)).not.toContain(t(`partner.done.${name}`));
+  });
+});
+
 describe("„Моята сватба“ и отговорите за сватбата", () => {
   const ANSWERS = {
     city: null,
@@ -229,8 +273,8 @@ describe("„Моята сватба“ и отговорите за сватб�
   }
 
   /** Отговори на устройството; asked — човекът преди малко е поискал да ги запази. */
-  const onDevice = (answers: object | null, asked = false, sent = false) => {
-    draft.draftWasSent.mockResolvedValue(sent);
+  const onDevice = (answers: object | null, asked = false, sent: SentMark = false) => {
+    draft.readSentMark.mockResolvedValue(sent);
     draft.readSetupDraft.mockResolvedValue(answers);
     draft.readDraftToSave.mockResolvedValue(asked ? answers : null);
   };
@@ -301,7 +345,7 @@ describe("„Моята сватба“ и отговорите за сватб�
 
     it.each([
       ["поканен, който не може да сменя", "helper", true],
-      ["непотвърден имейл", "partner", false],
+      ["непотвърден имейл", "owner", false],
     ] as const)("?gotovo=ima-svatba, %s: не го праща в „Основни данни“", async (_name, role, verified) => {
       const value = makeSession(role, false);
       value.user.email_verified = verified;
@@ -316,8 +360,11 @@ describe("„Моята сватба“ и отговорите за сватб�
 
   it.each([
     ["същите", true, false],
-    ["сменени след изпращането или нови", false, true],
-  ])("чакат, имейлът не е потвърден, а на устройството са %s", async (_name, sent, said) => {
+    ["нови", false, true],
+    ["сменени след изпращането", "old", true],
+    // На общо устройство: „не се пазят“ е чуто за друг профил — дали са същите, не се знае.
+    ["след „не се пазят“", "past", false],
+  ] as const)("чакат, имейлът не е потвърден, а на устройството са %s", async (_name, sent, said) => {
     onDevice(ANSWERS, true, sent);
     noWedding("waiting", { verified: false });
     const view = render(await MyWeddingScreen());
@@ -479,6 +526,41 @@ describe("„Моята сватба“ и отговорите за сватб�
       expect(screen.getByText(t("answers.wedding.waitingText"))).toBeInTheDocument();
       expect(forget()).toHaveLength(1);
       expect(screen.queryByRole("button", { name: t("wedding.create.submit") })).toBeNull();
+    });
+  });
+
+  describe("приелият поканата (общата сватба), а отговорите му са си негови", () => {
+    const partner = (state: "" | "waiting" | "saved") => {
+      const value = makeSession("partner", false);
+      value.user.wedding_answers = state;
+      session.requireUser.mockResolvedValue(value);
+    };
+
+    it("от отговорите е станала своята му сватба: общата не се представя за нея", async () => {
+      partner("saved");
+      const view = render(await MyWeddingScreen());
+      expect(screen.queryByText(t("answers.wedding.savedTitle"))).toBeNull();
+      view.unmount();
+      render(await MyWeddingScreen({ query: { gotovo: "zapazeni" } }));
+      expect(screen.queryByText(t("answers.wedding.savedTitle"))).toBeNull();
+    });
+
+    it("вход с отметка: казва за общата сватба и не твърди какво е влязло в нея", async () => {
+      partner("saved");
+      onDevice(ANSWERS, false, true);
+      const { container } = render(await MyWeddingScreen({ query: { gotovo: "ima-svatba" } }));
+      expect(container.textContent).toContain(`${t("answers.wedding.haveShared")} ${t("answers.wedding.stillHereShared")}`);
+      expect(container.textContent).not.toContain(t("answers.wedding.haveWedding"));
+      expect(screen.getAllByRole("button", { name: t("answers.wedding.forget") })).toHaveLength(1);
+    });
+
+    it.each([false, true, "old", "past"] as const)("отговори на устройството (%s): само че ги има", async (mark) => {
+      partner("");
+      onDevice(ANSWERS, true, mark);
+      const { container } = render(await MyWeddingScreen());
+      expect(screen.getByText(t("answers.wedding.onDevice"))).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: t("wedding.create.submit") })).toBeNull();
+      expect(container.innerHTML).not.toMatch(/Ана|Иво/);
     });
   });
 

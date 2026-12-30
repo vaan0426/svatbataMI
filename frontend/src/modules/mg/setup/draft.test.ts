@@ -21,6 +21,7 @@ import {
   readSentMark,
   SAVE_INTENT_MAX_AGE,
   encodeDraft,
+  forgetSentPromise,
   readSetupDraft,
   SETUP_COOKIE,
   SETUP_COOKIE_MAX,
@@ -260,3 +261,38 @@ describe("бележката „пратени с регистрацията“"
     for (const sent of [false, 1, "true", "new"]) expect(decodeDraft(cookie({ city: "ruse", sent }), NOW)).toBeNull();
   });
 });
+
+describe("„не се пазят“: устройството спира да обещава, но нищо не трие", () => {
+  let stored: string | undefined;
+  beforeEach(() => {
+    jar.get.mockImplementation(() => (stored === undefined ? undefined : { value: stored }));
+    jar.set.mockImplementation((_name: string, value: string) => {
+      stored = value;
+    });
+  });
+  const answers: SetupAnswers = { ...EMPTY_ANSWERS, city: "ruse", guestsTo: 80 };
+
+  it.each([true, "old"] as const)("бележка %s става „past“; отговорите и желанието за запазване остават", async (sent) => {
+    const now = Math.floor(Date.now() / 1000);
+    stored = encodeDraft(answers, Date.now(), now, sent);
+    await forgetSentPromise();
+    expect(await readSetupDraft()).toEqual(answers);
+    expect(await readSentMark()).toBe("past");
+    expect(await draftWasSent()).toBe(false);
+    expect(await readDraftToSave()).toEqual(answers);
+    // Сменен отговор не връща обещанието; нова регистрация го дава наново.
+    await writeSetupDraft({ ...answers, guestsTo: 90 });
+    expect(await readSentMark()).toBe("past");
+    await markDraftSent();
+    expect(await readSentMark()).toBe(true);
+  });
+
+  it("неизпращани отговори и празно устройство не се пипат", async () => {
+    stored = encodeDraft(answers);
+    await forgetSentPromise();
+    stored = undefined;
+    await forgetSentPromise();
+    expect(jar.set).not.toHaveBeenCalled();
+  });
+});
+

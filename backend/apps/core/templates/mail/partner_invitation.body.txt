@@ -1,0 +1,12 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% translate "Someone invites you to plan your wedding together at svatbataMI. To see who it is and to answer, open this link:" %}
+
+{{ url }}
+
+{% translate "You need a profile with this same e-mail address. If you do not have one, you can create it for free." %}
+
+{% blocktranslate with date=until|date:"d.m.Y" %}The invitation can be accepted until {{ date }} at the latest, that day included.{% endblocktranslate %}
+
+{% translate "If you do not expect such an invitation, you can ignore this letter. Nothing happens unless you accept." %}
+{% endautoescape %}

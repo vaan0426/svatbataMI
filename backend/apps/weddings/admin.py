@@ -11,9 +11,9 @@ from django.db.models.functions import Coalesce
 from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.admin_tools import is_superuser
+from apps.core.admin_tools import SuperuserOnly, is_superuser
 
-from .models import Wedding
+from .models import PartnerInvitation, Wedding
 
 # Какво се брои за всяка сватба: име на връзката от сватбата -> надпис на колоната.
 COUNTED = {
@@ -94,3 +94,40 @@ class WeddingAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return is_superuser(request)
+
+
+@admin.register(PartnerInvitation)
+class PartnerInvitationAdmin(SuperuserOnly, admin.ModelAdmin):
+    """Поканите към другия от двойката — само главният администратор и само за гледане.
+
+    Имейлът е лични данни, написани от потребител. Връзката и nonce, от което тя се
+    смята, не се показват никъде и по тях не се отсява.
+    """
+
+    list_display = ("wedding", "email", "state", "created_at", "expires_at")
+    list_filter = ("state",)
+    list_select_related = ("wedding",)
+    ordering = ("-id",)
+    search_fields = ()
+    fields = (
+        "wedding",
+        "email",
+        "state",
+        "invited_by",
+        "accepted_by",
+        "created_at",
+        "expires_at",
+        "closed_at",
+    )
+    readonly_fields = fields
+
+    def lookup_allowed(self, lookup, value, request):
+        if lookup.split("__", 1)[0] == "nonce":
+            return False
+        return super().lookup_allowed(lookup, value, request)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

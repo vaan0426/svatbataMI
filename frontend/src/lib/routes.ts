@@ -563,3 +563,31 @@ export function registerHref(options: { kind?: "personal" | "business" } = {}): 
   if (options.kind !== "business") return routes.register;
   return `${routes.register}?${new URLSearchParams({ [REGISTER_KIND_PARAM]: "business" }).toString()}`;
 }
+
+// Поканата към другия от двойката (модул MG).
+
+/** Страницата на връзката от поканата: /zaedno/<връзката>. Публична; адресът е и на сървъра (partner_tokens.py). */
+export const invitationBasePath = "/zaedno";
+
+export function invitationPath(link: string): string {
+  return `${invitationBasePath}/${encodeURIComponent(link)}`;
+}
+
+/** Дали пътят (може и с ?…) е на страницата на поканата. */
+export function isInvitationPath(path: string): boolean {
+  return /^\/zaedno\/[^/]+\/?$/.test(path.split(/[?#]/)[0] ?? "");
+}
+
+/** Частта на „Моята сватба“ за поканата: стойностите на ?iztrivane= (потвърждения) и ?gotovo=. */
+export const PARTNER_STEPS = { withdraw: "pokana", remove: "partnyor", leave: "napuskane" } as const;
+export type PartnerStep = (typeof PARTNER_STEPS)[keyof typeof PARTNER_STEPS];
+export const PARTNER_DONE = {
+  invited: "pokaneno",
+  invitedNoLetter: "pokaneno-bez-pismo",
+  again: "pokaneno-pak",
+  withdrawn: "ottegleno",
+  removed: "premahnat",
+  left: "napusnato",
+  joined: "zaedno",
+} as const;
+export type PartnerDone = (typeof PARTNER_DONE)[keyof typeof PARTNER_DONE];

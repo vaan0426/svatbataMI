@@ -1998,6 +1998,133 @@ msgstr "Периодът трябва да свършва след начало�
 msgid "A month that has passed cannot be chosen."
 msgstr "Не може да изберете месец, който вече е минал."
 
+# Поканата към другия от двойката (apps/weddings/partner*.py и писмата partner_*).
+
+#: apps/weddings/partner.py
+msgid "Only the person who created the wedding can invite."
+msgstr "Покана изпраща само човекът, който е направил сватбата."
+
+#: apps/weddings/partner.py
+msgid "Only the invited other of the couple can leave a wedding."
+msgstr "Сватбата може да напусне само поканеният, другият от двойката."
+
+#: apps/weddings/partner.py
+msgid "Only the bride and the groom can see this."
+msgstr "Това виждат само двамата от двойката."
+
+#: apps/weddings/partner.py
+msgid "The wedding has already passed."
+msgstr "Сватбата вече е минала."
+
+#: apps/weddings/partner.py
+msgid "The two of you are already in this wedding."
+msgstr "В сватбата вече сте двама."
+
+#: apps/weddings/partner.py
+msgid "An invitation is already waiting."
+msgstr "Вече има покана, която чака."
+
+#: apps/weddings/partner.py
+msgid "You are planning another wedding together with someone."
+msgstr "В момента планирате друга сватба заедно с някого."
+
+#: apps/weddings/partner.py
+msgid "This is your own e-mail address."
+msgstr "Това е вашият имейл."
+
+#: apps/weddings/partner.py
+msgid "This person already has access to the wedding."
+msgstr "Този човек вече има достъп до сватбата."
+
+#: apps/weddings/partner.py
+msgid "No more invitations can be sent today."
+msgstr "За днес няма повече изпращания."
+
+#: apps/weddings/partner.py
+msgid "The site is not sending letters at the moment."
+msgstr "В момента сайтът не изпраща писма."
+
+#: apps/weddings/partner.py
+msgid "No invitation is waiting any more."
+msgstr "Вече няма покана, която чака."
+
+#: apps/weddings/partner.py
+msgid "Nobody else has access as the other of the couple."
+msgstr "Няма друг от двойката с достъп."
+
+#: apps/weddings/partner.py
+msgid "Only a personal account can accept this invitation."
+msgstr "Поканата се приема само с личен профил."
+
+#: apps/weddings/partner.py
+msgid "This invitation is for another e-mail address."
+msgstr "Тази покана е за друг имейл."
+
+#: apps/weddings/partner.py
+msgid "You are already planning your own wedding with another person."
+msgstr "В своята сватба вече планирате с друг човек."
+
+#: apps/weddings/partner.py
+msgid "Your own wedding has inquiries or deals with businesses."
+msgstr "В своята сватба имате запитвания или сделки с фирми."
+
+#: apps/weddings/partner_models.py
+msgctxt "invitation"
+msgid "Waiting"
+msgstr "Чака"
+
+#: apps/weddings/partner_models.py
+msgctxt "invitation"
+msgid "Accepted"
+msgstr "Приета"
+
+#: apps/weddings/partner_models.py
+msgctxt "invitation"
+msgid "Withdrawn"
+msgstr "Оттеглена"
+
+#: apps/weddings/partner_models.py
+msgctxt "invitation"
+msgid "Expired"
+msgstr "Изтекла"
+
+#: apps/weddings/partner_models.py
+msgid "e-mail"
+msgstr "имейл"
+
+#: apps/core/templates/mail/partner_invitation.subject.txt
+msgid "An invitation to plan a wedding together"
+msgstr "Покана да планирате сватба заедно"
+
+#: apps/core/templates/mail/partner_invitation.body.txt
+msgid "Someone invites you to plan your wedding together at svatbataMI. To see who it is and to answer, open this link:"
+msgstr "Човек, с когото се жените, ви кани да планирате сватбата си заедно в svatbataMI. За да видите кой е и да отговорите, отворете тази връзка:"
+
+#: apps/core/templates/mail/partner_invitation.body.txt
+msgid "You need a profile with this same e-mail address. If you do not have one, you can create it for free."
+msgstr "Нужен е профил със същия този имейл адрес. Ако нямате такъв, може да си направите безплатно."
+
+#: apps/core/templates/mail/partner_invitation.body.txt
+#, python-format
+msgid "The invitation can be accepted until %(date)s at the latest, that day included."
+msgstr "Поканата може да се приеме най-късно до %(date)s г. включително."
+
+#: apps/core/templates/mail/partner_invitation.body.txt
+msgid "If you do not expect such an invitation, you can ignore this letter. Nothing happens unless you accept."
+msgstr "Ако не очаквате такава покана, не обръщайте внимание на писмото. Нищо не се случва, ако не приемете."
+
+#: apps/core/templates/mail/partner_joined.subject.txt
+msgid "Your invitation was accepted"
+msgstr "Поканата ви е приета"
+
+#: apps/core/templates/mail/partner_joined.body.txt
+msgid "The person you invited accepted your invitation and now plans the wedding together with you. You can see it in \"My wedding\":"
+msgstr "Човекът, когото поканихте, прие поканата и вече планира сватбата заедно с вас. Вижте в „Моята сватба“:"
+
+#: apps/core/templates/mail/partner_joined.body.txt
+msgid "If this was not the person you meant, you can end the access there at any time."
+msgstr "Ако това не е човекът, когото сте искали да поканите, там може да премахнете достъпа му по всяко време."
+
 # --- coverage: докъде работи фирмата ---
 #: apps/directory/models.py
 msgid "Only its own town"
@@ -2192,3 +2319,31 @@ msgstr "Причината се записва в дневника на дейс
 #: apps/core/templates/admin/action_with_reason.html
 msgid "Confirm"
 msgstr "Потвърждаване"
+
+#: apps/directory/admin.py
+msgid "price as shown"
+msgstr "как се показва цената"
+
+#: apps/directory/admin.py
+msgid "On request (no price)"
+msgstr "При запитване (без цена)"
+
+#: apps/directory/admin.py
+msgid "Leave empty for a service priced on request."
+msgstr "Оставете празно за услуга „при запитване“."
+
+#: apps/directory/models.py
+msgid "per event"
+msgstr "за събитието"
+
+#: apps/directory/models.py
+msgid "per hour"
+msgstr "на час"
+
+#: apps/directory/models.py
+msgid "per person"
+msgstr "на човек"
+
+#: apps/directory/models.py
+msgid "per item"
+msgstr "за брой"

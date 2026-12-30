@@ -78,3 +78,14 @@ describe("стъпките над въпроса", () => {
     expect(screen.getByRole("button", { name: "Гости" })).toHaveAttribute("aria-current", "step");
   });
 });
+
+describe("знакът при стъпката", () => {
+  it("минало време носи „вече мина“, а не „има отговор“", () => {
+    render(<StepTabs open="pregled" answered={["kade"]} passed={["koga"]} />);
+    const when = screen.getByRole("link", { name: /Кога/ });
+    expect(when).toHaveTextContent("(вече мина)");
+    expect(when).not.toHaveTextContent("(има отговор)");
+    expect(screen.getByRole("link", { name: /Къде/ })).toHaveTextContent("(има отговор)");
+    expect(screen.getByRole("link", { name: /Гости/ })).not.toHaveTextContent("(");
+  });
+});

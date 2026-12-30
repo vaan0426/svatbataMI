@@ -25,6 +25,7 @@ const api = vi.hoisted(() => ({
   listTasks: vi.fn(),
   getTask: vi.fn(),
   getTrackState: vi.fn(),
+  getOwnerPartner: vi.fn(),
   getCategories: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
@@ -126,6 +127,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   signIn();
   tracks(STARTED);
+  api.getOwnerPartner.mockResolvedValue({ ok: true, data: { state: "none" } });
   api.listTasks.mockResolvedValue(page([SECRET, SHARED]));
   api.getTask.mockResolvedValue({ ok: true, data: SECRET });
   api.getCategories.mockResolvedValue({ ok: true, data: [{ value: "venue", key: "venue", label: "Venue", module: "RES", is_open: true }] });
@@ -209,15 +211,36 @@ describe("непуснат план", () => {
     tracks({ ...FRESH, two_logins: false });
     await show();
     expect(screen.getByText(t("tasks.plan.alone.invite"))).toBeInTheDocument();
-    expect(screen.queryByText(t("tasks.plan.alone.text"))).toBeNull();
+    expect(text()).not.toContain(t("tasks.plan.alone.text"));
+    expect(api.getOwnerPartner).not.toHaveBeenCalled();
   });
 
   it("без втори човек — казва се честно и какво може и сам", async () => {
     tracks({ ...FRESH, two_logins: false });
     await show();
     expect(screen.getByText(t("tasks.plan.alone.title"))).toBeInTheDocument();
-    expect(screen.getByText(t("tasks.plan.alone.text"))).toBeInTheDocument();
+    expect(text()).toContain(`${t("tasks.plan.alone.text")} ${t("tasks.plan.alone.inviteHim")}`);
     expect(screen.getByText(t("tasks.plan.common.opensWithMine"))).toBeInTheDocument();
+  });
+
+  it("чака ли вече покана: казва се, вместо да се подканя за втора", async () => {
+    api.getOwnerPartner.mockResolvedValue({ ok: true, data: { state: "waiting" } });
+    for (const state of [FRESH, { ...STARTED, ...OPEN }]) {
+      tracks({ ...state, two_logins: false });
+      const view = await show();
+      expect(text()).toContain(t("tasks.plan.alone.waits"));
+      expect(text()).not.toContain(t("tasks.plan.alone.inviteHim"));
+      view.unmount();
+    }
+    // Не се знае: подсказката води там, където поканата се вижда.
+    api.getOwnerPartner.mockResolvedValue({ ok: false, status: 0 });
+    await show();
+    expect(text()).toContain(t("tasks.plan.alone.inviteHim"));
+  });
+
+  it("с двама в сватбата за покана не се пита", async () => {
+    await show();
+    expect(api.getOwnerPartner).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -346,8 +369,8 @@ describe("пуснат план", () => {
     await show();
     expect(screen.getByText(t("tasks.plan.alone.title"))).toBeInTheDocument();
     // Планът вече е пуснат: не се казва, че „можете да го започнете“.
-    expect(screen.getByText(t("tasks.plan.alone.startedText"))).toBeInTheDocument();
-    expect(screen.queryByText(t("tasks.plan.alone.text"))).toBeNull();
+    expect(text()).toContain(t("tasks.plan.alone.startedText"));
+    expect(text()).not.toContain(t("tasks.plan.alone.text"));
     expect(text()).not.toContain("започнете плана");
     expect(within(rowOf(SECRET)).getByText(t("tasks.plan.switch.hiddenAlone.bride"))).toBeInTheDocument();
     expect(within(rowOf(SHARED)).getByText(t("tasks.plan.switch.sharedAlone.bride"))).toBeInTheDocument();
@@ -421,9 +444,9 @@ describe("изречението за общата част", () => {
 
   it.each([
     [{ ...STARTED, ...OPEN }, t("tasks.plan.common.open")],
-    [STARTED, t("tasks.plan.common.waitsGroomUntil", { date: "5 януари 2027 г." })],
+    [STARTED, t("tasks.plan.common.waitsGroomUntil", { date: "5 януари 2027\u00a0г." })],
     [{ ...STARTED, common_opens_at: null }, t("tasks.plan.common.waitsGroom")],
-    [{ ...onlyOther, common_opens_at: "2027-01-05T22:30:00Z" }, t("tasks.plan.common.waitsYouUntil", { date: "6 януари 2027 г." })],
+    [{ ...onlyOther, common_opens_at: "2027-01-05T22:30:00Z" }, t("tasks.plan.common.waitsYouUntil", { date: "6 януари 2027\u00a0г." })],
     [onlyOther, t("tasks.plan.common.waitsYou")],
     [FRESH, t("tasks.plan.common.waitsBoth")],
     [{ ...FRESH, two_logins: false }, t("tasks.plan.common.opensWithMine")],

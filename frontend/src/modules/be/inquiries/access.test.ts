@@ -39,12 +39,13 @@ describe("кой може да изпрати запитване", () => {
     expect(inquiryGate({ ...base, user: user(false) }, NOW).status).toBe("unverified");
   });
 
-  it("сватбата: предстоящата, която човекът води; чужда без право не се избира", () => {
+  it("сватбата: общата на двойката, иначе водената; чужда без право не се избира", () => {
     const past = wedding(1, { date: "2026-01-01" });
     const partner = wedding(2, { my_role: "partner" });
     const own = wedding(3);
     const helper = wedding(4, { my_role: "helper", rights: [] });
-    expect(inquiryWedding([helper, past, partner, own], NOW)?.id).toBe(3);
+    expect(inquiryWedding([helper, past, partner, own], NOW)?.id).toBe(2);
+    expect(inquiryWedding([helper, past, own], NOW)?.id).toBe(3);
     expect(inquiryWedding([helper, past, partner], NOW)?.id).toBe(2);
     expect(inquiryWedding([helper, past], NOW)?.id).toBe(1);
     expect(inquiryWedding([helper], NOW)).toBeNull();

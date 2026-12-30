@@ -39,6 +39,13 @@ describe("StepForm (един въпрос)", () => {
     expect(field("Година")).toHaveAccessibleDescription("Зимата започва през декември на избраната година.");
   });
 
+  it("записан минал месец и минала година се виждат в списъците си, а не като празно поле", () => {
+    const initial = { ...EMPTY_FIELDS, when: "month", month: "2025-05", year: "2024" };
+    render(<StepForm step="koga" initial={initial} cities={[]} today="2026-12-29" fromReview={false} labelledBy="vapros" />);
+    expect(field("Месец").value).toBe("2025-05");
+    expect(field("Година").value).toBe("2024");
+  });
+
   // Кой блок под „Кога“ се вижда, решава само globals.css — пробата държи правилата вързани за
   // изборите, които въпросът наистина показва.
   it("под „Кога“ всеки избор с подробности има своето правило в globals.css и нищо излишно", () => {

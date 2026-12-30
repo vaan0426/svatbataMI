@@ -109,6 +109,8 @@ SEEDED_NUMBERS = {
     "module_on_pc": 1,
     "module_on_ap": 1,
     "module_on_ket": 1,
+    "partner_invitation_days": 14,
+    "partner_invitations_per_day": 3,
 }
 
 
@@ -134,6 +136,8 @@ class SettingSeedTests(TestCase):
             "packages_per_firm",
             "busy_dates_months_ahead",
             "favourites_per_wedding",
+            "partner_invitation_days",
+            "partner_invitations_per_day",
         ):
             with self.subTest(key=key):
                 self.assertIn("Provisional", Setting.objects.get(key=key).description)

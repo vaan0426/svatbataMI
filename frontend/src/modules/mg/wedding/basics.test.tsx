@@ -91,7 +91,6 @@ function makeSession(
     },
     weddings,
     businesses: [],
-    plan: null,
     kind,
     isDemo,
   };
@@ -321,7 +320,7 @@ describe("„Основни данни“ без избран ден", () => {
 
   it("след избора пише кой ден е; при точна дата картата за избор я няма", async () => {
     render(await BasicsScreen({ query: { [BASICS_CHOSEN_PARAM]: "1" } }));
-    expect(screen.getByText(t("wedding.ranges.chosen.done", { date: formatDate(WEDDING.date) ?? "" }))).toBeInTheDocument();
+    expect(screen.getByText(t("wedding.ranges.chosen.done", { date: formatDate(WEDDING.date)?.replace(/\u00a0/g, " ") ?? "" }))).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: t("wedding.ranges.chosen.title") })).toBeNull();
   });
 });

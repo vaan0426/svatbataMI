@@ -17,7 +17,7 @@ import { formChecked, type FormState } from "@/lib/forms";
 import { routes } from "@/lib/routes";
 import { clearSessionCookies, firstPageFor, getSession, safeNext, signIn, signInDemo } from "@/lib/session";
 
-import { dropSaveIntent, markDraftSent, readSetupDraft } from "../../mg/setup/draft";
+import { dropSaveIntent, forgetSentPromise, markDraftSent, readSetupDraft } from "../../mg/setup/draft";
 import { weddingAfterSignIn } from "../../mg/setup/keep";
 import { weddingFromAnswers } from "../../mg/setup/toWedding";
 
@@ -156,6 +156,8 @@ export async function verifyEmailAction(_prev: FormState, formData: FormData): P
   // Копието на устройството не се трие: може да е от друга, по-късна регистрация с други отговори.
   // Желанието за запазване обаче е изпълнено: иначе входът би предложил втора сватба от същите.
   if (wedding === "saved") await dropSaveIntent();
+  // Чакащите вече ги няма: това устройство спира да обещава, че стоят в профила.
+  if (wedding === "expired") await forgetSentPromise();
   return { ok: true, message: t("auth.verify.done"), ...(wedding ? { values: { wedding } } : {}) };
 }
 
@@ -175,6 +177,7 @@ export async function resetPasswordAction(_prev: FormState, formData: FormData):
   }
   await clearSessionCookies();
   const wedding = result.data?.wedding;
+  if (wedding === "expired") await forgetSentPromise();
   if (wedding) return { ok: true, message: t("auth.signIn.passwordChanged"), values: { wedding } };
   redirect(passwordChangedHref());
 }

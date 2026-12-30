@@ -43,6 +43,7 @@ const draft = vi.hoisted(() => ({
   clearSetupDraft: vi.fn(),
   draftWasSent: vi.fn(),
   dropSaveIntent: vi.fn(),
+  forgetSentPromise: vi.fn(),
   markDraftSent: vi.fn(),
   readSetupDraft: vi.fn(),
 }));
@@ -396,5 +397,20 @@ describe("отговорите за сватбата при регистраци
     session.signInDemo.mockResolvedValue({ ok: true, data: { kind: "personal" } });
     await expect(demoSignInAction(initialFormState, form({ keep_answers: "on" }))).rejects.toThrow("REDIRECT:");
     expect(keep.weddingAfterSignIn).not.toHaveBeenCalled();
+  });
+});
+
+describe("„не се пазят“ спира обещанието на устройството", () => {
+  it.each([
+    ["нова парола", () => resetPasswordAction, api.confirmPasswordReset, { token: "k", password: "parola-dulga-1", password_again: "parola-dulga-1" }],
+    ["потвърждаване", () => verifyEmailAction, api.verifyEmail, { token: "k", password: "parola-dulga-1" }],
+  ] as const)("%s: само при „expired“", async (_name, action, call, fields) => {
+    call.mockResolvedValue({ ok: true, data: { detail: "x", wedding: "expired" } });
+    await action()(initialFormState, form(fields));
+    expect(draft.forgetSentPromise).toHaveBeenCalledTimes(1);
+    draft.forgetSentPromise.mockClear();
+    call.mockResolvedValue({ ok: true, data: { detail: "x", wedding: "kept" } });
+    await action()(initialFormState, form(fields)).catch(() => undefined);
+    expect(draft.forgetSentPromise).not.toHaveBeenCalled();
   });
 });

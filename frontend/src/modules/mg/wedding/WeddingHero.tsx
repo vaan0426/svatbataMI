@@ -1,7 +1,7 @@
 import { t } from "@/i18n";
 import type { MeWedding, Wedding } from "@/lib/api/types";
 
-import { planCard } from "./plan";
+import { isActiveWedding, planCard } from "./plan";
 import { guestsText, weddingDaysLeft, whenPassed, whenText } from "./when";
 
 // Горната част на „Моята сватба“: името (единственото h1), датата с оставащите дни,
@@ -26,7 +26,7 @@ export function WeddingHero({
   const plan = planCard(me?.plan);
   const role =
     me?.my_role === "partner"
-      ? t("wedding.summary.rolePartner")
+      ? t(isActiveWedding(wedding, now) ? "wedding.summary.rolePartner" : "wedding.summary.rolePartnerPassed")
       : me?.my_role === "helper"
         ? t("wedding.summary.roleHelper")
         : me?.my_role === "owner"

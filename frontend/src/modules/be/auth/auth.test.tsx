@@ -122,6 +122,27 @@ describe("VerifyEmailForm и ResetPasswordForm", () => {
     expect(news.closest('[role="status"]')).toHaveClass(wedding === "saved" ? "bg-success-bg" : "bg-warning-bg");
   });
 
+  it("подканата горе стои само докато действието предстои", async () => {
+    vi.mocked(resetPasswordAction).mockResolvedValueOnce({ ok: true, values: { wedding: "expired" } });
+    const reset = render(<ResetPasswordForm token="k" />);
+    expect(screen.getByText(t("auth.reset.lead"))).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: t("auth.reset.submit") }));
+    expect(await screen.findByText(t("auth.signIn.passwordChanged"))).toBeInTheDocument();
+    expect(screen.queryByText(t("auth.reset.lead"))).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: t("nav.pages.resetPassword") })).toBeInTheDocument();
+    reset.unmount();
+
+    for (const result of [{ ok: true }, { ok: false, fieldErrors: { token: "x" } }]) {
+      vi.mocked(verifyEmailAction).mockResolvedValueOnce(result);
+      const view = render(<VerifyEmailForm token="a:b" signedInHref={null} signInHref="/vhod" email={null} />);
+      expect(screen.getByText(t("auth.verify.lead"))).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: t("auth.verify.submit") }));
+      await screen.findByRole(result.ok ? "link" : "status", result.ok ? { name: t("auth.verify.toSignIn") } : undefined);
+      expect(screen.queryByText(t("auth.verify.lead"))).toBeNull();
+      view.unmount();
+    }
+  });
+
   it("новата парола се пита два пъти", () => {
     render(<ResetPasswordForm token="k" />);
     expect(screen.getByLabelText(new RegExp(`^${t("auth.newPassword")}`))).toHaveAttribute("name", "password");

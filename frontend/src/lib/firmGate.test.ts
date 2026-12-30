@@ -7,6 +7,7 @@ import {
   FIRM_CHECK_TIMEOUT_MS,
   NOT_FOUND_PATH,
   missingFirmPath,
+  missingInvitationPath,
   missingInquiryPath,
   missingOwnVenuePath,
   type FirmLookup,
@@ -273,5 +274,25 @@ describe("missingFirmPath: сигналът за фирма (/firmi/<номер>
     expect(lookup.mock.calls.map(([request]) => request.path)).toEqual(["/api/businesses/12/", "/api/businesses/12/"]);
     expect(await missingFirmPath("/firmi/12/dokladvai/oshte", noHeaders, lookup)).toBeNull();
     expect(lookup).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("missingInvitationPath: негодна връзка от покана", () => {
+  const link = "c3".repeat(32);
+
+  it("годна връзка минава; 404 от сървъра — страницата „не важи“", async () => {
+    const good = lookupAnswering({ ok: true, data: {} });
+    expect(await missingInvitationPath(`/zaedno/${link}`, noHeaders, good)).toBeNull();
+    expect(await missingInvitationPath(`/zaedno/${link}`, noHeaders, lookupAnswering({ ok: false, status: 404 }))).toBe(
+      NOT_FOUND_PATH,
+    );
+    expect(await missingInvitationPath(`/zaedno/${link}`, noHeaders, lookupAnswering({ ok: false, status: 500 }))).toBeNull();
+  });
+
+  it("сгрешена по вид не стига до сървъра, а друга страница не се пита", async () => {
+    const lookup = vi.fn();
+    expect(await missingInvitationPath("/zaedno/abc", noHeaders, lookup)).toBe(NOT_FOUND_PATH);
+    expect(await missingInvitationPath("/firmi/1", noHeaders, lookup)).toBeNull();
+    expect(lookup).not.toHaveBeenCalled();
   });
 });

@@ -35,6 +35,7 @@ from .models import (
     RecipientStatus,
     Side,
 )
+from .visibility import visible_inquiries
 
 # Ключовете в core.Setting и числата, ако редът липсва.
 MAX_FIRMS_KEY, MAX_FIRMS = "inquiry_recipients_max", 5
@@ -68,10 +69,11 @@ def today_of(wedding: Wedding):
 # --- Ново запитване --------------------------------------------------------------
 
 
-def send_inquiry(wedding: Wedding, *, business_ids: list[int], **fields) -> Inquiry:
+def send_inquiry(wedding: Wedding, *, sender, business_ids: list[int], **fields) -> Inquiry:
     """Прави запитването, по един получател за всяка фирма, и пише на фирмите.
 
-    `fields` са полетата на Inquiry (category, message, event_date, …), вече
+    `sender` е този от двойката, който го праща: границите се смятат по запитванията,
+    които той вижда. `fields` са полетата на Inquiry (category, message, event_date, …), вече
     проверени по вид и размер.
     """
     wanted = list(dict.fromkeys(business_ids))
@@ -110,7 +112,7 @@ def send_inquiry(wedding: Wedding, *, business_ids: list[int], **fields) -> Inqu
                     ]
                 }
             )
-        _keep_the_limits(wedding, fields["category"], wanted)
+        _keep_the_limits(wedding, sender, fields["category"], wanted)
         inquiry = Inquiry.objects.create(wedding=wedding, **fields)
         for number in wanted:
             recipient = InquiryRecipient.objects.create(inquiry=inquiry, business=firms[number])
@@ -118,8 +120,11 @@ def send_inquiry(wedding: Wedding, *, business_ids: list[int], **fields) -> Inqu
     return inquiry
 
 
-def _keep_the_limits(wedding: Wedding, category: str, wanted: list[int]) -> None:
-    sent = InquiryRecipient.objects.filter(inquiry__wedding=wedding)
+def _keep_the_limits(wedding: Wedding, sender, category: str, wanted: list[int]) -> None:
+    """Отказва над границите. Скритото от другия не се брои: отказът би го издал."""
+    seen = visible_inquiries(sender, wedding, Inquiry.objects.filter(wedding=wedding))
+    # Номерата се четат веднага: вложена, заявката става прекалено дълбока за по-стар SQLite.
+    sent = InquiryRecipient.objects.filter(inquiry__in=list(seen.values_list("pk", flat=True)))
     asked = set(sent.filter(inquiry__category=category).values_list("business_id", flat=True))
     most = get_setting(PER_KIND_KEY, PER_KIND)
     if len(asked | set(wanted)) > most:

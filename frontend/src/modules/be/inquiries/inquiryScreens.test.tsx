@@ -47,7 +47,6 @@ function signedIn(over: Partial<Session> = {}, verified = true): Session {
     user: { email_verified: verified } as Session["user"],
     weddings: [wedding()],
     businesses: [],
-    plan: null,
     kind: "personal",
     isDemo: false,
     ...over,
@@ -430,7 +429,7 @@ describe("едно запитване", () => {
       return { text, link };
     };
     const cancelled = await show({ deal_cancelled: true });
-    expect(cancelled.text).toContain("Приехте я на 20 декември 2026 г., но сделката после е отменена.");
+    expect(cancelled.text).toContain("Приехте я на 20 декември 2026\u00a0г., но сделката после е отменена.");
     expect(cancelled.text).not.toContain("Приета");
     expect(cancelled.link).not.toBeNull();
     const replaced = await show({ deal_replaced: true });

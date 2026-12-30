@@ -140,7 +140,7 @@ class BusinessListView(PublicMixin, generics.ListAPIView):
         businesses = (
             Business.objects.approved()
             .select_related("city", "venue_facts")
-            .prefetch_related("photos")
+            .prefetch_related("photos", "packages")
         )
         businesses = matching(businesses, params)
         if "lat" in params:

@@ -269,7 +269,7 @@ describe("фирмата на реда", () => {
     const READS: WeddingRight[] = [...COUPLE, "inquiries:read", "inquiries:write"];
     const sent = (id: number, taskId: number | null) => ({ id, task: taskId, created_at: "2026-12-29T10:00:00Z" });
     const sentLink = (item: Task) =>
-      rowOf(item).queryAllByRole("link", { name: `Изпратено запитване на 29 декември 2026 г.: ${item.title}` });
+      rowOf(item).queryAllByRole("link", { name: `Изпратено запитване на 29 декември 2026\u00a0г.: ${item.title}` });
 
     it("стоят на реда на своята задача и „Потърсете“ вече е за още фирми", async () => {
       signIn({ rights: READS });

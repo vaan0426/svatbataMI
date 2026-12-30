@@ -60,7 +60,6 @@ function signedIn({ demo = false, verified = true, firm = meFirm() } = {}) {
     user: { email_verified: verified },
     weddings: [],
     businesses: [firm],
-    plan: null,
     kind: "business",
     isDemo: demo,
   } as unknown as Session);
@@ -189,7 +188,7 @@ describe("„Сделки“ на фирмата — списъкът", () => {
     expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent("Сватба на 16 юли 2027 г.");
     expect(page()).toContain("София");
     expect(page()).toContain(`1${NBSP}600${NBSP}€`);
-    expect(page()).toContain("17 юли 2027 г.");
+    expect(page()).toContain("17 юли 2027\u00a0г.");
     expect(page()).toContain(t("deals.stage.agreed"));
     expect(page()).toContain(t("kinds.photo"));
     expect(api.listFirmDeals).toHaveBeenCalledWith("at", 5, 1);
@@ -350,7 +349,7 @@ describe("картонът на фирмата", () => {
       document.body.innerHTML = "";
       await showDeal(query);
       expectReadOnly();
-      expect(page()).toContain(t("deals.cancelled.byCouple", { date: "29 декември 2026 г." }));
+      expect(page()).toContain(t("deals.cancelled.byCouple", { date: "29 декември 2026\u00a0г." }));
       expect(page()).toContain("Отлагаме сватбата.");
       expect(page()).not.toContain(t("deals.mark.waitsYou"));
     }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { City } from "@/lib/api/types";
 
-import { EMPTY_ANSWERS, seasonEnd, type SetupAnswers, type SetupWhen } from "./answers";
+import { EMPTY_ANSWERS, isPastWhen, seasonEnd, type SetupAnswers, type SetupWhen } from "./answers";
 import { budgetText, cityText, guestsText, namesText, whenText } from "./summary";
 
 const answers = (part: Partial<SetupAnswers>): SetupAnswers => ({ ...EMPTY_ANSWERS, ...part });
@@ -40,7 +40,7 @@ describe("отговорите с думи", () => {
     [{ kind: "seasons", seasons: ["spring", "autumn", "winter"], year: 2027 }, "Пролет, есен 2027 или зима 2027/2028"],
     [{ kind: "seasons", seasons: ["winter"], year: null }, "Зима (годината още не е ясна)"],
   ])("кога: %o", (when, words) => {
-    expect(whenText(answers({ when }), today)).toBe(words);
+    expect(plain(whenText(answers({ when }), today))).toBe(words);
   });
 
   it("зимата свършва в края на февруари на следващата година", () => {
@@ -56,5 +56,34 @@ describe("отговорите с думи", () => {
     expect(namesText(answers({ bride: "Елена", groom: "Георги" }))).toBe("Елена и Георги");
     expect(namesText(answers({ groom: "Георги" }))).toBe("Георги");
     expect(namesText(answers({}))).toBeNull();
+  });
+});
+
+describe("минало време: прегледът и редът със стъпките са по едно правило", () => {
+  const past: SetupAnswers["when"][] = [
+    { kind: "date", date: "2020-05-01" },
+    { kind: "dates", dates: ["2020-05-01", "2020-05-02"] },
+    { kind: "period", from: "2020-05-01", to: "2020-05-20" },
+    { kind: "month", month: "2020-05" },
+    { kind: "seasons", seasons: ["summer"], year: 2020 },
+  ];
+  const ahead: SetupAnswers["when"][] = [
+    { kind: "date", date: "2099-05-01" },
+    { kind: "dates", dates: ["2020-05-01", "2099-05-01"] },
+    { kind: "period", from: "2020-05-01", to: "2099-05-20" },
+    { kind: "month", month: "2099-05" },
+    { kind: "seasons", seasons: ["summer"], year: null },
+  ];
+  it("прегледът пише „вече мина“ точно когато isPastWhen го казва", () => {
+    for (const [list, gone] of [
+      [past, true],
+      [ahead, false],
+    ] as const) {
+      for (const when of list) {
+        expect(isPastWhen(when, "2026-12-30"), when.kind).toBe(gone);
+        const words = whenText({ ...EMPTY_ANSWERS, when }, "2026-12-30") ?? "";
+        expect(words.includes("вече мина"), when.kind).toBe(gone);
+      }
+    }
   });
 });

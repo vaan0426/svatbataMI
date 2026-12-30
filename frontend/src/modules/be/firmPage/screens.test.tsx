@@ -538,6 +538,15 @@ describe("Услуги и цени", () => {
   ];
   const show = async (query: Record<string, string> = {}) => render(await PackagesScreen({ rawFirm: "5", query }));
 
+  // Чернова, чакаща, върната и скрита страница двойките не я виждат — каквото и да пише за услугата.
+  it("нищо на екрана не обещава, че двойките виждат услугите на неодобрена страница", async () => {
+    page({ status: "draft", is_listed: false });
+    await show();
+    const lead = screen.getByText(t("firmPage.packages.lead"));
+    expect(lead).toHaveTextContent("щом страницата на фирмата е одобрена");
+    expect(t("firmPage.packages.done.shown")).not.toMatch(/вижда от двойките/);
+  });
+
   it("празен списък и формата за нова услуга", async () => {
     await show();
     expect(screen.getByText(t("firmPage.packages.emptyTitle"))).toBeInTheDocument();
@@ -566,6 +575,33 @@ describe("Услуги и цени", () => {
     edit.unmount();
     await show({ iztrivane: "1" });
     expect(screen.getByRole("button", { name: t("firmPage.packages.removeConfirm") })).toBeInTheDocument();
+  });
+
+  it("услуга „при запитване“ в списъка и във формата", async () => {
+    api.listOwnerPackages.mockResolvedValue({
+      ok: true,
+      data: [{ id: 3, name: "Извън града", description: "", price: null, unit: "", is_active: true }],
+    });
+    const list = await show();
+    expect(within(screen.getByRole("listitem")).getByText(t("firm.packages.onRequest"))).toBeInTheDocument();
+    list.unmount();
+    await show({ promyana: "3" });
+    const row = within(screen.getByRole("listitem"));
+    expect(row.getByRole("radio", { name: t("firmPage.packages.onRequest") })).toBeChecked();
+    expect(row.getByRole("textbox", { name: new RegExp(`^${t("firmPage.packages.price").replace(/[()]/g, "\\$&")}`) })).toHaveValue("");
+    // Нямало е цена — нищо не се трие.
+    expect(row.queryByText(/ще бъде изтрита/)).not.toBeInTheDocument();
+  });
+
+  it("промяна на услуга с цена казва какво става с цената при „При запитване“", async () => {
+    api.listOwnerPackages.mockResolvedValue({ ok: true, data: rows });
+    await show({ promyana: "1" });
+    const [first] = screen.getAllByRole("listitem");
+    expect(within(first).getByRole("radio", { name: t("firmPage.packages.priced") })).toBeChecked();
+    // Бележката и полетата за цена се сменят само от избора (CSS), без JavaScript.
+    const note = within(first).getByText(/Досегашната цена \(800/);
+    expect(note.closest("[class*='group-has-']")?.className).toContain("hidden");
+    expect(within(first).getByRole("group", { name: t("firmPage.packages.pricing") })).toBeInTheDocument();
   });
 
   it("ресторантът получава бележката за менютата", async () => {
@@ -618,9 +654,9 @@ describe("Заети дни", () => {
     server("2027-06-10");
     await show();
     expect(heading()).toBe("Юни 2027 г.");
-    const busy = screen.getByRole("button", { name: "12 юни 2027 г.: зает" });
+    const busy = screen.getByRole("button", { name: "12 юни 2027\u00a0г.: зает" });
     expect(busy).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "14 юни 2027 г.: свободен" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "14 юни 2027\u00a0г.: свободен" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByRole("button", { name: /^9 юни/ })).toBeNull();
     expect(screen.queryByRole("link", { name: t("firmPage.busy.previous") })).toBeNull();
     expect(screen.getByRole("link", { name: t("firmPage.busy.next") })).toHaveAttribute("href", "/moyata-firma/5/zaeti-dni?mesets=2027-07");
@@ -659,8 +695,8 @@ describe("Заети дни", () => {
   it("месецът от адреса; минал и боклук се връщат в позволеното", async () => {
     const later = await show({ mesets: "2027-06" });
     expect(heading()).toBe("Юни 2027 г.");
-    expect(screen.getByRole("button", { name: t("firmPage.busy.freeName", { date: "12 юни 2027 г." }) })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: t("firmPage.busy.noteName", { date: "12 юни 2027 г." }) })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: t("firmPage.busy.freeName", { date: "12 юни 2027\u00a0г." }) })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: t("firmPage.busy.noteName", { date: "12 юни 2027\u00a0г." }) })).toHaveAttribute(
       "href",
       "/moyata-firma/5/zaeti-dni?mesets=2027-06&promyana=2027-06-12",
     );

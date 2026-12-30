@@ -7,6 +7,7 @@ import {
   missingFirmPagePath,
   missingFirmPath,
   missingInquiryPath,
+  missingInvitationPath,
   missingOwnVenuePath,
 } from "@/lib/firmGate";
 import { callRefreshEndpoint, handleSession, isPrefetchRequest, type SignedInGate } from "@/lib/session/proxySession";
@@ -40,7 +41,8 @@ export async function proxy(request: NextRequest) {
   const notFoundPath =
     isPrefetchRequest(request.headers) || request.headers.has("next-action")
       ? null
-      : await missingFirmPath(request.nextUrl.pathname, request.headers);
+      : ((await missingFirmPath(request.nextUrl.pathname, request.headers)) ??
+        (await missingInvitationPath(request.nextUrl.pathname, request.headers)));
   return handleSession(request, callRefreshEndpoint, notFoundPath, signedInGate);
 }
 

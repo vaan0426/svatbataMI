@@ -13,6 +13,7 @@ from apps.core.throttling import ScopedRateThrottle, from_trusted_website
 from . import answers, demo, services
 from .me import who_am_i
 from .serializers import (
+    BAD_LINK,
     DemoTokenSerializer,
     EmailSerializer,
     PasswordResetConfirmSerializer,
@@ -110,9 +111,15 @@ class PasswordResetConfirmView(PublicView):
 
     def post(self, request):
         serializer = self.checked(PasswordResetConfirmSerializer)
-        outcome = services.set_new_password(
-            serializer.user, serializer.validated_data["password"]
-        )
+        try:
+            outcome = services.set_new_password(
+                serializer.user, serializer.validated_data["password"]
+            )
+        except services.ChangedMeanwhile:
+            # Паролата е друга от тази, за която е издадена връзката: тя вече не важи.
+            raise serializers.ValidationError(
+                {"token": [BAD_LINK]}, code="invalid_token"
+            ) from None
         body = {"detail": PASSWORD_CHANGED}
         if outcome:
             # Както при потвърждаването; вижда го само този с връзката от писмото.

@@ -51,7 +51,6 @@ function signedIn(over: Partial<Session> = {}, verified = true): Session {
     user: { email_verified: verified } as Session["user"],
     weddings: [WEDDING],
     businesses: [],
-    plan: null,
     kind: "personal",
     isDemo: false,
     ...over,

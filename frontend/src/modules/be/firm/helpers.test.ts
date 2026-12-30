@@ -86,6 +86,10 @@ describe("packagePrice", () => {
     expect(packagePrice({ price: "1500.00", unit: "event" })).toBe(`1${NBSP}500${NBSP}€ за събитието`);
     expect(packagePrice({ price: "45.50", unit: "person" })).toBe(`45,50${NBSP}€ на човек`);
   });
+  it("без цена — „при запитване“, без мярка", () => {
+    expect(packagePrice({ price: null, unit: "" })).toBe("при запитване");
+    expect(packagePrice({ price: null, unit: "person" }, "EUR", { perGuest: true })).toBe("при запитване");
+  });
   it("непозната мярка — само сумата; невалидна сума → null", () => {
     expect(packagePrice({ price: "100.00", unit: "day" as never })).toBe(`100${NBSP}€`);
     expect(packagePrice({ price: "abc", unit: "hour" })).toBeNull();

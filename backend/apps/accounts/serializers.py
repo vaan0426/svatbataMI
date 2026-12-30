@@ -42,6 +42,21 @@ class DemoTokenSerializer(serializers.Serializer):
     profile = serializers.ChoiceField(choices=("couple", "venue"), default="couple")
 
 
+class CleanEmailField(serializers.EmailField):
+    """Имейл, изчистен както се пази (clean_email), преди да се провери.
+
+    Малките букви може да са по-дълги от написаното („İ“ става два знака): границата
+    от 254 знака и видът на имейла се съдят по това, което ще влезе в базата.
+    """
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault("max_length", 254)
+        super().__init__(**kwargs)
+
+    def to_internal_value(self, data):
+        return clean_email(super().to_internal_value(data))
+
+
 def check_password_rules(password: str, user) -> None:
     """Правилата за парола от настройките; грешките излизат при полето password."""
     try:
@@ -54,7 +69,7 @@ class RegisterSerializer(serializers.Serializer):
     """Нов профил. Приема се само изброеното тук: никой не си дава сам
     администратор, достъп до таблото или потвърден имейл."""
 
-    email = serializers.EmailField(max_length=254)
+    email = CleanEmailField()
     password = serializers.CharField(
         write_only=True, max_length=128, trim_whitespace=False, style={"input_type": "password"}
     )
@@ -94,11 +109,10 @@ class RegisterSerializer(serializers.Serializer):
     def validate_email(self, value):
         # Тук нарочно не се проверява дали имейлът е зает: отговорът е един и
         # същ и в двата случая (виж services.register).
-        email = clean_email(value)
-        if is_demo_email(email):
+        if is_demo_email(value):
             # Домейнът е запазен за пробните профили (apps/accounts/demo.py).
             raise serializers.ValidationError(RESERVED_EMAIL)
-        return email
+        return value
 
     def validate_accept_terms(self, value):
         if not value:
@@ -167,10 +181,7 @@ class ProfileSerializer(serializers.ModelSerializer):
 
 
 class EmailSerializer(serializers.Serializer):
-    email = serializers.EmailField(max_length=254)
-
-    def validate_email(self, value):
-        return clean_email(value)
+    email = CleanEmailField()
 
 
 class TokenSerializer(serializers.Serializer):

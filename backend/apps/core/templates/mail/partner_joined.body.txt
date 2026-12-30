@@ -1,0 +1,8 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% translate "The person you invited accepted your invitation and now plans the wedding together with you. You can see it in \"My wedding\":" %}
+
+{{ url }}
+
+{% translate "If this was not the person you meant, you can end the access there at any time." %}
+{% endautoescape %}

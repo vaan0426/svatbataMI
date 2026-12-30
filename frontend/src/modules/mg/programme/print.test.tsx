@@ -79,7 +79,6 @@ function signedIn(extra: { isDemo?: boolean; kind?: "personal" | "business" } = 
     user: { id: 1, email: "x@primer.bg", names: { first_name: "", last_name: "" }, is_staff: false, email_verified: true, account_kind: kind, role: "couple", firm_kind: "", wedding_answers: "", phone: "", country: "", language: "", is_demo: extra.isDemo ?? false },
     weddings: [],
     businesses: [],
-    plan: null,
     kind,
     isDemo: extra.isDemo ?? false,
   };

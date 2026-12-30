@@ -70,7 +70,7 @@ describe("plan", () => {
     expect(free.name).toBe(t("wedding.planCard.free"));
     expect(free.note).toBe(t("wedding.planCard.freeNote"));
     const paid = planCard({ code: "wedding_package", state: "active", valid_until: "2027-06-14T21:00:00Z" });
-    expect(paid.note).toBe("Важи до 15 юни 2027 г.");
+    expect(paid.note).toBe("Важи до 15 юни 2027\u00a0г.");
     expect(`${free.name}${free.note}${paid.name}${paid.note}`).not.toMatch(/€|\d+\s*лв/);
   });
 });
@@ -88,7 +88,19 @@ describe("pickWedding", () => {
     expect(pickWedding([], [], NOW)).toBeNull();
   });
 
-  it("предстоящата, която човекът води, е преди чуждата", () => {
+  it("приелият поканата планира в общата сватба, дори да има своя", () => {
+    const list = [wedding(1, null), wedding(2, "2027-05-01")];
+    const picked = pickWedding([me(1, "owner"), me(2, "partner")], list, NOW);
+    expect(picked?.wedding.id).toBe(2);
+    expect(picked?.me?.my_role).toBe("partner");
+  });
+
+  it("минала обща срещу предстояща своя → своята", () => {
+    const list = [wedding(1, "2025-05-01"), wedding(2, "2027-05-01")];
+    expect(pickWedding([me(1, "partner"), me(2, "owner")], list, NOW)?.wedding.id).toBe(2);
+  });
+
+  it("предстоящата, която човекът води, е преди тази, в която помага", () => {
     const list = [wedding(1, null), wedding(2, "2027-05-01")];
     const picked = pickWedding([me(1, "helper"), me(2, "owner")], list, NOW);
     expect(picked?.wedding.id).toBe(2);

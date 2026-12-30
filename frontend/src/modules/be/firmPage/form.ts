@@ -16,6 +16,8 @@ export const WEBSITE_MAX = 200;
 export const NOTE_MAX = 160;
 
 export const PACKAGE_UNITS: readonly PackageUnit[] = ["event", "hour", "person", "item"];
+/** Изборът „С цена“ / „При запитване“ във формата на услуга. */
+export const PRICING = { priced: "priced", request: "request" } as const;
 
 export type Parsed<T> =
   | { ok: true; input: T; values: Record<string, string> }
@@ -159,6 +161,7 @@ export function parsePackageForm(formData: FormData): Parsed<PackageInput> {
   const values = {
     name: formText(formData, "name"),
     description: lines(formText(formData, "description")),
+    pricing: formText(formData, "pricing") === PRICING.request ? PRICING.request : PRICING.priced,
     price: formText(formData, "price"),
     unit: formText(formData, "unit"),
     is_active: formChecked(formData, "is_active") ? "1" : "",
@@ -166,16 +169,17 @@ export function parsePackageForm(formData: FormData): Parsed<PackageInput> {
   const errors: Record<string, string> = {};
   if (values.name === "" || values.name.length > NAME_MAX) errors.name = fieldErrorText("name", "firmPackage");
   tooLong(errors, "description", values.description, DESCRIPTION_MAX, "firmPackage");
-  const price = parseMoney(values.price);
-  if (price == null) errors.price = fieldErrorText("price", "firmPackage");
+  // „При запитване“: цената и мярката не се четат и не се пращат.
+  const onRequest = values.pricing === PRICING.request;
+  const price = onRequest ? null : parseMoney(values.price);
+  if (!onRequest && price == null) errors.price = fieldErrorText("price", "firmPackage");
   const unit = PACKAGE_UNITS.find((item) => item === values.unit);
-  if (!unit) errors.unit = fieldErrorText("unit", "firmPackage");
+  if (!onRequest && !unit) errors.unit = fieldErrorText("unit", "firmPackage");
   return outcome<PackageInput>(
     {
       name: values.name,
       description: values.description,
-      price: price ?? "0",
-      unit: unit ?? "event",
+      ...(onRequest ? { price: null } : { price: price ?? "0", unit: unit ?? "event" }),
       is_active: values.is_active === "1",
     },
     values,

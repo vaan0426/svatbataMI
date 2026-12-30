@@ -3,6 +3,7 @@ import { formText } from "@/lib/forms";
 
 import {
   EMPTY_FIELDS,
+  fieldsFromAnswers,
   isCitySlug,
   isDay,
   isMonth,
@@ -83,7 +84,9 @@ function seasonsAnswer(fields: SetupFields, errors: Record<string, string>, toda
   let year: number | null = null;
   if (fields.year !== "") {
     year = /^\d{4}$/.test(fields.year) ? Number(fields.year) : null;
-    if (year === null || !seasonYears(today).includes(year)) errors.year = t("setup.errors.year");
+    // Минала година (записана отдавна) не е „извън списъка“: долу се казва, че сезонът е минал.
+    const gone = year !== null && year >= 2000 && year < (seasonYears(today)[0] as number);
+    if (year === null || (!gone && !seasonYears(today).includes(year))) errors.year = t("setup.errors.year");
   }
   if (chosen.length === 0) {
     if (year !== null) errors.season = t("setup.errors.seasonMissing");
@@ -145,9 +148,8 @@ function whenAnswer(fields: SetupFields, errors: Record<string, string>, today: 
     case "month": {
       if (fields.month === "") return { kind: "unknown" };
       const last = `${Number(today.slice(0, 4)) + LIMITS.yearsAhead}-12`;
-      if (!isMonth(fields.month) || fields.month < today.slice(0, 7) || fields.month > last) {
-        errors.month = t("setup.errors.month");
-      }
+      if (!isMonth(fields.month) || fields.month > last) errors.month = t("setup.errors.month");
+      else if (fields.month < today.slice(0, 7)) errors.month = t("setup.errors.monthPassed");
       return { kind: "month", month: fields.month };
     }
     default:
@@ -208,4 +210,39 @@ export function parseSetupForm(formData: FormData, { today, citySlugs }: ParseOp
   if (formData.has("groom")) patch.groom = name(fields, errors, "groom");
 
   return { patch, fields, errors };
+}
+
+const filled = (values: readonly string[]) => values.filter(Boolean).sort().join();
+
+/** Полетата на всеки вариант на „Кога“; останалите не се четат. */
+const WHEN_FIELDS: Record<string, readonly (keyof SetupFields)[]> = {
+  seasons: ["season", "year"],
+  date: ["date"],
+  dates: ["day"],
+  period: ["period_from", "period_to"],
+  month: ["month"],
+};
+
+/**
+ * Дали въпросът е изпратен така, както е показан за записаните отговори — тоест човекът не е
+ * пипал нищо. Тогава може да си тръгне и когато записаното вече не минава проверката (минал ден,
+ * месец, сезон): нищо не се пише и отговорът остава.
+ */
+export function isUntouched(
+  formData: FormData,
+  fields: SetupFields,
+  saved: SetupAnswers,
+  citySlugs: readonly string[] | null,
+): boolean {
+  const shown = fieldsFromAnswers(saved);
+  // Град, който вече не е в списъка, се показва като „Още не знаем“ — и това не е промяна.
+  const city = citySlugs && !citySlugs.includes(shown.city) ? "" : shown.city;
+  const same = (key: keyof SetupFields) => {
+    const [now, was] = [fields[key], key === "city" ? city : shown[key]];
+    return typeof now === "string" ? now === was : filled(now) === filled(was as readonly string[]);
+  };
+  const keys = (["city", "budget_from", "budget_to", "guests_from", "guests_to", "when", "bride", "groom"] as const).filter(
+    (key) => formData.has(key),
+  );
+  return [...keys, ...(formData.has("when") ? (WHEN_FIELDS[fields.when] ?? []) : [])].every(same);
 }

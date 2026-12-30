@@ -109,13 +109,16 @@ export type OwnerPageInput = Partial<{
 
 export interface OwnerPackage extends BusinessPackage {
   is_active: boolean;
+  /** Само в отговора на записа, който е изтрил досегашна цена. */
+  price_removed?: boolean;
 }
 
 export interface PackageInput {
   name: string;
   description: string;
-  price: Money;
-  unit: PackageUnit;
+  /** null — „при запитване“; тогава мярка не се праща. */
+  price: Money | null;
+  unit?: PackageUnit;
   is_active: boolean;
 }
 

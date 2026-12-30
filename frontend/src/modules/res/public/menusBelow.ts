@@ -17,13 +17,15 @@ import type { MenusBelow } from "@/modules/be/firm/helpers";
  */
 export const loadPublicMenus = cache((id: number) => getPublicVenueMenus(id));
 
-/** Пакет със същото име и същата цена като някое от менютата. */
+/** Пакет със същото име и същата цена като някое от менютата; пакет „при запитване“ не повтаря меню. */
 export function repeatedPackageIds(
   packages: ReadonlyArray<Pick<BusinessPackage, "id" | "name" | "price">>,
   menus: ReadonlyArray<Pick<PublicMenu, "name" | "price_per_person">>,
 ): number[] {
   return packages
     .filter((pkg) =>
+      // Number(null) е 0 и би „повторил“ безплатно меню.
+      pkg.price !== null &&
       menus.some(
         (menu) => menu.name.trim() === pkg.name.trim() && Number(menu.price_per_person) === Number(pkg.price),
       ),
