@@ -5,6 +5,7 @@
 """
 
 import json
+import threading
 from datetime import timedelta
 from io import StringIO
 from unittest import mock
@@ -14,7 +15,8 @@ from django.contrib.auth import hashers
 from django.contrib.auth.models import Group
 from django.core import mail as django_mail
 from django.core.management import call_command
-from django.db import IntegrityError, connection
+from django.db import IntegrityError, connection, transaction
+from django.test import TransactionTestCase, skipUnlessDBFeature
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -633,6 +635,107 @@ class ConfirmedWhileRegisteringTests(AnswersTestCase):
         self.assertTrue(user.check_password(PASSWORD))
         self.assertEqual(self.stored(), {"saved": True})
         self.assertEqual(Wedding.objects.get().title, "Калина и Стоян")
+
+
+class NewPasswordMeanwhileTests(AnswersTestCase):
+    """„Нова парола“ чете реда наново под заключване, както register и confirm_email."""
+
+    NEW = "nova-parola-po-pismo-7"
+
+    def reset_after(self, meanwhile):
+        """Заявка за нова парола; `meanwhile` се случва след проверката на връзката."""
+        token = make_token(User.objects.get(), RESET_PASSWORD)
+        done = []
+
+        def rules(password, user):
+            if not done:
+                done.append(True)
+                meanwhile()
+
+        with mock.patch("apps.accounts.serializers.check_password_rules", rules):
+            response = self.client.post(
+                RESET_CONFIRM, {"token": token, "password": self.NEW}, format="json"
+            )
+        self.assertTrue(done)
+        return response
+
+    def test_answers_that_just_became_a_wedding_are_neither_called_expired_nor_dropped(self):
+        self.register(wedding=self.wedding())
+        confirmed = []
+
+        def confirm():
+            confirmed.append(services.confirm_email(User.objects.get()))
+            confirmed.append(User.objects.get().email_verified_at)
+
+        response = self.reset_after(confirm)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("wedding", response.json())
+        self.assertEqual(confirmed[0], "saved")
+        user = User.objects.get()
+        self.assertEqual(user.wedding_answers, {"saved": True})
+        self.assertEqual(user.email_verified_at, confirmed[1])
+        self.assertTrue(user.check_password(self.NEW))
+        self.assertEqual(Wedding.objects.get().title, "Калина и Стоян")
+
+    def test_a_registration_made_meanwhile_is_not_overwritten(self):
+        self.register(wedding=self.wedding())
+        second = self.wedding(title="Втора регистрация")
+
+        response = self.reset_after(
+            lambda: self.register(password="druga-parola-99", wedding=second)
+        )
+        # Връзката беше за старата парола: вече не важи и нищо не е пипнато.
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(list(response.json()), ["token"])
+        user = User.objects.get()
+        self.assertFalse(user.email_verified)
+        self.assertTrue(user.check_password("druga-parola-99"))
+        self.assertEqual(user.wedding_answers["wedding"]["title"], "Втора регистрация")
+
+
+@skipUnlessDBFeature("has_select_for_update")
+class NewPasswordWaitsForTheRowTests(TransactionTestCase):
+    """Само при PostgreSQL: редът е заключен, докато потвърждаването тече."""
+
+    serialized_rollback = True
+
+    def test_new_password_waits_for_a_running_confirmation(self):
+        town, _ = City.objects.get_or_create(
+            slug="probno-selo",
+            defaults={"name": "Пробно село", "latitude": 42.0, "longitude": 25.0},
+        )
+        now = timezone.now()
+        data = {"title": "Калина и Стоян", "city": town.slug, "date": ahead()}
+        make_user(
+            "chaka@example.com",
+            password=PASSWORD,
+            terms_accepted_at=now,
+            wedding_answers=answers.packed(data, now),
+            email_verified_at=None,
+        )
+        stale = User.objects.get()
+        outcome = []
+
+        def reset():
+            try:
+                outcome.append(services.set_new_password(stale, "nova-parola-po-pismo-7"))
+            except Exception as error:  # пробата го вижда в outcome
+                outcome.append(error)
+            finally:
+                connection.close()
+
+        thread = threading.Thread(target=reset)
+        with transaction.atomic():
+            locked = User.objects.select_for_update().get()
+            thread.start()
+            thread.join(1.5)
+            self.assertTrue(thread.is_alive())
+            locked.mark_email_verified()
+            self.assertEqual(answers.make_wedding(locked), "saved")
+        thread.join(30)
+        self.assertEqual(outcome, [None])
+        self.assertEqual(User.objects.get().wedding_answers, {"saved": True})
+        self.assertEqual(Wedding.objects.count(), 1)
 
 
 class KeepingTests(AnswersTestCase):
