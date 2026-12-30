@@ -84,6 +84,11 @@ export interface VerifyEmailResponse extends DetailResponse {
   wedding?: "saved" | "kept" | "expired";
 }
 
+/** 200 от POST /api/auth/password-reset/confirm/; wedding — само когато е изхвърлила чакащи отговори. */
+export interface PasswordResetConfirmResponse extends DetailResponse {
+  wedding?: "expired";
+}
+
 /** Правата в една сватба, например "guests:write". */
 export type WeddingRight =
   | "profile:read"

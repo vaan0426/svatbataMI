@@ -146,6 +146,7 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
               today={today}
               fromReview={from === "pregled"}
               labelledBy={titleId}
+              sent={sent !== false}
             />
           )}
         </div>

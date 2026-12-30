@@ -13,6 +13,7 @@ import type {
   DetailResponse,
   MeResponse,
   Paginated,
+  PasswordResetConfirmResponse,
   ProfileInput,
   ProfileResponse,
   RegisterInput,
@@ -79,8 +80,8 @@ export function requestPasswordReset(email: string): Promise<ApiResult<DetailRes
 }
 
 /** POST /api/auth/password-reset/confirm/ — новата парола; излиза от всички устройства. */
-export function confirmPasswordReset(input: { token: string; password: string }): Promise<ApiResult<DetailResponse>> {
-  return api<DetailResponse>({ method: "POST", path: "/api/auth/password-reset/confirm/", body: input });
+export function confirmPasswordReset(input: { token: string; password: string }): Promise<ApiResult<PasswordResetConfirmResponse>> {
+  return api<PasswordResetConfirmResponse>({ method: "POST", path: "/api/auth/password-reset/confirm/", body: input });
 }
 
 /** GET /api/auth/me/ — кой съм аз: човекът, сватбите и фирмите му. */
