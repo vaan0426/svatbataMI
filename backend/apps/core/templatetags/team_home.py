@@ -10,7 +10,8 @@ from django.utils.translation import gettext as _
 
 from apps.core.admin_pages import may_see_suggested_firms
 from apps.core.models import Report
-from apps.directory.models import Business, BusinessStatus, PageChange, PageChangeState
+from apps.directory.models import Business, BusinessStatus
+from apps.directory.page_changes import to_decide
 from apps.inquiries.models import Inquiry
 from apps.weddings.outside_firms import suggested
 
@@ -47,9 +48,7 @@ def waiting_for(user) -> list[dict]:
         },
         _count(
             _("Changes of approved firms waiting"),
-            PageChange.objects.filter(
-                state=PageChangeState.WAITING, business__status=BusinessStatus.APPROVED
-            ),
+            to_decide(),
             allowed=firms,
             page="directory_pagechange",
         ),

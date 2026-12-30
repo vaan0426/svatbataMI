@@ -9,6 +9,7 @@ from django.utils import formats, timezone
 
 from apps.accounts.testing import make_staff
 from apps.core.models import AdminAction
+from apps.core.templatetags.team_home import waiting_for
 
 from . import owner_page
 from .models import Business, BusyDate, PageChange
@@ -210,6 +211,20 @@ class WaitingChangesAdminTests(OwnerData):
                 self.assertIn("вече не чака", self.messages(response))
                 self.assertEqual(self.fresh().name, "Зала Липа")
         self.assertTrue(PageChange.objects.filter(pk=new.pk, state="waiting").exists())
+        self.assertFalse(AdminAction.objects.exists())
+
+    def test_a_change_the_team_has_typed_itself_is_not_in_the_list(self):
+        row = self.ask(name="Зала Рози")
+        other = self.ask(self.foreign, name="Нова")
+        Business.objects.filter(pk=self.firm.pk).update(name="Зала Рози")
+        self.client.force_login(self.moderator)
+        listed = self.client.get(self.LIST).context["cl"].result_list
+        self.assertEqual([item.pk for item in listed], [other.pk])
+        numbers = [item["number"] for item in waiting_for(self.moderator)]
+        self.assertEqual(numbers[1], 1)
+        # Отметната в стар списък: казва се защо, и не се пипа нищо.
+        said = self.messages(self.apply("return_changes", [row]))
+        self.assertIn("на страницата вече са същите данни", said)
         self.assertFalse(AdminAction.objects.exists())
 
     def test_billing_only_looks_and_nothing_can_be_edited_or_deleted(self):

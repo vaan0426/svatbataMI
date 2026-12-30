@@ -23,7 +23,6 @@ from .models import (
     City,
     CoverageScope,
     PageChange,
-    PageChangeState,
     PlaceSource,
     ServicePackage,
 )
@@ -503,9 +502,7 @@ class PageChangeAdmin(admin.ModelAdmin):
         return super().changelist_view(request, {"title": title, **(extra_context or {})})
 
     def get_queryset(self, request):
-        waiting = super().get_queryset(request).filter(
-            state=PageChangeState.WAITING, business__status=BusinessStatus.APPROVED
-        )
+        waiting = super().get_queryset(request).filter(pk__in=page_changes.to_decide())
         return waiting.select_related("business__city", "business__owner", "city")
 
     def has_module_permission(self, request):
@@ -635,10 +632,12 @@ class PageChangeAdmin(admin.ModelAdmin):
         if not count:
             return
         text = ngettext(
-            "%(count)d change is no longer waiting: the firm changed or withdrew it, or "
-            "someone already decided it. Look at the list again.",
+            "%(count)d change is no longer waiting: the firm changed or withdrew it, "
+            "someone already decided it, or the page already has the same details. Look "
+            "at the list again.",
             "%(count)d changes are no longer waiting: the firms changed or withdrew them, "
-            "or someone already decided them. Look at the list again.",
+            "someone already decided them, or the pages already have the same details. "
+            "Look at the list again.",
             count,
         )
         self.message_user(request, text % {"count": count}, messages.WARNING)

@@ -56,6 +56,10 @@ class ChangeData(OwnerData):
                 change_id or self.row().pk, approve=approve, actor=self.moderator, reason=reason
             )
 
+    def decide_page(self, to: str) -> str:
+        with self.captureOnCommitCallbacks(execute=True):
+            return approval.decide(self.firm.pk, to, actor=self.moderator, reason="Спор.")
+
 
 class WaitingTests(ChangeData):
     def test_a_new_name_town_or_address_waits_and_the_firm_stays_visible(self):
@@ -394,6 +398,30 @@ class TeamDecisionTests(ChangeData):
             self.firm.pk, BusinessStatus.APPROVED, actor=self.moderator, reason="Уредено."
         )
         self.assertEqual((self.fresh().name, self.row()), ("Зала Липа", None))
+
+    def test_what_the_team_has_typed_itself_leaves_nothing_to_decide(self):
+        for approve in (True, False):
+            with self.subTest(approve=approve):
+                self.patch(name=f"{NEW_NAME} {approve}")
+                Business.objects.filter(pk=self.firm.pk).update(name=f"{NEW_NAME}  {approve}")
+                django_mail.outbox.clear()
+                self.assertEqual(self.team(approve=approve), approval.GONE)
+                self.assertIsNone(self.row())
+        self.assertFalse(AdminAction.objects.exists())
+        self.assertEqual(django_mail.outbox, [])
+        self.assertEqual(self.fresh().name, f"{NEW_NAME}  False")
+
+    def test_a_change_with_nothing_left_does_not_stop_the_return_or_hiding(self):
+        for to in (BusinessStatus.RETURNED, BusinessStatus.HIDDEN):
+            with self.subTest(to=to):
+                self.patch(name=f"{NEW_NAME} {to}")
+                Business.objects.filter(pk=self.firm.pk).update(name=f"{NEW_NAME} {to}")
+                self.assertEqual(self.decide_page(to), approval.DONE)
+                self.assertIsNone(self.row())
+                log = AdminAction.objects.order_by("-id").first()
+                self.assertEqual(log.details, f"status: approved → {to}")
+                self.assertNotIn("Промяната на името", django_mail.outbox[-1].body)
+                Business.objects.filter(pk=self.firm.pk).update(status=BusinessStatus.APPROVED)
 
     def test_a_sample_firm_gets_no_letter(self):
         Business.objects.filter(pk=self.firm.pk).update(is_demo=True)

@@ -2160,10 +2160,10 @@ msgstr[1] "Промените на %(count)d фирми са върнати; с�
 
 #: apps/directory/admin.py
 #, python-format
-msgid "%(count)d change is no longer waiting: the firm changed or withdrew it, or someone already decided it. Look at the list again."
-msgid_plural "%(count)d changes are no longer waiting: the firms changed or withdrew them, or someone already decided them. Look at the list again."
-msgstr[0] "%(count)d промяна вече не чака: фирмата я е сменила или отказала, или някой вече е решил. Вижте списъка отново."
-msgstr[1] "%(count)d промени вече не чакат: фирмите са ги сменили или отказали, или някой вече е решил. Вижте списъка отново."
+msgid "%(count)d change is no longer waiting: the firm changed or withdrew it, someone already decided it, or the page already has the same details. Look at the list again."
+msgid_plural "%(count)d changes are no longer waiting: the firms changed or withdrew them, someone already decided them, or the pages already have the same details. Look at the list again."
+msgstr[0] "%(count)d промяна вече не чака: фирмата я е сменила или отказала, някой вече е решил или на страницата вече са същите данни. Вижте списъка отново."
+msgstr[1] "%(count)d промени вече не чакат: фирмите са ги сменили или отказали, някой вече е решил или на страниците вече са същите данни. Вижте списъка отново."
 
 #: apps/core/admin_tools.py
 msgid "Reason"

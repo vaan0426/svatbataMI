@@ -77,7 +77,8 @@ SAME = "same"
 REFUSED = "refused"
 # Чака промяна на името или мястото: първо се решава тя.
 CHANGE_WAITS = "change_waits"
-# Редът на промяната вече го няма: сменена, отказана или вече решена.
+# Няма какво да се решава: промяната е сменена, отказана или вече решена, или
+# екипът сам е вписал същото на страницата.
 GONE = "gone"
 # Колко най-много побира броячът на смените.
 MAX_REPLACED = 32_767
@@ -100,7 +101,12 @@ def decide(business_id: int, to: str, *, actor, reason: str) -> str:
         if before not in decision.allowed_from:
             return REFUSED
         change = PageChange.objects.filter(business=business).first()
-        waits = change is not None and change.state == PageChangeState.WAITING
+        # Ред, чиито данни екипът сам е вписал на страницата, вече не е промяна.
+        waits = (
+            change is not None
+            and change.state == PageChangeState.WAITING
+            and bool(page_changes.changed_fields(business, change))
+        )
         if waits and to == BusinessStatus.RETURNED and before == BusinessStatus.APPROVED:
             return CHANGE_WAITS
         details = f"status: {before} → {to}"
@@ -175,6 +181,10 @@ def decide_change(change_id: int, *, approve: bool, actor, reason: str) -> str:
             return GONE
         if business.status != BusinessStatus.APPROVED:
             return REFUSED
+        if not page_changes.changed_fields(business, change):
+            # Екипът вече е вписал същото: няма решение, писмо и ред в дневника.
+            change.delete()
+            return GONE
         details = page_changes.log_details(business, change)
         town_before = business.city
         if approve:

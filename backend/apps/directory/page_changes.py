@@ -40,6 +40,22 @@ def changed_fields(business: Business, change: PageChange) -> list[str]:
     return fields
 
 
+def to_decide():
+    """Редовете, по които екипът има какво да реши — за списъка и брояча в таблото.
+
+    Без тези, в които нищо вече не се различава от страницата (виж change_of).
+    """
+    waiting = PageChange.objects.filter(
+        state=PageChangeState.WAITING, business__status=BusinessStatus.APPROVED
+    )
+    differ = [
+        row.pk
+        for row in waiting.select_related("business")
+        if changed_fields(row.business, row)
+    ]
+    return waiting.filter(pk__in=differ)
+
+
 def moves_place(business: Business, change: PageChange) -> bool:
     """Чакат ли още нов град или адрес — тогава точката на реда е за тях.
 
