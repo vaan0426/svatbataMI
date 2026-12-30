@@ -305,8 +305,9 @@ export interface BusinessPackage {
   id: number;
   name: string;
   description: string;
-  price: Money;
-  unit: PackageUnit;
+  /** null — „при запитване“: без цена и без мярка. Такава услуга не участва в суми и сравнения. */
+  price: Money | null;
+  unit: PackageUnit | "";
 }
 
 /** Докъде работи фирмата: само в своя град, в избрани градове или в цяла България. */
