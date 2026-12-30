@@ -14,7 +14,8 @@
 
 from django.db.models import Exists, OuterRef
 
-from apps.directory.models import Business
+from apps.directory.models import Business, BusinessStatus
+from apps.directory.page_changes import changed_fields
 from apps.plans.services import access_for, usage_for_many
 from apps.weddings.models import Wedding
 from apps.weddings.rights import rights_for
@@ -71,6 +72,13 @@ def _features(access, usage: dict) -> dict:
     return {key: {**part, "used": usage.get(key)} for key, part in access.features().items()}
 
 
+def _change_state(business) -> str:
+    change = getattr(business, "page_change", None)
+    if change is None or business.status != BusinessStatus.APPROVED:
+        return ""
+    return change.state if changed_fields(business, change) else ""
+
+
 def _weddings(user) -> list[dict]:
     weddings = list(Wedding.objects.visible_to(user).in_order())
     usage = usage_for_many(weddings=weddings)
@@ -100,7 +108,8 @@ def _businesses(user) -> list[dict]:
     # „Одобрена“ не значи „видима“: видът, модулът му или градът може да са
     # спрени. Правилото е това на approved() и идва със самата заявка за фирмите.
     listed = Business.objects.approved().filter(pk=OuterRef("pk"))
-    mine = Business.objects.managed_by(user).annotate(is_listed=Exists(listed))
+    mine = Business.objects.managed_by(user).select_related("page_change")
+    mine = mine.annotate(is_listed=Exists(listed))
     businesses = list(mine.order_by("name", "id"))
     usage = usage_for_many(businesses=businesses)
     shown = []
@@ -115,6 +124,8 @@ def _businesses(user) -> list[dict]:
                 "my_role": BUSINESS_OWNER,
                 # Виждат ли я младоженците сега — и дали страницата ѝ се отваря.
                 "is_listed": business.is_listed,
+                # Нови име, град или адрес: "", "waiting" или "returned".
+                "change_state": _change_state(business),
                 # Включеното платено: една фирма може да има няколко наведнъж.
                 "entitlements": [
                     {

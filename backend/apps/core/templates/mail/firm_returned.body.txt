@@ -2,7 +2,9 @@
 
 {% blocktranslate %}The team returned the page of your firm “{{ firm }}” for corrections.{% endblocktranslate %}
 
-{% translate "Couples do not see it until it is approved." %}
+{% translate "Couples do not see it until it is approved." %}{% if change_dropped == "returned" %}
+
+{% translate "The earlier change of the name, town or address, which the team did not accept, is no longer kept." %}{% endif %}
 
 {% translate "What needs to be corrected:" %}
 

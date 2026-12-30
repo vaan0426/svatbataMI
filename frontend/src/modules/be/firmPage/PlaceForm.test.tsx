@@ -47,6 +47,36 @@ beforeEach(() => {
   actions.savePlaceAction.mockReset();
 });
 
+describe("отказ от чакащата промяна", () => {
+  it("след отказа името, градът и картата са тези на страницата; Enter записва", async () => {
+    const waiting = { name: "Ново име", city: "varna", address: "ул. Нова 2" };
+    const form = (initial: typeof INITIAL, change: "" | "waiting") => (
+      <PlaceForm firm={5} initial={initial} cities={[SOFIA, VARNA]} venue approved change={change} pin={PIN} />
+    );
+    actions.savePlaceAction.mockResolvedValue({ ok: true, message: "Махната.", values: INITIAL } satisfies FormState);
+    const view = render(form(waiting, "waiting"));
+    await act(() => vi.dynamicImportSettled());
+    await waitFor(() => expect(document.querySelector("[data-map-stage]")).toHaveAttribute("data-map-state", "ready"));
+    expect(fake.map.center).toEqual([27.9147, 43.2141]);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: t("firmPage.page.place.withdraw") }));
+    expect(sent()).toMatchObject({ step: "withdraw" });
+    await screen.findByText("Махната.");
+    view.rerender(form(INITIAL, ""));
+    expect(screen.getByLabelText(new RegExp(`^${t("firmPage.page.place.name")}`))).toHaveValue("Зала Липа");
+    expect(screen.getByLabelText(new RegExp(`^${t("firmPage.page.place.city")}`))).toHaveValue("sofia");
+    expect(fake.map.center).toEqual([23.3219, 42.6977]);
+  });
+
+  it("Enter в поле записва, а не отказва", async () => {
+    actions.savePlaceAction.mockResolvedValue({ ok: true, message: "Запазено.", values: INITIAL } satisfies FormState);
+    render(<PlaceForm firm={5} initial={INITIAL} cities={[SOFIA]} venue approved change="waiting" pin={PIN} />);
+    await userEvent.setup().type(screen.getByLabelText(t("firmPage.page.place.address")), "{Enter}");
+    await screen.findByText("Запазено.");
+    expect(sent()).not.toHaveProperty("step");
+  });
+});
+
 describe("точката на картата във формата на фирмата", () => {
   it("полето стои под адреса, в същата форма, и праща и двете числа заедно с името", async () => {
     actions.savePlaceAction.mockResolvedValue({ ok: true, message: "Запазено.", values: INITIAL } satisfies FormState);

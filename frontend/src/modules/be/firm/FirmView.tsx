@@ -6,6 +6,7 @@ import { formatNumber, formatPriceRange } from "@/lib/format";
 import { searchHref } from "@/lib/routes";
 import { Card, Container, DemoMark, DemoNotice, KindChip, PageHeader } from "@/ui";
 
+import { FirmCoverage } from "../coverage/FirmCoverage";
 import { FirmPlaceMap } from "../map/FirmPlaceMap";
 import { ReportFirmLink } from "../report/ReportFirmLink";
 
@@ -101,6 +102,8 @@ export function FirmView({
             </h2>
             <p className="max-w-prose whitespace-pre-line text-16">{description || t("firm.noDescription")}</p>
           </section>
+
+          <FirmCoverage firm={firm} mapStyleUrl={mapStyleUrl} />
 
           {venue ? <VenueSection facts={venue} isDemo={firm.is_demo} /> : null}
 

@@ -612,7 +612,7 @@ class DemoMarkTests(APITestCase):
         self.assertIs(rows["Истински ресторант"]["is_demo"], False)
         self.assertIs(rows["Примерен ресторант „Липите“"]["is_demo"], True)
         detail = self.client.get(f"/api/businesses/{self.sample.pk}/").json()
-        self.assertEqual(set(detail), self.FIELDS | {"photos", "packages"})
+        self.assertEqual(set(detail), self.FIELDS | {"photos", "packages", "coverage"})
         self.assertIs(detail["is_demo"], True)
 
     def test_is_demo_is_read_only_in_the_serializer(self):

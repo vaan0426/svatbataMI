@@ -17,6 +17,7 @@ import { Card, ComingHint, Icon, Notice } from "@/ui";
 
 import { requireOwnFirm } from "../deals/firm/access";
 
+import { ChangeNotice } from "./ChangeNotice";
 import { LoadFailed } from "./load";
 import { ScreenHead, ScreenNotes, StatusBadge, TextLink } from "./parts";
 import { DONE, DRAFT_STEP, readDone, removeStep, type Query } from "./steps";
@@ -170,6 +171,9 @@ export async function StepsScreen({ rawFirm, query }: { rawFirm: string; query: 
               <Notice tone="warning" title={t("firmPage.steps.reason", { date: formatDateTime(page.decision.decided_at) ?? "" })}>
                 <p className="whitespace-pre-line [overflow-wrap:anywhere]">{page.decision.reason}</p>
               </Notice>
+            ) : null}
+            {page.change ? (
+              <ChangeNotice page={page} change={page.change} formHref={`${firmPageHref(page.id)}#${PLACE_ANCHOR}`} />
             ) : null}
             {page.is_listed ? (
               <div>

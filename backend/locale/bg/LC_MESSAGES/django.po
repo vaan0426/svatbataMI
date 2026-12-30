@@ -1997,3 +1997,198 @@ msgstr "Периодът трябва да свършва след начало�
 #: apps/weddings/serializers.py
 msgid "A month that has passed cannot be chosen."
 msgstr "Не може да изберете месец, който вече е минал."
+
+# --- coverage: докъде работи фирмата ---
+#: apps/directory/models.py
+msgid "Only its own town"
+msgstr "Само в своя град"
+
+#: apps/directory/models.py
+msgid "Chosen towns"
+msgstr "В избрани градове"
+
+#: apps/directory/models.py
+msgid "The whole country"
+msgstr "В цялата страна"
+
+#: apps/directory/models.py
+msgid "coverage"
+msgstr "обхват"
+
+#: apps/directory/admin.py
+msgid "where it works"
+msgstr "докъде работи"
+
+#: apps/directory/coverage.py
+msgid "A restaurant or venue is in one place, so there is nothing to choose."
+msgstr "Ресторантът или залата е на едно място, затова няма какво да се избира."
+
+#: apps/directory/models.py
+msgid "waiting change"
+msgstr "чакаща промяна"
+
+#: apps/directory/models.py
+msgid "waiting changes"
+msgstr "чакащи промени"
+
+#: apps/directory/models.py
+msgid "firm"
+msgstr "фирма"
+
+#: apps/directory/models.py
+msgid "name"
+msgstr "име"
+
+#: apps/directory/models.py
+msgid "town"
+msgstr "град"
+
+#: apps/directory/models.py
+msgid "address"
+msgstr "адрес"
+
+#: apps/directory/models.py
+msgid "waiting since"
+msgstr "чака от"
+
+#: apps/directory/models.py
+msgid "changed while waiting"
+msgstr "сменяна, докато чака"
+
+#: apps/directory/page_changes.py
+msgid "(empty)"
+msgstr "(празно)"
+
+#: apps/directory/admin.py
+msgid "on the page now"
+msgstr "сега на страницата"
+
+#: apps/directory/admin.py
+msgid "the new one"
+msgstr "новото"
+
+#: apps/directory/admin.py
+#, python-format
+msgid "point on the map: %(point)s"
+msgstr "точка на картата: %(point)s"
+
+#: apps/directory/admin.py
+#, python-format
+msgid "last sent: %(date)s"
+msgstr "последно изпратена: %(date)s"
+
+#: apps/directory/admin.py
+msgid "See it in the list of waiting changes"
+msgstr "Вижте я в списъка с чакащи промени"
+
+#: apps/directory/admin.py
+msgid "Approve the change — show the new details"
+msgstr "Одобряване на промяната — да се показват новите данни"
+
+#: apps/directory/admin.py
+msgid "Return the change — keep the old details"
+msgstr "Връщане на промяната — остават старите данни"
+
+#: apps/directory/admin.py
+#, python-format
+msgid "A change of these firms is waiting. Decide it first in “Waiting changes”: %(names)s"
+msgstr "Промяна на тези фирми чака преглед. Първо я решете в „Чакащи промени“: %(names)s"
+
+#: apps/directory/admin.py
+msgid "The change this firm asked for is already on its page, so it no longer waits for a decision."
+msgstr "Промяната, която тази фирма поиска, вече е на страницата ѝ и вече не чака преглед."
+
+#: apps/directory/admin.py
+msgid "The change returned earlier is already on the page of this firm, so it is no longer kept."
+msgstr "По-рано върнатата промяна вече е на страницата на тази фирма и не се пази отделно."
+
+#: apps/core/templatetags/team_home.py
+msgid "Changes of approved firms waiting"
+msgstr "Промени на одобрени фирми, които чакат"
+
+#: apps/core/templates/mail
+msgid "The new details of your firm on svatbataMI are approved"
+msgstr "Новите данни на фирмата Ви в svatbataMI са одобрени"
+
+#: apps/core/templates/mail
+#, python-format
+msgid "The team approved the new details of your firm “%(firm)s”."
+msgstr "Екипът одобри новите данни на фирмата Ви „%(firm)s“."
+
+#: apps/core/templates/mail
+msgid "Couples will see them on the site. If the page still shows the old ones, open it again a little later."
+msgstr "Младоженците ще ги виждат на сайта. Ако на страницата още виждате старите данни, отворете я отново малко по-късно."
+
+#: apps/core/templates/mail
+#, python-format
+msgid "The town of your firm is now %(town)s, and %(left_town)s is no longer among the towns where you work. If you also work there, choose it in “Where you work” on the page of your firm."
+msgstr "Градът на фирмата Ви вече е %(town)s, а %(left_town)s вече не е сред градовете, в които работите. Ако идвате и там, отбележете го в „Къде работите“ на страницата на фирмата."
+
+#: apps/core/templates/mail
+msgid "The change of your firm on svatbataMI was not accepted"
+msgstr "Промяната за фирмата Ви в svatbataMI не е приета"
+
+#: apps/core/templates/mail
+#, python-format
+msgid "The team did not accept the change of the name, town or address of your firm “%(firm)s”."
+msgstr "Екипът не прие промяната на името, града или адреса на фирмата Ви „%(firm)s“."
+
+#: apps/core/templates/mail
+msgid "Your page stays as it was, with the details approved earlier."
+msgstr "Страницата Ви остава каквато беше, с одобрените по-рано данни."
+
+#: apps/core/templates/mail
+msgid "You can change them again in “My firm” on the site."
+msgstr "Може да ги промените отново в „Моята фирма“ на сайта."
+
+#: apps/core/templates/mail
+msgid "The change of the name, town or address that was waiting is dropped."
+msgstr "Промяната на името, града или адреса, която чакаше преглед, отпада."
+
+#: apps/core/templates/mail
+msgid "The earlier change of the name, town or address, which the team did not accept, is no longer kept."
+msgstr "По-ранната промяна на името, града или адреса, която екипът не прие, вече не се пази."
+
+#: apps/directory/admin.py
+#, python-format
+msgid "%(count)d time"
+msgid_plural "%(count)d times"
+msgstr[0] "%(count)d път"
+msgstr[1] "%(count)d пъти"
+
+#: apps/directory/admin.py
+#, python-format
+msgid "The new details of %(count)d firm were approved."
+msgid_plural "The new details of %(count)d firms were approved."
+msgstr[0] "Новите данни на %(count)d фирма са одобрени."
+msgstr[1] "Новите данни на %(count)d фирми са одобрени."
+
+#: apps/directory/admin.py
+#, python-format
+msgid "The change of %(count)d firm was returned; its page stays as it was."
+msgid_plural "The changes of %(count)d firms were returned; their pages stay as they were."
+msgstr[0] "Промяната на %(count)d фирма е върната; страницата ѝ остава каквато беше."
+msgstr[1] "Промените на %(count)d фирми са върнати; страниците им остават каквито бяха."
+
+#: apps/directory/admin.py
+#, python-format
+msgid "%(count)d change is no longer waiting: the firm changed or withdrew it, someone already decided it, or the page already has the same details. Look at the list again."
+msgid_plural "%(count)d changes are no longer waiting: the firms changed or withdrew them, someone already decided them, or the pages already have the same details. Look at the list again."
+msgstr[0] "%(count)d промяна вече не чака: фирмата я е сменила или отказала, някой вече е решил или на страницата вече са същите данни. Вижте списъка отново."
+msgstr[1] "%(count)d промени вече не чакат: фирмите са ги сменили или отказали, някой вече е решил или на страниците вече са същите данни. Вижте списъка отново."
+
+#: apps/core/admin_tools.py
+msgid "Reason"
+msgstr "Причина"
+
+#: apps/core/templates/admin/action_with_reason.html
+msgid "This will be done for:"
+msgstr "Ще бъде направено за:"
+
+#: apps/core/templates/admin/action_with_reason.html
+msgid "The reason is written in the log of the team's actions. It cannot be changed or deleted later."
+msgstr "Причината се записва в дневника на действията на екипа. След това не може да се променя или изтрива."
+
+#: apps/core/templates/admin/action_with_reason.html
+msgid "Confirm"
+msgstr "Потвърждаване"

@@ -89,7 +89,7 @@ describe("ByTownScreen: градовете", () => {
     await show(null);
     expect(screen.getByRole("heading", { level: 1, name: "Изберете град" })).toBeInTheDocument();
     const links = within(screen.getByRole("list", { name: "Градове" })).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual(["София3 фирми", "Варнаоще няма фирми"]);
+    expect(links.map((link) => link.textContent)).toEqual(["София3 фирми", "Варнаоще няма местни фирми"]);
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/tarsene/po-grad?city=sofia",
       "/tarsene/po-grad?city=varna",

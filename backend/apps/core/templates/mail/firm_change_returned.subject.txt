@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% translate "The change of your firm on svatbataMI was not accepted" %}{% endautoescape %}

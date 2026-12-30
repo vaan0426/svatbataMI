@@ -477,6 +477,10 @@ body:has([data-theme-area][data-theme="team"]) {
   from { stroke-dasharray: 70; stroke-dashoffset: 70; }
   to { stroke-dasharray: 70; stroke-dashoffset: 0; }
 }
+@keyframes motion-glow {
+  0%, 100% { transform: scale(1); filter: none; }
+  50% { transform: scale(1.18); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--color-gold) 90%, transparent)); }
+}
 
 /* Сами по себе: меко появяване, падащи листенца, полюшване. */
 .motion-rise { animation: motion-rise 0.7s ease-out; }
@@ -486,6 +490,8 @@ body:has([data-theme-area][data-theme="team"]) {
 .motion-sway { animation: motion-sway 5s ease-in-out infinite alternate; }
 .motion-bob { animation: motion-bob 4s ease-in-out infinite alternate; }
 .motion-beat { animation: motion-beat 1.4s ease-in-out infinite; }
+/* Градовете от обхвата на фирмата: светват три пъти и спират. */
+.motion-glow { animation: motion-glow 1.4s ease-in-out 3; }
 .motion-nod { animation: motion-nod 14s ease-in-out var(--motion-delay, 0s) infinite; }
 
 /* При посочване: повдигане на карта и бутон, петното под иконата става кръг. */

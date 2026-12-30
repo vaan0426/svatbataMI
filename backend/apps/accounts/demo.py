@@ -74,9 +74,11 @@ from apps.core.mail import SAMPLE_DOMAIN, is_sample_address
 from apps.core.services import country_time_zone
 from apps.directory.models import (
     Business,
+    BusinessCoverage,
     BusinessStatus,
     BusyDate,
     City,
+    CoverageScope,
     PlaceSource,
     PriceUnit,
     ServiceCategory,
@@ -444,6 +446,35 @@ CATALOGUE = (
 )
 
 
+# Примерният обхват по краткото име на фирмата: „country“ — цяла България, иначе градове
+# (своят е вътре и без да е изброен). Който го няма тук, е само в своя град; ресторант не се пита.
+SAMPLE_COVERAGE: dict[str, str | tuple[str, ...]] = {
+    **dict.fromkeys(("Кадър", "Два пръстена", "Миг", "Хоро", "Микрофон"), "country"),
+    "Светлина": ("plovdiv", "blagoevgrad", "pleven"),
+    "Ритъм": ("plovdiv", "blagoevgrad"),
+    "Лавандула": ("pleven", "blagoevgrad"),
+    "Блясък": ("blagoevgrad",),
+    "Нощна вълна": ("sofia", "stara-zagora"),
+    "Божур": ("sofia", "stara-zagora"),
+    "Залез": ("burgas", "ruse"),
+    "Прибой": ("burgas",),
+    "Фар": ("burgas", "ruse", "veliko-tarnovo"),
+    "Апетит": ("burgas",),
+    "Кадифе": ("burgas", "ruse"),
+    **dict.fromkeys(("Вълната", "Обектив", "Бяла карета", "Китка"), ("varna", "stara-zagora")),
+    "Път": ("varna",),
+    "Рамка": ("varna", "pleven", "veliko-tarnovo"),
+    **dict.fromkeys(("Такт", "Трапеза"), ("plovdiv", "burgas")),
+    "Изгрев": ("sofia", "plovdiv"),
+    "Минзухар": ("ruse", "veliko-tarnovo"),
+    "Шестица": ("sofia", "veliko-tarnovo"),
+    "Хълм": ("sofia", "pleven", "ruse"),
+    "Венчелистче": ("pleven", "ruse"),
+    "Веселие": ("pleven", "ruse", "stara-zagora"),
+    "Кабриолет": ("sofia",),
+}
+
+
 class DemoError(Exception):
     """Пробните данни не могат да се направят или махнат; текстът казва защо."""
 
@@ -516,6 +547,8 @@ class FirmPlan:
     price_from: Decimal
     price_to: Decimal
     packages: tuple[tuple[str, Decimal, str], ...]
+    # Краткото име от CATALOGUE — по него е примерният обхват.
+    nickname: str = ""
 
 
 def rounded(amount: Decimal) -> Decimal:
@@ -567,6 +600,7 @@ def firm_plans(cities: dict[str, City]) -> list[FirmPlan]:
                 price_from=min(price for _, price, _ in packages),
                 price_to=price_to,
                 packages=packages,
+                nickname=nickname,
             )
         )
     return plans
@@ -753,6 +787,30 @@ def _sync_packages(business: Business, plan: FirmPlan) -> bool:
     return changed
 
 
+def _sync_coverage(firm: Business, plan: FirmPlan, cities: dict[str, City]) -> bool:
+    """Обхватът на фирмата става точно този от SAMPLE_COVERAGE. Връща дали е сменено нещо."""
+    wanted = SAMPLE_COVERAGE.get(plan.nickname)
+    row = BusinessCoverage.objects.filter(business=firm).first()
+    if wanted is None:
+        if row is None:
+            return False
+        row.delete()
+        return True
+    scope = CoverageScope.COUNTRY if wanted == "country" else CoverageScope.TOWNS
+    towns = set()
+    if scope == CoverageScope.TOWNS:
+        towns = {cities[slug].pk for slug in wanted if slug in cities and slug != plan.city_slug}
+    if row is None:
+        row = BusinessCoverage.objects.create(business=firm, scope=scope)
+    elif row.scope == scope and {town.pk for town in row.towns.all()} == towns:
+        return False
+    else:
+        row.scope = scope
+        row.save(update_fields=["scope", "updated_at"])
+    row.towns.set(towns)
+    return True
+
+
 def _fill_part(firm: Business) -> bool:
     part = FIRM_PARTS.get(firm.category)
     return part.fill(firm) if part else False
@@ -774,6 +832,7 @@ def _sync_firms(
         if firm is None:
             firm = Business.objects.create(name=plan.name, **values)
             _sync_packages(firm, plan)
+            _sync_coverage(firm, plan, cities)
             _fill_part(firm)
             counts.created += 1
             continue
@@ -783,8 +842,9 @@ def _sync_firms(
         if different:
             firm.save(update_fields=[*different, "updated_at"])
         packages_changed = _sync_packages(firm, plan)
+        coverage_changed = _sync_coverage(firm, plan, cities)
         part_changed = _fill_part(firm)
-        if different or packages_changed or part_changed:
+        if different or packages_changed or coverage_changed or part_changed:
             counts.updated += 1
         else:
             counts.unchanged += 1
