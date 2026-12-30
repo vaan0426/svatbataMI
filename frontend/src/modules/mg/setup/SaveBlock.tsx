@@ -41,6 +41,7 @@ export function SaveBlock({
   sent?: SentMark;
 }) {
   const { skipped, savable } = weddingFromAnswers(answers, { today, citySlugs });
+  // При "past" долу няма „довършете регистрацията“: натискането отпреди е свършило с нея.
   // Обещава ли се още нещо за изпратеното. При "past" блокът предлага запазването наново, без да
   // твърди, че отговорите са само на устройството.
   const waits = sent === true || sent === "old";
@@ -99,7 +100,7 @@ export function SaveBlock({
             {t("answers.block.signIn")}
           </button>
         </form>
-        {waits || (sent === "past" && !pressed) ? (
+        {sent ? (
           <p className="text-13 text-muted">{t("answers.block.sent")}</p>
         ) : letters ? (
           <p className="text-13 text-muted">{pressed ? t("answers.block.pressed") : t("answers.block.moves")}</p>

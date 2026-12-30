@@ -86,11 +86,12 @@ describe("„Запазете отговорите в профил“", () => {
 describe("след „не се пазят“", () => {
   it.each([true, false])("писма %s: предлага запазването наново и не твърди „само на това устройство“", (letters) => {
     const { container } = render(
-      <SaveBlock answers={{ ...EMPTY_ANSWERS, city: "ruse" }} today="2026-12-29" citySlugs={["ruse"]} letters={letters} sent="past" />,
+      <SaveBlock answers={{ ...EMPTY_ANSWERS, city: "ruse" }} today="2026-12-29" citySlugs={["ruse"]} letters={letters} sent="past" pressed />,
     );
     expect(screen.getByRole("heading", { name: t("answers.block.title") })).toBeInTheDocument();
     expect(container).not.toHaveTextContent("само на това устройство, ");
     expect(container).not.toHaveTextContent(t("answers.block.moves"));
+    expect(container).not.toHaveTextContent(t("answers.block.pressed"));
     expect(container).not.toHaveTextContent("Стоят само на това устройство");
     expect(screen.queryByRole("link", { name: t("nav.pages.checkEmail") })).toBeNull();
     expect(screen.queryByRole("button", { name: t("answers.block.action") }) !== null).toBe(letters);
