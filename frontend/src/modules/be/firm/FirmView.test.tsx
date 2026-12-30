@@ -62,6 +62,26 @@ describe("FirmView", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
+  it("услуга „при запитване“ стои с думите на мястото на цената", () => {
+    render(
+      <FirmView
+        firm={detail({ packages: [{ id: 3, name: "Извън града", description: "", price: null, unit: "" }] })}
+      />,
+    );
+    const card = screen.getByRole("heading", { name: "Извън града" }).closest("article") as HTMLElement;
+    expect(within(card).getByText("при запитване")).toBeInTheDocument();
+    expect(within(card).queryByText(/€/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["само „при запитване“", [{ id: 3, name: "А", description: "", price: null, unit: "" as const }], "Фирмата още не е посочила цени."],
+    ["пакет с цена", [{ id: 4, name: "Б", description: "", price: "10.00", unit: "item" as const }], "Цените са при пакетите."],
+    ["без пакети", [], "Фирмата още не е посочила цени."],
+  ])("„Цени“ без диапазон: %s", (_name, packages, words) => {
+    render(<FirmView firm={detail({ price_from: null, price_to: null, packages })} />);
+    expect(screen.getByText(words)).toBeInTheDocument();
+  });
+
   it("главното действие стои в заглавната част на страницата", () => {
     render(<FirmView firm={detail()} inquiry={<a href="/x">Изпратете запитване</a>} />);
     const header = screen.getByRole("heading", { level: 1 }).closest("header");

@@ -568,6 +568,35 @@ describe("Услуги и цени", () => {
     expect(screen.getByRole("button", { name: t("firmPage.packages.removeConfirm") })).toBeInTheDocument();
   });
 
+  it("услуга „при запитване“ в списъка и във формата", async () => {
+    api.listOwnerPackages.mockResolvedValue({
+      ok: true,
+      data: [{ id: 3, name: "Извън града", description: "", price: null, unit: "", is_active: true }],
+    });
+    const list = await show();
+    expect(within(screen.getByRole("listitem")).getByText(t("firm.packages.onRequest"))).toBeInTheDocument();
+    list.unmount();
+    await show({ promyana: "3" });
+    const row = within(screen.getByRole("listitem"));
+    expect(row.getByRole("radio", { name: t("firmPage.packages.onRequest") })).toBeChecked();
+    expect(row.getByRole("textbox", { name: new RegExp(`^${t("firmPage.packages.price").replace(/[()]/g, "\\$&")}`) })).toHaveValue("");
+    // Нямало е цена — нищо не се трие.
+    expect(row.queryByText(/ще бъде изтрита/)).not.toBeInTheDocument();
+    expect(document.querySelector('input[name="had_price"]')).toBeNull();
+  });
+
+  it("промяна на услуга с цена казва какво става с цената при „При запитване“", async () => {
+    api.listOwnerPackages.mockResolvedValue({ ok: true, data: rows });
+    const { container } = await show({ promyana: "1" });
+    const [first] = screen.getAllByRole("listitem");
+    expect(within(first).getByRole("radio", { name: t("firmPage.packages.priced") })).toBeChecked();
+    // Бележката и полетата за цена се сменят само от избора (CSS), без JavaScript.
+    const note = within(first).getByText(/Досегашната цена \(800/);
+    expect(note.closest("[class*='group-has-']")?.className).toContain("hidden");
+    expect(within(first).getByRole("group", { name: t("firmPage.packages.pricing") })).toBeInTheDocument();
+    expect(container.querySelector('input[name="had_price"]')).toHaveValue("1");
+  });
+
   it("ресторантът получава бележката за менютата", async () => {
     signedIn({ category: "venue" });
     page({ category: "venue" });

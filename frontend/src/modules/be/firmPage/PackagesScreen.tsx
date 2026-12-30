@@ -7,7 +7,7 @@ import { Badge, Card, EmptyState, Notice } from "@/ui";
 import { requireOwnFirm } from "../deals/firm/access";
 import { packagePrice } from "../firm/helpers";
 
-import { moneyInput } from "./form";
+import { moneyInput, PRICING } from "./form";
 import { LoadFailed } from "./load";
 import { DeletePackageForm, PackageForm, PackageRows, RowButtons } from "./PackageForms";
 import { ScreenHead, ScreenNotes, TextLink } from "./parts";
@@ -20,8 +20,9 @@ function values(pkg: OwnerPackage): Record<string, string> {
   return {
     name: pkg.name,
     description: pkg.description,
+    pricing: pkg.price === null ? PRICING.request : PRICING.priced,
     price: moneyInput(pkg.price),
-    unit: pkg.unit,
+    unit: pkg.unit || "event",
     is_active: pkg.is_active ? "1" : "",
   };
 }
@@ -45,7 +46,7 @@ export async function PackagesScreen({ rawFirm, query }: { rawFirm: string; quer
   return (
     <div className="flex flex-col gap-6 pb-8">
       <ScreenHead eyebrow={page.data.name} title={t("firmPage.pages.packages")} lead={t("firmPage.packages.lead")} demo={session.isDemo} />
-      <ScreenNotes done={readDone(query, [DONE.packageSaved, DONE.packageRemoved])} unverified={unverified} />
+      <ScreenNotes done={readDone(query, [DONE.packageSaved, DONE.packageRemoved, DONE.packageOnRequest])} unverified={unverified} />
       {page.data.category === "venue" ? (
         <Notice action={<TextLink href={firmMenusHref(firm.id)}>{t("firmPage.packages.toMenus")}</TextLink>}>
           {t("firmPage.packages.venueNote")}
@@ -69,7 +70,14 @@ export async function PackagesScreen({ rawFirm, query }: { rawFirm: string; quer
                     {editing === id ? (
                       <>
                         <h3 className="text-18 font-bold">{t("firmPage.packages.editTitle")}</h3>
-                        <PackageForm firm={firm.id} id={pkg.id} currency={currency} initial={values(pkg)} cancelHref={base} />
+                        <PackageForm
+                          firm={firm.id}
+                          id={pkg.id}
+                          currency={currency}
+                          initial={values(pkg)}
+                          savedPrice={pkg.price === null ? null : price}
+                          cancelHref={base}
+                        />
                       </>
                     ) : (
                       <>

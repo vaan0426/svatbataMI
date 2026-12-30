@@ -159,7 +159,9 @@ export async function updatePackageAction(_prev: FormState, formData: FormData):
   const result = await updateOwnerPackage(auth.token, firm, id, parsed.input);
   if (!result.ok) return failureState(result, "firmPackage", parsed.values);
   firmChanged(firm);
-  redirect(stepHref(firmPackagesHref(firm), DONE_PARAM, DONE.packageSaved));
+  // Имала е цена и вече е „при запитване“: казва се, че старата цена е изтрита.
+  const removedPrice = formText(formData, "had_price") === "1" && parsed.input.price === null;
+  redirect(stepHref(firmPackagesHref(firm), DONE_PARAM, removedPrice ? DONE.packageOnRequest : DONE.packageSaved));
 }
 
 const ROW_STEPS = ["earlier", "later", "hide", "show"] as const;

@@ -114,8 +114,9 @@ export interface OwnerPackage extends BusinessPackage {
 export interface PackageInput {
   name: string;
   description: string;
-  price: Money;
-  unit: PackageUnit;
+  /** null — „при запитване“; тогава мярка не се праща. */
+  price: Money | null;
+  unit?: PackageUnit;
   is_active: boolean;
 }
 

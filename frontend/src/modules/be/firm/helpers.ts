@@ -62,7 +62,7 @@ export interface MenusBelow {
 }
 
 /**
- * Цената на пакет: „1 500 € за събитието“; непозната мярка — само сумата.
+ * Цената на пакет: „1 500 € за събитието“; без цена — „при запитване“; непозната мярка — само сумата.
  * perGuest: до менютата на ресторант „на човек“ се пише „на гост“, както е при тях.
  */
 export function packagePrice(
@@ -70,6 +70,7 @@ export function packagePrice(
   currency = "EUR",
   { perGuest = false }: { perGuest?: boolean } = {},
 ): string | null {
+  if (pkg.price === null) return t("firm.packages.onRequest");
   const price = formatMoney(pkg.price, currency);
   if (price === null) return null;
   const unitKey = perGuest && pkg.unit === "person" ? "firm.packages.perGuest" : `firm.packages.unit.${String(pkg.unit)}`;

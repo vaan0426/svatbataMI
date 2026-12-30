@@ -4,21 +4,26 @@ import { createContext, useActionState, useContext, useEffect, useRef, type Reac
 
 import { t } from "@/i18n";
 import { initialFormState, type FormState } from "@/lib/forms";
-import { ButtonLink, Checkbox, Field, Input, Notice, Select, SubmitButton, Textarea, useFocusOnError } from "@/ui";
+import { ButtonLink, Checkbox, Field, Input, Notice, RadioCards, Select, SubmitButton, Textarea, useFocusOnError } from "@/ui";
 
 import { createPackageAction, deletePackageAction, packageRowAction, updatePackageAction } from "./actions";
-import { NAME_MAX, PACKAGE_UNITS } from "./form";
+import { NAME_MAX, PACKAGE_UNITS, PRICING } from "./form";
 import { useShowSuccess } from "../firmInquiries/useShowSuccess";
 
 // Формите на „Услуги и цени“: нова и промяна, местене и скриване от реда, потвърждение за триене.
 
 const unitOptions = PACKAGE_UNITS.map((unit) => ({ value: unit, label: t(`firm.packages.unit.${unit}`) }));
+const pricingOptions = [
+  { value: PRICING.priced, label: t("firmPage.packages.priced") },
+  { value: PRICING.request, label: t("firmPage.packages.onRequest") },
+];
 
 export function PackageForm({
   firm,
   id,
   currency,
   initial,
+  savedPrice,
   cancelHref,
 }: {
   firm: number;
@@ -26,6 +31,8 @@ export function PackageForm({
   id?: number;
   currency: string;
   initial?: Record<string, string>;
+  /** Записаната в момента цена с мярката ѝ; null или липсва — услугата няма цена. */
+  savedPrice?: string | null;
   cancelHref?: string;
 }) {
   const creating = id === undefined;
@@ -51,18 +58,34 @@ export function PackageForm({
       <Field label={t("firmPage.packages.description")} error={errors.description}>
         <Textarea name="description" rows={3} defaultValue={value("description")} />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label={currency === "EUR" ? t("firmPage.packages.price") : t("firmPage.packages.priceOther", { currency })}
-          error={errors.price}
-          required
-        >
-          <Input name="price" inputMode="decimal" autoComplete="off" defaultValue={value("price")} />
-        </Field>
-        <Field label={t("firmPage.packages.unit")} error={errors.unit}>
-          <Select name="unit" options={unitOptions} defaultValue={value("unit", "event")} />
-        </Field>
+      <div className="group/pricing flex flex-col gap-4">
+        <RadioCards
+          name="pricing"
+          legend={t("firmPage.packages.pricing")}
+          variant="segmented"
+          options={pricingOptions}
+          defaultValue={value("pricing", PRICING.priced)}
+        />
+        <div className="grid gap-4 group-has-[input[value=request]:checked]/pricing:hidden sm:grid-cols-2">
+          <Field
+            label={currency === "EUR" ? t("firmPage.packages.price") : t("firmPage.packages.priceOther", { currency })}
+            error={errors.price}
+            required
+          >
+            <Input name="price" inputMode="decimal" autoComplete="off" defaultValue={value("price")} />
+          </Field>
+          <Field label={t("firmPage.packages.unit")} error={errors.unit}>
+            <Select name="unit" options={unitOptions} defaultValue={value("unit", "event")} />
+          </Field>
+        </div>
+        <div className="hidden flex-col gap-2 group-has-[input[value=request]:checked]/pricing:flex">
+          <p className="text-14 text-muted">{t("firmPage.packages.onRequestNote")}</p>
+          {savedPrice ? (
+            <Notice tone="warning">{t("firmPage.packages.priceWillGo", { price: savedPrice })}</Notice>
+          ) : null}
+        </div>
       </div>
+      {savedPrice ? <input type="hidden" name="had_price" value="1" /> : null}
       <Checkbox name="is_active" label={t("firmPage.packages.visible")} defaultChecked={value("is_active", "1") === "1"} />
       <div className="flex flex-wrap gap-3">
         <SubmitButton size="lg">{creating ? t("firmPage.packages.add") : t("common.save")}</SubmitButton>
