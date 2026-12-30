@@ -437,6 +437,43 @@ describe("Промяна, която чака преглед", () => {
     expect(screen.getByText(t(`map.picker.waitsForCheck.${key}`))).toBeInTheDocument();
   });
 
+  const coverage = () => screen.getByRole("region", { name: t("coverage.form.title") });
+  const offered = () =>
+    within(coverage()).queryAllByRole("checkbox", { hidden: true }).map((box) => box.getAttribute("value"));
+
+  it("чака нов град: обхватът казва досегашния за „моя“ и какво става със смяната", async () => {
+    page(APPROVED);
+    await show();
+    expect(within(coverage()).getByText(t("coverage.form.townWaits", { city: "София", next: "Варна" }))).toBeInTheDocument();
+    expect(within(coverage()).getByRole("radio", { name: /Само в моя град.*София/ })).toBeInTheDocument();
+    // Новият град още не е свой и може да се избере.
+    expect(offered()).toEqual(["varna"]);
+  });
+
+  it.each([
+    ["чака само име", { fields: ["name"] as PageChange["fields"] }],
+    ["градът е отказан", { state: "returned" as const, decision: { reason: "Не.", decided_at: "2026-12-29T11:00:00+02:00" } }],
+  ])("%s: обхватът не говори за нов град", async (_name, over) => {
+    page({ ...APPROVED, change: { ...CHANGE, ...over } });
+    await show();
+    expect(within(coverage()).queryByText(/Когато екипът одобри новия град/)).toBeNull();
+  });
+
+  it("чакащият град е изключен: формата за мястото го показва, а обхватът не го предлага", async () => {
+    page({ ...APPROVED, change: { ...CHANGE, city: { ...VARNA, slug: "selo", name: "Село" } } });
+    await show();
+    expect(screen.getByLabelText(new RegExp(`^${t("firmPage.page.place.city")}`))).toHaveValue("selo");
+    expect(offered()).toEqual(["varna"]);
+  });
+
+  it("градовете не са се заредили: чакащият сам не става списък, с който да се изтрие изборът", async () => {
+    api.getCities.mockResolvedValue({ ok: false, status: 503 });
+    page(APPROVED);
+    await show();
+    expect(within(coverage()).getByText(t("coverage.form.loadFailed"))).toBeInTheDocument();
+    expect(within(coverage()).queryByRole("button")).toBeNull();
+  });
+
   it("уводът не казва, че попълненото веднага се вижда", async () => {
     page(APPROVED);
     await show();

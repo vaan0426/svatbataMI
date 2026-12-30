@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
 import type { BusinessDetail, CoverageScope, FirmCoverage as Coverage } from "@/lib/api/types";
@@ -70,6 +70,21 @@ describe("„Къде работи фирмата“", () => {
     expect(screen.queryByText(t("coverage.page.allShown"))).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: t("coverage.page.hide") }));
     expect(screen.queryByRole("list", { name: t("coverage.page.list") })).toBeNull();
+  });
+
+  describe("„Спрете движението“", () => {
+    afterEach(() => document.documentElement.removeAttribute("data-motion"));
+
+    it("картата с градовете мести камерата без плавно движение", async () => {
+      show(firm("towns"));
+      fireEvent.click(button());
+      await waitFor(() => expect(document.querySelectorAll("[data-town]")).toHaveLength(3));
+      fake.map.easeTo({ center: [25, 42.5], zoom: 7 });
+      expect(fake.map.lastMove?.animate).not.toBe(false);
+      document.documentElement.setAttribute("data-motion", "off");
+      fake.map.easeTo({ center: [24, 42], zoom: 8 });
+      expect(fake.map.lastMove?.animate).toBe(false);
+    });
   });
 
   it("цяла България: казва, че са градовете на сайта; картата не се зареди — списъкът остава", async () => {

@@ -193,7 +193,14 @@ export async function PageScreen({ rawFirm }: { rawFirm: string }) {
         </Card>
       </section>
 
-      <CoverageSection firm={page.id} writes={writes} result={coverage} cities={towns} />
+      <CoverageSection
+        firm={page.id}
+        writes={writes}
+        result={coverage}
+        // Само градовете на сайта: добавените за другата форма тук не могат да се избират.
+        cities={cities.ok ? cities.data : []}
+        nextTown={waiting?.fields.includes("city") ? waiting.city.name : undefined}
+      />
 
       <Photos page={page} />
     </div>

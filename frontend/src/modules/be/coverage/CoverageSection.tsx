@@ -17,11 +17,15 @@ export function CoverageSection({
   writes,
   result,
   cities,
+  nextTown,
 }: {
   firm: number;
   writes: boolean;
   result: ApiResult<OwnerCoverage>;
+  /** Градовете на сайта, както са дошли: в тях се избира. */
   cities: ReadonlyArray<{ slug: string; name: string }>;
+  /** Новият град на фирмата, докато чака одобрение. */
+  nextTown?: string;
 }) {
   let body;
   if (!result.ok) {
@@ -38,10 +42,12 @@ export function CoverageSection({
       // Списъкът с градовете не се е заредил: без него изборът би изтрил отметнатите.
       body = <p className="text-16 text-muted">{t("coverage.form.loadFailed")}</p>;
     } else {
-      body = <CoverageForm firm={firm} initial={coverageValues(result.data)} ownTown={own.name} towns={others} />;
+      // Друг свой град (одобрен междувременно): полетата тръгват от новите данни.
+      body = <CoverageForm key={own.slug} firm={firm} initial={coverageValues(result.data)} ownTown={own.name} towns={others} />;
     }
   }
-  const lead = writes && result.ok && result.data.can_choose;
+  const travels = result.ok && result.data.can_choose ? result.data : null;
+  const lead = writes && travels;
   return (
     <section aria-labelledby="coverage-title" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
@@ -49,6 +55,11 @@ export function CoverageSection({
           {t("coverage.form.title")}
         </h2>
         {lead ? <p className="max-w-prose text-14 text-muted">{t("coverage.form.lead")}</p> : null}
+        {travels && nextTown ? (
+          <p className="max-w-prose text-14 font-semibold">
+            {t("coverage.form.townWaits", { city: travels.own_town.name, next: nextTown })}
+          </p>
+        ) : null}
       </div>
       <Card className="max-w-3xl">{body}</Card>
     </section>

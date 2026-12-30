@@ -49,6 +49,16 @@ describe("„Къде работите“", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("чака нов град: казва се и без право на запис, но не за ресторант", () => {
+    const words = t("coverage.form.townWaits", { city: "София", next: "Варна" });
+    const waits = (data: Partial<OwnerCoverage>, writes: boolean) =>
+      render(<CoverageSection firm={5} writes={writes} cities={CITIES} nextTown="Варна" result={{ ok: true, data: { ...SAVED, ...data } }} />);
+    waits({}, false);
+    expect(screen.getByText(words)).toBeInTheDocument();
+    waits({ can_choose: false }, true);
+    expect(screen.getAllByText(words)).toHaveLength(1);
+  });
+
   it("не се зареди (и без градове): казва се и няма форма", () => {
     render(<CoverageSection firm={5} writes cities={CITIES} result={{ ok: false, status: 503 }} />);
     show({}, true, []);

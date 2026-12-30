@@ -295,7 +295,6 @@ export interface BusinessPackage {
   unit: PackageUnit;
 }
 
-/** GET /api/businesses/<id>/ */
 /** Докъде работи фирмата: само в своя град, в избрани градове или в цяла България. */
 export type CoverageScope = "town" | "towns" | "country";
 
@@ -312,6 +311,7 @@ export interface FirmCoverage {
   towns: CoverageTown[];
 }
 
+/** GET /api/businesses/<id>/ */
 export interface BusinessDetail extends BusinessListItem {
   photos: BusinessPhoto[];
   packages: BusinessPackage[];
