@@ -36,7 +36,9 @@ describe("обещанията", () => {
   });
 
   it("името на платената сватба се сменя само от екипа: „всичко може да се смени“ не се казва", () => {
-    expect(t("answers.wedding.savedText")).not.toMatch(/всичко/i);
+    for (const key of ["savedText", "changeInBasics"] as const) {
+      expect(t(`answers.wedding.${key}`)).not.toMatch(/всичко|каквото искате/i);
+    }
   });
 
   it("никой текст не обещава срок за изтриване и не показва вътрешни думи", () => {
