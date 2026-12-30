@@ -42,6 +42,14 @@ describe("настройката и „Основни данни“", () => {
     }
   });
 
+  it("възможните дати са поне две — и в двете подсказки", () => {
+    expect(setup.when.daysHint).toMatch(/^Напишете поне две дати/);
+    expect(wedding.ranges.when.daysHint).toMatch(/^Напишете поне две дати/);
+    // Една дата въпросът приема, но като точна; „Нова сватба“ праща към „Точна дата“.
+    expect(setup.when.daysHint).toContain("Ако е само една, я записваме като точна дата.");
+    expect(wedding.ranges.errors.daysFew).toContain("За една изберете „Точна дата“.");
+  });
+
   it("гостите „от – до“ се пишат еднакво, и над хиляда", () => {
     for (const [from, to] of [[80, 120], [999, 1000], [1000, 1200]] as const) {
       const words = guestsText({ ...EMPTY_ANSWERS, guestsFrom: from, guestsTo: to });
