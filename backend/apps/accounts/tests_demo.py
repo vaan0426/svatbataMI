@@ -249,7 +249,7 @@ class SeedTests(TestCase):
     def test_prices_are_in_euro_and_the_packages_fit_the_range(self):
         for firm in self.firms:
             with self.subTest(firm=firm.name):
-                packages = list(firm.packages.all())
+                packages = [p for p in firm.packages.all() if p.price is not None]
                 self.assertIn(len(packages), (1, 2, 3))
                 self.assertTrue(all(package.is_active for package in packages))
                 self.assertEqual(firm.currency, "EUR")
@@ -259,8 +259,27 @@ class SeedTests(TestCase):
                     self.assertGreater(package.price, 0)
                     self.assertGreaterEqual(package.price, firm.price_from)
                     self.assertLessEqual(package.price, firm.price_to)
-        counts = {firm.packages.count() for firm in self.firms}
+        counts = {firm.packages.filter(price__isnull=False).count() for firm in self.firms}
         self.assertEqual(counts, {1, 2, 3})
+
+    def test_two_sample_firms_have_a_service_on_request(self):
+        rows = ServicePackage.objects.filter(business__is_demo=True, price__isnull=True)
+        self.assertEqual(
+            {(row.business.name, row.name, row.unit) for row in rows},
+            {
+                ("Примерно фото студио „Светлина“", "Фотосесия извън града", ""),
+                ("Примерна сватбена агенция „Два пръстена“", "Сватба в чужбина", ""),
+            },
+        )
+        for row in rows:
+            with self.subTest(firm=row.business.name):
+                # До услуги с цена, накрая на списъка; ресторант няма такава.
+                others = row.business.packages.exclude(pk=row.pk)
+                self.assertTrue(others.exists())
+                self.assertTrue(all(other.price for other in others))
+                self.assertGreater(row.order, max(other.order for other in others))
+                self.assertNotEqual(row.business.category, ServiceCategory.VENUE)
+                self.assertNotIn("примерна цена", row.description)
 
     def test_the_demo_couple(self):
         couple = User.objects.get(email=demo.DEMO_COUPLE_EMAIL)
@@ -306,6 +325,15 @@ class SeedAgainTests(TestCase):
         self.assertEqual(report.firms.unchanged, 60)
         self.assertEqual(report.accounts.created + report.accounts.updated, 0)
         self.assertFalse(report.wedding_created)
+
+    def test_seeding_again_brings_back_a_service_on_request(self):
+        demo.seed()
+        row = ServicePackage.objects.get(business__is_demo=True, name="Сватба в чужбина")
+        row.price, row.unit = Decimal("5.00"), "hour"
+        row.save()
+        demo.seed()
+        row.refresh_from_db()
+        self.assertEqual((row.price, row.unit), (None, ""))
 
     def test_changes_made_by_visitors_are_brought_back_without_touching_the_password(self):
         demo.seed()

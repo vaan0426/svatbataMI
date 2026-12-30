@@ -348,6 +348,14 @@ PRICES = {
 }
 
 PACKAGE_DESCRIPTION = "Примерна услуга с примерна цена."
+ON_REQUEST_DESCRIPTION = "Примерна услуга, за която цената се уговаря."
+
+# Примерни услуги „при запитване“ по краткото име на фирмата, след услугите с цена. Ресторант
+# няма: неговите услуги са менютата му.
+SAMPLE_ON_REQUEST = {
+    "Светлина": "Фотосесия извън града",
+    "Два пръстена": "Сватба в чужбина",
+}
 
 # Малко по-ниски и по-високи цени, за да не са всички еднакви.
 PRICE_FACTORS = (Decimal("0.90"), Decimal("1.00"), Decimal("1.15"))
@@ -546,7 +554,8 @@ class FirmPlan:
     longitude: float
     price_from: Decimal
     price_to: Decimal
-    packages: tuple[tuple[str, Decimal, str], ...]
+    # (име, цена, мярка); без цена и мярка "" — „при запитване“.
+    packages: tuple[tuple[str, Decimal | None, str], ...]
     # Краткото име от CATALOGUE — по него е примерният обхват.
     nickname: str = ""
 
@@ -583,6 +592,9 @@ def firm_plans(cities: dict[str, City]) -> list[FirmPlan]:
         if offers:
             packages = tuple((name, price, PriceUnit.PERSON) for name, price in offers)
             price_to = max(price for _, price in offers)
+        price_from = min(price for _, price, _ in packages)
+        if nickname in SAMPLE_ON_REQUEST:
+            packages += ((SAMPLE_ON_REQUEST[nickname], None, ""),)
         plans.append(
             FirmPlan(
                 city_slug=slug,
@@ -597,7 +609,7 @@ def firm_plans(cities: dict[str, City]) -> list[FirmPlan]:
                 # за да има смисъл търсенето по разстояние.
                 latitude=round(city.latitude + ((place * 7) % 11 - 5) * 0.004, 6),
                 longitude=round(city.longitude + ((place * 5) % 9 - 4) * 0.005, 6),
-                price_from=min(price for _, price, _ in packages),
+                price_from=price_from,
                 price_to=price_to,
                 packages=packages,
                 nickname=nickname,
@@ -749,6 +761,10 @@ def _firm_values(plan: FirmPlan, city: City) -> dict:
     }
 
 
+def _package_description(price: Decimal | None) -> str:
+    return ON_REQUEST_DESCRIPTION if price is None else PACKAGE_DESCRIPTION
+
+
 def _sync_packages(business: Business, plan: FirmPlan) -> bool:
     """Услугите на фирмата стават точно тези от плана. Връща дали е сменено нещо."""
     changed = False
@@ -763,7 +779,7 @@ def _sync_packages(business: Business, plan: FirmPlan) -> bool:
         values = {
             "price": price,
             "unit": unit,
-            "description": PACKAGE_DESCRIPTION,
+            "description": _package_description(price),
             "is_active": True,
             "order": places[package.name],
         }
@@ -777,7 +793,7 @@ def _sync_packages(business: Business, plan: FirmPlan) -> bool:
         ServicePackage.objects.create(
             business=business,
             name=name,
-            description=PACKAGE_DESCRIPTION,
+            description=_package_description(price),
             price=price,
             unit=unit,
             is_active=True,
