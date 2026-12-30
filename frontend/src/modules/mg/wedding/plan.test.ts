@@ -88,7 +88,19 @@ describe("pickWedding", () => {
     expect(pickWedding([], [], NOW)).toBeNull();
   });
 
-  it("предстоящата, която човекът води, е преди чуждата", () => {
+  it("приелият поканата планира в общата сватба, дори да има своя", () => {
+    const list = [wedding(1, null), wedding(2, "2027-05-01")];
+    const picked = pickWedding([me(1, "owner"), me(2, "partner")], list, NOW);
+    expect(picked?.wedding.id).toBe(2);
+    expect(picked?.me?.my_role).toBe("partner");
+  });
+
+  it("минала обща срещу предстояща своя → своята", () => {
+    const list = [wedding(1, "2025-05-01"), wedding(2, "2027-05-01")];
+    expect(pickWedding([me(1, "partner"), me(2, "owner")], list, NOW)?.wedding.id).toBe(2);
+  });
+
+  it("предстоящата, която човекът води, е преди тази, в която помага", () => {
     const list = [wedding(1, null), wedding(2, "2027-05-01")];
     const picked = pickWedding([me(1, "helper"), me(2, "owner")], list, NOW);
     expect(picked?.wedding.id).toBe(2);

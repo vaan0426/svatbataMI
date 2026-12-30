@@ -31,6 +31,9 @@ import { ButtonLink, Card, ErrorState, IconPad, KindIcon, Notice, PageHeader, ty
 import type { SetupAnswers } from "./setup/answers";
 import { draftWasSent, readDraftToSave, readSetupDraft } from "./setup/draft";
 import { formValuesFromAnswers, formValuesFromInput } from "./setup/toWedding";
+import { InvitationNote } from "./partner/InvitationNote";
+import { PartnerBlock } from "./partner/PartnerBlock";
+import { coupleRole, readDone } from "./partner/view";
 import { SummaryBlock } from "./tasks/SummaryBlock";
 import { ForgetAnswers, SavedNote } from "./wedding/AnswersNotes";
 import { BudgetSummary } from "./wedding/BudgetSummary";
@@ -487,11 +490,22 @@ export async function MyWeddingScreen({
   const wanted = draft !== null && (done === ANSWERS_CHECK || done === ANSWERS_FILL || (await readDraftToSave()) !== null);
   const waiting = answers === "waiting";
   const others = waiting && draft !== null && !(await draftWasSent());
+  // Какво стана с поканата (?gotovo=) — и без сватба: напусналият може да остане без своя.
+  const partnerDone = readOnly ? null : readDone(query);
+  const invited =
+    !readOnly && session.user.email_verified ? await InvitationNote({ token }) : null;
+  const partnerNotes =
+    partnerDone || invited ? (
+      <>
+        {partnerDone ? <Notice tone="success">{partnerDone}</Notice> : null}
+        {invited}
+      </>
+    ) : null;
   if (!picked) {
     if (readOnly) return <PageHeader title={t("nav.pages.myWedding")} />;
     const field = query[ANSWERS_FIELD_PARAM];
     // Вика се направо (не като елемент), както SummaryBlock.
-    return await firstWedding({
+    const first = await firstWedding({
       token,
       cityOptions,
       emailVerified: session.user.email_verified,
@@ -501,6 +515,12 @@ export async function MyWeddingScreen({
       wanted,
       check: done === ANSWERS_CHECK ? { field: typeof field === "string" ? field : null } : null,
     });
+    return (
+      <>
+        {partnerNotes ? <div className="mb-5 flex flex-col gap-4">{partnerNotes}</div> : null}
+        {first}
+      </>
+    );
   }
 
   const { wedding, me } = picked;
@@ -532,9 +552,21 @@ export async function MyWeddingScreen({
   // Копието на устройството никога не се трие мълчаливо: казва се, че е там, без имена и суми (общо
   // устройство). Другите бележки с „Изтрийте отговорите“ махат и него и сами го казват.
   const onDevice = draft !== null && !waiting && !offer.note;
+  const role = coupleRole(me);
+  // Своята сватба на другия от двойката: запазена, но не се показва.
+  const ownTitle =
+    role === "partner"
+      ? (list.data.results.find(
+          (item) =>
+            item.id !== wedding.id &&
+            isActiveWedding(item) &&
+            session.weddings.some((mine) => mine.id === item.id && mine.my_role === "owner"),
+        )?.title ?? null)
+      : null;
 
   return (
     <div className="flex flex-col gap-8 pb-8">
+      {partnerNotes}
       {saved ? <SavedNote canHide={answers === "saved"} /> : null}
       {have ? (
         <Notice action={onDevice ? <ForgetAnswers /> : null}>
@@ -557,6 +589,19 @@ export async function MyWeddingScreen({
       <WeddingHero wedding={wedding} me={me} cityName={cityName} />
 
       <BasicsBlock wedding={wedding} me={me} cityName={cityName} />
+
+      {role
+        ? await PartnerBlock({
+            token,
+            wedding: wedding.id,
+            role,
+            query,
+            demo: readOnly,
+            verified,
+            passed,
+            ownTitle,
+          })
+        : null}
 
       {hasRight(me, "tasks:read") ? await SummaryBlock({ token, wedding: wedding.id }) : null}
 

@@ -17,6 +17,9 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 
 const api = vi.hoisted(() => ({ listWeddings: vi.fn(), getCities: vi.fn(), getWeddingBudget: vi.fn(), getWeddingAnswers: vi.fn() }));
 vi.mock("@/lib/api", () => api);
+// Поканата към другия от двойката има свои проби (mg/partner).
+vi.mock("./partner/InvitationNote", () => ({ InvitationNote: async () => null }));
+vi.mock("./partner/PartnerBlock", () => ({ PartnerBlock: async () => null }));
 const session = vi.hoisted(() => ({ requireUser: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("@/lib/session", () => session);
 const draft = vi.hoisted(() => ({ readSetupDraft: vi.fn(), readDraftToSave: vi.fn(), draftWasSent: vi.fn() }));

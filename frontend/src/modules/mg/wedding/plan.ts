@@ -78,9 +78,10 @@ export function isActiveWedding(wedding: Pick<Wedding, "date">, now: Date = new 
 }
 
 /**
- * Коя сватба да покажем — едно правило за всички екрани: предстояща, в която човекът е
- * собственик; предстояща, в която е другият от двойката; всяка предстояща; последната минала,
- * в която е собственик; последната минала, в която е другият; накрая последната изобщо.
+ * Коя сватба да покажем — едно правило за всички екрани: предстояща, в която е другият от
+ * двойката (приел поканата на другия, той планира там, дори да има и своя); предстояща, в която
+ * е собственик; всяка предстояща; последната минала, в която е собственик; последната минала,
+ * в която е другият; накрая последната изобщо.
  * Сървърът подрежда списъка: без дата първо, после по дата.
  */
 export function chooseWedding<W extends { date: string | null; my_role: WeddingRole | null }>(
@@ -91,8 +92,8 @@ export function chooseWedding<W extends { date: string | null; my_role: WeddingR
   const active = weddings.filter((wedding) => isActiveWedding(wedding, now));
   const past = weddings.filter((wedding) => !isActiveWedding(wedding, now));
   return (
-    active.find(as("owner")) ??
     active.find(as("partner")) ??
+    active.find(as("owner")) ??
     active[0] ??
     past.filter(as("owner")).at(-1) ??
     past.filter(as("partner")).at(-1) ??

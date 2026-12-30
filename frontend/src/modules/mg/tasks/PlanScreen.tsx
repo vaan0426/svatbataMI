@@ -7,6 +7,8 @@ import type { PersonalTrack, Task, TrackState } from "@/lib/api/tasks";
 import { tasksHref } from "@/lib/routes";
 import { ButtonLink, Card, EmptyState, ErrorState, Notice, PAGE_SIZE, Pagination, pageCount } from "@/ui";
 
+import { isActiveWedding } from "../wedding/plan";
+
 import { ActionNote } from "./ActionNote";
 import { kindOptions } from "./context";
 import { loadFirmData, type FirmData } from "./firmData";
@@ -32,7 +34,8 @@ interface PlanProps {
   view: TaskView;
   step: Step;
   token: string;
-  wedding: { id: number; title: string };
+  /** date — за минала сватба не се казва, че другият може да бъде поканен. */
+  wedding: { id: number; title: string; date: string | null };
   canWrite: boolean;
   unverified: boolean;
   isDemo: boolean;
@@ -174,7 +177,7 @@ export async function PlanScreen({
               <p className="text-14">{commonSentence(state)}</p>
               <p className="text-14">{t(`tasks.plan.legend.${mine}`)}</p>
             </Card>
-            <Alone state={state} canWrite={canWrite} started />
+            {isActiveWedding(wedding) ? <Alone state={state} canWrite={canWrite} started /> : null}
             {form ? (
               <a
                 href={`#${ADD_ANCHOR}`}
@@ -196,7 +199,7 @@ export async function PlanScreen({
           </>
         ) : (
           <>
-            <Alone state={state} canWrite={canWrite} />
+            {isActiveWedding(wedding) ? <Alone state={state} canWrite={canWrite} /> : null}
             <Intro state={state} canWrite={canWrite} isDemo={isDemo} />
           </>
         )}

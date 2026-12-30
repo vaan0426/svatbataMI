@@ -28,6 +28,9 @@ const api = vi.hoisted(() => ({
   getTaskSummary: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
+// Поканата към другия от двойката има свои проби (mg/partner).
+vi.mock("../partner/InvitationNote", () => ({ InvitationNote: async () => null }));
+vi.mock("../partner/PartnerBlock", () => ({ PartnerBlock: async () => null }));
 const session = vi.hoisted(() => ({ requireUser: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("@/lib/session", () => session);
 vi.mock("./actions", () => ({

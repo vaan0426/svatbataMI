@@ -25,6 +25,18 @@ function offending(pattern: RegExp): string[] {
 
 // Бутоните и връзките, които правят нещо — повелително във „Вие“-форма.
 const ACTIONS: MessageKey[] = [
+  "partner.invite.send",
+  "partner.invite.make",
+  "partner.waiting.copy",
+  "partner.waiting.again",
+  "partner.waiting.withdraw",
+  "partner.joined.remove",
+  "partner.joined.leave",
+  "partner.page.signInAction",
+  "partner.page.registerAction",
+  "partner.page.signOut",
+  "partner.page.accept",
+  "partner.note.action",
   "common.send",
   "common.save",
   "common.cancel",

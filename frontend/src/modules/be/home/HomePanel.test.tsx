@@ -367,7 +367,7 @@ describe("HomePanel: двойка", () => {
   });
 
   it.each<[WeddingRole, string, string]>([
-    ["partner", "Вашата сватба", "Вие сте партньор в тази сватба."],
+    ["partner", "Вашата сватба", "Планирате тази сватба заедно с другия от двойката."],
     ["helper", "Сватба, в която помагате", "Сватба, в която помагате"],
   ])("поканен (%s) вижда същото с думите за ролята си", async (role, eyebrow, words) => {
     signedIn(me({ weddings: [meWedding(role)] }), WEDDING);
