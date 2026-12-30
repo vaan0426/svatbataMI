@@ -202,6 +202,7 @@ export function PlacePicker({
       // Докато има нещо за одобрение, записът не търси нищо и досегашното остава.
       if (waiting) return t(`map.picker.removedWaiting.${byAddress ? waiting : "noAddress"}`);
       if (afterCheck && state.opened !== townKey) return t("map.picker.removedWaiting.noAddress");
+      if (afterCheck) return t(`map.picker.removedApproved.${byAddress ? "address" : "byHand"}`);
       return t(byAddress ? "map.picker.removed" : "map.picker.byHand.removed");
     }
     if (changed) return t(state.town === townKey ? "map.picker.moved" : "map.picker.otherTown");

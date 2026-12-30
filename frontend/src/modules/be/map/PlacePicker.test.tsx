@@ -433,6 +433,19 @@ describe("одобрена страница: промяна, която чака
     expect(screen.getByRole("status")).toHaveTextContent(t("map.picker.removedWaiting.noAddress"));
   });
 
+  // Дали е написан и нов адрес, полето не знае: казва се и едното, и другото.
+  it.each([
+    [true, "след записа точката отпада и мястото се търси по адреса, ако в него има улица и номер."],
+    [false, "след записа точката ще изчезне от картата."],
+  ])("одобрена страница и махната точка: и двата случая (търсене: %s)", async (byAddress, same) => {
+    const user = userEvent.setup();
+    await show({ ...BASE, source: "manual", afterCheck: true, byAddress });
+    await user.click(remove());
+    expect(screen.getByRole("status")).toHaveTextContent(
+      `Точката е махната. Ако адресът и градът са същите, ${same} Ако сменяте някое от двете, досегашното място остава на страницата, докато екипът одобри промяната.`,
+    );
+  });
+
   it("чакащата точка и още един град: не се казва, че тя остава на страницата", async () => {
     const view = await show({ ...BASE, source: "manual", afterCheck: true, waiting: "town" });
     view.rerender(<Form {...BASE} source="manual" afterCheck waiting="town" town={VARNA} />);
