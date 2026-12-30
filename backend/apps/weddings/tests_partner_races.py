@@ -49,9 +49,6 @@ def together(*jobs):
 
 @skipUnless(connection.vendor == "postgresql", "нужни са две връзки към PostgreSQL")
 class RaceTests(TransactionTestCase):
-    # Числата от миграциите трябва да са налице и след изпразването на базата.
-    serialized_rollback = True
-
     def couple(self, number=0):
         owner = make_user(f"owner{number}@example.com")
         wedding = Wedding.objects.create(owner=owner, title=f"Сватба {number}")
