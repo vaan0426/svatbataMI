@@ -406,15 +406,47 @@ class ConfirmingTests(AnswersTestCase):
         self.assertTrue(User.objects.get().email_verified)
         self.assertIn("wedding", self.stored())
 
-    def test_a_new_password_through_the_letter_throws_waiting_answers_away(self):
-        # Чужд човек се регистрира с чужд имейл и „подхвърля“ сватба.
+    def set_password_by_letter(self, user):
+        data = {"token": make_token(user, RESET_PASSWORD), "password": "Nova-parola-2027"}
+        response = self.client.post(RESET_CONFIRM, data, format="json")
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_a_new_password_through_the_letter_throws_waiting_answers_away_and_says_so(self):
+        # Чужд човек се регистрира с чужд имейл и „подхвърля“ сватба — или самият човек
+        # е забравил паролата си: и в двата случая чува, че отговорите ги няма.
         self.register(wedding=self.wedding())
-        user = User.objects.get()
-        token = make_token(user, RESET_PASSWORD)
-        data = {"token": token, "password": "Nova-parola-2027"}
-        self.assertEqual(self.client.post(RESET_CONFIRM, data, format="json").status_code, 200)
+        body = self.set_password_by_letter(User.objects.get())
+        self.assertEqual(set(body), {"detail", "wedding"})
+        self.assertEqual(body["wedding"], "expired")
+        self.assertTrue(User.objects.get().email_verified)
         self.assertIsNone(self.stored())
         self.assertFalse(Wedding.objects.exists())
+        # Казва се веднъж.
+        self.assertEqual(set(self.set_password_by_letter(User.objects.get())), {"detail"})
+
+    def test_a_new_password_through_the_letter_says_when_only_the_mark_is_left(self):
+        self.register(wedding=self.wedding())
+        User.objects.update(wedding_answers=EXPIRED)
+        self.assertEqual(self.set_password_by_letter(User.objects.get())["wedding"], "expired")
+        self.assertIsNone(self.stored())
+
+    def test_a_new_password_through_the_letter_says_nothing_without_own_answers(self):
+        self.register()
+        self.assertEqual(set(self.set_password_by_letter(User.objects.get())), {"detail"})
+        # Стар код е заменил регистрацията, без да махне отговорите от предишната.
+        self.register(email="chuzhdi@example.com", wedding=self.wedding())
+        foreign = User.objects.get(email="chuzhdi@example.com")
+        foreign.terms_accepted_at += timedelta(minutes=1)
+        foreign.save(update_fields=["terms_accepted_at"])
+        self.assertEqual(set(self.set_password_by_letter(foreign)), {"detail"})
+        self.assertIsNone(self.stored(foreign.email))
+        # Екипът е направил профила фирмен: за него сватба няма (както при потвърждаването).
+        self.register(email="firma@example.com", wedding=self.wedding())
+        User.objects.filter(email="firma@example.com").update(account_kind="business")
+        firm = User.objects.get(email="firma@example.com")
+        self.assertEqual(set(self.set_password_by_letter(firm)), {"detail"})
+        self.assertIsNone(self.stored(firm.email))
 
     def set_password_in_the_admin(self, user):
         boss = User.objects.create_superuser(email="boss@example.com", password=PASSWORD)
@@ -512,9 +544,7 @@ class ConfirmingTests(AnswersTestCase):
 
     def test_a_new_password_keeps_the_answers_of_a_confirmed_profile(self):
         user = self.waiting_user()
-        token = make_token(user, RESET_PASSWORD)
-        data = {"token": token, "password": "Nova-parola-2027"}
-        self.client.post(RESET_CONFIRM, data, format="json")
+        self.assertEqual(set(self.set_password_by_letter(user)), {"detail"})
         self.assertIn("wedding", self.stored(user.email))
 
 

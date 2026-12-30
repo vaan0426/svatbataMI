@@ -110,8 +110,14 @@ class PasswordResetConfirmView(PublicView):
 
     def post(self, request):
         serializer = self.checked(PasswordResetConfirmSerializer)
-        services.set_new_password(serializer.user, serializer.validated_data["password"])
-        return Response({"detail": PASSWORD_CHANGED})
+        outcome = services.set_new_password(
+            serializer.user, serializer.validated_data["password"]
+        )
+        body = {"detail": PASSWORD_CHANGED}
+        if outcome:
+            # Както при потвърждаването; вижда го само този с връзката от писмото.
+            body["wedding"] = outcome
+        return Response(body)
 
 
 class LoginView(TokenObtainPairView):
