@@ -39,6 +39,8 @@ describe("запис на обхвата", () => {
   it("бележката след запис и уводът не твърдят, че страницата вече се вижда", () => {
     expect(t("coverage.form.saved")).toContain("Когато двойките виждат страницата ви,");
     expect(t("coverage.form.saved")).not.toContain("На страницата ви се вижда");
+    // Пазената страница на търсенето няма горна граница: срок не се обещава.
+    expect(t("coverage.form.saved")).not.toContain("минута");
     expect(t("coverage.form.lead")).not.toContain("Това се вижда на страницата ви");
   });
 
