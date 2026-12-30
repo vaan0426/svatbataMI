@@ -3,6 +3,7 @@
 tests_owner_admin.py."""
 
 import json
+from datetime import timedelta
 from unittest import mock
 
 from django.core import mail as django_mail
@@ -161,6 +162,20 @@ class WaitingTests(ChangeData):
                 answer = self.patch(description=f"Ново описание след {field}.")
                 self.assertFalse(answer["sent_for_check"])
                 self.assertEqual((self.row().pk, self.row().replaced), (first.pk, 0))
+
+    def test_a_new_change_takes_nothing_from_one_with_nothing_left(self):
+        """Старата вече е на страницата: новата не чака от нейната дата."""
+        self.patch(name=NEW_NAME)
+        long_ago = timezone.now() - timedelta(days=60)
+        PageChange.objects.filter(business=self.firm).update(
+            waiting_since=long_ago, sent_at=long_ago, replaced=3
+        )
+        Business.objects.filter(pk=self.firm.pk).update(name=NEW_NAME)
+        self.assertTrue(self.patch(name="Съвсем нова")["sent_for_check"])
+        row = self.row()
+        self.assertEqual((row.name, row.replaced), ("Съвсем нова", 0))
+        self.assertEqual(row.waiting_since, row.sent_at)
+        self.assertGreater(row.waiting_since, long_ago)
 
     def test_a_pin_of_a_typed_address_does_not_replace_the_one_on_the_page(self):
         self.patch(name="Зала Рози", address="ул. Друга 5", latitude=HERE[0], longitude=HERE[1])

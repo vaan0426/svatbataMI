@@ -144,7 +144,12 @@ def ask_for_change(business: Business, values: dict, pin) -> None:
     old = PageChange.objects.filter(business=business).first()
     now = timezone.now()
     replaced, since = 0, now
-    if old is not None and old.state == PageChangeState.WAITING:
+    # Ред, чиито данни вече са на страницата, не е чакал: новата не наследява нищо от него.
+    if (
+        old is not None
+        and old.state == PageChangeState.WAITING
+        and page_changes.changed_fields(business, old)
+    ):
         replaced, since = min(old.replaced + 1, MAX_REPLACED), old.waiting_since
     if old is not None:
         old.delete()
