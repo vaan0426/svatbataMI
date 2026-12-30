@@ -598,6 +598,10 @@ class OwnAnswersTests(AnswersTestCase):
                 self.assertEqual(self.client.get(ME).json()["user"]["wedding_answers"], "")
                 self.client.force_authenticate(None)
         self.assertFalse(Wedding.objects.exists())
+        # И бележката „запазихме отговорите ви“ не е за профил на фирма.
+        User.objects.update(wedding_answers={"saved": True})
+        self.signed_in(User.objects.get())
+        self.assertEqual(self.client.get(ME).json()["user"]["wedding_answers"], "")
 
     def test_a_wedding_made_by_hand_clears_the_waiting_answers(self):
         owner = self.waiting_user()
