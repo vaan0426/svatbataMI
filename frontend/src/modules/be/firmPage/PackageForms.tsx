@@ -85,7 +85,6 @@ export function PackageForm({
           ) : null}
         </div>
       </div>
-      {savedPrice ? <input type="hidden" name="had_price" value="1" /> : null}
       <Checkbox name="is_active" label={t("firmPage.packages.visible")} defaultChecked={value("is_active", "1") === "1"} />
       <div className="flex flex-wrap gap-3">
         <SubmitButton size="lg">{creating ? t("firmPage.packages.add") : t("common.save")}</SubmitButton>

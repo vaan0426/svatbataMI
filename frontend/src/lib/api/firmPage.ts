@@ -109,6 +109,8 @@ export type OwnerPageInput = Partial<{
 
 export interface OwnerPackage extends BusinessPackage {
   is_active: boolean;
+  /** Само в отговора на записа, който е изтрил досегашна цена. */
+  price_removed?: boolean;
 }
 
 export interface PackageInput {

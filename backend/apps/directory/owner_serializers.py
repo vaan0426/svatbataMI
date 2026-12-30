@@ -293,6 +293,13 @@ class OwnerPackageSerializer(serializers.ModelSerializer):
         model = ServicePackage
         fields = ["id", "name", "description", "price", "unit", "is_active"]
 
+    def to_representation(self, package):
+        data = super().to_representation(package)
+        # Само в отговора на записа, който е изтрил цена (owner_page.change_package).
+        if getattr(package, "price_removed", False):
+            data["price_removed"] = True
+        return data
+
 
 class MoveSerializer(serializers.Serializer):
     STEPS = {"earlier": -1, "later": 1}

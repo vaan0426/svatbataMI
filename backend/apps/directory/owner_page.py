@@ -239,14 +239,17 @@ def add_package(user, business_id, values: dict) -> ServicePackage:
 
 def change_package(user, business_id, package_id: int, values: dict) -> ServicePackage:
     """Променя услугата. Изтрита междувременно (втори раздел или втори човек) е
-    просто липсваща."""
+    просто липсваща. price_removed: точно този запис е изтрил цена — познава се под
+    заключването, не по това, което формата е видяла, когато е отворена."""
     with transaction.atomic():
         business = lock_firm(user, business_id)
         package = find_or_404(packages_of(business), package_id)
+        had_price = package.price is not None
         for name, value in values.items():
             setattr(package, name, value)
         # Само сменените полета: мястото в списъка не се пипа.
         package.save(update_fields=[*values, "updated_at"])
+    package.price_removed = had_price and package.price is None
     return package
 
 

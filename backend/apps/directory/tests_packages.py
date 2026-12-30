@@ -104,6 +104,21 @@ class PackageTests(OwnerData):
         self.add("С цена")
         self.assertIs(said(), True)
 
+    def test_the_save_says_when_it_removed_a_price(self):
+        pk = self.add().json()["id"]
+        url = self.url(f"packages/{pk}/")
+
+        def removed(body) -> bool:
+            response = self.client.patch(url, body, format="json")
+            self.assertEqual(response.status_code, 200, response.content)
+            return response.json().get("price_removed", False)
+
+        self.assertIs(removed({"price": None}), True)
+        self.assertIs(removed({"price": None}), False)
+        self.assertIs(removed({"price": "300.00", "unit": "person"}), False)
+        self.assertIs(removed({"name": "Друго име"}), False)
+        self.assertIs(removed({"price": None}), True)
+
     def test_switching_to_on_request_and_back(self):
         pk = self.add("А", price="500", unit="hour").json()["id"]
         url = self.url(f"packages/{pk}/")
