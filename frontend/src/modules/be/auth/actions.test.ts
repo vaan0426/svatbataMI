@@ -240,6 +240,20 @@ describe("resetPasswordAction", () => {
     expect(session.clearSessionCookies).toHaveBeenCalled();
   });
 
+  it("чакащите отговори са изхвърлени → остава тук и го казва; бисквитките за входа пак се махат", async () => {
+    api.confirmPasswordReset.mockResolvedValue({ ok: true, data: { detail: "x", wedding: "expired" } });
+    const state = await resetPasswordAction(
+      initialFormState,
+      form({ token: "k:1", password: "nova-parola-1", password_again: "nova-parola-1" }),
+    );
+    expect(state).toEqual({ ok: true, message: t("auth.signIn.passwordChanged"), values: { wedding: "expired" } });
+    expect(session.clearSessionCookies).toHaveBeenCalled();
+    expect(redirectMock).not.toHaveBeenCalled();
+    // Копието на устройството и желанието за запазване остават: входът ще предложи точно тях.
+    expect(draft.clearSetupDraft).not.toHaveBeenCalled();
+    expect(draft.dropSaveIntent).not.toHaveBeenCalled();
+  });
+
   it("стара връзка → „поискайте нова“", async () => {
     api.confirmPasswordReset.mockResolvedValue({ ok: false, status: 400, fieldErrors: { token: ["x"] } });
     const state = await resetPasswordAction(initialFormState, form({ token: "k", password: "a1b2c3d4e5", password_again: "a1b2c3d4e5" }));

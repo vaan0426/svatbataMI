@@ -9,11 +9,26 @@ import { ButtonLink, Field, Notice, PasswordInput, SubmitButton, useFocusOnError
 
 import { resetPasswordAction } from "./actions";
 
-/** Нова парола два пъти; ключът от писмото е в скрито поле. Успех → входът с бележка. */
+/**
+ * Нова парола два пъти; ключът от писмото е в скрито поле. Успех → входът с бележка; ако чакащите
+ * отговори за сватбата вече ги няма, успехът и лошата новина се казват тук, в отделни бележки.
+ */
 export function ResetPasswordForm({ token }: { token: string }) {
   const [state, action] = useActionState(resetPasswordAction, initialFormState);
   const formRef = useRef<HTMLFormElement>(null);
   useFocusOnError(formRef, state);
+
+  if (state.ok) {
+    return (
+      <div className="flex flex-col gap-4">
+        <Notice tone="success">{t("auth.signIn.passwordChanged")}</Notice>
+        {state.values?.wedding === "expired" ? <Notice tone="warning">{t("answers.verify.expired")}</Notice> : null}
+        <div>
+          <ButtonLink href={routes.signIn}>{t("auth.verify.toSignIn")}</ButtonLink>
+        </div>
+      </div>
+    );
+  }
 
   if (state.fieldErrors?.token) {
     return (
