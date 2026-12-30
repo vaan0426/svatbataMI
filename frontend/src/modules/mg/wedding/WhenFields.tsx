@@ -97,6 +97,8 @@ export function WhenFields({ value, errors, maxDays, today }: WhenFieldsProps) {
       <RadioCards
         name="when"
         legend={t("wedding.ranges.when.legend")}
+        // Заглавието на въпроса — както на другите три.
+        className="[&>legend]:text-16 [&>legend]:text-ink"
         options={WHEN_FORMS.map((form) => ({ value: form, label: t(`wedding.ranges.when.kinds.${form}`) }))}
         defaultValue={kind}
         error={errors.date_form}

@@ -38,6 +38,10 @@ export interface WeddingFormProps {
   fromAnswers?: "device" | "profile";
 }
 
+// В „Основни данни“ четирите въпроса (къде, бюджет, гости, кога) са с един размер и вид — този на
+// заглавията на бюджета и гостите (RangeFields).
+const QUESTION_CITY = "[&>label]:text-16 [&>label]:text-ink";
+
 // Стойностите, от които зависи какво показват полетата за „кога“.
 // От тях е ключът на полетата: React не обновява отметките на вече показана форма.
 const WHEN_VALUES = [
@@ -101,6 +105,7 @@ export function WeddingForm({
       label={t(long ? "setup.city.label" : "wedding.create.cityLabel")}
       hint={long ? t("setup.city.hintLong") : undefined}
       error={errors.city}
+      className={long ? QUESTION_CITY : undefined}
     >
       <Select
         name="city"
