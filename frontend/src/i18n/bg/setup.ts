@@ -15,6 +15,7 @@ export const setup = {
     label: "Въпросите стъпка по стъпка",
     pregled: "Преглед",
     answered: "(има отговор)",
+    passed: "(вече мина)",
   },
   questions: {
     kade: "Къде ще е сватбата?",

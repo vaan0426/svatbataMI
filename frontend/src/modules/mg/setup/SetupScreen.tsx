@@ -12,7 +12,7 @@ import { Card, Container, Notice, PageHeader } from "@/ui";
 import { VENUE_KIND } from "../../be/search/filters";
 import { loadSearchLists } from "../../be/search/lists";
 
-import { EMPTY_ANSWERS, fieldsFromAnswers } from "./answers";
+import { EMPTY_ANSWERS, fieldsFromAnswers, isPastWhen } from "./answers";
 import { readDraftToSave, readSentMark, readSetupDraft } from "./draft";
 import { offersRegistration, SaveBlock } from "./SaveBlock";
 import { SetupReview } from "./SetupReview";
@@ -82,7 +82,9 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
   const answers = draft ?? EMPTY_ANSWERS;
   const step: SetupStep = SETUP_STEPS.find((item) => item === asked) ?? (draft ? "pregled" : "kade");
   const texts = answerTexts(answers, lists.cities, today);
-  const answered = SETUP_STEPS.filter((item) => item !== "pregled" && texts[item] !== null);
+  // Минало време не се брои за готов отговор: редът казва същото като прегледа.
+  const passed: readonly SetupStep[] = isPastWhen(answers.when, today) ? ["koga"] : [];
+  const answered = SETUP_STEPS.filter((item) => item !== "pregled" && texts[item] !== null && !passed.includes(item));
   const titleId = "setup-question";
 
   // „Запазете отговорите в профил“ — само на прегледа и само когато има какво да се запази.
@@ -120,7 +122,7 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
         {t("setup.progress", { number: SETUP_STEPS.indexOf(step) + 1, total: SETUP_STEPS.length, name: stepName(step) })}
       </p>
       <Card padding="none" className="gap-0! overflow-hidden">
-        <StepTabs open={step} answered={answered} />
+        <StepTabs open={step} answered={answered} passed={passed} />
         <div className="flex flex-col gap-5 p-5 sm:p-8">
           <div className="flex flex-col gap-2">
             <h1 id={titleId} className="text-26 sm:text-34">
