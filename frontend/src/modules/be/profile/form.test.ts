@@ -48,6 +48,7 @@ describe("profileFormValues и languageOptions", () => {
       account_kind: "personal",
       role: "couple",
       firm_kind: "",
+      wedding_answers: "",
       phone: "",
       country: "",
       language: "",

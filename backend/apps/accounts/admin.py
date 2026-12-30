@@ -8,13 +8,18 @@
 from django.contrib import admin
 from django.contrib.auth.admin import GroupAdmin as DjangoGroupAdmin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
-from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
+from django.contrib.auth.forms import (
+    AdminPasswordChangeForm,
+    AdminUserCreationForm,
+    UserChangeForm,
+)
 from django.contrib.auth.models import Group
 from django.utils.translation import gettext_lazy as _
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
 from apps.core.admin_tools import SuperuserOnly
 
+from . import answers
 from .models import User
 
 # Полетата, с които се дават права. Вижда ги и ги сменя само главният администратор.
@@ -41,8 +46,23 @@ class UserEditForm(UserChangeForm):
         fields = "__all__"
 
 
+class UserPasswordForm(AdminPasswordChangeForm):
+    """Нова парола от екипа.
+
+    На непотвърден профил маха чакащите отговори за сватба, както „нова парола“
+    (services.set_new_password): може да ги е пратил друг, със своята парола, а
+    новата ще потвърди имейла. Остава отметката, че ги няма: потвърждаването го казва.
+    """
+
+    def save(self, commit=True):
+        if not self.user.email_verified:
+            self.user.wedding_answers = answers.discarded(self.user)
+        return super().save(commit=commit)
+
+
 @admin.register(User)
 class UserAdmin(DjangoUserAdmin):
+    change_password_form = UserPasswordForm
     add_form = UserAddForm
     form = UserEditForm
     ordering = ("email",)
@@ -125,9 +145,10 @@ class UserAdmin(DjangoUserAdmin):
 
     def lookup_allowed(self, lookup, value, request):
         # Отсяването през адреса също е гледане: по скрито поле не се отсява,
-        # а по паролата — от никого.
+        # а по паролата и по отговорите за сватбата (имена, град, бюджет) — от
+        # никого, и от главния администратор: буква по буква те се познават.
         field = lookup.split("__", 1)[0]
-        if field == "password" or field in hidden_fields(request):
+        if field in {"password", "wedding_answers"} or field in hidden_fields(request):
             return False
         return super().lookup_allowed(lookup, value, request)
 
@@ -137,6 +158,14 @@ class UserAdmin(DjangoUserAdmin):
             return readonly
         # Достъп до таблото също дава само главният администратор.
         return (*readonly, "is_staff")
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        # Имейл, потвърден на ръка: паролата от регистрацията не е питана, затова
+        # чакащите отговори може да ги е пратил друг. Махат се веднага, за да не
+        # зависи от реда — после „нова парола“ вече не ги пипа.
+        if change and form.initial.get("email_verified_at") is None and obj.email_verified:
+            answers.clear(obj)
 
     def _is_a_colleague(self, request, obj) -> bool:
         """Профил на друг човек от екипа, отворен от някого, който не е главен администратор.

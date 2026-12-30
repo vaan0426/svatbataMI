@@ -8,6 +8,6 @@ export const metadata: Metadata = {
   title: t("nav.pages.myWedding"),
 };
 
-export default async function MyWeddingPage() {
-  return <MyWeddingScreen />;
+export default async function MyWeddingPage(props: PageProps<"/moyata-svatba">) {
+  return <MyWeddingScreen query={await props.searchParams} />;
 }

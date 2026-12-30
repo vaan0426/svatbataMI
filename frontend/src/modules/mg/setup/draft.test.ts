@@ -13,6 +13,13 @@ import { EMPTY_ANSWERS, type SetupAnswers, type SetupWhen } from "./answers";
 import {
   clearSetupDraft,
   decodeDraft,
+  draftWasSent,
+  dropSaveIntent,
+  markDraftSent,
+  markDraftToSave,
+  readDraftToSave,
+  readSentMark,
+  SAVE_INTENT_MAX_AGE,
   encodeDraft,
   readSetupDraft,
   SETUP_COOKIE,
@@ -145,5 +152,111 @@ describe("четенето и записът на отговорите", () => {
       [SETUP_COOKIE, "", { httpOnly: true, sameSite: "lax", path: "/", secure: false, maxAge: 0 }],
       [SETUP_COOKIE, "", { httpOnly: true, sameSite: "lax", path: "/", secure: false, maxAge: 0 }],
     ]);
+  });
+});
+
+describe("„искам да ги запазя в профил“", () => {
+  const stored = (data: object) => jar.get.mockReturnValue({ value: cookie({ city: "ruse", ...data }) });
+
+  it("важи един час", async () => {
+    stored({ save: seconds });
+    expect(await readDraftToSave(NOW + SAVE_INTENT_MAX_AGE * 1000)).toMatchObject({ city: "ruse" });
+    expect(await readDraftToSave(NOW + (SAVE_INTENT_MAX_AGE + 1) * 1000)).toBeNull();
+  });
+
+  it("без бележката няма намерение, а отговорите се четат", async () => {
+    stored({});
+    expect(await readDraftToSave(NOW)).toBeNull();
+    expect(decodeDraft(cookie({ city: "ruse" }), NOW)).toMatchObject({ city: "ruse" });
+  });
+
+  it("повредена бележка прави бисквитката празна", () => {
+    for (const save of ["1", 1.5, seconds + 10 * 24 * 60 * 60]) expect(decodeDraft(cookie({ city: "ruse", save }), NOW)).toBeNull();
+  });
+
+  it("натискането я слага, смененият отговор и отказът я махат", async () => {
+    jar.get.mockReturnValue({ value: encodeDraft({ ...EMPTY_ANSWERS, city: "ruse" }) });
+    await markDraftToSave();
+    const marked = jar.set.mock.calls.at(-1)![1] as string;
+    expect(JSON.parse(marked).save).toBeTypeOf("number");
+
+    jar.get.mockReturnValue({ value: marked });
+    // Преминаване от стъпка на стъпка записва същото: бележката остава.
+    await writeSetupDraft({ ...EMPTY_ANSWERS, city: "ruse" });
+    expect(JSON.parse(jar.set.mock.calls.at(-1)![1] as string).save).toBe(JSON.parse(marked).save);
+    await writeSetupDraft({ ...EMPTY_ANSWERS, city: "varna" });
+    expect(JSON.parse(jar.set.mock.calls.at(-1)![1] as string).save).toBeUndefined();
+    await dropSaveIntent();
+    expect(JSON.parse(jar.set.mock.calls.at(-1)![1] as string).save).toBeUndefined();
+  });
+});
+
+describe("бележките при преминаване между стъпките", () => {
+  const rewritten = () => JSON.parse(jar.set.mock.calls.at(-1)![1] as string) as { save?: number; sent?: boolean };
+  const now = () => Math.floor(Date.now() / 1000);
+
+  it("часът тече от натискането на „Запазете“, не от преминаването", async () => {
+    const pressed = now() - 50 * 60;
+    jar.get.mockReturnValue({ value: encodeDraft(FULL, Date.now(), pressed) });
+    await writeSetupDraft({ ...FULL });
+    expect(rewritten().save).toBe(pressed);
+  });
+
+  it("изтеклият час не се връща от преминаването", async () => {
+    jar.get.mockReturnValue({ value: encodeDraft(FULL, Date.now(), now() - SAVE_INTENT_MAX_AGE - 5, true) });
+    await writeSetupDraft({ ...FULL });
+    expect(rewritten().save).toBeUndefined();
+    expect(rewritten().sent).toBe(true);
+  });
+});
+
+describe("бележката „пратени с регистрацията“", () => {
+  const keepLast = () => {
+    const value = jar.set.mock.calls.at(-1)![1] as string;
+    jar.get.mockReturnValue({ value });
+    return JSON.parse(value) as { sent?: unknown; save?: unknown };
+  };
+
+  it("остава при същите отговори и при отказ за запазване; при сменен става „предишните“", async () => {
+    jar.get.mockReturnValue({ value: encodeDraft(FULL) });
+    expect(await draftWasSent()).toBe(false);
+    await markDraftSent();
+    expect(keepLast()).toMatchObject({ sent: true });
+    expect(await draftWasSent()).toBe(true);
+
+    await writeSetupDraft({ ...FULL });
+    expect(keepLast().sent).toBe(true);
+    await markDraftToSave();
+    expect(keepLast().sent).toBe(true);
+    await dropSaveIntent();
+    expect(keepLast()).toMatchObject({ sent: true });
+    expect(keepLast().save).toBeUndefined();
+
+    await writeSetupDraft({ ...FULL, guestsTo: 121 });
+    expect(keepLast().sent).toBe("old");
+    expect(await draftWasSent()).toBe(false);
+    expect(await readSentMark()).toBe("old");
+    // Остава и след още една промяна, преминаване и „Запазете“; ново изпращане я прави пак „пратени“.
+    await writeSetupDraft({ ...FULL, guestsTo: 122 });
+    expect(keepLast().sent).toBe("old");
+    await writeSetupDraft({ ...FULL, guestsTo: 122 });
+    expect(keepLast().sent).toBe("old");
+    await markDraftToSave();
+    expect(keepLast().sent).toBe("old");
+    await dropSaveIntent();
+    expect(keepLast().sent).toBe("old");
+    await markDraftSent();
+    expect(keepLast().sent).toBe(true);
+  });
+
+  it("непращани отговори не стават „предишни“ при смяна", async () => {
+    jar.get.mockReturnValue({ value: encodeDraft(FULL) });
+    await writeSetupDraft({ ...FULL, guestsTo: 121 });
+    expect(keepLast().sent).toBeUndefined();
+    expect(await readSentMark()).toBe(false);
+  });
+
+  it("друга стойност на бележката прави бисквитката празна", () => {
+    for (const sent of [false, 1, "true", "new"]) expect(decodeDraft(cookie({ city: "ruse", sent }), NOW)).toBeNull();
   });
 });

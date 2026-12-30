@@ -21,6 +21,7 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 
 from apps.core import mail
 
+from . import answers
 from .models import AccountKind, User, clean_email
 from .tokens import RESET_PASSWORD, VERIFY_EMAIL, lifetime_hours, make_token
 
@@ -69,6 +70,8 @@ PROFILE_DEFAULTS = {
     "phone": "",
     "country": "",
     "language": "",
+    # Втора регистрация без отговори маха тези от първата.
+    "wedding_answers": None,
 }
 
 
@@ -93,7 +96,7 @@ def is_unclaimed_registration(user) -> bool:
     )
 
 
-def register(*, email: str, password: str, **profile) -> None:
+def register(*, email: str, password: str, wedding: dict | None = None, **profile) -> None:
     """Прави нов профил и праща писмото за потвърждаване.
 
     Не връща нищо нарочно: навън не се казва дали имейлът вече е бил зает.
@@ -106,8 +109,19 @@ def register(*, email: str, password: str, **profile) -> None:
       имена, съгласие) и писмото тръгва пак. Така чужд човек не може да
       „запази“ нечий имейл със своя парола: собственикът на пощата се
       регистрира и потвърждава със своята (виж VerifyEmailSerializer).
+
+    `wedding` са проверени отговори за сватбата. Записват се САМО в профил,
+    който тази регистрация прави или заменя — в същия INSERT или UPDATE като
+    паролата. В заварен профил не влизат никога.
     """
     email = clean_email(email)
+    # Винаги и преди да се търси имейлът: старите отговори се трият без
+    # часовник, а работата е еднаква за всеки.
+    answers.sweep()
+    # Едно и също време за съгласието и за отговорите: по него се познава, че са от
+    # тази регистрация (answers.packed).
+    now = timezone.now()
+    waiting = answers.packed(wedding, now)
     existing = User.objects.filter(email=email).first()
     if existing is None:
         try:
@@ -115,8 +129,9 @@ def register(*, email: str, password: str, **profile) -> None:
                 user = User.objects.create_user(
                     email=email,
                     password=password,
-                    terms_accepted_at=timezone.now(),
+                    terms_accepted_at=now,
                     privacy_version=settings.PRIVACY_VERSION,
+                    wedding_answers=waiting,
                     **profile,
                 )
         except IntegrityError:
@@ -125,9 +140,22 @@ def register(*, email: str, password: str, **profile) -> None:
         send_verification(user)
         return
     if is_unclaimed_registration(existing):
-        _replace_registration(existing, password, profile)
-        send_verification(existing)
-        return
+        # Между прочитането и записа собственикът може да е потвърдил имейла:
+        # редът се заключва и се проверява пак, за да не пипаме потвърден профил.
+        with transaction.atomic():
+            locked = User.objects.select_for_update().filter(pk=existing.pk).first()
+            replaced = locked is not None and is_unclaimed_registration(locked)
+            if replaced:
+                _replace_registration(
+                    locked, password, {**profile, "wedding_answers": waiting}, now
+                )
+        if replaced:
+            send_verification(locked)
+            return
+        if locked is None:
+            make_password(password)
+            return
+        existing = locked
     # Същата работа, както при нов профил: по времето на отговора да не личи,
     # че имейлът е зает.
     make_password(password)
@@ -137,13 +165,12 @@ def register(*, email: str, password: str, **profile) -> None:
         send_verification(existing)
 
 
-def _replace_registration(user, password: str, profile: dict) -> None:
+def _replace_registration(user, password: str, profile: dict, now) -> None:
     """Новата регистрация заема мястото на старата, непотвърдена.
 
     Смяната на паролата спира и всички входове, отворени със старата
-    (виж User.save).
+    (виж User.save). `now` е часът на новото съгласие.
     """
-    now = timezone.now()
     values = {**PROFILE_DEFAULTS, **profile}
     for name, value in values.items():
         setattr(user, name, value)
@@ -194,18 +221,48 @@ def request_password_reset(email: str) -> None:
         send_password_reset(user)
 
 
+class ChangedMeanwhile(Exception):
+    """Профилът е сменен или изтрит, докато се потвърждаваше."""
+
+
+def confirm_email(user) -> str | None:
+    """Потвърждава имейла и прави сватбата от чакащите отговори, в една транзакция.
+
+    `user` е профилът с паролата, която току-що е проверена. Ако междувременно
+    друга регистрация е сменила паролата или съгласието (а с тях и отговорите) —
+    ChangedMeanwhile. Връща каквото answers.make_wedding.
+    """
+    with transaction.atomic():
+        locked = User.objects.select_for_update().filter(pk=user.pk).first()
+        if (
+            locked is None
+            or locked.password != user.password
+            or locked.terms_accepted_at != user.terms_accepted_at
+        ):
+            raise ChangedMeanwhile
+        if locked.email_verified:
+            return None
+        locked.mark_email_verified()
+        return answers.make_wedding(locked)
+
+
 def set_new_password(user, password: str) -> None:
     """Сменя паролата след връзка от писмо.
 
     Който е отворил връзката, чете пощата на този имейл — затова имейлът се
     брои и за потвърден. Смяната на паролата спира всички отворени входове
     (виж User.save).
+
+    Тук не се пита паролата от регистрацията, затова чакащите отговори за
+    сватба на непотвърден профил се изхвърлят: иначе чужд човек би „подхвърлил“
+    сватба на собственика на пощата.
     """
     user.set_password(password)
     fields = ["password"]
     if not user.email_verified:
         user.email_verified_at = timezone.now()
-        fields.append("email_verified_at")
+        user.wedding_answers = None
+        fields += ["email_verified_at", "wedding_answers"]
     user.save(update_fields=fields)
 
 

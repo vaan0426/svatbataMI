@@ -9,9 +9,10 @@ import { routes } from "@/lib/routes";
 import { Field, Input, Notice, PasswordInput, SubmitButton, useFocusOnError } from "@/ui";
 
 import { signInAction } from "./actions";
+import { AnswersChoice } from "./AnswersChoice";
 
 /** Входът: имейл и парола. „next“ се проверява пак на сървъра (safeNext). */
-export function SignInForm({ next }: { next: string | null }) {
+export function SignInForm({ next, withAnswers = false }: { next: string | null; withAnswers?: boolean }) {
   const [state, action] = useActionState(signInAction, initialFormState);
   const formRef = useRef<HTMLFormElement>(null);
   useFocusOnError(formRef, state);
@@ -25,6 +26,7 @@ export function SignInForm({ next }: { next: string | null }) {
       <Field label={t("auth.password")} error={state.fieldErrors?.password} required>
         <PasswordInput name="password" autoComplete="current-password" />
       </Field>
+      {withAnswers ? <AnswersChoice screen="signIn" checked={state.values?.keep_answers !== ""} /> : null}
       <SubmitButton size="lg" fullWidth>
         {t("auth.signIn.submit")}
       </SubmitButton>

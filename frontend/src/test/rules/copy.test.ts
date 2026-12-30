@@ -69,6 +69,16 @@ const ACTIONS: MessageKey[] = [
   "setup.actions.see",
   "setup.actions.seeAll",
   "setup.returning.continue",
+  // Линия setup-save.
+  "answers.block.action",
+  "answers.block.signIn",
+  "answers.block.otherEmail",
+  "answers.register.review",
+  "answers.register.toFirm",
+  "answers.wedding.next",
+  "answers.wedding.hide",
+  "answers.wedding.forget",
+  "answers.wedding.fill",
 ];
 
 describe("текстовете в речника", () => {

@@ -7,10 +7,11 @@ import { t } from "@/i18n";
 import { categoryOf, isCategoryKey } from "@/lib/categories";
 import { initialFormState } from "@/lib/forms";
 import { FIRM_MODULES } from "@/lib/modules";
-import { routes } from "@/lib/routes";
+import { registerHref, routes } from "@/lib/routes";
 import { Checkbox, Field, Input, KindIcon, Notice, PasswordInput, RadioCards, SubmitButton, useFocusOnError, type RadioOption } from "@/ui";
 
 import { registerAction } from "./actions";
+import { AnswersChoice } from "./AnswersChoice";
 import { richText } from "./richText";
 
 type Kind = "personal" | "business";
@@ -107,15 +108,19 @@ function FirmChoice({
  * defaultKind: кой вид е избран в началото (от адреса, например от „Регистрация за фирма“).
  * firmKinds: обещание за отворените видове фирми; null или празен списък — не се е заредил
  * и формата пита с трите общи групи, за да не спре регистрацията.
+ * withAnswers: идва с отговорите за сватбата — само личен профил и отметка да влязат в него.
+ * Веднъж оставена, отметката не изчезва след отказ (часът от „Запазете“ може да е минал).
  */
 export function RegisterForm({
   defaultKind = "personal",
   firmKinds = null,
-}: { defaultKind?: Kind; firmKinds?: FirmKinds | null } = {}) {
+  withAnswers = false,
+}: { defaultKind?: Kind; firmKinds?: FirmKinds | null; withAnswers?: boolean } = {}) {
   const [state, action] = useActionState(registerAction, initialFormState);
   const formRef = useRef<HTMLFormElement>(null);
   useFocusOnError(formRef, state);
   const values = state.values ?? {};
+  const askAnswers = withAnswers || values.keep_answers === "1";
   const startKind: Kind = (values.account_kind || defaultKind) === "business" ? "business" : "personal";
   const [kind, setKind] = useState<Kind>(startKind);
 
@@ -131,33 +136,49 @@ export function RegisterForm({
     <form ref={formRef} action={action} onChange={onChange} noValidate className="flex flex-col gap-5">
       {state.message ? <Notice tone="error">{state.message}</Notice> : null}
 
-      <RadioCards
-        name="account_kind"
-        legend={t("auth.register.kindLegend")}
-        defaultValue={startKind}
-        error={state.fieldErrors?.account_kind}
-        options={[
-          { value: "personal", label: t("auth.register.kindPersonal"), description: t("auth.register.kindPersonalText") },
-          { value: "business", label: t("auth.register.kindBusiness"), description: t("auth.register.kindBusinessText") },
-        ]}
-      />
+      {askAnswers ? (
+        // Дошъл е с отговорите за сватбата: профилът е за сватба; фирмата има своя връзка.
+        <>
+          <input type="hidden" name="account_kind" value="personal" />
+          <AnswersChoice screen="register" checked={values.keep_answers !== ""} />
+          <p className="text-14 text-muted">
+            {t("answers.register.firm")}{" "}
+            <Link href={registerHref({ kind: "business" })} className="inline-flex min-h-11 items-center underline">
+              {t("answers.register.toFirm")}
+            </Link>
+          </p>
+        </>
+      ) : (
+        <>
+          <RadioCards
+            name="account_kind"
+            legend={t("auth.register.kindLegend")}
+            defaultValue={startKind}
+            error={state.fieldErrors?.account_kind}
+            options={[
+              { value: "personal", label: t("auth.register.kindPersonal"), description: t("auth.register.kindPersonalText") },
+              { value: "business", label: t("auth.register.kindBusiness"), description: t("auth.register.kindBusinessText") },
+            ]}
+          />
 
-      {kind === "business" ? (
-        <Suspense
-          fallback={
-            <>
-              <p role="status" className="text-14 text-muted">
-                {t("common.loading")}
-              </p>
-              <noscript>
-                <GeneralGroups role={values.role} error={state.fieldErrors?.role ?? state.fieldErrors?.firm_kind} />
-              </noscript>
-            </>
-          }
-        >
-          <FirmChoice firmKinds={firmKinds} values={values} fieldErrors={state.fieldErrors} />
-        </Suspense>
-      ) : null}
+          {kind === "business" ? (
+            <Suspense
+              fallback={
+                <>
+                  <p role="status" className="text-14 text-muted">
+                    {t("common.loading")}
+                  </p>
+                  <noscript>
+                    <GeneralGroups role={values.role} error={state.fieldErrors?.role ?? state.fieldErrors?.firm_kind} />
+                  </noscript>
+                </>
+              }
+            >
+              <FirmChoice firmKinds={firmKinds} values={values} fieldErrors={state.fieldErrors} />
+            </Suspense>
+          ) : null}
+        </>
+      )}
 
       <Field label={t("auth.email")} error={state.fieldErrors?.email} required>
         <Input name="email" type="email" autoComplete="email" inputMode="email" defaultValue={values.email} />

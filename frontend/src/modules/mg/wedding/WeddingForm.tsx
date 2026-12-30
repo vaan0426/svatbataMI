@@ -30,6 +30,12 @@ export interface WeddingFormProps {
   minDate?: string;
   /** Днес според сървъра на сайта — за сезоните при промяна. */
   today?: string;
+  /** Нова сватба с полетата на „Основни данни“ („от – до“ и „кога“) — за отговорите. */
+  ranges?: boolean;
+  /** Грешки при полетата още преди първото изпращане. */
+  initialErrors?: Record<string, string>;
+  /** Формата е попълнена от отговорите за сватбата: на това устройство или чакащите в профила. */
+  fromAnswers?: "device" | "profile";
 }
 
 // Стойностите, от които зависи какво показват полетата за „кога“.
@@ -49,7 +55,18 @@ const WHEN_VALUES = [
   "season",
 ];
 
-export function WeddingForm({ mode, weddingId, initial, cityOptions, showBudget, minDate, today }: WeddingFormProps) {
+export function WeddingForm({
+  mode,
+  weddingId,
+  initial,
+  cityOptions,
+  showBudget,
+  minDate,
+  today,
+  ranges = false,
+  initialErrors,
+  fromAnswers,
+}: WeddingFormProps) {
   const [state, action] = useActionState(mode === "create" ? createWeddingAction : updateWeddingAction, initialFormState);
   const formRef = useRef<HTMLFormElement>(null);
   useFocusOnError(formRef, state);
@@ -67,7 +84,7 @@ export function WeddingForm({ mode, weddingId, initial, cityOptions, showBudget,
     return () => window.clearTimeout(timer);
   }, [state]);
   const value = (field: string) => state.values?.[field] ?? initial?.[field] ?? "";
-  const errors = state.fieldErrors ?? {};
+  const errors = (state.ok === undefined ? initialErrors : state.fieldErrors) ?? {};
   // Град, който вече не е в списъка (екипът го е изключил), остава избран — иначе
   // всяко „Запази“ би изтрило града на сватбата.
   const city = value("city");
@@ -78,16 +95,17 @@ export function WeddingForm({ mode, weddingId, initial, cityOptions, showBudget,
 
   // „Основни данни“ пита за мястото с думите от въпросите без регистрация.
   const edit = mode === "edit";
+  const long = edit || ranges;
   const cityField = cities ? (
     <Field
-      label={t(edit ? "setup.city.label" : "wedding.create.cityLabel")}
-      hint={edit ? t("setup.city.hintLong") : undefined}
+      label={t(long ? "setup.city.label" : "wedding.create.cityLabel")}
+      hint={long ? t("setup.city.hintLong") : undefined}
       error={errors.city}
     >
       <Select
         name="city"
         options={cities}
-        placeholder={t(edit ? "setup.city.unknown" : "wedding.create.cityNone")}
+        placeholder={t(long ? "setup.city.unknown" : "wedding.create.cityNone")}
         defaultValue={city}
       />
     </Field>
@@ -103,12 +121,13 @@ export function WeddingForm({ mode, weddingId, initial, cityOptions, showBudget,
         </Notice>
       ) : null}
       {mode === "edit" && weddingId !== undefined ? <input type="hidden" name="id" value={weddingId} /> : null}
+      {fromAnswers ? <input type="hidden" name="from_answers" value={fromAnswers} /> : null}
 
       <Field label={t("wedding.create.titleLabel")} hint={t("wedding.create.titleHint")} error={errors.title} required>
         <Input name="title" maxLength={TITLE_MAX} autoComplete="off" defaultValue={value("title")} />
       </Field>
 
-      {mode === "create" ? (
+      {!long ? (
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("wedding.create.dateLabel")} hint={t("wedding.create.dateHint")} error={errors.date}>
             <Input name="date" type="date" min={minDate} defaultValue={value("date")} />

@@ -19,6 +19,7 @@ from apps.plans.services import access_for, usage_for_many
 from apps.weddings.models import Wedding
 from apps.weddings.rights import rights_for
 
+from . import answers
 from .demo import is_demo_account
 
 # Фирмите още нямат екип: който управлява фирмата, е собственикът ѝ.
@@ -60,6 +61,8 @@ def _user(user) -> dict:
         # Пробният профил само гледа: сайтът не показва форми и бутони, които
         # променят нещо (сървърът ги отказва с demo_read_only).
         "is_demo": is_demo_account(user),
+        # Само дума: "", "waiting" или "saved" — никога самите отговори.
+        "wedding_answers": answers.state(user),
     }
 
 

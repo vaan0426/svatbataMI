@@ -6,8 +6,10 @@
 (`Wedding.objects.visible_to`) и фирми (`Business.objects.managed_by`).
 """
 
+from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import AbstractUser, BaseUserManager
-from django.db import models
+from django.core.serializers.json import DjangoJSONEncoder
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -118,6 +120,16 @@ class User(AbstractUser):
         _("privacy policy version"), max_length=16, blank=True, db_default=""
     )
 
+    # Отговорите за сватбата, пратени с регистрацията: {"wedding": {...},
+    # "agreed": "..."} чакат потвърждаването на имейла („agreed“ казва от коя
+    # регистрация са), {"saved": true} — сватбата е направена и бележката още не
+    # е скрита; {"expired": true} — чакали са твърде дълго и са изтрити, или
+    # екипът е казал изобщо да не се пазят. Лични данни: чете и пише ги само
+    # accounts/answers.py; в таблото, дневника и писмата не влизат.
+    wedding_answers = models.JSONField(
+        null=True, blank=True, editable=False, encoder=DjangoJSONEncoder
+    )
+
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
 
@@ -148,6 +160,26 @@ class User(AbstractUser):
                 from .services import logout_everywhere
 
                 logout_everywhere(self)
+
+    def check_password(self, raw_password):
+        """Като на Django, но подновеният отпечатък се записва само върху прочетената парола.
+
+        Django записва наново отпечатъка, щом е остарял. Ако междувременно друга
+        регистрация е заела профила, това би върнало старата парола върху новата —
+        и първият човек би влязъл при данните на втория.
+        """
+        read = self.password
+
+        def rehash(raw):
+            self.set_password(raw)
+            # Не е смяна на паролата: правилата за парола не се питат пак.
+            self._password = None
+            with transaction.atomic():
+                stored = type(self)._base_manager.select_for_update().filter(pk=self.pk)
+                if stored.values_list("password", flat=True).first() == read:
+                    self.save(update_fields=["password"])
+
+        return check_password(raw_password, read, rehash)
 
     @property
     def is_personal(self) -> bool:

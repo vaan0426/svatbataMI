@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { t } from "@/i18n";
+import { lettersAreSent } from "@/lib/api";
 import { todayIso } from "@/lib/format";
 import { routes, SETUP_CLEARED, SETUP_STEPS, setupHref, type SetupStep } from "@/lib/routes";
 import { getSessionState } from "@/lib/session";
@@ -12,7 +13,8 @@ import { VENUE_KIND } from "../../be/search/filters";
 import { loadSearchLists } from "../../be/search/lists";
 
 import { EMPTY_ANSWERS, fieldsFromAnswers } from "./answers";
-import { readSetupDraft } from "./draft";
+import { readDraftToSave, readSentMark, readSetupDraft } from "./draft";
+import { offersRegistration, SaveBlock } from "./SaveBlock";
 import { SetupReview } from "./SetupReview";
 import { signedInStart } from "./signedIn";
 import { StepForm } from "./StepForm";
@@ -83,6 +85,28 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
   const answered = SETUP_STEPS.filter((item) => item !== "pregled" && texts[item] !== null);
   const titleId = "setup-question";
 
+  // „Запазете отговорите в профил“ — само на прегледа и само когато има какво да се запази.
+  let save: ReactNode = null;
+  let saveFirst = false;
+  // Пращани ли са отговори с регистрация: тогава те не са само на това устройство.
+  const sent = await readSentMark();
+  if (step === "pregled" && draft) {
+    const [letters, toSave] = await Promise.all([lettersAreSent(), readDraftToSave()]);
+    const citySlugs = lists.cities?.map((city) => city.slug) ?? null;
+    // След изпращането следващото е писмото, а не втора регистрация: златният е „Вижте ресторантите“.
+    saveFirst = !sent && offersRegistration(draft, letters, { today, citySlugs });
+    save = (
+      <SaveBlock
+        answers={draft}
+        today={today}
+        citySlugs={citySlugs}
+        letters={letters}
+        pressed={toSave !== null}
+        sent={sent}
+      />
+    );
+  }
+
   return (
     <Frame>
       <header className="motion-rise flex flex-col gap-1 pt-6 sm:pt-8">
@@ -102,7 +126,7 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
             <h1 id={titleId} className="text-26 sm:text-34">
               {step === "pregled" ? t("setup.review.title") : t(`setup.questions.${step}`)}
             </h1>
-            {step === "pregled" ? <p className="text-pretty text-16 text-muted">{t("setup.review.lead")}</p> : null}
+            {step === "pregled" ? <p className="text-pretty text-16 text-muted">{t(sent ? "answers.block.sentLead" : "setup.review.lead")}</p> : null}
           </div>
           {step === "pregled" ? (
             <SetupReview
@@ -110,6 +134,8 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
               cities={lists.cities}
               today={today}
               withVenues={lists.kinds.some((kind) => kind.key === VENUE_KIND)}
+              save={save}
+              saveFirst={saveFirst}
             />
           ) : (
             <StepForm
@@ -126,7 +152,7 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
       </Card>
       {step === "pregled" ? null : (
         <p className="text-pretty text-13 text-muted">
-          {t("setup.keptLong")}{" "}
+          {t(sent ? "answers.block.sentLead" : "setup.keptLong")}{" "}
           <Link href={routes.privacy} className="underline">
             {t("nav.privacy")}
           </Link>
