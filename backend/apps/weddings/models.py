@@ -294,6 +294,12 @@ class WeddingMember(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["wedding", "user"], name="one_membership_per_wedding"),
+            # Другият от двойката е един.
+            models.UniqueConstraint(
+                fields=["wedding"],
+                condition=Q(preset=MemberPreset.PARTNER),
+                name="one_partner_per_wedding",
+            ),
             # Наборът е един от познатите и ролята „партньор“ върви точно с
             # набора „партньор“ — и при запис, който не минава през save().
             models.CheckConstraint(
@@ -739,3 +745,11 @@ class ScenarioBlock(TimeStamped):
 
     def __str__(self):
         return self.title
+
+
+# Накрая, защото файлът внася Wedding и наборите оттук.
+from .partner_models import (  # noqa: E402, F401
+    InvitationState,
+    PartnerInvitation,
+    PartnerInvitationSend,
+)
