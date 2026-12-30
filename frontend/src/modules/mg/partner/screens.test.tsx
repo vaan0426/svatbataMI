@@ -248,10 +248,13 @@ describe("„Планирайте заедно“ при другия от дв�
     expect(button(t("partner.joined.leaveYes"))).toBeInTheDocument();
   });
 
-  it("напускането на минала сватба е окончателно и се казва", async () => {
+  it("напускането на минала сватба: връщане само при нова дата и нова покана", async () => {
     await block({ role: "partner", passed: true, query: { iztrivane: "napuskane" } });
     expect(screen.getByText(t("partner.joined.leavePassedText"))).toBeInTheDocument();
-    expect(document.body.textContent).toContain("няма да можете да се върнете");
+    // Датата на минала сватба може да се премести (perform_update на сървъра) и тогава пак се кани:
+    // напускането не е окончателно, но и връщане не се обещава.
+    expect(document.body.textContent).toContain("Може да се върнете само ако датата се промени и ви поканят отново.");
+    expect(document.body.textContent).not.toContain("няма да можете да се върнете");
     expect(document.body.textContent).not.toContain("ви трябва нова покана");
     // Останалото е същото като при предстояща.
     expect(t("partner.joined.leavePassedText")).toMatch(/скрили ред в програмата, изтрийте го, преди да напуснете/);
