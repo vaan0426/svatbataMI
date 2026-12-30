@@ -72,6 +72,16 @@ class OwnerKeepsTermsTests(TermsData):
         self.assertEqual(response.json(), NOT_SAID)
         self.assert_nothing_saved()
 
+    def test_options_describes_the_address(self):
+        for saved in (False, True):
+            with self.subTest(saved=saved):
+                if saved:
+                    self.assertEqual(self.put(FULL).status_code, 200)
+                response = self.client.options(self.url())
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertIn("own_drinks", response.json()["actions"]["PUT"])
+        self.assertEqual(self.client.options(self.url(self.foreign)).status_code, 404)
+
     def test_save_read_and_replace(self):
         response = self.put(FULL)
         self.assertEqual(response.status_code, 200, response.content)

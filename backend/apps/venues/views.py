@@ -266,8 +266,13 @@ class VenueFactsViewSet(BusinessScopedViewSet):
 class VenueTermsViewSet(PublicListMixin, BusinessScopedViewSet):
     """Условията на ресторанта: един запис на фирма, гледа се и се заменя цял."""
 
+    # Двете са за OPTIONS: то описва тялото на PUT и без тях пада.
+    serializer_class = VenueTermsSerializer
     permission_classes = [IsAuthenticated, IsVerifiedEmail]
     public_action = "retrieve"
+
+    def get_object(self):
+        return VenueTerms.objects.filter(business=self.business).first() or VenueTerms()
 
     def retrieve(self, request, **kwargs):
         rows = VenueTerms.objects.filter(business=self.get_scope())
