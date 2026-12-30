@@ -2,11 +2,12 @@
 
 from rest_framework import serializers
 
+from apps.accounts.serializers import CleanEmailField
 from apps.core import mail
 
 
 class InvitePartnerSerializer(serializers.Serializer):
-    email = serializers.EmailField(max_length=254)
+    email = CleanEmailField()
 
     def validate_email(self, value):
         # До домейна на пробните профили писмо не тръгва — такъв адрес е сгрешен.

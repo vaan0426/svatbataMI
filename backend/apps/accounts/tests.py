@@ -263,6 +263,17 @@ class WeddingAnswersMigrationTests(TransactionTestCase):
 
 
 class RegistrationTests(AuthTestCase):
+    def test_an_address_that_grows_when_cleaned(self):
+        """„İ“ става два знака: в базата влиза изчистеният имейл и той се мери."""
+        long = "a@" + "İ." * 124 + "bg"
+        self.assertLessEqual(len(long), 254)
+        for address in (REGISTER, RESEND, RESET):
+            with self.subTest(address=address):
+                data = {"email": long, "password": PASSWORD, "account_kind": "personal"}
+                response = self.client.post(address, {**data, "accept_terms": True}, format="json")
+                self.assertEqual((response.status_code, list(response.json())), (400, ["email"]))
+        self.assertFalse(User.objects.exists())
+
     def test_registration_makes_an_unverified_personal_account_and_sends_the_letter(self):
         response = self.register(email=" Maria@Example.COM ", first_name="Мария")
         self.assertEqual(response.status_code, 201, response.data)
