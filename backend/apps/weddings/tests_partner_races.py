@@ -16,7 +16,7 @@ from apps.accounts.testing import make_user
 from apps.core.exceptions import Denied
 
 from . import partner
-from .models import PartnerInvitation, Wedding, WeddingMember
+from .models import PartnerInvitation, PartnerInvitationSend, Wedding, WeddingMember
 from .partner_tokens import token_of
 
 
@@ -123,3 +123,17 @@ class RaceTests(TransactionTestCase):
             )
             self.assertEqual(sorted(results), ["invitation_waiting", "ok"])
             self.assertEqual(PartnerInvitation.objects.filter(wedding=wedding).count(), 1)
+
+    def test_the_daily_limit_over_several_weddings_at_once(self):
+        """Границата е на човека: с много сватби наведнъж не се пращат повече писма."""
+        for round_number in range(4):
+            owner = make_user(f"d{round_number}@example.com")
+            weddings = [Wedding.objects.create(owner=owner, title=f"{i}") for i in range(8)]
+            results = together(
+                *(
+                    lambda w=wedding, o=owner: partner.invite(w, o, f"x{w.pk}@example.com")
+                    for wedding in weddings
+                )
+            )
+            self.assertEqual(sorted(results), ["invitation_daily_limit"] * 5 + ["ok"] * 3)
+            self.assertEqual(PartnerInvitationSend.objects.filter(sent_by=owner).count(), 3)

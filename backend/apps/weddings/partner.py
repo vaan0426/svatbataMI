@@ -3,8 +3,8 @@
 Правата му не се решават тук: щом има ред `WeddingMember` с набор „партньор“,
 всичко пита rights.py. Тук са само поканата, приемането и краят на достъпа.
 
-Редът на заключване е един навсякъде: редът на приемащия човек, после сватбите
-по номер, после поканата. SQLite заключва за запис още в началото на операцията.
+Редът на заключване е един навсякъде: редът на човека (който приема или кани), после
+сватбите по номер, после поканата. SQLite заключва за запис още в началото на операцията.
 """
 
 import secrets
@@ -186,6 +186,20 @@ def can_be_accepted(invitation) -> bool:
     )
 
 
+def _lock_person(user):
+    """Редът на човека, прочетен наново и заключен — винаги преди сватбите.
+
+    Дневната граница е на човека: без това поканите в няколко негови сватби наведнъж
+    я подминават. FOR NO KEY UPDATE не пречи на чужд ред, който само сочи към профила.
+    """
+    users = get_user_model().objects.select_for_update(no_key=True)
+    locked = users.filter(pk=user.pk).first()
+    if locked is None:
+        # Профилът е изтрит, след като входът му е проверен.
+        raise NotFound()
+    return locked
+
+
 def _lock(wedding) -> Wedding:
     locked = Wedding.objects.select_for_update().filter(pk=wedding.pk).first()
     if locked is None:
@@ -210,6 +224,7 @@ def _send(invitation, sender) -> None:
 def invite(wedding, owner, email: str) -> PartnerInvitation:
     email = clean_email(email)
     with transaction.atomic():
+        owner = _lock_person(owner)
         locked = _lock(wedding)
         now = timezone.now()
         # Чакаща, но вече негодна (изтекла или от предишен собственик) покана освобождава мястото.
@@ -245,6 +260,7 @@ def invite(wedding, owner, email: str) -> PartnerInvitation:
 def invite_again(wedding, owner) -> PartnerInvitation:
     """Същата връзка още веднъж по пощата; дните ѝ започват отначало."""
     with transaction.atomic():
+        owner = _lock_person(owner)
         locked = _lock(wedding)
         invitation = open_invitation(locked)
         if invitation is None:
@@ -326,11 +342,7 @@ def accept(user, raw_token) -> Wedding:
 
 
 def _accept(user, found) -> Wedding:
-    # FOR NO KEY UPDATE: не пречи на чужд ред, който само сочи към този профил.
-    locked = get_user_model().objects.select_for_update(no_key=True).filter(pk=user.pk).first()
-    if locked is None:
-        # Профилът е изтрит, след като входът му е проверен.
-        raise NotFound()
+    _lock_person(user)
     weddings = list(
         Wedding.objects.select_for_update()
         .filter(Q(pk=found.wedding_id) | Q(owner=user))
