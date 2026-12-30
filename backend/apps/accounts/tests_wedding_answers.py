@@ -697,8 +697,6 @@ class NewPasswordMeanwhileTests(AnswersTestCase):
 class NewPasswordWaitsForTheRowTests(TransactionTestCase):
     """Само при PostgreSQL: редът е заключен, докато потвърждаването тече."""
 
-    serialized_rollback = True
-
     def test_new_password_waits_for_a_running_confirmation(self):
         town, _ = City.objects.get_or_create(
             slug="probno-selo",
