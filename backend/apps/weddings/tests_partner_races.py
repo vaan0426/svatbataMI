@@ -9,8 +9,11 @@ from unittest import skipUnless
 
 from django.db import connection, connections
 from django.test import TransactionTestCase
+from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from apps.accounts import services
+from apps.accounts.answers import packed
 from apps.accounts.models import User
 from apps.accounts.testing import make_user
 from apps.core.exceptions import Denied
@@ -112,6 +115,94 @@ class RaceTests(TransactionTestCase):
             self.assertIn(results, (["ok", "ok"], ["not_found", "ok"]))
             self.assertFalse(Wedding.objects.filter(pk=wedding.pk).exists())
             self.assertFalse(WeddingMember.objects.filter(user=guest).exists())
+
+    def newcomer(self, number):
+        """Собственик с чакаща покана и поканен, който се е регистрирал с отговори."""
+        owner = make_user(f"o{number}@example.com")
+        wedding = Wedding.objects.create(owner=owner, title="Обща")
+        now = timezone.now()
+        guest = make_user(
+            f"n{number}@example.com",
+            verified=False,
+            terms_accepted_at=now,
+            wedding_answers=packed({"title": "Своя", "date": "2099-06-14"}, now),
+        )
+        token = token_of(partner.invite(wedding, owner, guest.email))
+        return owner, wedding, guest, token
+
+    def outcome(self, wedding, guest):
+        return (
+            WeddingMember.objects.filter(wedding=wedding, user=guest).count(),
+            PartnerInvitation.objects.get(wedding=wedding).state,
+            Wedding.objects.filter(owner=guest).count(),
+            User.objects.get(pk=guest.pk).wedding_answers,
+        )
+
+    def test_accept_and_confirming_the_email(self):
+        for number in range(8):
+            _owner, wedding, guest, token = self.newcomer(number)
+            results = together(
+                self.accepting(guest, token),
+                lambda guest=guest: self.assertEqual(services.confirm_email(guest), "saved"),
+            )
+            self.assertIn(
+                (results, self.outcome(wedding, guest)),
+                (
+                    (["ok", "ok"], (1, "accepted", 1, {"saved": True})),
+                    (["email_not_verified", "ok"], (0, "waiting", 1, {"saved": True})),
+                ),
+            )
+
+    def test_accept_and_a_new_password(self):
+        for number in range(8):
+            _owner, wedding, guest, token = self.newcomer(number)
+            results = together(
+                self.accepting(guest, token),
+                lambda guest=guest: services.set_new_password(guest, "nova-parola-po-pismo-7"),
+            )
+            self.assertIn(
+                (results, self.outcome(wedding, guest)),
+                (
+                    (["ok", "ok"], (1, "accepted", 0, None)),
+                    (["email_not_verified", "ok"], (0, "waiting", 0, None)),
+                ),
+            )
+
+    def test_accept_and_registering_the_same_address(self):
+        for number in range(8):
+            confirmed = number % 2 == 0
+            _owner, wedding, guest, token = self.newcomer(number)
+            if confirmed:
+                self.assertEqual(services.set_new_password(guest, "stara-parola-7"), "expired")
+            results = together(
+                self.accepting(guest, token),
+                lambda guest=guest: services.register(
+                    email=guest.email, password="chuzhda-parola-9", wedding={"title": "Друга"}
+                ),
+            )
+            members, state, own, stored = self.outcome(wedding, guest)
+            self.assertEqual((own, results[1]), (0, "ok"))
+            if confirmed:
+                # Потвърденият профил не се пипа: нито паролата, нито отговори.
+                self.assertEqual((results[0], members, state, stored), ("ok", 1, "accepted", None))
+                self.assertFalse(User.objects.get(pk=guest.pk).check_password("chuzhda-parola-9"))
+            else:
+                self.assertEqual(
+                    (results[0], members, state), ("email_not_verified", 0, "waiting")
+                )
+                self.assertEqual(stored["wedding"], {"title": "Друга"})
+
+    def test_accept_while_the_owner_changes_the_password(self):
+        """Новият ред сочи и към поканилия, чийто ред тогава е заключен."""
+        for number in range(8):
+            owner, wedding, guest, token = self.couple(number)
+            stale = User.objects.get(pk=owner.pk)
+            results = together(
+                self.accepting(guest, token),
+                lambda stale=stale: services.set_new_password(stale, "nova-parola-po-pismo-7"),
+            )
+            self.assertEqual(results, ["ok", "ok"])
+            self.assertEqual(WeddingMember.objects.filter(wedding=wedding).count(), 1)
 
     def test_two_invitations_at_once(self):
         for round_number in range(5):

@@ -2106,10 +2106,8 @@ msgstr "Нужен е профил със същия този имейл адр�
 
 #: apps/core/templates/mail/partner_invitation.body.txt
 #, python-format
-msgid "The invitation can be accepted for %(days)s day."
-msgid_plural "The invitation can be accepted for %(days)s days."
-msgstr[0] "Поканата може да се приеме до %(days)s ден."
-msgstr[1] "Поканата може да се приеме до %(days)s дни."
+msgid "The invitation can be accepted until %(date)s at the latest, that day included."
+msgstr "Поканата може да се приеме най-късно до %(date)s г. включително."
 
 #: apps/core/templates/mail/partner_invitation.body.txt
 msgid "If you do not expect such an invitation, you can ignore this letter. Nothing happens unless you accept."

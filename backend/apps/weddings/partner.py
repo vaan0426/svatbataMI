@@ -8,7 +8,7 @@
 """
 
 import secrets
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -22,7 +22,7 @@ from apps.accounts.demo import is_demo_account
 from apps.accounts.models import clean_email
 from apps.core import mail
 from apps.core.exceptions import Denied, EmailNotVerified
-from apps.core.services import get_setting
+from apps.core.services import country_time_zone, get_setting
 
 from .models import (
     InvitationState,
@@ -41,6 +41,8 @@ DAYS_MOST = 365
 DAILY_KEY, DAILY = "partner_invitations_per_day", 3
 # Страницата от писмото за приета покана.
 COUPLE_PAGE = "/moyata-svatba"
+# По този часовник сайтът пише датите.
+SITE_ZONE = country_time_zone(settings.DEFAULT_COUNTRY)
 
 
 class OwnerOnly(Denied):
@@ -132,11 +134,38 @@ def days_valid() -> int:
     return min(DAYS_MOST, max(1, get_setting(DAYS_KEY, DAYS)))
 
 
+def end_of_day(day, country=settings.DEFAULT_COUNTRY):
+    """Последният миг на този ден по часовника на държавата."""
+    return datetime.combine(day, time.max, tzinfo=country_time_zone(country))
+
+
+def valid_until(now):
+    """До кога важи покана, изпратена сега: до края на последния ѝ ден в България.
+
+    Сайтът показва само датата, затова на нея поканата още се приема.
+    """
+    today = timezone.localdate(now, SITE_ZONE)
+    return end_of_day(today + timedelta(days=days_valid()))
+
+
+def accepted_until(invitation):
+    """Докога наистина може да се приеме: след деня на сватбата поканата вече не важи."""
+    wedding = invitation.wedding
+    if wedding.date is None:
+        return invitation.expires_at
+    return min(invitation.expires_at, end_of_day(wedding.date, wedding.country))
+
+
+def daily_limit() -> int:
+    """Най-малко едно на ден: при нула отказът „опитайте пак утре“ не би бил верен."""
+    return max(1, get_setting(DAILY_KEY, DAILY))
+
+
 def sends_left(user) -> int:
     """Колко изпращания му остават за последните 24 часа."""
     since = timezone.now() - timedelta(hours=24)
     used = PartnerInvitationSend.objects.filter(sent_by=user, sent_at__gt=since).count()
-    return max(0, get_setting(DAILY_KEY, DAILY) - used)
+    return max(0, daily_limit() - used)
 
 
 def partner_of(wedding) -> WeddingMember | None:
@@ -217,7 +246,7 @@ def _send(invitation, sender) -> None:
         mail.send_later(
             "partner_invitation",
             invitation.email,
-            {"url": link_of(invitation), "days": days_valid()},
+            {"url": link_of(invitation), "until": timezone.localdate(invitation.expires_at, SITE_ZONE)},
         )
 
 
@@ -251,7 +280,7 @@ def invite(wedding, owner, email: str) -> PartnerInvitation:
             email=email,
             nonce=secrets.token_hex(16),
             invited_by=owner,
-            expires_at=now + timedelta(days=days_valid()),
+            expires_at=valid_until(now),
         )
         _send(invitation, owner)
     return invitation
@@ -271,7 +300,7 @@ def invite_again(wedding, owner) -> PartnerInvitation:
             raise LettersOff()
         if not sends_left(owner):
             raise InvitationDailyLimit()
-        invitation.expires_at = timezone.now() + timedelta(days=days_valid())
+        invitation.expires_at = valid_until(timezone.now())
         invitation.save(update_fields=["expires_at"])
         _send(invitation, owner)
     return invitation
@@ -417,7 +446,7 @@ def look(user, raw_token) -> dict:
             # Само наистина избран ден: при „само месецът“ датата е последният му ден.
             "date": None if wedding.date_month_only else wedding.date,
         },
-        "expires_at": invitation.expires_at,
+        "expires_at": accepted_until(invitation),
         "own_wedding": {"title": own_active.title} if own_active else None,
         "blocked": blocker(user, wedding, own),
     }
@@ -467,7 +496,7 @@ def state_for(wedding, user, *, is_owner: bool) -> dict:
             invitation = {
                 "email": latest.email,
                 "created_at": latest.created_at,
-                "expires_at": latest.expires_at,
+                "expires_at": accepted_until(latest),
                 "link": link_of(latest) if waiting else None,
             }
     blocked = ""

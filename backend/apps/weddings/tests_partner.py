@@ -2,7 +2,7 @@
 
 import logging
 import re
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from unittest import mock
 
 from django.conf import settings
@@ -14,6 +14,7 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.answers import packed
 from apps.accounts.models import AccountKind, User
+from apps.accounts.services import confirm_email, set_new_password
 from apps.accounts.testing import make_user
 from apps.core.exceptions import EmailNotVerified
 from apps.core.models import EmailLog, Setting
@@ -102,7 +103,13 @@ class InviteTests(PartnerTestCase):
         self.assertRegex(link.rsplit("/", 1)[1], r"^[0-9a-f]{64}$")
         self.assertEqual((response.data["sends_left"], response.data["days"]), (2, 14))
         self.assertIs(response.data["letter_sent"], True)
-        self.assertEqual(row.expires_at.date(), (timezone.now() + timedelta(days=14)).date())
+        # До края на последния ден по българско време: сайтът пише само датата.
+        last = (timezone.now() + timedelta(days=14)).date()
+        self.assertEqual(
+            timezone.localtime(row.expires_at, partner.SITE_ZONE).replace(tzinfo=None),
+            datetime.combine(last, time.max),
+        )
+        self.assertIn(f"най-късно до {last:%d.%m.%Y} г. включително", django_mail.outbox[0].body)
         self.assertEqual(self.state()["invitation"]["link"], link)
 
     def test_who_cannot_invite(self):
@@ -190,7 +197,58 @@ class InviteTests(PartnerTestCase):
         self.addCleanup(clear_settings_cache)
         data = self.invite().data
         self.assertEqual((data["sends_left"], data["days"]), (0, 2))
-        self.assertIn("до 2 дни", django_mail.outbox[0].body)
+        last = (timezone.now() + timedelta(days=2)).date()
+        self.assertIn(f"до {last:%d.%m.%Y} г.", django_mail.outbox[0].body)
+
+    def test_on_the_last_day_it_is_still_accepted(self):
+        token = self.invited()
+        guest = make_user(GUEST_EMAIL)
+        last = PartnerInvitation.objects.get().expires_at
+        with mock.patch.object(timezone, "now", return_value=last + timedelta(seconds=1)):
+            self.assertEqual(self.accept(token, guest).status_code, 404)
+            self.assertEqual(self.state()["state"], "expired")
+        with mock.patch.object(timezone, "now", return_value=last - timedelta(minutes=1)):
+            self.assertEqual(self.state()["state"], "waiting")
+            self.assertEqual(self.accept(token, guest).status_code, 200)
+
+    def test_the_date_is_never_after_the_wedding(self):
+        """След деня на сватбата поканата не важи; писмото не издава, че сватба има скоро."""
+        soon = timezone.now().date() + timedelta(days=3)
+        Wedding.objects.filter(pk=self.wedding.pk).update(date=soon)
+        data = self.invite().data["invitation"]
+        end = datetime.combine(soon, time.max, tzinfo=partner.SITE_ZONE)
+        self.assertEqual(datetime.fromisoformat(data["expires_at"]), end)
+        guest = make_user(GUEST_EMAIL)
+        shown = self.look(data["link"].rsplit("/", 1)[1], guest).data["expires_at"]
+        self.assertEqual(datetime.fromisoformat(shown), end)
+        usual = (timezone.now() + timedelta(days=14)).date()
+        (letter,) = django_mail.outbox
+        self.assertIn(f"{usual:%d.%m.%Y}", letter.body)
+        self.assertNotIn(f"{soon:%d.%m.%Y}", letter.body)
+
+    def test_zero_a_day_counts_as_one(self):
+        from apps.core.services import clear_settings_cache
+
+        self.addCleanup(clear_settings_cache)
+        Setting.objects.filter(key="partner_invitations_per_day").update(value_int=0)
+        clear_settings_cache()
+        self.assertEqual(self.state()["sends_left"], 1)
+        self.assertEqual(self.invite().data["sends_left"], 0)
+
+    def test_an_address_that_grows_when_cleaned(self):
+        """„İ“ става два знака: 254 написани са повече в базата — 400, не 500."""
+        domain = "@" + ".".join(["а" * 60] * 3) + ".bg"
+        fits = "a" * 60 + "@" + ".".join(["b" * 60] * 3) + ".bg"
+        self.assertEqual(self.invite(fits).status_code, 201)
+        self.client.delete(self.url("invitation/"))
+        long = "a@" + "İ." * 124 + "bg"
+        self.assertLessEqual(len(long), 254)
+        self.assertGreater(len(long.lower()), 254)
+        for email in (long, "İ" + "a" * 10 + domain):
+            with self.subTest(email=email[:12]):
+                response = self.invite(email)
+                self.assertEqual((response.status_code, list(response.data)), (400, ["email"]))
+        self.assertEqual(PartnerInvitation.objects.count(), 1)
 
     def test_a_mistyped_number_of_days_does_not_stop_the_inviting(self):
         from apps.core.services import clear_settings_cache
@@ -463,6 +521,46 @@ class AcceptTests(PartnerTestCase):
         guest.refresh_from_db()
         self.assertEqual(guest.wedding_answers, stored)
         self.assertEqual(Wedding.objects.count(), 1)
+
+    def with_answers(self, **fields):
+        """Поканеният се е регистрирал с отговори и още не е потвърдил имейла си."""
+        now = timezone.now()
+        return make_user(
+            GUEST_EMAIL,
+            verified=False,
+            terms_accepted_at=now,
+            date_joined=now,
+            wedding_answers=packed({"title": "От отговорите", "date": "2099-06-14"}, now),
+            **fields,
+        )
+
+    def test_answers_confirmed_and_then_the_invitation(self):
+        """Първо става своята сватба, после човекът влиза в общата; своята е запазена."""
+        token = self.invited()
+        guest = self.with_answers()
+        self.assertRefused(self.accept(token, guest), "email_not_verified")
+        self.assertEqual(confirm_email(guest), "saved")
+        guest.refresh_from_db()
+        ready = self.look(token, guest).data
+        self.assertEqual((ready["own_wedding"], ready["blocked"]), ({"title": "От отговорите"}, ""))
+        self.assertEqual(self.accept(token, guest).status_code, 200)
+        guest.refresh_from_db()
+        self.assertEqual(guest.wedding_answers, {"saved": True})
+        self.assertEqual(Wedding.objects.get(owner=guest).title, "От отговорите")
+        # Другият не научава за нея.
+        self.login(self.owner)
+        shown = self.client.get("/api/weddings/").data["results"]
+        self.assertEqual([row["title"] for row in shown], ["Наша"])
+
+    def test_a_new_password_and_then_the_invitation(self):
+        """„Нова парола“ потвърждава имейла и изхвърля отговорите: своя сватба не става."""
+        token = self.invited()
+        guest = self.with_answers()
+        self.assertEqual(set_new_password(guest, "nova-parola-po-pismo-7"), "expired")
+        guest = User.objects.get(pk=guest.pk)
+        self.assertEqual(self.accept(token, guest).status_code, 200)
+        self.assertIsNone(User.objects.get(pk=guest.pk).wedding_answers)
+        self.assertFalse(Wedding.objects.filter(owner=guest).exists())
 
     def own_wedding(self, guest, **fields):
         return Wedding.objects.create(owner=guest, title="Моя", **fields)

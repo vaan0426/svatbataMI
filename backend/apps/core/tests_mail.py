@@ -470,7 +470,7 @@ ENGLISH = {
         "Hello,",
         "Someone invites you to plan your wedding together at svatbataMI.",
         "You need a profile with this same e-mail address.",
-        "The invitation can be accepted for 14 days.",
+        "The invitation can be accepted until 13.01.2027 at the latest, that day included.",
         "Nothing happens unless you accept.",
     ),
     "partner_joined": (
@@ -614,7 +614,7 @@ BULGARIAN = {
         "Здравейте,",
         "Човек, с когото се жените, ви кани да планирате сватбата си заедно в svatbataMI.",
         "Нужен е профил със същия този имейл адрес.",
-        "Поканата може да се приеме до 14 дни.",
+        "Поканата може да се приеме най-късно до 13.01.2027 г. включително.",
         "Нищо не се случва, ако не приемете.",
     ),
     "partner_joined": (
@@ -666,7 +666,7 @@ INQUIRY_LETTERS = (
 
 def context_of(key):
     if key == "partner_invitation":
-        return {**CONTEXT, "days": 14}
+        return {**CONTEXT, "until": date(2027, 1, 13)}
     if key in INQUIRY_LETTERS:
         return {**LETTER_CONTEXT, **CONTEXT}
     return CONTEXT if key in WITH_LINK else LETTER_CONTEXT

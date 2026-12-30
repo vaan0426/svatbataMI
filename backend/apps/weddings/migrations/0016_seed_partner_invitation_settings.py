@@ -18,7 +18,7 @@ SETTINGS = [
         "partner_invitations_per_day",
         3,
         "Provisional. How many invitations to the other of the couple one person can send in 24 hours, "
-        "repeated letters included.",
+        "repeated letters included. At least 1: zero and below count as 1.",
     ),
 ]
 
