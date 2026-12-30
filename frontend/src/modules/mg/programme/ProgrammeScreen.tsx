@@ -9,7 +9,7 @@ import { formatDate } from "@/lib/format";
 import { basicsPath, programmeHref, programmePrintHref, routes } from "@/lib/routes";
 import { ButtonLink, Card, EmptyState, ErrorState, Icon, Notice, PageHeader } from "@/ui";
 
-import { whenSentence } from "../wedding/when";
+import { monthText, whenSentence } from "../wedding/when";
 import { requireProgramme } from "./access";
 import { BlockForm, type HideChoice } from "./BlockForm";
 import { DeleteStep } from "./DeleteStep";
@@ -195,6 +195,7 @@ function EmptyProgramme({ canWrite }: { canWrite: boolean }) {
 }
 
 function DateNote({ wedding, canWrite }: { wedding: ProgrammeWedding; canWrite: boolean }) {
+  const month = monthText(wedding);
   return (
     <Notice
       tone="info"
@@ -208,7 +209,9 @@ function DateNote({ wedding, canWrite }: { wedding: ProgrammeWedding; canWrite: 
     >
       {wedding.date_form
         ? t("programme.notChosen", { when: whenSentence(wedding) })
-        : t(wedding.date ? "programme.monthOnly" : "programme.noDate")}
+        : month
+          ? t("programme.monthOnly", { month })
+          : t("programme.noDate")}
     </Notice>
   );
 }

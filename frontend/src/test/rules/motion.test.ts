@@ -5,10 +5,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { CSS } from "../colors";
 import { SRC, sourceFiles } from "../files";
+
+// Бавна проба: чете много файлове и при натоварен компютър минава над 5 секунди. Само за този файл.
+vi.setConfig({ testTimeout: 30_000 });
 
 /** Тялото на блока, който започва след index (с вложените в него). */
 function blockAt(css: string, index: number): string {
@@ -94,12 +97,27 @@ describe("по-малко движение", () => {
     expect(writers).toEqual(["app/layout.tsx"]);
   });
 
+  it("признака на <html> чете само motionStopped() от lib/motion", () => {
+    const reads = /dataset\.motion\b|(?:get|has)Attribute\(\s*["']data-motion/;
+    const readers = sourceFiles("").filter((file) => reads.test(readFileSync(join(SRC, file), "utf8")));
+    expect(readers).toEqual(["lib/motion.ts"]);
+  });
+
   it("преместването при посочване е само за хора без тази настройка", () => {
     const hover = /@media \(hover: hover\) and \(prefers-reduced-motion: no-preference\)/.exec(CSS);
     const inside = blockAt(CSS, hover?.index ?? 0);
     const moving = [...RULES.matchAll(/([^{};]*:hover[^{};]*)\{([^{}]*transform:[^{}]*)\}/g)].map((match) => (match[1] ?? "").trim());
     expect(moving.length).toBeGreaterThanOrEqual(2);
     for (const selector of moving) expect(inside).toContain(selector);
+  });
+});
+
+describe("картата с улиците", () => {
+  // Нейното движение не е CSS: пита същия признак. Поведението е в be/map/useStreetMap.test.tsx.
+  it("пита бутона „Спрете движението“ чрез motionStopped()", () => {
+    const read = (file: string) => readFileSync(join(SRC, file), "utf8");
+    expect(read("lib/motion.ts")).toContain('getAttribute("data-motion") === MOTION_OFF');
+    expect(read("modules/be/map/useStreetMap.ts")).toContain('import { motionStopped } from "@/lib/motion"');
   });
 });
 

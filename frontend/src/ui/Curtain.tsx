@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type MouseEvent } from "react";
 
+import { motionStopped } from "@/lib/motion";
+
 import { cx } from "./cx";
 
 // Завесата между страниците: кремава повърхност, въртящи се цветчета и кратък текст. Това е
@@ -40,7 +42,7 @@ function isPlainPress(event: MouseEvent<HTMLAnchorElement>): boolean {
 
 /** Човекът е поискал по-малко движение — от устройството или от бутона на сайта. */
 function movementOff(): boolean {
-  if (document.documentElement.getAttribute("data-motion") === "off") return true;
+  if (motionStopped()) return true;
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 

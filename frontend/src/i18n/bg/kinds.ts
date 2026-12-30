@@ -19,7 +19,7 @@ export const kinds = {
   gifts: "Подаръци",
   flowers: "Цветя",
   invitations: "Покани",
-  agency: "Агенции",
+  agency: "Сватбени агенции",
   catering: "Кетъринг",
   cake: "Торти и сладкиши",
   transport: "Превоз",
