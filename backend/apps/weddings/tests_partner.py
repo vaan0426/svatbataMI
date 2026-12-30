@@ -15,6 +15,7 @@ from rest_framework.test import APITestCase
 from apps.accounts.answers import packed
 from apps.accounts.models import AccountKind, User
 from apps.accounts.testing import make_user
+from apps.core.exceptions import EmailNotVerified
 from apps.core.models import EmailLog, Setting
 from apps.deals.models import Deal
 from apps.directory.testing import make_business
@@ -434,6 +435,23 @@ class AcceptTests(PartnerTestCase):
             partner.accept(guest, token)
         self.assertFalse(WeddingMember.objects.exists())
         self.assertEqual(PartnerInvitation.objects.get().state, "waiting")
+
+    def test_the_profile_is_judged_as_it_is_now(self):
+        """Профилът е сменен от екипа, след като входът е прочетен: важи новото."""
+        token = self.invited()
+        guest = make_user(GUEST_EMAIL)
+        for change, refusal in (
+            ({"account_kind": AccountKind.BUSINESS}, partner.PersonalAccountOnly),
+            ({"email_verified_at": None}, EmailNotVerified),
+            ({"email": "drug@example.com"}, partner.OtherAddress),
+        ):
+            with self.subTest(change=change):
+                read_at_sign_in = User.objects.get(pk=guest.pk)
+                User.objects.filter(pk=guest.pk).update(**change)
+                with self.assertRaises(refusal):
+                    partner.accept(read_at_sign_in, token)
+                guest.save()
+        self.assertFalse(WeddingMember.objects.exists())
 
     def test_waiting_answers_stay_and_no_wedding_is_made(self):
         token = self.invited()

@@ -342,7 +342,8 @@ def accept(user, raw_token) -> Wedding:
 
 
 def _accept(user, found) -> Wedding:
-    _lock_person(user)
+    # Видът на профила и имейлът се съдят по заключения ред, не по прочетения при входа.
+    user = _lock_person(user)
     weddings = list(
         Wedding.objects.select_for_update()
         .filter(Q(pk=found.wedding_id) | Q(owner=user))
