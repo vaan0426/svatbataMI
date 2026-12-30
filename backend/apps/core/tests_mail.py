@@ -386,7 +386,7 @@ ENGLISH = {
         "The new details of your firm on svatbataMI are approved",
         "Hello,",
         "The team approved the new details of your firm",
-        "Couples will see them on the site within about a minute.",
+        "Couples will see them on the site. If the page still shows the old ones, open it again a little later.",
         "What the team wrote:",
     ),
     "firm_change_returned": (
@@ -511,7 +511,7 @@ BULGARIAN = {
         "Новите данни на фирмата Ви в svatbataMI са одобрени",
         "Здравейте,",
         "Екипът одобри новите данни на фирмата Ви „Зала Липа“.",
-        "Младоженците ще ги видят на сайта до около минута.",
+        "Младоженците ще ги виждат на сайта. Ако на страницата още виждате старите данни, отворете я отново малко по-късно.",
         "Какво написа екипът:",
     ),
     "firm_change_returned": (
