@@ -96,7 +96,7 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
     const [letters, toSave] = await Promise.all([lettersAreSent(), readDraftToSave()]);
     const citySlugs = lists.cities?.map((city) => city.slug) ?? null;
     // След изпращането следващото е писмото, а не втора регистрация: златният е „Вижте ресторантите“.
-    saveFirst = !sent && offersRegistration(draft, letters, { today, citySlugs });
+    saveFirst = sent !== true && sent !== "old" && offersRegistration(draft, letters, { today, citySlugs });
     save = (
       <SaveBlock
         answers={draft}
@@ -128,7 +128,7 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
             <h1 id={titleId} className="text-26 sm:text-34">
               {step === "pregled" ? t("setup.review.title") : t(`setup.questions.${step}`)}
             </h1>
-            {step === "pregled" ? <p className="text-pretty text-16 text-muted">{t(sent ? "answers.block.sentLead" : "setup.review.lead")}</p> : null}
+            {step === "pregled" ? <p className="text-pretty text-16 text-muted">{t(sent === "past" ? "setup.review.leadPast" : sent ? "answers.block.sentLead" : "setup.review.lead")}</p> : null}
           </div>
           {step === "pregled" ? (
             <SetupReview
@@ -155,7 +155,7 @@ export async function SetupScreen({ step: asked, from, done }: SetupScreenProps)
       </Card>
       {step === "pregled" ? null : (
         <p className="text-pretty text-13 text-muted">
-          {t(sent ? "answers.block.sentLead" : "setup.keptLong")}{" "}
+          {t(sent === "past" ? "setup.kept" : sent ? "answers.block.sentLead" : "setup.keptLong")}{" "}
           <Link href={routes.privacy} className="underline">
             {t("nav.privacy")}
           </Link>

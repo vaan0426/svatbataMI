@@ -37,16 +37,19 @@ export function SaveBlock({
   letters: boolean;
   /** Човекът преди малко е натиснал „Запазете“. */
   pressed?: boolean;
-  /** Пращани ли са с регистрация: тези отговори (true) или предишните ("old"). */
+  /** Пращани ли са с регистрация: тези отговори (true), предишните ("old") или вече не се пазят ("past"). */
   sent?: SentMark;
 }) {
   const { skipped, savable } = weddingFromAnswers(answers, { today, citySlugs });
+  // Обещава ли се още нещо за изпратеното. При "past" блокът предлага запазването наново, без да
+  // твърди, че отговорите са само на устройството.
+  const waits = sent === true || sent === "old";
   let title = t("answers.block.title");
-  let text = t(letters ? "answers.block.text" : "answers.block.lettersOff");
+  let text = t(letters ? "answers.block.text" : sent === "past" ? "answers.block.lettersOffPast" : "answers.block.lettersOff");
   if (sent === "old") {
     title = t("answers.block.changedTitle");
     text = t("answers.block.changedText");
-  } else if (sent) {
+  } else if (waits) {
     title = t("answers.block.sentTitle");
     text = t(letters ? "answers.block.sentText" : "answers.block.sentLettersOff");
   }
@@ -57,14 +60,14 @@ export function SaveBlock({
           {title}
         </h2>
         <p className="text-16">{text}</p>
-        {sent ? (
+        {waits ? (
           <p>
             <Link href={routes.checkEmail} className={quiet}>
               {t("nav.pages.checkEmail")}
             </Link>
           </p>
         ) : null}
-        {!sent && skipped.length > 0 ? (
+        {!waits && skipped.length > 0 ? (
           <div className="flex flex-col gap-1 text-14">
             <p className="font-bold">{t("answers.block.skippedTitle")}</p>
             <ul className="list-disc pl-5">
@@ -74,11 +77,11 @@ export function SaveBlock({
             </ul>
           </div>
         ) : null}
-        {letters && !sent && !savable ? <p className="text-14 font-semibold">{t("answers.block.nothing")}</p> : null}
+        {letters && !waits && !savable ? <p className="text-14 font-semibold">{t("answers.block.nothing")}</p> : null}
         {letters && savable ? (
           <form action={saveToProfileAction}>
             <input type="hidden" name="to" value="register" />
-            {sent ? (
+            {waits ? (
               <button type="submit" className={buttonClasses("quiet")}>
                 {t("answers.block.otherEmail")}
               </button>
@@ -96,7 +99,7 @@ export function SaveBlock({
             {t("answers.block.signIn")}
           </button>
         </form>
-        {sent ? (
+        {waits || (sent === "past" && !pressed) ? (
           <p className="text-13 text-muted">{t("answers.block.sent")}</p>
         ) : letters ? (
           <p className="text-13 text-muted">{pressed ? t("answers.block.pressed") : t("answers.block.moves")}</p>
