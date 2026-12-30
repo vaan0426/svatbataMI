@@ -93,6 +93,8 @@ describe("след „не се пазят“", () => {
     expect(container).not.toHaveTextContent(t("answers.block.moves"));
     expect(container).not.toHaveTextContent(t("answers.block.pressed"));
     expect(container).not.toHaveTextContent("Стоят само на това устройство");
+    // Нищо за чакащи в профила: сървърът току-що е казал, че не се пазят.
+    expect(container).not.toHaveTextContent(t("answers.block.sent"));
     expect(screen.queryByRole("link", { name: t("nav.pages.checkEmail") })).toBeNull();
     expect(screen.queryByRole("button", { name: t("answers.block.action") }) !== null).toBe(letters);
   });

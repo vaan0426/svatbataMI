@@ -100,9 +100,10 @@ export function SaveBlock({
             {t("answers.block.signIn")}
           </button>
         </form>
-        {sent ? (
+        {/* При "past" нищо: изпратените вече не чакат, а реда за това устройство го казва „Започнете отначало“. */}
+        {waits ? (
           <p className="text-13 text-muted">{t("answers.block.sent")}</p>
-        ) : letters ? (
+        ) : letters && sent !== "past" ? (
           <p className="text-13 text-muted">{pressed ? t("answers.block.pressed") : t("answers.block.moves")}</p>
         ) : null}
       </section>
