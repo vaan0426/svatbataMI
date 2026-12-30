@@ -205,6 +205,8 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                     # полета са от core. weddings/outside_firms.py пита
                     # accounts/demo.py кои сватби са пробни. weddings/views.py
                     # изчиства чакащите отговори през accounts/answers.py.
+                    # weddings/partner.py пита inquiries/visibility.py и
+                    # deals/visibility.py какво вижда поканеният в своята сватба.
                     "BE": (
                         "Сватбата има собственик с профил, град и избрана фирма от "
                         "търсачката; ред от сметката сочи към приета оферта; платеното, "
@@ -213,7 +215,9 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                         "deals.totals.totals_for; вписаните в пробната сватба фирми не "
                         "влизат в „Предложени фирми“ (accounts.demo.without_sample_couples); "
                         "ръчно създадена сватба маха чакащите отговори от профила "
-                        "(accounts.answers.clear)."
+                        "(accounts.answers.clear); приемането на покана пита запитванията "
+                        "и сделките какво вижда поканеният в своята сватба "
+                        "(inquiries.visibility и deals.visibility)."
                     ),
                     # weddings/models.py сочи към HallLayout и Menu;
                     # guests/models.py — към HallTable и Menu.

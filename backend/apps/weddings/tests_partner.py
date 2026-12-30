@@ -20,6 +20,7 @@ from apps.core.exceptions import EmailNotVerified
 from apps.core.models import EmailLog, Setting
 from apps.deals.models import Deal
 from apps.directory.testing import make_business
+from apps.guests.models import Guest, GuestPart
 from apps.inquiries.testing import make_inquiry
 
 from . import partner
@@ -27,6 +28,7 @@ from .models import (
     MemberPreset,
     PartnerInvitation,
     PartnerInvitationSend,
+    Task,
     Wedding,
     WeddingMember,
 )
@@ -611,6 +613,45 @@ class AcceptTests(PartnerTestCase):
         Wedding.objects.filter(pk=own.pk).update(date=timezone.now().date().replace(2020))
         self.assertEqual(self.accept(token, guest).status_code, 200)
         self.assertEqual(deal.wedding_id, own.pk)
+
+    def test_what_a_former_partner_hid_does_not_block_and_does_not_show(self):
+        guest = make_user(GUEST_EMAIL)
+        own = self.own_wedding(guest)
+        for side, user in (("bride", guest), ("groom", make_user("bivsh@example.com"))):
+            Guest.objects.create(
+                wedding=own, full_name=side, part=GuestPart.PARTNER, side=side, user=user
+            )
+        his, hers = (
+            Task.objects.create(wedding=own, title="Тайна", track=track, is_private=True)
+            for track in ("groom", "bride")
+        )
+        firm = make_business(make_user("zala@example.com"), "Зала")
+        kind = {"business": firm, "category": firm.category}
+        rows = {
+            "his inquiry": lambda track, task: make_inquiry(own, firm, task=task),
+            "his inquiry, the task deleted": lambda track, task: make_inquiry(
+                own, firm, private_of=track
+            ),
+            "his deal": lambda track, task: Deal.objects.create(
+                wedding=own, private_of=track, **kind
+            ),
+            "his deal from a hidden inquiry": lambda track, task: Deal.objects.create(
+                wedding=own, recipient=make_inquiry(own, firm, task=task).recipients.get(), **kind
+            ),
+        }
+        token = self.invited()
+        for name, make in rows.items():
+            with self.subTest(name):
+                make("groom", his)
+                self.assertEqual(self.look(token, guest).data["blocked"], "")
+                # Своето скрито тя вижда и може да го приключи: то пречи.
+                mine = make("bride", hers)
+                self.assertEqual(self.look(token, guest).data["blocked"], "own_wedding_has_firms")
+                self.assertRefused(self.accept(token, guest), "own_wedding_has_firms")
+                mine.delete()
+                own.inquiries.filter(task=hers).delete()
+        self.assertEqual((own.inquiries.count(), own.deals.count()), (3, 2))
+        self.assertEqual(self.accept(token, guest).status_code, 200)
 
 
 class EndingTests(PartnerTestCase):

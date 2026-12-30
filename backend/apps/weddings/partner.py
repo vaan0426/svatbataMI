@@ -23,6 +23,8 @@ from apps.accounts.models import clean_email
 from apps.core import mail
 from apps.core.exceptions import Denied, EmailNotVerified
 from apps.core.services import country_time_zone, get_setting
+from apps.deals.visibility import visible_deals
+from apps.inquiries.visibility import visible_inquiries
 
 from .models import (
     InvitationState,
@@ -333,6 +335,17 @@ def end_access(wedding, user=None) -> None:
             raise NobodyToRemove()
 
 
+def _sees_firms(user, wedding) -> bool:
+    """Вижда ли този човек запитване или сделка в сватбата.
+
+    Скритото от някого, който е напуснал, не се брои: отказът би го издал.
+    """
+    return (
+        visible_inquiries(user, wedding, wedding.inquiries.all()).exists()
+        or visible_deals(user, wedding, wedding.deals.all()).exists()
+    )
+
+
 def blocker(user, target, own_weddings) -> str:
     """Кодът на причината, поради която този човек не може да приеме; празно — може."""
     if target.members.filter(user=user).exists():
@@ -342,8 +355,7 @@ def blocker(user, target, own_weddings) -> str:
     if has_partner_at_home(own_weddings):
         return OwnWeddingHasPartner.default_code
     for wedding in own_weddings:
-        # Обратните връзки, без да се внася кодът на запитванията и сделките.
-        if wedding.is_active and (wedding.inquiries.exists() or wedding.deals.exists()):
+        if wedding.is_active and _sees_firms(user, wedding):
             return OwnWeddingHasFirms.default_code
     return ""
 
