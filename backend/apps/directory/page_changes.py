@@ -43,7 +43,8 @@ def changed_fields(business: Business, change: PageChange) -> list[str]:
 def to_decide():
     """Редовете, по които екипът има какво да реши — за списъка и брояча в таблото.
 
-    Без тези, в които нищо вече не се различава от страницата (виж change_of).
+    Без тези, в които нищо вече не се различава от страницата (виж change_of). Записът
+    от таблото ги маха (approval.drop_settled_change); тук е за останалите отпреди.
     """
     waiting = PageChange.objects.filter(
         state=PageChangeState.WAITING, business__status=BusinessStatus.APPROVED

@@ -171,6 +171,20 @@ def withdraw_change(business: Business) -> bool:
     return bool(removed)
 
 
+def drop_settled_change(business: Business) -> str:
+    """Маха промяната, чиито данни екипът сам е вписал на страницата.
+
+    Вика се след записа на фирмата в същата операция — той държи реда ѝ заключен.
+    Останал в базата, редът би се върнал като чакащ от стара дата при следващата
+    поправка на екипа. Връща състоянието на махнатата промяна или празно.
+    """
+    change = PageChange.objects.filter(business=business).first()
+    if change is None or page_changes.changed_fields(business, change):
+        return ""
+    change.delete()
+    return change.state
+
+
 def decide_change(change_id: int, *, approve: bool, actor, reason: str) -> str:
     """Одобрява или връща чакащата промяна с този номер: DONE, GONE или REFUSED.
 

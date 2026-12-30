@@ -2094,6 +2094,14 @@ msgstr "Връщане на промяната — остават старите
 msgid "A change of these firms is waiting. Decide it first in “Waiting changes”: %(names)s"
 msgstr "Промяна на тези фирми чака преглед. Първо я решете в „Чакащи промени“: %(names)s"
 
+#: apps/directory/admin.py
+msgid "The change this firm asked for is already on its page, so it no longer waits for a decision."
+msgstr "Промяната, която тази фирма поиска, вече е на страницата ѝ и вече не чака преглед."
+
+#: apps/directory/admin.py
+msgid "The change returned earlier is already on the page of this firm, so it is no longer kept."
+msgstr "По-рано върнатата промяна вече е на страницата на тази фирма и не се пази отделно."
+
 #: apps/core/templatetags/team_home.py
 msgid "Changes of approved firms waiting"
 msgstr "Промени на одобрени фирми, които чакат"

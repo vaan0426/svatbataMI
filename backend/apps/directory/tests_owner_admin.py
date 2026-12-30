@@ -228,6 +228,59 @@ class WaitingChangesAdminTests(OwnerData):
         self.assertIn("на страницата вече са същите данни", said)
         self.assertFalse(AdminAction.objects.exists())
 
+    def save_firm(self, **values) -> str:
+        """„Запис“ във формата на фирмата; връща какво е казано на екипа."""
+        url = f"/admin/directory/business/{self.firm.pk}/change/"
+        self.client.force_login(self.moderator)
+        body = AdminForm(self.client.get(url).content.decode()).body()
+        body.update({name: [value] for name, value in values.items()})
+        response = self.client.post(url, body, format="multipart", follow=True)
+        self.assertEqual(response.redirect_chain[-1][1], 302, response.content[:2000])
+        return self.messages(response)
+
+    def test_a_change_the_team_has_typed_itself_does_not_come_back(self):
+        """Иначе следващата поправка на екипа би я върнала като чакаща от стара дата."""
+        for state, said in (
+            ("waiting", "вече не чака преглед"),
+            ("returned", "По-рано върнатата промяна"),
+        ):
+            with self.subTest(state=state):
+                row = self.ask(name=f"Зала Рози {state}")
+                if state == "returned":
+                    self.apply("return_changes", [row])
+                # Друго поле не засяга промяната.
+                self.assertNotIn(said, self.save_firm(phone="02 111 111"))
+                self.assertEqual(PageChange.objects.get(business=self.firm).state, state)
+
+                self.assertIn(said, self.save_firm(name=f"Зала Рози {state}"))
+                self.assertFalse(PageChange.objects.filter(business=self.firm).exists())
+
+                self.assertNotIn(said, self.save_firm(name=f"Трето име {state}"))
+                self.assertFalse(PageChange.objects.filter(business=self.firm).exists())
+                listed = self.client.get(self.LIST).context["cl"].result_list
+                self.assertEqual(list(listed), [])
+                self.client.post(
+                    "/admin/directory/business/",
+                    {
+                        "action": "return_for_corrections",
+                        "_selected_action": [str(self.firm.pk)],
+                        "apply": "1",
+                        "reason": "Да.",
+                    },
+                )
+                self.assertEqual(self.fresh().status, "returned")
+                self.assertEqual(self.fresh().name, f"Трето име {state}")
+                log = AdminAction.objects.order_by("-id").first()
+                self.assertEqual(log.details, "status: approved → returned")
+                Business.objects.filter(pk=self.firm.pk).update(status="approved")
+
+    def test_what_still_differs_keeps_waiting_after_the_team_saves(self):
+        row = self.ask(name="Зала Рози", address="ул. Друга 5")
+        self.assertNotIn("вече не чака", self.save_firm(name="Зала Рози"))
+        self.client.force_login(self.moderator)
+        listed = self.client.get(self.LIST).context["cl"].result_list
+        self.assertEqual([item.pk for item in listed], [row.pk])
+
     def test_both_screens_take_the_firms_in_one_order(self):
         """Иначе двама от екипа върху едни и същи фирми се чакат взаимно и единият
         получава грешка (PostgreSQL: deadlock detected)."""

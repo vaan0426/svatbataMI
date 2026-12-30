@@ -23,6 +23,7 @@ from .models import (
     City,
     CoverageScope,
     PageChange,
+    PageChangeState,
     PlaceSource,
     ServicePackage,
 )
@@ -390,6 +391,8 @@ class BusinessAdmin(
         if change:
             old_owner = Business.objects.filter(pk=obj.pk).values_list("owner", flat=True).first()
         super().save_model(request, obj, form, change)
+        if change:
+            self._drop_settled_change(request, obj)
         if change and old_owner != obj.owner_id:
             AdminAction.record(
                 actor=request.user,
@@ -398,6 +401,22 @@ class BusinessAdmin(
                 reason=form.cleaned_data.get("reason", ""),
                 details=f"owner: user #{old_owner} → user #{obj.owner_id}",
             )
+
+    def _drop_settled_change(self, request, obj):
+        dropped = approval.drop_settled_change(obj)
+        if dropped == PageChangeState.WAITING:
+            text = _(
+                "The change this firm asked for is already on its page, so it no longer "
+                "waits for a decision."
+            )
+        elif dropped:
+            text = _(
+                "The change returned earlier is already on the page of this firm, so it "
+                "is no longer kept."
+            )
+        else:
+            return
+        self.message_user(request, text, messages.WARNING)
 
     @admin.action(description=_("Approve — show to couples"), permissions=["change"])
     def approve(self, request, queryset):
