@@ -8,6 +8,8 @@ import { routes } from "@/lib/routes";
 import { firstPageFor, getSession } from "@/lib/session";
 import { ButtonLink, Notice } from "@/ui";
 
+import { draftWasSent, readDraftToSave } from "../../mg/setup/draft";
+
 import { AuthShell, AuthSwitch } from "./AuthShell";
 import { PASSWORD_CHANGED_NOTICE } from "./authForms";
 import { DemoSignIn } from "./DemoSignIn";
@@ -49,7 +51,15 @@ function MailOff({ about }: { about: "register" | "forgot" }) {
  * /vhod — вход; под него „Разгледайте с пробен профил“, когато сървърът го предлага.
  * Проверката може да чака заспалия сървър — затова е в <Suspense> и входът не я чака.
  */
-export function SignInScreen({ next, notice }: { next: string | null; notice: string | null }) {
+export function SignInScreen({
+  next,
+  notice,
+  withAnswers = false,
+}: {
+  next: string | null;
+  notice: string | null;
+  withAnswers?: boolean;
+}) {
   return (
     <AuthShell
       title={t("nav.pages.signIn")}
@@ -66,8 +76,8 @@ export function SignInScreen({ next, notice }: { next: string | null; notice: st
       }
     >
       {notice === PASSWORD_CHANGED_NOTICE ? <Notice tone="success">{t("auth.signIn.passwordChanged")}</Notice> : null}
-      {next && notice !== PASSWORD_CHANGED_NOTICE ? <Notice tone="info">{t("auth.signIn.nextNotice")}</Notice> : null}
-      <SignInForm next={next} />
+      {next && !withAnswers && notice !== PASSWORD_CHANGED_NOTICE ? <Notice tone="info">{t("auth.signIn.nextNotice")}</Notice> : null}
+      <SignInForm next={next} withAnswers={withAnswers} />
     </AuthShell>
   );
 }
@@ -76,14 +86,25 @@ export function SignInScreen({ next, notice }: { next: string | null; notice: st
 // изборът „Какво предлагате“ не бива да чака цялото събуждане — показва трите общи групи.
 const KINDS_WAIT_MS = 5_000;
 
-/** /registracia; defaultKind — избраният в началото вид профил (от адреса). */
-export function RegisterScreen({ defaultKind = "personal" }: { defaultKind?: "personal" | "business" } = {}) {
-  // Без await: формата се показва веднага, а списъка го чака само „За фирма“.
-  const firmKinds = getCategories({ timeoutMs: KINDS_WAIT_MS }).then((kinds) => (kinds.ok ? offeredKinds(kinds.data) : null));
+/**
+ * /registracia; defaultKind — избраният в началото вид профил (от адреса). Формата има key:
+ * връзката „Регистрирайте фирма“ остава на същата страница и формата трябва да започне наново.
+ * withAnswers не влиза в key: без JavaScript отказът връща страницата наново, вече без отметката,
+ * и с друг key съобщението и написаното биха се загубили.
+ */
+export function RegisterScreen({
+  defaultKind = "personal",
+  withAnswers = false,
+}: { defaultKind?: "personal" | "business"; withAnswers?: boolean } = {}) {
+  // Без await: формата се показва веднага, а списъка го чака само „За фирма“. С отговори за
+  // сватбата се прави само личен профил и списъкът не се пита.
+  const firmKinds = withAnswers
+    ? null
+    : getCategories({ timeoutMs: KINDS_WAIT_MS }).then((kinds) => (kinds.ok ? offeredKinds(kinds.data) : null));
   return (
     <AuthShell
       title={t("nav.pages.register")}
-      lead={t("auth.register.lead")}
+      lead={t(withAnswers ? "answers.register.lead" : "auth.register.lead")}
       aside={
         <AuthSwitch question={t("auth.register.haveAccount")}>
           <Link href={routes.signIn}>{t("auth.register.toSignIn")}</Link>
@@ -91,7 +112,12 @@ export function RegisterScreen({ defaultKind = "personal" }: { defaultKind?: "pe
       }
     >
       <MailOff about="register" />
-      <RegisterForm defaultKind={defaultKind} firmKinds={firmKinds} />
+      <RegisterForm
+        key={defaultKind}
+        defaultKind={defaultKind}
+        firmKinds={firmKinds}
+        withAnswers={withAnswers}
+      />
     </AuthShell>
   );
 }
@@ -99,6 +125,8 @@ export function RegisterScreen({ defaultKind = "personal" }: { defaultKind?: "pe
 /** /proveri-poshtata — след регистрация. Имейлът идва от кратката бисквитка, не от адреса. */
 export async function CheckEmailScreen() {
   const email = await readPendingEmail();
+  // Само когато отговорите наистина са тръгнали с тази регистрация, не при самото желание.
+  const answers = (await readDraftToSave()) !== null && (await draftWasSent());
   return (
     <AuthShell title={t("nav.pages.checkEmail")}>
       <MailOff about="register" />
@@ -107,6 +135,7 @@ export async function CheckEmailScreen() {
           {email ? t("auth.checkEmail.sentTo", { email }) : t("auth.checkEmail.sentGeneric")}
         </p>
         <p>{t("auth.checkEmail.linkAsksPassword")}</p>
+        {answers ? <p>{t("answers.checkEmail")}</p> : null}
         <p>{t("auth.checkEmail.validity")}</p>
         <p className="text-14 text-muted">{t("auth.checkEmail.spam")}</p>
       </div>

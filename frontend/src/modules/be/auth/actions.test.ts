@@ -19,6 +19,8 @@ const api = vi.hoisted(() => ({
   requestPasswordReset: vi.fn(),
   verifyEmail: vi.fn(),
   confirmPasswordReset: vi.fn(),
+  getCities: vi.fn(),
+  lettersAreSent: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
 
@@ -36,6 +38,17 @@ vi.mock("@/lib/session", async () => ({
 
 const pending = vi.hoisted(() => ({ rememberPendingEmail: vi.fn(), readPendingEmail: vi.fn() }));
 vi.mock("./pendingEmail", () => pending);
+
+const draft = vi.hoisted(() => ({
+  clearSetupDraft: vi.fn(),
+  draftWasSent: vi.fn(),
+  dropSaveIntent: vi.fn(),
+  markDraftSent: vi.fn(),
+  readSetupDraft: vi.fn(),
+}));
+vi.mock("../../mg/setup/draft", () => draft);
+const keep = vi.hoisted(() => ({ weddingAfterSignIn: vi.fn() }));
+vi.mock("../../mg/setup/keep", () => keep);
 
 import {
   demoSignInAction,
@@ -232,5 +245,132 @@ describe("resetPasswordAction", () => {
     const state = await resetPasswordAction(initialFormState, form({ token: "k", password: "a1b2c3d4e5", password_again: "a1b2c3d4e5" }));
     expect(state.message).toBe(t("auth.reset.linkDead"));
     expect(session.clearSessionCookies).not.toHaveBeenCalled();
+  });
+});
+
+describe("отговорите за сватбата при регистрация и вход", () => {
+  const ticked = {
+    email: "ana@primer.bg",
+    password: "parola-dulga-1",
+    account_kind: "personal",
+    accept_terms: "on",
+    answers_offered: "1",
+    keep_answers: "on",
+  };
+  const answers = {
+    city: "ruse",
+    budgetFrom: null,
+    budgetTo: null,
+    guestsFrom: null,
+    guestsTo: 90,
+    when: { kind: "unknown" },
+    bride: "Ана",
+    groom: "Иво",
+  };
+
+  beforeEach(() => {
+    draft.readSetupDraft.mockResolvedValue(answers);
+    api.getCities.mockResolvedValue({ ok: true, data: [{ slug: "ruse" }] });
+    api.lettersAreSent.mockResolvedValue(true);
+    api.register.mockResolvedValue({ ok: true, data: { email: "ana@primer.bg" } });
+  });
+
+  it("с отметка тръгват с регистрацията и намерението остава", async () => {
+    await expect(registerAction(initialFormState, form(ticked))).rejects.toThrow("REDIRECT:/proveri-poshtata");
+    expect(api.register.mock.calls[0]![0].wedding).toEqual({ title: "Ана и Иво", city: "ruse", expected_guests: 90 });
+    expect(draft.markDraftSent).toHaveBeenCalled();
+  });
+
+  it("без отметка и за фирма не тръгват", async () => {
+    await expect(registerAction(initialFormState, form({ ...ticked, keep_answers: "" }))).rejects.toThrow("REDIRECT:");
+    await expect(
+      registerAction(initialFormState, form({ ...ticked, account_kind: "business", role: "venue" })),
+    ).rejects.toThrow("REDIRECT:");
+    for (const [input] of api.register.mock.calls) expect(input.wedding).toBeUndefined();
+    expect(draft.dropSaveIntent).toHaveBeenCalledTimes(2);
+  });
+
+  it("без писма имената и градът не тръгват: отметката пада и се казва защо", async () => {
+    api.lettersAreSent.mockResolvedValue(false);
+    const state = await registerAction(initialFormState, form(ticked));
+    expect(state.message).toBe(t("answers.register.lettersOff"));
+    expect(state.values?.keep_answers).toBe("");
+    expect(JSON.stringify(state)).not.toMatch(/Ана|ruse/);
+    expect(api.register).not.toHaveBeenCalled();
+    expect(draft.markDraftSent).not.toHaveBeenCalled();
+    // Без отметка регистрацията върви както обикновено и за писмата не се пита.
+    api.lettersAreSent.mockClear();
+    await expect(registerAction(initialFormState, form({ ...ticked, keep_answers: "" }))).rejects.toThrow("REDIRECT:");
+    expect(api.lettersAreSent).not.toHaveBeenCalled();
+  });
+
+  it("вече ги няма: не се регистрира мълчаливо без тях", async () => {
+    draft.readSetupDraft.mockResolvedValue(null);
+    const state = await registerAction(initialFormState, form(ticked));
+    expect(state.message).toBe(t("answers.register.gone"));
+    expect(state.values?.keep_answers).toBe("");
+    expect(api.register).not.toHaveBeenCalled();
+  });
+
+  it("вече няма какво да се запази: не се регистрира, отметката пада и се иска допълване", async () => {
+    draft.readSetupDraft.mockResolvedValue({ ...answers, city: null, guestsFrom: 80, guestsTo: null, groom: null });
+    const state = await registerAction(initialFormState, form(ticked));
+    expect(state.message).toBe(t("answers.register.incomplete"));
+    expect(state.values?.keep_answers).toBe("");
+    expect(JSON.stringify(state)).not.toContain("Ана");
+    expect(api.register).not.toHaveBeenCalled();
+    expect(draft.markDraftSent).not.toHaveBeenCalled();
+  });
+
+  it("за фирма с отметка от друг раздел: точният вид тръгва, отговорите — не", async () => {
+    await expect(
+      registerAction(initialFormState, form({ ...ticked, account_kind: "business", firm_kind: "dj" })),
+    ).rejects.toThrow("REDIRECT:/proveri-poshtata");
+    expect(api.register.mock.calls[0]![0]).toMatchObject({ account_kind: "business", firm_kind: "dj" });
+    expect(api.register.mock.calls[0]![0]).not.toHaveProperty("wedding");
+    expect(draft.markDraftSent).not.toHaveBeenCalled();
+  });
+
+  it("отказани от сървъра: казва се, отметката пада, а отговорите не влизат в състоянието", async () => {
+    api.register.mockResolvedValue({ ok: false, status: 400, fieldErrors: { wedding: ["wedding_answers_refused"] } });
+    const state = await registerAction(initialFormState, form(ticked));
+    expect(state.message).toBe(t("answers.register.refused"));
+    expect(state.fieldErrors).toBeUndefined();
+    expect(state.values?.keep_answers).toBe("");
+    expect(JSON.stringify(state)).not.toContain("Иво");
+  });
+
+  it("вход с отметка: адресът от отговорите печели пред next", async () => {
+    session.signIn.mockResolvedValue({ ok: true, data: { kind: "personal", user: {} } });
+    keep.weddingAfterSignIn.mockResolvedValue("/moyata-svatba?gotovo=zapazeni");
+    await expect(
+      signInAction(initialFormState, form({ email: "a@b.bg", password: "p", next: "/profil", answers_offered: "1", keep_answers: "on" })),
+    ).rejects.toThrow("REDIRECT:/moyata-svatba?gotovo=zapazeni");
+    expect(keep.weddingAfterSignIn).toHaveBeenCalledWith(expect.anything(), true);
+  });
+
+  it("вход без отметка, но с отговори на устройството: решава weddingAfterSignIn", async () => {
+    session.signIn.mockResolvedValue({ ok: true, data: { kind: "personal", user: {} } });
+    await expect(signInAction(initialFormState, form({ email: "a@b.bg", password: "p" }))).rejects.toThrow("REDIRECT:");
+    expect(keep.weddingAfterSignIn).toHaveBeenCalledWith(expect.anything(), false);
+  });
+
+  it.each(["saved", "kept", "expired"])("потвърждаване (%s): копието на устройството не се трие — може да е от друга регистрация", async (wedding) => {
+    api.verifyEmail.mockResolvedValue({ ok: true, data: { wedding } });
+    draft.draftWasSent.mockResolvedValue(true);
+    const state = await verifyEmailAction(initialFormState, form({ token: "a:b", password: "parola-dulga-1" }));
+    expect(state).toMatchObject({ ok: true, values: { wedding } });
+    expect(draft.clearSetupDraft).not.toHaveBeenCalled();
+    // Сватбата вече е направена: входът да не предложи втора от същите отговори.
+    expect(draft.dropSaveIntent).toHaveBeenCalledTimes(wedding === "saved" ? 1 : 0);
+  });
+
+  it("вход без показана отметка и без отговори не пита нищо; пробният вход — никога", async () => {
+    draft.readSetupDraft.mockResolvedValue(null);
+    session.signIn.mockResolvedValue({ ok: true, data: { kind: "personal", user: {} } });
+    await expect(signInAction(initialFormState, form({ email: "a@b.bg", password: "p" }))).rejects.toThrow("REDIRECT:");
+    session.signInDemo.mockResolvedValue({ ok: true, data: { kind: "personal" } });
+    await expect(demoSignInAction(initialFormState, form({ keep_answers: "on" }))).rejects.toThrow("REDIRECT:");
+    expect(keep.weddingAfterSignIn).not.toHaveBeenCalled();
   });
 });

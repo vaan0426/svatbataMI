@@ -226,7 +226,6 @@ class AccountKindMigrationTests(TransactionTestCase):
 
         # Моделът е този от самата стъпка: по-късните полета още ги няма в базата.
         NewUser = self.migrate(self.AFTER).get_model("accounts", "User")
-
         for role, kind in expected.items():
             with self.subTest(role=role):
                 user = NewUser.objects.get(pk=ids[role])
@@ -236,6 +235,28 @@ class AccountKindMigrationTests(TransactionTestCase):
                 self.assertIsNone(user.email_verified_at)
                 self.assertIsNone(user.terms_accepted_at)
                 self.assertEqual(user.privacy_version, "")
+
+
+class WeddingAnswersMigrationTests(TransactionTestCase):
+    """Колоната за чакащите отговори идва след вида фирма и е празна за заварените."""
+
+    BEFORE = [("accounts", "0005_user_firm_kind")]
+    AFTER = [("accounts", "0006_user_wedding_answers")]
+
+    migrate = AccountKindMigrationTests.migrate
+    to_latest = AccountKindMigrationTests.to_latest
+
+    def test_existing_accounts_have_no_waiting_answers(self):
+        self.addCleanup(self.to_latest)
+        OldUser = self.migrate(self.BEFORE).get_model("accounts", "User")
+        self.assertFalse(hasattr(OldUser, "wedding_answers"))
+        old = OldUser.objects.create(
+            email="dj@example.com", account_kind="business", role="vendor", firm_kind="dj"
+        )
+
+        user = self.migrate(self.AFTER).get_model("accounts", "User").objects.get(pk=old.pk)
+        self.assertIsNone(user.wedding_answers)
+        self.assertEqual((user.account_kind, user.firm_kind), ("business", "dj"))
 
 
 # --- Регистрация -------------------------------------------------------------
@@ -1457,6 +1478,7 @@ class FirmKindTests(AuthTestCase):
 
 # Полетата на човека в „кой съм аз“.
 USER_FIELDS = {
+    "wedding_answers",
     "id",
     "email",
     "names",
@@ -1534,6 +1556,7 @@ class MeTests(MeTestCase):
                     "country": "",
                     "language": "",
                     "is_demo": False,
+                    "wedding_answers": "",
                 },
                 "weddings": [],
                 "businesses": [],
@@ -1558,6 +1581,7 @@ class MeTests(MeTestCase):
                 "country": "",
                 "language": "",
                 "is_demo": False,
+                "wedding_answers": "",
             },
         )
         shown = self.me(boss)["user"]

@@ -86,6 +86,7 @@ SEEDED_NUMBERS = {
     "max_date_shift_days": 365,
     "report_answer_days": 3,
     "offer_letter_gap_hours": 24,
+    "wedding_answers_keep_days": 30,
     "favourites_per_wedding": 200,
     "common_part_wait_days": 7,
     "deal_terms_version": 1,

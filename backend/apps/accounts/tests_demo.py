@@ -905,7 +905,10 @@ class DeployStepsTests(TestCase):
         migrate = lines.index("python manage.py migrate --no-input")
         self.assertTrue(lines[migrate + 1].startswith("python manage.py ensure_admin || echo "))
         self.assertTrue(lines[migrate + 2].startswith("python manage.py seed_demo --sync || echo "))
-        self.assertEqual(len(lines), migrate + 3)
+        self.assertTrue(
+            lines[migrate + 3].startswith("python manage.py sweep_wedding_answers || echo ")
+        )
+        self.assertEqual(len(lines), migrate + 4)
 
     def test_build_says_which_database_is_used_before_it_touches_it(self):
         lines = self.build_lines()
@@ -919,7 +922,7 @@ class DeployStepsTests(TestCase):
         # На Windows „bash“ в System32 е пускачът на WSL, не обикновен bash.
         if bash is None or re.search(r"system32|windowsapps", bash, re.IGNORECASE):
             self.skipTest("No plain bash on this computer.")
-        for line in self.build_lines()[-2:]:
+        for line in self.build_lines()[-3:]:
             with self.subTest(line=line.split(" || ")[0]):
                 failing = line.replace("python manage.py", "false", 1)
                 script = f"set -o errexit\n{failing}\necho DEPLOY-GOES-ON\n"

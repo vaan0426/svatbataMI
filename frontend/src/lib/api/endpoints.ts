@@ -19,6 +19,7 @@ import type {
   RegisterResponse,
   SiteStatus,
   TokenPair,
+  VerifyEmailResponse,
   Wedding,
   WeddingBudget,
   WeddingInput,
@@ -63,8 +64,8 @@ export function logoutEverywhere(token: string): Promise<ApiResult<null>> {
 }
 
 /** POST /api/auth/verify-email/ — потвърждава имейла: token от адреса + паролата. Не влиза в профила. */
-export function verifyEmail(input: { token: string; password: string }): Promise<ApiResult<DetailResponse>> {
-  return api<DetailResponse>({ method: "POST", path: "/api/auth/verify-email/", body: input });
+export function verifyEmail(input: { token: string; password: string }): Promise<ApiResult<VerifyEmailResponse>> {
+  return api<VerifyEmailResponse>({ method: "POST", path: "/api/auth/verify-email/", body: input });
 }
 
 /** POST /api/auth/verify-email/resend/ — праща писмото пак (винаги 200 за истински имейл). */

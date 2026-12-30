@@ -39,6 +39,7 @@ vi.mock("./actions", () => ({
   deleteBlockAction: vi.fn(),
   moveBlockAction: vi.fn(),
 }));
+vi.mock("../setup/draft", () => ({ readSetupDraft: vi.fn(async () => null) }));
 vi.mock("../wedding/actions", () => ({ createWeddingAction: vi.fn(), updateWeddingAction: vi.fn() }));
 
 import { MyWeddingScreen } from "../MyWeddingScreen";
@@ -88,6 +89,7 @@ function signedIn(role: WeddingRole, extra: { isDemo?: boolean; verified?: boole
       account_kind: kind,
       role: "couple",
       firm_kind: "",
+      wedding_answers: "",
       phone: "",
       country: "",
       language: "",

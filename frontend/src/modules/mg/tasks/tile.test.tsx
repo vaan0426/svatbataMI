@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/lib/api", () => api);
 const session = vi.hoisted(() => ({ requireUser: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("@/lib/session", () => session);
+vi.mock("../setup/draft", () => ({ readSetupDraft: vi.fn(async () => null) }));
 vi.mock("../wedding/actions", () => ({ createWeddingAction: vi.fn(), updateWeddingAction: vi.fn() }));
 
 import { MyWeddingScreen } from "../MyWeddingScreen";

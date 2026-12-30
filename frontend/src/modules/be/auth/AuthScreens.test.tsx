@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({ getSiteStatus: vi.fn(), getCategories: vi.fn() }
 vi.mock("@/lib/api", () => api);
 vi.mock("@/lib/session", () => ({ getSession: vi.fn(), firstPageFor: vi.fn() }));
 vi.mock("./pendingEmail", () => ({ readPendingEmail: vi.fn() }));
+const draft = vi.hoisted(() => ({ readDraftToSave: vi.fn(), draftWasSent: vi.fn() }));
+vi.mock("../../mg/setup/draft", () => draft);
 // Пробният вход се проверява отделно (DemoSignIn); тук — празен.
 vi.mock("./DemoSignIn", () => ({ DemoSignIn: () => null }));
 
@@ -32,7 +34,7 @@ const actions = vi.hoisted(() => ({
 }));
 vi.mock("./actions", () => actions);
 
-import { MailOffNotice, RegisterScreen, SignInScreen } from "./AuthScreens";
+import { CheckEmailScreen, MailOffNotice, RegisterScreen, SignInScreen } from "./AuthScreens";
 import { RegisterForm } from "./RegisterForm";
 import { ResendForm } from "./ResendForm";
 
@@ -279,6 +281,77 @@ describe("/registracia: откъде идва списъкът с видовет
     expect(screen.getByRole("textbox", { name: /Имейл/ })).toBeInTheDocument();
     expect(screen.getByText(t("common.loading"))).toHaveAttribute("role", "status");
     expect(screen.queryByRole("group", { name: t("auth.register.roleLegend") })).toBeNull();
+  });
+});
+
+describe("/registracia с отговори за сватбата", () => {
+  beforeEach(() => {
+    api.getSiteStatus.mockResolvedValue({ demo: false, mail: true });
+    api.getCategories.mockResolvedValue({ ok: true, data: [{ key: "dj", is_open: true }] });
+  });
+  const open = (props: Parameters<typeof RegisterScreen>[0]) =>
+    act(async () => {
+      render(<RegisterScreen {...props} />);
+    });
+
+  it("краткото въведение и отметката; за фирми не се пита нищо", async () => {
+    await open({ withAnswers: true });
+    expect(screen.getByText(t("answers.register.lead"))).toBeInTheDocument();
+    expect(screen.queryByText(t("auth.register.lead"))).toBeNull();
+    expect(screen.getByRole("checkbox", { name: t("answers.register.keep") })).toBeChecked();
+    expect(api.getCategories).not.toHaveBeenCalled();
+  });
+
+  // Без JavaScript отказът връща страницата наново: тя може вече да не предлага отговорите.
+  it.each([
+    ["отговорите вече ги няма", "", false],
+    ["друга грешка след часа за „Запазете“", "1", true],
+  ])("отказ (%s): съобщението и написаното остават", async (_name, keep, offered) => {
+    const message = keep ? t("errors.checkFields") : t("answers.register.gone");
+    actions.registerAction.mockImplementation(async () => ({
+      ok: false,
+      message,
+      values: { account_kind: "personal", email: "ana@primer.bg", keep_answers: keep },
+    }));
+    const { rerender } = render(<RegisterScreen withAnswers />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: t("auth.register.submit") }));
+    });
+    await act(async () => rerender(<RegisterScreen />));
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByRole("textbox", { name: /Имейл/ })).toHaveValue("ana@primer.bg");
+    // Който е оставил отметката, не я губи без дума.
+    expect(screen.queryByRole("checkbox", { name: t("answers.register.keep") }) !== null).toBe(offered);
+  });
+
+  it("за фирма: точният вид, без отметка и без обещание за отговорите", async () => {
+    await open({ defaultKind: "business" });
+    expect(screen.getByText(t("auth.register.lead"))).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: t("kinds.dj") })).toBeInTheDocument();
+    for (const key of ["answers.register.keep", "answers.register.hint", "answers.register.lead"] as const) {
+      expect(screen.queryByText(t(key))).toBeNull();
+    }
+    // И когато човекът върне „За сватба“ в същата форма.
+    fireEvent.click(screen.getByRole("radio", { name: new RegExp(t("auth.register.kindPersonal")) }));
+    expect(screen.queryByText(t("answers.register.keep"))).toBeNull();
+  });
+});
+
+describe("„Проверете пощата“ и отговорите за сватбата", () => {
+  it.each([
+    ["пратени току-що", true, true, true],
+    // Регистрирал се е без тях, а после е натиснал „Запазете“ или „Влезте“.
+    ["само поискани, непратени", true, false, false],
+    ["пратени, без прясно желание", false, true, false],
+  ])("%s", async (_name, asked, sent, promised) => {
+    api.getSiteStatus.mockResolvedValue({ demo: false, mail: true });
+    draft.readDraftToSave.mockResolvedValue(asked ? { city: "ruse" } : null);
+    draft.draftWasSent.mockResolvedValue(sent);
+    const page = await CheckEmailScreen();
+    await act(async () => {
+      render(page);
+    });
+    expect(screen.queryByText(t("answers.checkEmail")) !== null).toBe(promised);
   });
 });
 

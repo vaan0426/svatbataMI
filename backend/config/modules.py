@@ -166,6 +166,8 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                     # favourites/models.py сочи към Wedding и TaskTrack, views.py и
                     # services.py питат weddings/privacy.py и rights.py, serializers.py —
                     # задачата, от която човекът търси.
+                    # accounts/answers.py и serializers.py викат
+                    # weddings/from_answers.py.
                     "MG": (
                         "Запитването и платеният пакет са за конкретна сватба; запитването "
                         "може да сочи задачата на двойката, от която е тръгнало "
@@ -181,6 +183,8 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                         "цената в сметката само през услугите на MG; списъкът "
                         "„Предложени фирми“ в таблото показва вписаните от двойките "
                         "фирми, прочетени само през weddings.outside_firms.suggested. "
+                        "отговорите за сватбата, пратени с регистрацията, се проверяват "
+                        "и стават сватба само през weddings.from_answers; "
                         "Любимите са на конкретна сватба и се крият по правилото ѝ "
                         "(weddings.privacy)."
                     ),
@@ -199,14 +203,17 @@ MODULES: Mapping[str, Module] = MappingProxyType(
                     # plans/services.py; budget/services.py чете сборовете по
                     # сделките от deals/totals.py; навсякъде парите и общите
                     # полета са от core. weddings/outside_firms.py пита
-                    # accounts/demo.py кои сватби са пробни.
+                    # accounts/demo.py кои сватби са пробни. weddings/views.py
+                    # изчиства чакащите отговори през accounts/answers.py.
                     "BE": (
                         "Сватбата има собственик с профил, град и избрана фирма от "
                         "търсачката; ред от сметката сочи към приета оферта; платеното, "
                         "парите и общите правила идват от BE; сметката показва "
                         "уговореното и отбелязаното по сделките, прочетено само през "
                         "deals.totals.totals_for; вписаните в пробната сватба фирми не "
-                        "влизат в „Предложени фирми“ (accounts.demo.without_sample_couples)."
+                        "влизат в „Предложени фирми“ (accounts.demo.without_sample_couples); "
+                        "ръчно създадена сватба маха чакащите отговори от профила "
+                        "(accounts.answers.clear)."
                     ),
                     # weddings/models.py сочи към HallLayout и Menu;
                     # guests/models.py — към HallTable и Menu.

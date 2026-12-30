@@ -103,6 +103,25 @@ describe("VerifyEmailForm и ResetPasswordForm", () => {
     expect(await screen.findByRole("link", { name: t("auth.verify.toFirstPage") })).toHaveAttribute("href", "/moyata-svatba");
   });
 
+  it.each([
+    ["saved", null, "answers.verify.saved"],
+    ["saved", "/moyata-svatba", "answers.verify.savedSignedIn"],
+    ["expired", null, "answers.verify.expired"],
+    ["expired", "/moyata-svatba", "answers.verify.expiredSignedIn"],
+    ["kept", null, "answers.verify.kept"],
+    ["kept", "/moyata-svatba", "answers.verify.keptSignedIn"],
+  ] as const)("чакали са отговори (%s): казва какво е станало", async (wedding, signedInHref, key) => {
+    vi.mocked(verifyEmailAction).mockResolvedValueOnce({ ok: true, values: { wedding } });
+    render(<VerifyEmailForm token="a:b" signedInHref={signedInHref} signInHref="/vhod" email={null} />);
+    await userEvent.type(screen.getByLabelText(new RegExp(`^${t("auth.password")}`)), "p");
+    await userEvent.click(screen.getByRole("button", { name: t("auth.verify.submit") }));
+    const news = await screen.findByText(t(key));
+    // Зелената бележка с отметка е само за добрата новина.
+    const done = screen.getByText(t("auth.verify.done")).closest('[role="status"]')!;
+    expect(done.contains(news)).toBe(wedding === "saved");
+    expect(news.closest('[role="status"]')).toHaveClass(wedding === "saved" ? "bg-success-bg" : "bg-warning-bg");
+  });
+
   it("новата парола се пита два пъти", () => {
     render(<ResetPasswordForm token="k" />);
     expect(screen.getByLabelText(new RegExp(`^${t("auth.newPassword")}`))).toHaveAttribute("name", "password");
@@ -125,5 +144,67 @@ describe("richText", () => {
     expect(screen.getByText("1").tagName).toBe("B");
     expect(screen.getByText("2").tagName).toBe("I");
     expect(screen.getByText(/C \{z\}/)).toBeInTheDocument();
+  });
+});
+
+describe("регистрация с отговорите за сватбата", () => {
+  it("само за сватба, с отметка; фирмата има своя връзка", () => {
+    const { container } = render(<RegisterForm withAnswers />);
+    expect(screen.getByRole("checkbox", { name: t("answers.register.keep") })).toBeChecked();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(container.querySelector('input[name="account_kind"]')).toHaveValue("personal");
+    expect(screen.getByRole("link", { name: t("answers.register.toFirm") })).toHaveAttribute("href", "/registracia?kind=business");
+    expect(screen.getByRole("link", { name: t("answers.register.review") })).toHaveAttribute("href", "/zapochnete?stapka=pregled");
+  });
+
+  it("без отговори формата е както досега", () => {
+    render(<RegisterForm />);
+    expect(screen.queryByRole("checkbox", { name: t("answers.register.keep") })).toBeNull();
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+  });
+});
+
+describe("обещанията за отговорите", () => {
+  it.each(["register", "signIn"] as const)("%s: преди съгласието се казва кой вижда имената", (screenName) => {
+    const seen = t("answers.wedding.whoSees").slice(t("answers.wedding.whoSees").indexOf("двамата"));
+    expect(t(`answers.${screenName}.hint`)).toContain(seen);
+  });
+
+  it("кой вижда: екипът вижда не само името, а и града, месеца и имейла (таблото на сватбите)", () => {
+    expect(t("answers.wedding.whoSees")).toContain("Екипът вижда и града, месеца и имейла ви.");
+  });
+
+  it("регистрацията: отговорите влизат само с отметката", () => {
+    expect(t("answers.register.lead")).toContain("Ако оставите отметката, отговорите ви за сватбата ще влязат в него.");
+  });
+
+  it("входът казва, че отговорите не влизат в профил за фирма и в пробния", () => {
+    expect(t("answers.signIn.hint")).toContain("не в профил за фирма или в пробния");
+  });
+
+  it("непазените отговори: само за пратените, без измислена причина", () => {
+    for (const key of ["expired", "expiredSignedIn"] as const) {
+      const text = t(`answers.verify.${key}`);
+      // Неутрално: собственикът на пощата може да не е този, който ги е пратил.
+      expect(text).toContain("Отговорите, изпратени с регистрацията, не се пазят в профила ви.");
+      expect(text).not.toContain("изпратихте");
+      expect(text).not.toContain("време");
+    }
+  });
+
+  it("запазените, от които сватба не стана: не ги обещава без край", () => {
+    for (const key of ["kept", "keptSignedIn"] as const) expect(t(`answers.verify.${key}`)).toContain("ограничено време");
+  });
+
+  it("писмото: едно и също за свободен и зает имейл, с пътя за който вече има профил", () => {
+    expect(t("answers.checkEmail")).toContain(
+      "Ако вече имате профил с този имейл, отговорите не влизат в него оттук: влезте в профила си от това устройство и ги запазете.",
+    );
+    expect(t("answers.checkEmail")).not.toContain("няма да дойде");
+  });
+
+  it("писмото не обещава отговорите завинаги, а без писма входът не се премълчава", () => {
+    expect(t("answers.checkEmail")).toContain("ограничено време");
+    expect(t("answers.block.lettersOff")).toContain("Ако вече имате профил, влезте и ги запазете там.");
   });
 });

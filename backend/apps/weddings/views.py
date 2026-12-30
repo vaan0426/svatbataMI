@@ -1,4 +1,3 @@
-from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
@@ -8,25 +7,17 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.accounts import answers
 from apps.budget.serializers import BudgetSummarySerializer
 from apps.budget.services import summarize
 from apps.core.exceptions import Denied
 from apps.core.permissions import IsVerifiedEmail, IsWeddingMember
 from apps.plans.services import keep_package_rules
 
+from .create import ActiveWeddingExists, create_wedding
 from .models import Wedding
 from .rights import Section, rights_for
 from .serializers import WeddingSerializer
-
-
-class PersonalAccountRequired(Denied):
-    default_code = "personal_account_required"
-    default_detail = _("Only a personal account can create a wedding.")
-
-
-class ActiveWeddingExists(Denied):
-    default_code = "active_wedding_exists"
-    default_detail = _("You already have a wedding that has not passed yet.")
 
 
 class WeddingViewSet(viewsets.ModelViewSet):
@@ -51,18 +42,14 @@ class WeddingViewSet(viewsets.ModelViewSet):
         )
 
     def perform_create(self, serializer):
-        """Сватба прави само личен профил и само една действаща наведнъж."""
+        """Сватба прави само личен профил и само една действаща наведнъж (create.py).
+
+        Направена на ръка, тя маха и отговорите, чакащи в профила.
+        """
         user = self.request.user
-        if not user.is_personal:
-            raise PersonalAccountRequired()
         with transaction.atomic():
-            # Редът на човека се заключва, за да не минат две заявки в една
-            # и съща секунда покрай проверката.
-            get_user_model().objects.select_for_update().get(pk=user.pk)
-            new = Wedding(owner=user, **serializer.validated_data)
-            if new.is_active and Wedding.objects.has_active(user):
-                raise ActiveWeddingExists()
-            serializer.save(owner=user)
+            create_wedding(user, serializer)
+            answers.clear(user)
 
     def perform_update(self, serializer):
         """Промяна на профила от двойката.

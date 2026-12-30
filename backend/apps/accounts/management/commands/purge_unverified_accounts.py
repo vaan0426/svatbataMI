@@ -19,6 +19,7 @@ from django.db.models import ProtectedError
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from apps.accounts import answers
 from apps.accounts.models import User
 from apps.core.services import get_setting
 
@@ -33,7 +34,20 @@ class Command(BaseCommand):
             "--dry-run", action="store_true", help="Only count the accounts; delete nothing."
         )
 
+    def handle_answers(self, dry_run):
+        """Отговорите за сватба, чакали по-дълго от срока, се трият винаги."""
+        count = answers.sweep(dry_run=dry_run)
+        if not count:
+            return
+        message = (
+            _("Would delete the wedding answers of %(count)d accounts older than %(days)d days")
+            if dry_run
+            else _("Deleted the wedding answers of %(count)d accounts older than %(days)d days")
+        )
+        self.stdout.write(message % {"count": count, "days": answers.keep_days()})
+
     def handle(self, *args, dry_run=False, **options):
+        self.handle_answers(dry_run)
         days = get_setting(SETTING)
         if not days:
             self.stdout.write(

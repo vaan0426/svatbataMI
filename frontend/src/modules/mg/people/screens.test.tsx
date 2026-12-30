@@ -105,6 +105,7 @@ function signedIn({ role = "owner", rights = EVERYTHING, isDemo = false, verifie
       account_kind: kind,
       role: "couple",
       firm_kind: "",
+      wedding_answers: "",
       phone: "",
       country: "",
       language: "",

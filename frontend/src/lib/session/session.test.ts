@@ -20,6 +20,7 @@ function me(user: Partial<MeResponse["user"]> = {}): MeResponse {
       account_kind: "personal",
       role: "couple",
       firm_kind: "",
+      wedding_answers: "",
       phone: "",
       country: "",
       language: "",

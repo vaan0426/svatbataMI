@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
 
-const server = vi.hoisted(() => ({ getCities: vi.fn(), getCategories: vi.fn(), searchBusinesses: vi.fn() }));
+const server = vi.hoisted(() => ({ getCities: vi.fn(), getCategories: vi.fn(), searchBusinesses: vi.fn(), lettersAreSent: vi.fn() }));
 vi.mock("@/lib/api", () => server);
 const jar = vi.hoisted(() => ({ values: {} as Record<string, string>, set: vi.fn() }));
 vi.mock("next/headers", () => ({
@@ -59,6 +59,7 @@ const saved = (answers: SetupAnswers = FULL) => {
 beforeEach(() => {
   vi.clearAllMocks();
   jar.values = {};
+  server.lettersAreSent.mockResolvedValue(true);
   session.getSessionState.mockResolvedValue({ status: "signed-out" });
   server.getCities.mockResolvedValue({ ok: true, data: [{ slug: "plovdiv", name: "Пловдив" }] });
   server.getCategories.mockResolvedValue({ ok: true, data: [{ value: "venue", label: "Venue", module: "RES", is_open: true }] });
@@ -92,10 +93,10 @@ describe("/zapochnete: въпросите", () => {
   it("поверителността: на въпрос е в изречението за пазенето, на прегледа е отделна връзка", async () => {
     const question = await html({ step: "gosti" });
     expect(question.match(/href="\/poveritelnost"/g)).toHaveLength(1);
-    expect(question).toMatch(/около 30 дни\. <a [^>]*href="\/poveritelnost"/);
+    expect(question).toMatch(/докато не ги запазите в профил\. <a [^>]*href="\/poveritelnost"/);
     const review = await html({ step: "pregled" });
     expect(review.match(/href="\/poveritelnost"/g)).toHaveLength(1);
-    expect(review).not.toContain("около 30 дни. <a");
+    expect(review).not.toContain(t("setup.keptLong"));
   });
 
   it("„Гости“: казва кой брой се търси и не обещава място за двамата отгоре", async () => {
@@ -199,14 +200,80 @@ describe("/zapochnete: прегледът", () => {
     expect(source).toContain("Вижте ресторантите");
     expect(source).toContain("бюджетът още не отсяват фирмите");
     expect(source).toContain("Започнете отначало");
-    // Нищо не обещава запазване в профил.
-    expect(source).not.toMatch(/профил|регистрация/i);
+    // Запазването в профил се предлага, но нищо не тръгва само.
+    expect(source).toContain(t("answers.block.title"));
+    expect(source).toContain(t("answers.block.action"));
+    expect(source).toContain(t("answers.block.signIn"));
+    expect(source).toContain(t("answers.block.moves"));
+  });
+
+  it("пратените с регистрацията се казват и след часа за „Запазете“", async () => {
+    jar.values.sm_su = encodeDraft(FULL, Date.now(), undefined, true);
+    const source = await html();
+    expect(source).toContain(t("answers.block.sent"));
+    // Не са вече само на устройството.
+    expect(source).toContain(t("answers.block.sentLead"));
+    expect(source).not.toContain(t("setup.review.lead"));
+    expect(source).not.toContain(t("answers.block.moves"));
+  });
+
+  it("сменен отговор след изпращането: казва, че в профила са предишните, и не твърди „само на това устройство“", async () => {
+    jar.values.sm_su = encodeDraft(FULL, Date.now(), undefined, "old");
+    const review = await html();
+    expect(review).toContain(t("answers.block.changedText"));
+    for (const source of [review, await html({ step: "gosti" })]) {
+      expect(source).toContain(t("answers.block.sentLead"));
+      expect(source).not.toMatch(/само на това устройство, около/);
+      expect(source).not.toContain(t("answers.block.moves"));
+    }
+  });
+
+  it("след изпращането златен е „Вижте ресторантите“, а не втора регистрация", async () => {
+    for (const mark of [true, "old"] as const) {
+      jar.values.sm_su = encodeDraft(FULL, Date.now(), undefined, mark);
+      const source = await html();
+      const gold = [...source.matchAll(/<(?:a|button)[^>]*class="[^"]*\bbg-gold\b[^"]*"[^>]*>(?:<span>)?([^<]*)/g)].map((match) => match[1]);
+      expect(gold).toEqual([t("setup.actions.see")]);
+      expect(source).toContain(t("answers.block.otherEmail"));
+    }
   });
 
   it("пропуснатите въпроси са „Още не е решено“; без отговори няма какво да се трие", async () => {
     const source = await html({ step: "pregled" });
     expect(source.match(/Още не е решено/g)).toHaveLength(5);
     expect(source).not.toContain("Започнете отначало");
+    expect(source).not.toContain(t("answers.block.title"));
+  });
+
+  it("без писма от сайта няма бутон за регистрация; входът остава", async () => {
+    server.lettersAreSent.mockResolvedValue(false);
+    saved();
+    const source = await html();
+    expect(source).toContain(t("answers.block.lettersOff"));
+    expect(source).not.toContain(t("answers.block.action"));
+    expect(source).not.toContain(t("answers.block.text"));
+    expect(source).toContain(t("answers.block.signIn"));
+  });
+
+  it("един златен и най-много един плътен сливов бутон: регистрацията, а без нея — ресторантите", async () => {
+    // Класовете на двата бутона, както ги дава buttonClasses.
+    const gold = /<(a|button)[^>]*class="[^"]*\bbg-gold\b[^"]*"[^>]*>([^<]*(?:<span>)?[^<]*)/g;
+    const plum = /<(a|button)[^>]*class="[^"]*\bbg-main\b[^"]*"[^>]*>([^<]*(?:<span>)?[^<]*)/g;
+    const names = (source: string, look: RegExp) => [...source.matchAll(look)].map((match) => match[2]!.replace("<span>", ""));
+    saved();
+    const withLetters = await html();
+    expect(names(withLetters, gold)).toEqual([t("answers.block.action")]);
+    expect(names(withLetters, plum)).toEqual([t("setup.actions.see")]);
+    // Няма какво да се запази: бутон за регистрация няма и златният пак е ресторантите.
+    saved({ ...EMPTY_ANSWERS, guestsFrom: 80 });
+    const nothing = await html();
+    expect(names(nothing, gold)).toEqual([t("setup.actions.see")]);
+    expect(names(nothing, plum)).toEqual([]);
+    server.lettersAreSent.mockResolvedValue(false);
+    saved();
+    const noLetters = await html();
+    expect(names(noLetters, gold)).toEqual([t("setup.actions.see")]);
+    expect(names(noLetters, plum)).toEqual([]);
   });
 
   it("след изтриване казва, че отговорите ги няма", async () => {

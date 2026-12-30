@@ -83,6 +83,7 @@ function makeSession(
       account_kind: kind,
       role: "couple",
       firm_kind: "",
+      wedding_answers: "",
       phone: "",
       country: "",
       language: "",

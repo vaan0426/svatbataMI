@@ -107,6 +107,7 @@ function me({
       account_kind: kind,
       role: kind === "business" ? "venue" : "couple",
       firm_kind: "",
+      wedding_answers: "",
       phone: "+359 88 111 2222",
       country: "",
       language: "",

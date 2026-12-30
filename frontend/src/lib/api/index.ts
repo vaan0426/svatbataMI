@@ -16,6 +16,7 @@ export * from "./firmPage";
 export * from "./coverage";
 export * from "./reports";
 export * from "./favourites";
+export * from "./answers";
 export { api } from "./client";
 export type { ApiFailure, ApiResult, ApiSuccess, CacheMode } from "./core";
 export type * from "./types";
