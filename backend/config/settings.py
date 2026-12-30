@@ -289,7 +289,8 @@ REST_FRAMEWORK = {
         "apps.accounts.authentication.DemoAwareJWTAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
-    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    # JSON, който не пада, когато грешката повтаря непълен знак от заявката.
+    "DEFAULT_RENDERER_CLASSES": ["apps.core.renderers.JSONRenderer"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
     # Ограничение на броя заявки в минута; при пробите е изключено. Броячите
