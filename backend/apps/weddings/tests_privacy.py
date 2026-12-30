@@ -6,6 +6,7 @@
 """
 
 from datetime import timedelta
+from unittest import mock
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -31,8 +32,10 @@ from .models import (
     WeddingMember,
 )
 from .privacy import filter_visible, notice_title, track_of, visible_to
+from .rights import NO_RIGHTS, rights_for
 from .task_rows import create_task_row
 from .tests_tasks import DAY, MISSING, at_today
+from .tracks import TrackCoupleOnly, start_track
 
 HELPERS = (MemberPreset.KUM, MemberPreset.PARENT, MemberPreset.VIEWER)
 
@@ -443,6 +446,30 @@ class StartTests(TrackTestCase):
         self.assertEqual(self.titles(), set())
         hidden = self.wedding.tasks.filter(track="groom").first()
         self.assertFalse(visible_to(self.groom, hidden))
+
+    def test_a_list_whose_profile_is_deleted_is_given_to_nobody(self):
+        self.started(self.groom, "groom", private=True)
+        hidden = self.wedding.tasks.filter(track="groom").first()
+        self.groom.delete()
+        newcomer = make_user("nov@example.com")
+        WeddingMember.objects.create(wedding=self.wedding, user=newcomer, preset="partner")
+        for user in (self.bride, newcomer):
+            with self.subTest(user=user.email):
+                response = self.start(user, "groom")
+                self.assertEqual(
+                    (response.status_code, response.data["code"]), (403, "track_taken")
+                )
+                self.assertNotIn("groom", self.client.get(self.url("tracks/")).data["can_start"])
+                self.assertFalse(visible_to(user, hidden))
+        # Другият, никога незапочнат списък си е свободен.
+        self.started(newcomer, "bride")
+
+    def test_the_access_is_asked_again_under_the_lock(self):
+        couple = rights_for(self.wedding, self.groom)
+        with mock.patch("apps.weddings.tracks.rights_for", side_effect=[couple, NO_RIGHTS]):
+            with self.assertRaises(TrackCoupleOnly):
+                start_track(self.wedding, self.groom, "groom", default_private=False)
+        self.assertFalse(Guest.objects.filter(user=self.groom).exists())
 
     def test_the_database_keeps_one_owner_per_list(self):
         def row(**fields):

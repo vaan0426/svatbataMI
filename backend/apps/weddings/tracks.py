@@ -77,6 +77,9 @@ def start_track(wedding, user, track: str, *, default_private: bool, conditions=
     with transaction.atomic():
         # Заключената сватба не дава двамата да вземат един и същ списък.
         locked = Wedding.objects.select_for_update().get(pk=wedding.pk)
+        # Пита се пак под заключването: достъпът може току-що да е спрян.
+        if not rights_for(locked, user).is_couple:
+            raise TrackCoupleOnly()
         mine = partner_rows(locked).filter(user=user).first()
         if mine is not None and mine.side != track:
             raise OtherTrackIsYours()
@@ -89,7 +92,7 @@ def start_track(wedding, user, track: str, *, default_private: bool, conditions=
             limit = Guest._meta.get_field("full_name").max_length
             name = (user.get_full_name().strip() or str(TaskTrack(track).label))[:limit]
             row = Guest(wedding=locked, part=GuestPart.PARTNER, side=track, full_name=name)
-        elif row.user_id not in (None, user.pk):
+        elif row.user_id not in (None, user.pk) or is_sealed(row):
             raise TrackTaken()
         if row.user_id == user.pk and row.track_ready_at is not None:
             return
@@ -100,6 +103,14 @@ def start_track(wedding, user, track: str, *, default_private: bool, conditions=
         wanted = [name for name in CONDITIONS_FOR_TRACK[track] if name in conditions]
         apply_ready_set(locked, track, conditions=wanted, created_by=user)
         open_common_part(wedding)
+
+
+def is_sealed(row) -> bool:
+    """Списък, започнат от профил, който вече го няма (Guest.user е SET_NULL).
+
+    В него може да стои скрито, затова не се дава на никого другиго.
+    """
+    return row.user_id is None and row.track_ready_at is not None
 
 
 def common_due_at(ready):
@@ -123,7 +134,7 @@ def startable_tracks(wedding, user, rows: dict, mine) -> list[str]:
     return [
         track.value
         for track in PERSONAL_TRACKS
-        if (track not in rows or rows[track].user_id is None)
+        if (track not in rows or (rows[track].user_id is None and not is_sealed(rows[track])))
         and not side_says_partners(wedding, user, track)
     ]
 
