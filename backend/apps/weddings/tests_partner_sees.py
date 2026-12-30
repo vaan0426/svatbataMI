@@ -179,3 +179,47 @@ class PartnerSeesTests(PartnerTestCase):
         everything = " ".join(self.seen().values())
         for text in secrets:
             self.assertIn(text, everything)
+
+    def test_what_is_already_shared_cannot_simply_be_hidden(self):
+        """Изключението в изречението за изненадите преди поканата."""
+        self.login(self.owner)
+        lines = self.rows("budget/")["lines"]
+        (row,) = [line for line in lines if line["title"] == "Покани на хартия"]
+        url = self.path(f"budget/lines/{row['id']}/")
+        response = self.client.patch(url, {"is_private": True}, format="json")
+        self.assertEqual((response.status_code, list(response.data)), (400, ["is_private"]))
+        # Както пише: изтрива го и го вписва отново като скрит.
+        self.assertEqual(self.client.delete(url).status_code, 204)
+        self.line(title="Покани на хартия", is_private=True)
+        self.join()
+        seen = self.seen()
+        self.assertNotIn("Покани на хартия", seen["budget"])
+        self.assertIn("общо запитване", seen["inquiries"])
+
+    def test_a_surprise_in_the_programme_stays_after_the_one_who_hid_it_leaves(self):
+        """Затова преди напускане и премахване сайтът съветва редът първо да се махне."""
+        guest = self.join()
+        self.post("tracks/groom/start/", {"default_private": False}, 200)
+        event = self.rows("programme/")["events"][0]["id"]
+        blocks = [
+            self.post("programme/blocks/", self.block(event, title, start, hidden_from="bride"))
+            for title, start in (("Песен за нея", "21:00"), ("Още една", "21:30"))
+        ]
+        left, removed = (self.path(f"programme/blocks/{block['id']}/") for block in blocks)
+        # Който го е скрил, може да го изтрие, преди да напусне.
+        self.assertEqual(self.client.delete(removed).status_code, 204)
+        self.post("partner/leave/", {}, 204)
+
+        self.login(self.owner)
+        programme = str(self.rows("programme/"))
+        self.assertIn("21:00", programme)
+        self.assertNotIn("21:30", programme)
+        self.assertNotIn("Песен за нея", programme)
+        part = self.path(f"programme/events/{event}/")
+        for response in (
+            self.client.patch(left, {"title": "x"}, format="json"),
+            self.client.delete(left),
+            self.client.delete(part),
+        ):
+            self.assertEqual((response.status_code, response.data["code"]), (403, "surprise"))
+        self.assertFalse(self.wedding.members.filter(user=guest).exists())

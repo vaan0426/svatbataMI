@@ -108,11 +108,27 @@ const link = (name: string) => screen.queryByRole("link", { name });
 describe("„Планирайте заедно“ при собственика", () => {
   it("никой не е поканен: какво ще вижда другият, преди полето", async () => {
     await block();
-    for (const key of ["shared", "before", "hidden", "surprise", "you"] as const) {
+    for (const key of ["shared", "before", "hidden", "surprise", "surpriseLimits", "you"] as const) {
       expect(screen.getByText(t(`partner.invite.${key}`))).toBeInTheDocument();
     }
     expect(screen.getByRole("textbox", { name: new RegExp(t("partner.invite.email")) })).toBeInTheDocument();
     expect(button(t("partner.invite.send"))).toBeInTheDocument();
+  });
+
+  it("какво не може да се скрие: с думите от „Разходи“", () => {
+    // Споделен разход, вписан на ръка, не става скрит (tests_partner_sees.py на сървъра).
+    expect(t("partner.invite.surpriseLimits")).toContain(`„${t("budget.form.hidden")}“`);
+    expect(t("partner.invite.surpriseLimits")).toMatch(/изтрийте го и го впишете отново/);
+  });
+
+  it("преди премахване и напускане: скритият ред в програмата остава", () => {
+    expect(t("partner.joined.removeText")).toContain(`„${t("programme.block.surprise")}“`);
+    expect(t("partner.joined.removeText")).toMatch(/не можете да изтриете/);
+    expect(t("partner.joined.leaveText")).toMatch(/скрили ред в програмата, изтрийте го, преди да напуснете/);
+  });
+
+  it("без писма бележката горе казва къде е връзката", () => {
+    expect(t("partner.done.invitedNoLetter")).toContain(`„${t("partner.block.title")}“`);
   });
 
   it("без писма: казва го и прави само връзка", async () => {
@@ -262,6 +278,13 @@ describe("страницата на поканата", () => {
     await page(ok({ state }));
     expect(button(t("partner.page.signOut"))).toBeInTheDocument();
     expect(button(t("partner.page.accept"))).toBeNull();
+  });
+
+  it("фирма, поканена на своя имейл: казва изход", async () => {
+    // Един имейл — един профил: личен със същия имейл тя не може да си направи.
+    signedIn();
+    await page(ok({ state: "business" }));
+    expect(screen.getByText(/помолете да ви поканят на друг имейл/)).toBeInTheDocument();
   });
 
   it("неподтвърден имейл: писмото пак, а без писма — честно", async () => {

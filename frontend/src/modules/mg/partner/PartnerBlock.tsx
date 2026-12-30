@@ -82,6 +82,7 @@ function Invite({ state, letters }: { state: OwnerPartnerState; letters: boolean
         <li>{t("partner.invite.you")}</li>
       </ul>
       <p className="text-16 font-bold">{t("partner.invite.surprise")}</p>
+      <p className="text-16">{t("partner.invite.surpriseLimits")}</p>
       {state.sends_left > 0 ? (
         <>
           {letters ? null : <Notice tone="warning">{t("partner.invite.lettersOff")}</Notice>}
