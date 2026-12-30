@@ -6,6 +6,8 @@
 (_sync_coverage в apps/accounts/demo.py).
 
 Своят град е винаги вътре и не се пише. Без ред фирмата работи само в него.
+Това е одобреният град (Business.city): докато нов чака екипа (page_changes.py),
+обхватът, търсенето и знакът „Идва от …“ вървят по досегашния.
 Обхватът е казаното от фирмата: платформата не обещава, че тя ще дойде.
 """
 
@@ -45,6 +47,18 @@ def reach_of(business) -> dict | None:
         if scope == CoverageScope.TOWNS and not others:
             scope = CoverageScope.TOWN
     return {"scope": str(scope), "towns": [own, *others]}
+
+
+def leaves_out(business, town: City) -> bool:
+    """Останал ли е този град извън обхвата — за фирма, която току-що се е преместила от него.
+
+    Своят град е вътре, без да е избиран, затова със смяната му старият отпада сам.
+    Не — за вид, който не пътува, и за град, който и без това не може да се избере.
+    """
+    reach = reach_of(business)
+    if reach is None or not town.is_active or town.country != business.city.country:
+        return False
+    return town.pk not in {inside.pk for inside in reach["towns"]}
 
 
 # --- Търсенето -----------------------------------------------------------------------------

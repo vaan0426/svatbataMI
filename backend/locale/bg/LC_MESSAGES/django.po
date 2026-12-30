@@ -2112,6 +2112,11 @@ msgid "Couples will see them on the site within about a minute."
 msgstr "Младоженците ще ги видят на сайта до около минута."
 
 #: apps/core/templates/mail
+#, python-format
+msgid "The town of your firm is now %(town)s, and %(left_town)s is no longer among the towns where you work. If you also work there, choose it in “Where you work” on the page of your firm."
+msgstr "Градът на фирмата Ви вече е %(town)s, а %(left_town)s вече не е сред градовете, в които работите. Ако идвате и там, отбележете го в „Къде работите“ на страницата на фирмата."
+
+#: apps/core/templates/mail
 msgid "The change of your firm on svatbataMI was not accepted"
 msgstr "Промяната за фирмата Ви в svatbataMI не е приета"
 

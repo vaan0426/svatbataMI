@@ -2,7 +2,9 @@
 
 {% blocktranslate %}The team approved the new details of your firm “{{ firm }}”.{% endblocktranslate %}
 
-{% if listed %}{% translate "Couples will see them on the site within about a minute." %}{% else %}{% translate "Couples do not see it yet: its kind of service or its city is not open on the site." %}{% endif %}
+{% if listed %}{% translate "Couples will see them on the site within about a minute." %}{% else %}{% translate "Couples do not see it yet: its kind of service or its city is not open on the site." %}{% endif %}{% if left_town %}
+
+{% blocktranslate %}The town of your firm is now {{ town }}, and {{ left_town }} is no longer among the towns where you work. If you also work there, choose it in “Where you work” on the page of your firm.{% endblocktranslate %}{% endif %}
 
 {% translate "What the team wrote:" %}
 

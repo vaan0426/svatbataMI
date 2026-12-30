@@ -26,7 +26,7 @@ from apps.core import mail
 from apps.core.models import AdminAction
 
 from . import page_changes, places
-from .models import Business, BusinessStatus, PageChange, PageChangeState
+from .models import Business, BusinessStatus, City, PageChange, PageChangeState
 
 
 @dataclass(frozen=True)
@@ -176,6 +176,7 @@ def decide_change(change_id: int, *, approve: bool, actor, reason: str) -> str:
         if business.status != BusinessStatus.APPROVED:
             return REFUSED
         details = page_changes.log_details(business, change)
+        town_before = business.city
         if approve:
             _apply(business, change)
             action, letter = AdminAction.BUSINESS_CHANGE_APPROVED, "firm_change_approved"
@@ -186,7 +187,7 @@ def decide_change(change_id: int, *, approve: bool, actor, reason: str) -> str:
         AdminAction.record(
             actor=actor, action=action, target=business, reason=reason, details=details
         )
-        _tell_the_owner(business, letter, reason.strip())
+        _tell_the_owner(business, letter, reason.strip(), town_before=town_before)
     return DONE
 
 
@@ -272,8 +273,16 @@ def _newest(business: Business, action: str) -> AdminAction | None:
 
 
 def _tell_the_owner(
-    business: Business, letter: str, reason: str, *, change_dropped: bool = False
+    business: Business,
+    letter: str,
+    reason: str,
+    *,
+    change_dropped: bool = False,
+    town_before: City | None = None,
 ) -> None:
+    # Тук, а не горе: coverage.py стига до този файл през owner_page.py.
+    from . import coverage
+
     # Примерните фирми са на адрес, на който никой не чете.
     if business.is_demo:
         return
@@ -284,5 +293,10 @@ def _tell_the_owner(
         # „Одобрена“ не значи „видима“: писмото не обещава повече, отколкото е.
         "listed": Business.objects.approved().filter(pk=business.pk).exists(),
         "change_dropped": change_dropped,
+        # Старият град е отпаднал от „Къде работите“ заедно със смяната: казва се.
+        "town": business.city.name,
+        "left_town": town_before.name
+        if town_before and coverage.leaves_out(business, town_before)
+        else "",
     }
     mail.send_later(letter, owner.email, context, language=owner.language)
