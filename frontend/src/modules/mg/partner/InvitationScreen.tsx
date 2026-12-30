@@ -75,7 +75,8 @@ function Ready({ found, link }: { found: Extract<InvitationLook, { state: "ready
           <p>{t("partner.page.until", { date: formatDateTime(found.expires_at) ?? "" })}</p>
           {found.own_wedding ? (
             <Notice tone="warning">
-              {withTitle("partner.page.ownWedding", "partner.page.ownWeddingPlain", found.own_wedding.title)}
+              <p>{withTitle("partner.page.ownWedding", "partner.page.ownWeddingPlain", found.own_wedding.title)}</p>
+              <p>{t("partner.page.ownInvitation")}</p>
             </Notice>
           ) : null}
           <p className="text-14 text-muted">{t("partner.page.stranger")}</p>

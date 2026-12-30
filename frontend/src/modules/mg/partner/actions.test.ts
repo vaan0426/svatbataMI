@@ -71,6 +71,17 @@ describe("поканата: действията", () => {
     expect(state.values).toEqual({ email: "g@primer.bg" });
   });
 
+  it("остарял екран: отказът казва да се презареди, защото формата още е старата", async () => {
+    signedIn();
+    api.invitePartner.mockResolvedValueOnce({ ok: false, status: 403, code: "invitation_waiting" });
+    const invited = await inviteAction(initialFormState, form({ email: "g@primer.bg" }));
+    expect(invited.message).toBe(t("partner.refusals.invitation_waiting"));
+    api.withdrawInvitation.mockResolvedValueOnce({ ok: false, status: 403, code: "invitation_not_waiting" });
+    const withdrawn = await withdrawAction();
+    expect(withdrawn.message).toBe(t("partner.refusals.changed"));
+    for (const state of [invited, withdrawn]) expect(state.message).toContain("Презаредете страницата");
+  });
+
   it("пробен профил и друга роля не стигат до сървъра", async () => {
     signedIn("owner", true);
     expect((await inviteAction(initialFormState, form({ email: "g@primer.bg" }))).message).toBe(t("errors.demoReadOnly"));

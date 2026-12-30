@@ -163,6 +163,17 @@ describe("„Планирайте заедно“ при собственика"
     expect(link(t("partner.cancel"))).toBeInTheDocument();
   });
 
+  it("минала сватба: оттеглянето не обещава нова покана", async () => {
+    const byDate = await block({ passed: true, state: WAITING, query: { iztrivane: "pokana" } });
+    expect(screen.getByText(t("partner.waiting.withdrawPassedText"))).toBeInTheDocument();
+    expect(screen.queryByText(t("partner.waiting.withdrawText"))).toBeNull();
+    expect(button(t("partner.waiting.withdrawYes"))).toBeInTheDocument();
+    byDate.unmount();
+    // Сървърът казва, че е минала, преди сайтът да го е сметнал.
+    await block({ state: { ...WAITING, blocked: "wedding_passed" }, query: { iztrivane: "pokana" } });
+    expect(screen.getByText(t("partner.waiting.withdrawPassedText"))).toBeInTheDocument();
+  });
+
   it("другият е приел: кой и от кога", async () => {
     await block({ state: JOINED });
     expect(screen.getByText(t("partner.joined.with", { name: "Георги Петров" }))).toBeInTheDocument();
@@ -235,6 +246,15 @@ describe("„Планирайте заедно“ при другия от дв�
     await block({ role: "partner", query: { iztrivane: "napuskane" } });
     expect(screen.getByText(t("partner.joined.leaveText"))).toBeInTheDocument();
     expect(button(t("partner.joined.leaveYes"))).toBeInTheDocument();
+  });
+
+  it("напускането на минала сватба е окончателно и се казва", async () => {
+    await block({ role: "partner", passed: true, query: { iztrivane: "napuskane" } });
+    expect(screen.getByText(t("partner.joined.leavePassedText"))).toBeInTheDocument();
+    expect(document.body.textContent).toContain("няма да можете да се върнете");
+    expect(document.body.textContent).not.toContain("ви трябва нова покана");
+    // Останалото е същото като при предстояща.
+    expect(t("partner.joined.leavePassedText")).toMatch(/скрили ред в програмата, изтрийте го, преди да напуснете/);
   });
 });
 
@@ -326,7 +346,16 @@ describe("страницата на поканата", () => {
     expect(document.body.textContent).toContain("Датата на сватбата е 14 юни 2027\u00a0г.");
     expect(document.body.textContent).not.toMatch(/\.\./);
     expect(screen.getByText(t("partner.page.ownWedding", { title: "Моята" }))).toBeInTheDocument();
+    // Приемането оттегля и чакащата покана в своята сватба: казва се, преди да е станало.
+    expect(screen.getByText(t("partner.page.ownInvitation"))).toBeInTheDocument();
     expect(button(t("partner.page.accept"))).toBeInTheDocument();
+  });
+
+  it("без своя сватба за нея не се говори", async () => {
+    signedIn();
+    await page(ok(READY));
+    expect(button(t("partner.page.accept"))).toBeInTheDocument();
+    expect(screen.queryByText(t("partner.page.ownInvitation"))).toBeNull();
   });
 
   it("пречка: казана, без бутон за приемане", async () => {

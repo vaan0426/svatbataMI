@@ -123,7 +123,13 @@ async function ownerContent({ token, wedding, query, verified, passed }: Props):
   if (state.state === "waiting" && state.invitation) {
     const invitation = state.invitation;
     if (step === PARTNER_STEPS.withdraw) {
-      return <Confirm title={t("partner.waiting.withdrawTitle")} text={t("partner.waiting.withdrawText")} step="withdraw" />;
+      return (
+        <Confirm
+          title={t("partner.waiting.withdrawTitle")}
+          text={t(closed ? "partner.waiting.withdrawPassedText" : "partner.waiting.withdrawText")}
+          step="withdraw"
+        />
+      );
     }
     const letters = closed ? false : await lettersAreSent();
     return (
@@ -167,7 +173,13 @@ async function partnerContent({ token, wedding, query, passed, ownTitle }: Props
   if (!result.ok) return <Notice tone="warning">{t("partner.block.loadFailed")}</Notice>;
   const { owner, since } = result.data;
   if (readStep(query) === PARTNER_STEPS.leave) {
-    return <Confirm title={t("partner.joined.leaveTitle")} text={t("partner.joined.leaveText")} step="leave" />;
+    return (
+      <Confirm
+        title={t("partner.joined.leaveTitle")}
+        text={t(passed ? "partner.joined.leavePassedText" : "partner.joined.leaveText")}
+        step="leave"
+      />
+    );
   }
   return (
     <>
