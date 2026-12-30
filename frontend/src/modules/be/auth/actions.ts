@@ -106,6 +106,8 @@ export async function demoSignInAction(_prev: FormState, formData: FormData): Pr
   const venue = formData.get("profile") === "venue";
   const result = await signInDemo(venue ? "venue" : "couple");
   if (!result.ok) return authFailure(result, "demo");
+  // Както при обикновения вход в пробен профил: желанието да се запазят отговорите не остава за следващия.
+  await dropSaveIntent();
   // Пробният ресторант отива винаги в „Моята фирма“: „next“ може да е страница за двойки.
   if (venue) redirect(routes.myFirm);
   const next = safeNext(formData.get("next"));
@@ -157,7 +159,11 @@ export async function verifyEmailAction(_prev: FormState, formData: FormData): P
   return { ok: true, message: t("auth.verify.done"), ...(wedding ? { values: { wedding } } : {}) };
 }
 
-/** Нова парола → входът с бележка. Сървърът спира всички входове, затова махаме и нашите бисквитки. */
+/**
+ * Нова парола → входът с бележка. Сървърът спира всички входове, затова махаме и нашите бисквитки.
+ * Изхвърлил ли е чакащи отговори за сватбата, човекът остава тук и го чува (ResetPasswordForm):
+ * в адреса на входа белег не се слага — отворен пак, би казал нещо, което вече не е вярно.
+ */
 export async function resetPasswordAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const read = readResetForm(formData);
   if (!read.ok) return read.state;
@@ -168,5 +174,7 @@ export async function resetPasswordAction(_prev: FormState, formData: FormData):
     return state;
   }
   await clearSessionCookies();
+  const wedding = result.data?.wedding;
+  if (wedding) return { ok: true, message: t("auth.signIn.passwordChanged"), values: { wedding } };
   redirect(passwordChangedHref());
 }

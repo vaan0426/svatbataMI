@@ -24,7 +24,7 @@ vi.mock("./actions", () => ({
   resetPasswordAction: vi.fn(async () => ({})),
 }));
 
-import { verifyEmailAction } from "./actions";
+import { resetPasswordAction, verifyEmailAction } from "./actions";
 import { RegisterForm } from "./RegisterForm";
 import { ResendForm } from "./ResendForm";
 import { ResetPasswordForm } from "./ResetPasswordForm";
@@ -126,6 +126,19 @@ describe("VerifyEmailForm и ResetPasswordForm", () => {
     render(<ResetPasswordForm token="k" />);
     expect(screen.getByLabelText(new RegExp(`^${t("auth.newPassword")}`))).toHaveAttribute("name", "password");
     expect(screen.getByLabelText(new RegExp(`^${t("auth.newPasswordAgain")}`))).toHaveAttribute("name", "password_again");
+  });
+
+  it("новата парола е изхвърлила чакащите отговори: казва го отделно от успеха и води към входа", async () => {
+    vi.mocked(resetPasswordAction).mockResolvedValueOnce({ ok: true, values: { wedding: "expired" } });
+    render(<ResetPasswordForm token="k" />);
+    await userEvent.click(screen.getByRole("button", { name: t("auth.reset.submit") }));
+    const done = (await screen.findByText(t("auth.signIn.passwordChanged"))).closest('[role="status"]')!;
+    const news = screen.getByText(t("answers.verify.expired")).closest('[role="status"]')!;
+    expect(done).toHaveClass("bg-success-bg");
+    expect(news).toHaveClass("bg-warning-bg");
+    expect(done.contains(news)).toBe(false);
+    expect(screen.getByRole("link", { name: t("auth.verify.toSignIn") })).toHaveAttribute("href", "/vhod");
+    expect(screen.queryByRole("button", { name: t("auth.reset.submit") })).toBeNull();
   });
 });
 

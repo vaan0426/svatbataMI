@@ -246,7 +246,7 @@ def confirm_email(user) -> str | None:
         return answers.make_wedding(locked)
 
 
-def set_new_password(user, password: str) -> None:
+def set_new_password(user, password: str) -> str | None:
     """Сменя паролата след връзка от писмо.
 
     Който е отворил връзката, чете пощата на този имейл — затова имейлът се
@@ -255,15 +255,22 @@ def set_new_password(user, password: str) -> None:
 
     Тук не се пита паролата от регистрацията, затова чакащите отговори за
     сватба на непотвърден профил се изхвърлят: иначе чужд човек би „подхвърлил“
-    сватба на собственика на пощата.
+    сватба на собственика на пощата. Тогава връща „expired“, както потвърждаването
+    (confirm_email): „Проверете пощата“ е обещала, че ще чуе, ако вече ги няма.
+    None — няма какво да се казва (и за отговори от чужда регистрация).
     """
     user.set_password(password)
     fields = ["password"]
+    outcome = None
     if not user.email_verified:
+        # Имейлът се потвърждава тук, затова отметка не остава: друга стъпка няма да я каже.
+        if user.is_personal and answers.discarded(user):
+            outcome = "expired"
         user.email_verified_at = timezone.now()
         user.wedding_answers = None
         fields += ["email_verified_at", "wedding_answers"]
     user.save(update_fields=fields)
+    return outcome
 
 
 def logout_everywhere(user) -> int:

@@ -540,6 +540,7 @@ export async function MyWeddingScreen({
         <Notice action={onDevice ? <ForgetAnswers /> : null}>
           {t("answers.wedding.haveWedding")}
           {onDevice ? ` ${t("answers.wedding.stillHere")}` : null}
+          {onDevice && verified && hasRight(me, "profile:write") ? ` ${t("answers.wedding.changeInBasics")}` : null}
         </Notice>
       ) : null}
       {onDevice && !have ? (
