@@ -11,12 +11,12 @@ SETTINGS = [
     (
         "partner_invitation_days",
         14,
-        "How many days an invitation to the other of the couple can be accepted.",
+        "Provisional. How many days an invitation to the other of the couple can be accepted.",
     ),
     (
         "partner_invitations_per_day",
         3,
-        "How many invitations to the other of the couple one person can send in 24 hours, "
+        "Provisional. How many invitations to the other of the couple one person can send in 24 hours, "
         "repeated letters included.",
     ),
 ]
