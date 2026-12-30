@@ -13,6 +13,7 @@ import {
   coupleDealsPath,
   FIRM_REPORT_SEGMENT,
   inquiriesPath,
+  isInvitationPath,
   newInquiryPath,
   parseFirmId,
   routes,
@@ -313,4 +314,29 @@ export async function missingFirmPagePath(
   // Сървърът не отговаря → страницата решава сама.
   if (!me.ok) return null;
   return (me.data as MeResponse).businesses.some((item) => item.id === firm) ? null : NOT_FOUND_PATH;
+}
+
+// ——— Връзката от поканата към другия от двойката (/zaedno/<връзката>), модул MG ———
+// Публична страница: негодна, изтекла, оттеглена и използвана връзка дават едно и също, с 404 и
+// целия HTML. Пита се без вход; връзката пътува само в тялото на заявката.
+
+const INVITATION_LINK = /^[0-9a-f]{64}$/;
+
+/** Адресът за „Няма такава страница“, ако връзката не важи; иначе null (и когато сървърът мълчи). */
+export async function missingInvitationPath(
+  pathname: string,
+  headers: Pick<Headers, "get">,
+  lookup: FirmLookup = lookupFirm,
+): Promise<string | null> {
+  if (!isInvitationPath(pathname)) return null;
+  const link = pathname.split("/")[2] ?? "";
+  if (!INVITATION_LINK.test(link)) return NOT_FOUND_PATH;
+  const result = await lookup({
+    method: "POST",
+    path: "/api/partner-invitations/look/",
+    body: { token: link },
+    clientIp: visitorIpFrom(headers, getEnv().clientIpHeader),
+    timeoutMs: FIRM_CHECK_TIMEOUT_MS,
+  });
+  return !result.ok && result.status === 404 ? NOT_FOUND_PATH : null;
 }

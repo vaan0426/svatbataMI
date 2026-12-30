@@ -20,6 +20,7 @@ import { look } from "./bg/look";
 import { map } from "./bg/map";
 import { modules } from "./bg/modules";
 import { nav } from "./bg/nav";
+import { partner } from "./bg/partner";
 import { people } from "./bg/people";
 import { plan } from "./bg/plan";
 import { profile } from "./bg/profile";
@@ -65,6 +66,7 @@ export const dictionary = {
   inquiries,
   budget,
   people,
+  partner,
   firmPage,
   report,
   favourites,

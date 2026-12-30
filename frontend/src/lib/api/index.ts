@@ -12,6 +12,7 @@ export * from "./firmInquiries";
 export * from "./inquiries";
 export * from "./budget";
 export * from "./people";
+export * from "./partner";
 export * from "./firmPage";
 export * from "./reports";
 export * from "./favourites";
