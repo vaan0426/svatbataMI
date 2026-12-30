@@ -380,6 +380,7 @@ def _send(ask: Ask, wedding, couple) -> Inquiry:
         raise NotFound()
     inquiry = inquiries.send_inquiry(
         wedding,
+        sender=couple,
         business_ids=[firm.pk for firm in firms.values()],
         category=ask.category,
         message=ask.message,

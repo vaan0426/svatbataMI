@@ -146,7 +146,10 @@ class CoupleInquiryViewSet(
         data.setdefault("event_date", when_of(self.wedding).day)
         data.setdefault("guests_count", self.wedding.expected_guests or None)
         inquiry = services.send_inquiry(
-            self.wedding, business_ids=data.pop("businesses"), **data
+            self.wedding,
+            sender=request.user,
+            business_ids=data.pop("businesses"),
+            **data,
         )
         return self.answer(inquiry.pk, status.HTTP_201_CREATED)
 

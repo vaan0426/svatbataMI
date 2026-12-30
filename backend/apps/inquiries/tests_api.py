@@ -346,6 +346,59 @@ class LimitsForTheSiteTests(InquiryCase):
         self.assertEqual(Inquiry.objects.count(), 0)
 
 
+class HiddenAndTheLimitsTests(InquiryCase):
+    """Границите не издават, че другият от двойката има скрити запитвания."""
+
+    KIND, DAY = "inquiry_per_category_per_wedding", "inquiry_recipients_per_day"
+
+    def setUp(self):
+        self.partner = make_user("ivan@example.com")
+        WeddingMember.objects.create(
+            wedding=self.wedding, user=self.partner, preset=MemberPreset.PARTNER
+        )
+        Guest.objects.create(
+            wedding=self.wedding,
+            full_name="Иван",
+            part=GuestPart.PARTNER,
+            side="groom",
+            user=self.partner,
+        )
+        secret = Task.objects.create(
+            wedding=self.wedding, title="Изненада", track="groom", is_private=True
+        )
+        self.login(self.partner)
+        self.assertEqual(self.new_inquiry(task=secret.pk).status_code, 201)
+
+    def asked(self, user, *firms):
+        self.login(user)
+        response = self.new_inquiry(businesses=[firm.pk for firm in firms])
+        return response.status_code, response.data.get("code")
+
+    def test_the_hidden_ones_count_only_for_the_one_who_sees_them(self):
+        for key, code in ((self.KIND, "inquiry_kind_limit"), (self.DAY, "inquiry_day_limit")):
+            with self.subTest(key=key):
+                before = Setting.objects.get(key=key).value_int
+                Setting.objects.filter(key=key).update(value_int=2)
+                shown = Inquiry.objects.filter(task=None)
+                # Неговите две фирми пълнят неговата граница…
+                self.assertEqual(self.asked(self.partner, self.firm_c), (400, code))
+                # …а за нея още няма запитване: нова фирма и тайно питана минават еднакво.
+                self.assertEqual(self.asked(self.couple, self.firm_c), (201, None))
+                self.assertEqual(self.asked(self.couple, self.firm_a), (201, None))
+                # Своите ѝ се броят, както досега.
+                self.assertEqual(self.asked(self.couple, self.firm_b), (400, code))
+                shown.delete()
+                Setting.objects.filter(key=key).update(value_int=before)
+
+    def test_nothing_changes_when_the_other_leaves(self):
+        for key in (self.KIND, self.DAY):
+            Setting.objects.filter(key=key).update(value_int=2)
+        self.login(self.partner)
+        left = self.client.post(f"/api/weddings/{self.wedding.pk}/partner/leave/")
+        self.assertEqual(left.status_code, 204)
+        self.assertEqual(self.asked(self.couple, self.firm_c, self.firm_a), (201, None))
+
+
 class WeddingAccessTests(InquiryCase):
     """Кой стига до запитванията на една сватба."""
 
