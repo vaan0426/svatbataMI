@@ -16,6 +16,7 @@ import {
   submitFirm,
   updateOwnerPackage,
   updateOwnerPage,
+  withdrawPageChange,
 } from "@/lib/api";
 import type { OwnerPage } from "@/lib/api/firmPage";
 import { formatDate, parseIsoDate } from "@/lib/format";
@@ -100,12 +101,29 @@ async function savePage(
   const result = await updateOwnerPage(auth.token, firm, parsed.input);
   if (!result.ok) return failureState(result, "firmPage", parsed.values);
   firmChanged(firm);
-  const message = t(result.data.sent_for_check ? "firmPage.page.done.recheck" : "firmPage.page.done.saved");
+  const done = result.data.sent_for_check ? "recheck" : result.data.change_withdrawn ? "withdrawn" : "saved";
+  const message = t(`firmPage.page.done.${done}`);
   // Стойностите, както сървърът ги е записал: формата остава на екрана с тях.
   return { ok: true, message, values: savedValues(result.data) };
 }
 
+/** Отказ от чакащата (или върнатата) промяна: написаното в полетата не се чете. */
+async function withdrawChange(formData: FormData): Promise<FormState> {
+  const written = parsePlaceForm(formData).values;
+  const auth = await writer();
+  if (auth.refusal !== undefined) return refused(auth.refusal, written);
+  const firm = formId(formData, "firm");
+  if (firm === null) return broken(written);
+
+  const result = await withdrawPageChange(auth.token, firm);
+  if (!result.ok) return failureState(result, "firmPage", written);
+  firmChanged(firm);
+  const message = t(`firmPage.page.done.${result.data.change_withdrawn ? "withdrawn" : "nothingWaits"}`);
+  return { ok: true, message, values: placeValues(result.data) };
+}
+
 export async function savePlaceAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (formText(formData, "step") === "withdraw") return withdrawChange(formData);
   return savePage(formData, parsePlaceForm(formData), placeValues);
 }
 

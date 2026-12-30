@@ -153,6 +153,8 @@ export interface MeBusiness {
   my_role: "owner";
   /** Виждат ли я двойките сега: одобрена, във включен град и от показван вид. */
   is_listed: boolean;
+  /** Нови име, град или адрес на одобрена фирма; сървър отпреди това не праща полето. */
+  change_state?: "" | "waiting" | "returned";
   entitlements: BusinessEntitlement[];
   features: Partial<Record<BusinessFeatureKey, FeatureAccess>> & Record<string, FeatureAccess>;
   /** Засега винаги празно. */

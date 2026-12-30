@@ -19,6 +19,31 @@ export type MissingCode = "description" | "phone" | "address" | "price";
 export type PlaceSource = "" | "address" | "manual" | "sample";
 export type PlaceReason = "" | "no_number";
 
+export type ChangeState = "waiting" | "returned";
+
+/**
+ * Нови име, град или адрес на одобрена фирма, които още не са на страницата: чакат екипа или са
+ * върнати. Полетата на самата страница остават тези, които двойките виждат сега.
+ */
+export interface PageChange {
+  state: ChangeState;
+  /** Кои се различават от страницата. */
+  fields: ("name" | "city" | "address")[];
+  /** Цялата желана тройка (и това, което не се сменя). */
+  name: string;
+  address: string;
+  city: OwnerPage["city"];
+  /** Само точка за новия адрес или град. */
+  latitude: number | null;
+  longitude: number | null;
+  /** Сменя ли се градът или адресът — тогава точката е за тях. */
+  moves_place: boolean;
+  place_reason: PlaceReason;
+  sent_at: IsoDateTime;
+  /** Причината на екипа — само при върната. */
+  decision: { reason: string; decided_at: IsoDateTime } | null;
+}
+
 export interface OwnerPage {
   id: number;
   name: string;
@@ -53,8 +78,12 @@ export interface OwnerPage {
   photos: BusinessPhoto[];
   menu_price_from: Money | null;
   is_demo: boolean;
-  /** true само в отговора на запис, който е върнал одобрена страница за нова проверка. */
+  /** true само в отговора на запис, който е пратил промяна за преглед. */
   sent_for_check: boolean;
+  /** Сървър от преди тази промяна не ги праща (докато се качва новата версия). */
+  change?: PageChange | null;
+  /** true само в отговора, с който чакащата или върнатата промяна е махната. */
+  change_withdrawn?: boolean;
 }
 
 export interface NewFirmInput {
@@ -117,6 +146,11 @@ export function getOwnerPage(token: string, firm: number): Promise<ApiResult<Own
 /** PATCH …/page/ — сменя само изпратените полета. */
 export function updateOwnerPage(token: string, firm: number, input: OwnerPageInput): Promise<ApiResult<OwnerPage>> {
   return api<OwnerPage>({ method: "PATCH", path: `${firmPath(firm)}/page/`, token, body: input });
+}
+
+/** DELETE …/page/change/ — отказва чакащата или върнатата промяна; страницата не мърда. */
+export function withdrawPageChange(token: string, firm: number): Promise<ApiResult<OwnerPage>> {
+  return api<OwnerPage>({ method: "DELETE", path: `${firmPath(firm)}/page/change/`, token });
 }
 
 /** DELETE …/page/ — само чернова, която не е пращана. */

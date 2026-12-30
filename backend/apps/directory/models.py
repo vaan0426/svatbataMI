@@ -262,9 +262,9 @@ class Business(TimeStamped):
         help_text=_("A sample business for showing the platform, not a real one."),
     )
 
-    # Кога собственикът за последен път я е пратил за проверка — с „Изпрати“
-    # или със смяна на име, град или адрес на одобрена страница. Пише се само
-    # от apps/directory/approval.py (submit и recheck).
+    # Кога собственикът за последен път я е пратил за проверка с „Изпрати“.
+    # Пише се само от apps/directory/approval.py (submit). Смяната на име, град
+    # или адрес на одобрена страница чака в PageChange и не пипа тази дата.
     submitted_at = models.DateTimeField(_("sent for approval on"), null=True, blank=True)
 
     objects = BusinessQuerySet.as_manager()
@@ -481,3 +481,70 @@ class PlaceLookup(models.Model):
 
     def __str__(self):
         return f"{self.business_id}: {self.outcome}"
+
+
+class PageChangeState(models.TextChoices):
+    WAITING = "waiting", _("Waiting for approval")
+    RETURNED = "returned", _("Returned for corrections")
+
+
+class PageChange(models.Model):
+    """Ново име, град или адрес на одобрена фирма, докато екипът ги одобри.
+
+    Business държи винаги одобреното; тук стои само новото — сменените полета
+    (празно с null значи „не се сменя“) и точката за новия адрес. Чете се само
+    през apps/directory/page_changes.py, а редовете се правят и решават само в
+    approval.py. Всяка нова промяна прави нов ред: екипът решава по номера му и
+    така не може да одобри нещо, което не е видял.
+    """
+
+    business = models.OneToOneField(
+        Business,
+        verbose_name=_("firm"),
+        on_delete=models.CASCADE,
+        related_name="page_change",
+    )
+    state = models.CharField(
+        max_length=8, choices=PageChangeState.choices, default=PageChangeState.WAITING
+    )
+    name = models.CharField(_("name"), max_length=160, null=True, blank=True)
+    city = models.ForeignKey(
+        City,
+        verbose_name=_("town"),
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    # Празен низ: адресът се маха; null: адресът не се сменя.
+    address = models.CharField(_("address"), max_length=255, null=True, blank=True)
+    # Точката за новия адрес или град; само заедно с тях.
+    latitude = models.FloatField(null=True, blank=True, validators=LATITUDE_RANGE)
+    longitude = models.FloatField(null=True, blank=True, validators=LONGITUDE_RANGE)
+    # Кога е изпратена тази версия и кога — първата, която екипът още не е решил.
+    sent_at = models.DateTimeField(_("sent on"))
+    waiting_since = models.DateTimeField(_("waiting since"))
+    replaced = models.PositiveSmallIntegerField(_("changed while waiting"), default=0)
+
+    class Meta:
+        verbose_name = _("waiting change")
+        verbose_name_plural = _("waiting changes")
+        ordering = ["waiting_since", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(name__isnull=False)
+                | Q(city__isnull=False)
+                | Q(address__isnull=False),
+                name="page_change_changes_something",
+            ),
+        ]
+
+    def __str__(self):
+        from . import page_changes
+
+        lines = "; ".join(page_changes.as_lines(self.business, self))
+        return f"{self.business.name} — {lines}"
+
+    @property
+    def moves_place(self) -> bool:
+        return self.city_id is not None or self.address is not None

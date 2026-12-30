@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
-import type { OwnerPackage, OwnerPage } from "@/lib/api/firmPage";
+import type { OwnerPackage, OwnerPage, PageChange } from "@/lib/api/firmPage";
 import type { MeBusiness } from "@/lib/api/types";
 
 vi.mock("next/link", () => ({
@@ -311,8 +311,8 @@ describe("Страница на фирмата", () => {
     page({ ...FILLED, status: "approved", is_listed: true });
     await show();
     expect(screen.getByText(t("firmPage.page.place.warning"))).toBeInTheDocument();
-    // И вече изпратените оферти чакат проверката.
-    expect(screen.getByText(/не могат да приемат вече изпратените/)).toBeInTheDocument();
+    // Страницата не излиза от търсенето и това се казва.
+    expect(screen.queryByText(/излиза от търсенето/)).toBeNull();
     expect(screen.getByRole("button", { name: t("firmPage.page.place.submitCheck") })).toBeInTheDocument();
     expect(screen.queryByLabelText(new RegExp(`^${t("firmPage.create.kind")}`))).toBeNull();
     expect(screen.getByLabelText(t("firmPage.page.details.priceFrom"))).toHaveValue("800");
@@ -383,6 +383,114 @@ describe("Страница на фирмата", () => {
     await show();
     expect(screen.queryByRole("group", { name: t("map.picker.title") })).toBeNull();
     expect(screen.getByText(t("firmPage.unverified"))).toBeInTheDocument();
+  });
+});
+
+const VARNA = { slug: "varna", name: "Варна", latitude: 43.2141, longitude: 27.9147 };
+const CHANGE: PageChange = {
+  state: "waiting",
+  fields: ["name", "city"],
+  name: "Ново име",
+  address: "",
+  city: VARNA,
+  latitude: 43.21,
+  longitude: 27.91,
+  moves_place: true,
+  place_reason: "",
+  sent_at: "2026-12-29T10:00:00+02:00",
+  decision: null,
+};
+const APPROVED: Partial<OwnerPage> = { ...FILLED, status: "approved", is_listed: true, change: CHANGE };
+
+describe("Промяна, която чака преглед", () => {
+  const show = async () => render(await PageScreen({ rawFirm: "5" }));
+  const nameField = () => screen.getByLabelText(new RegExp(`^${t("firmPage.page.place.name")}`));
+
+  it("сегашното и чакащото едно до друго; формата показва чакащото и дава отказ", async () => {
+    page(APPROVED);
+    await show();
+    expect(screen.getByText(t("firmPage.change.waitingTitle"))).toBeInTheDocument();
+    expect(screen.getByText(t("firmPage.change.waitingText"))).toBeInTheDocument();
+    const list = screen.getByText(t("firmPage.change.pin")).parentElement!.querySelector("dl")!;
+    expect(list).toHaveTextContent("Фото Иванови");
+    expect(list).toHaveTextContent("Ново име");
+    expect(list).toHaveTextContent("София");
+    expect(list).toHaveTextContent("Варна");
+    expect(nameField()).toHaveValue("Ново име");
+    expect(screen.getByText(t("firmPage.page.place.pinWaits"))).toBeInTheDocument();
+    expect(document.querySelector('input[name="latitude"]')).toHaveValue("43.21");
+    const all = buttons();
+    expect(all.indexOf(t("firmPage.page.place.withdraw"))).toBeGreaterThan(all.indexOf(t("firmPage.page.place.submitCheck")));
+  });
+
+  it.each([
+    ["нов адрес", { fields: ["address"], address: "ул. Нова 2" }, "address"],
+    ["само нов град", { fields: ["city"], address: "ул. Липа 1" }, "town"],
+    ["нов град без адрес", { fields: ["city"], address: "" }, "noAddress"],
+  ] as const)("чака без точка (%s): полето за точката казва вярното", async (_name, over, key) => {
+    page({
+      ...APPROVED,
+      place_by_address: true,
+      change: { ...CHANGE, ...over, fields: [...over.fields], latitude: null, longitude: null },
+    });
+    await show();
+    expect(screen.getByText(t(`map.picker.waitsForCheck.${key}`))).toBeInTheDocument();
+  });
+
+  it("уводът не казва, че попълненото веднага се вижда", async () => {
+    page(APPROVED);
+    await show();
+    expect(screen.getByText(/новото име, град и адрес излизат след преглед от екипа/)).toBeInTheDocument();
+    expect(screen.queryByText(/Каквото попълните тук/)).toBeNull();
+  });
+
+  it("върната: причината, отказаното и формата със сегашните данни", async () => {
+    page({
+      ...APPROVED,
+      change: { ...CHANGE, state: "returned", decision: { reason: "Името не е ясно.", decided_at: "2026-12-29T11:00:00+02:00" } },
+    });
+    await show();
+    expect(screen.getByText("Името не е ясно.")).toBeInTheDocument();
+    expect(screen.getByText("Ново име")).toBeInTheDocument();
+    expect(screen.getAllByText(t("firmPage.change.refused"))).toHaveLength(2);
+    expect(screen.queryByText(t("firmPage.change.pin"))).toBeNull();
+    expect(nameField()).toHaveValue("Фото Иванови");
+    expect(screen.getByRole("button", { name: t("firmPage.page.place.keepOld") })).toBeInTheDocument();
+  });
+
+  it("одобрена, но непоказвана: не се казва, че двойките виждат нещо", async () => {
+    page({ ...APPROVED, is_listed: false });
+    await show();
+    expect(screen.getByText(t("firmPage.change.waitingTextHidden"))).toBeInTheDocument();
+    expect(screen.queryByText(t("firmPage.change.waitingText"))).toBeNull();
+  });
+
+  it.each([["пробен профил", { isDemo: true }], ["непотвърден имейл", { verified: false }]])(
+    "%s: вижда се бележката, без бутони",
+    async (_name, over) => {
+      signedIn(over);
+      page(APPROVED);
+      await show();
+      expect(screen.getByText(t("firmPage.change.waitingTitle"))).toBeInTheDocument();
+      expect(buttons()).toEqual([]);
+    },
+  );
+
+  it("„Първи стъпки“: бележката и връзка към формата", async () => {
+    page(APPROVED);
+    await steps();
+    expect(screen.getByText(t("firmPage.change.waitingTitle"))).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: t("firmPage.change.toForm") })).toHaveAttribute(
+      "href",
+      "/moyata-firma/5/stranitsa#myasto",
+    );
+  });
+
+  it("стар сървър не праща промяна: страницата е както досега", async () => {
+    page({ ...FILLED, status: "approved", is_listed: true });
+    await show();
+    expect(screen.queryByText(t("firmPage.change.waitingTitle"))).toBeNull();
+    expect(buttons()).not.toContain(t("firmPage.page.place.withdraw"));
   });
 });
 

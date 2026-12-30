@@ -54,6 +54,9 @@ TEMPLATES = (
     "firm_approved",
     "firm_returned",
     "firm_hidden",
+    # Решенията за ново име, град или адрес на одобрена фирма.
+    "firm_change_approved",
+    "firm_change_returned",
     # Сигналите (apps/core/reports.py): получен, решен — до подалия и до фирмата.
     "report_received",
     "report_decision",

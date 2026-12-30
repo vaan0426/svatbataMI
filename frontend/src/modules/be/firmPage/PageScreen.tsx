@@ -10,16 +10,18 @@ import { Card, ComingSoon, Notice } from "@/ui";
 import { CoverageSection } from "../coverage/CoverageSection";
 import { requireOwnFirm } from "../deals/firm/access";
 import { FirmPhoto } from "../firm/FirmPhoto";
-import { PlacePicker } from "../map/PlacePicker";
+import { PlacePicker, type WaitingPlace } from "../map/PlacePicker";
 
+import { ChangeNotice } from "./ChangeNotice";
 import { detailsValues, placeValues } from "./form";
 import { LoadFailed } from "./load";
 import { DetailsForm, PlaceForm, type FormTown } from "./PageForms";
 import { Facts, ScreenHead, ScreenNotes, StatusBadge, TextLink } from "./parts";
 import { DETAILS_ANCHOR, PLACE_ANCHOR } from "./StepsScreen";
 
-// „Страница на фирмата“ (модул BE): „Име и място“ (смяната им на одобрена страница я връща за
-// проверка), „Описание, връзка и цени“ (веднага) и снимките. Пробният профил вижда същото без форми.
+// „Страница на фирмата“ (модул BE): „Име и място“ (на одобрена страница новите чакат преглед, а
+// дотогава остават досегашните), „Описание, връзка и цени“ (веднага) и снимките. Пробният профил
+// вижда същото без форми.
 
 function venueHint(page: OwnerPage): string | null {
   if (page.category !== "venue") return null;
@@ -86,6 +88,17 @@ export async function PageScreen({ rawFirm }: { rawFirm: string }) {
   // Центровете на градовете са за картата под адреса.
   const towns: FormTown[] = (cities.ok ? cities.data : []).map(({ slug, name, latitude, longitude }) => ({ slug, name, latitude, longitude }));
   if (!towns.some((town) => town.slug === page.city.slug)) towns.unshift(page.city);
+  const change = page.change ?? null;
+  const waiting = change?.state === "waiting" ? change : null;
+  // Градът от чакащата промяна също трябва да е в списъка: формата го показва.
+  if (waiting && !towns.some((town) => town.slug === waiting.city.slug)) towns.unshift(waiting.city);
+  const placeWaits: WaitingPlace | undefined = !waiting?.moves_place
+    ? undefined
+    : !waiting.address.trim()
+      ? "noAddress"
+      : waiting.fields.includes("address")
+        ? "address"
+        : "town";
   // Точката: собственикът я мести във формата, а пробният профил само гледа къде стои фирмата.
   const pin = {
     styleUrl: getEnv().mapStyleUrl,
@@ -95,6 +108,17 @@ export async function PageScreen({ rawFirm }: { rawFirm: string }) {
     byAddress: page.place_by_address,
     reason: page.place_reason,
   };
+  // Във формата: чака нов град или адрес — точката е за него.
+  const formPin =
+    waiting && placeWaits
+      ? {
+          ...pin,
+          latitude: waiting.latitude,
+          longitude: waiting.longitude,
+          source: waiting.latitude === null ? ("" as const) : ("manual" as const),
+          reason: waiting.place_reason,
+        }
+      : pin;
 
   return (
     <div className="flex flex-col gap-6 pb-8">
@@ -109,6 +133,8 @@ export async function PageScreen({ rawFirm }: { rawFirm: string }) {
         {page.is_listed ? <TextLink href={firmHref(page.id)}>{t("firmPage.page.view")}</TextLink> : null}
       </div>
       {page.status === "returned" && writes ? <Notice tone="warning">{t("firmPage.page.returnedNote")}</Notice> : null}
+
+      {change ? <ChangeNotice page={page} change={change} /> : null}
 
       <section id={PLACE_ANCHOR} aria-labelledby="place-title" className="flex scroll-mt-4 flex-col gap-3">
         <h2 id="place-title" className="text-26">
@@ -125,7 +151,9 @@ export async function PageScreen({ rawFirm }: { rawFirm: string }) {
               cities={towns}
               venue={venue}
               approved={page.status === "approved"}
-              pin={pin}
+              change={change?.state ?? ""}
+              placeWaits={placeWaits}
+              pin={formPin}
             />
           ) : (
             <>

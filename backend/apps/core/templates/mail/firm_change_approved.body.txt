@@ -1,0 +1,10 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% blocktranslate %}The team approved the new details of your firm “{{ firm }}”.{% endblocktranslate %}
+
+{% if listed %}{% translate "Couples will see them on the site within about a minute." %}{% else %}{% translate "Couples do not see it yet: its kind of service or its city is not open on the site." %}{% endif %}
+
+{% translate "What the team wrote:" %}
+
+{{ reason }}
+{% endautoescape %}

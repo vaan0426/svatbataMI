@@ -55,6 +55,17 @@ export function FirmCard({ firm }: { firm: MeBusiness }) {
         <KindChip kind={firm.category} />
       </div>
       <p className="text-14 text-muted">{t(`firmHome.list.${text}`)}</p>
+      {approved && firm.change_state ? (
+        <p className="text-14 font-semibold">
+          {t(
+            firm.change_state === "returned"
+              ? "firmHome.list.changeReturned"
+              : listed
+                ? "firmHome.list.changeWaiting"
+                : "firmHome.list.changeWaitingHidden",
+          )}
+        </p>
+      ) : null}
       {listed ? (
         <Link href={firmHref(firm.id)} className={LINK}>
           {t("firmHome.list.view")}

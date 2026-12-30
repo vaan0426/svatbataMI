@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./maplibre", () => import("@/test/streetMap"));
 
+import { t } from "@/i18n";
 import { fake } from "@/test/streetMap";
 
 import { PICKER_ZOOM, PlacePicker, type PlacePickerProps } from "./PlacePicker";
@@ -393,5 +394,50 @@ describe("полето за точката в пробния профил и б�
   it("пробният профил също не се подканя да мести точката", async () => {
     await show({ ...BASE, disabled: true, source: "address" });
     expect(screen.getByRole("status").textContent).toBe("Мястото е намерено по адреса.");
+  });
+});
+
+describe("одобрена страница: промяна, която чака преглед", () => {
+  it("друг град: досегашната точка остава, докато екипът го одобри", async () => {
+    const view = await show({ ...BASE, source: "manual", afterCheck: true });
+    view.rerender(<Form {...BASE} source="manual" afterCheck town={VARNA} />);
+    expect(screen.getByRole("status")).toHaveTextContent(t("map.picker.townChangedLater"));
+  });
+
+  it.each([
+    ["address", /^Мястото ще се потърси по новия адрес, когато екипът го одобри\./],
+    ["town", /^Мястото ще се потърси по адреса в новия град, когато/],
+    ["noAddress", /^Точното място не е отбелязано\. Може да поставите точката сами; тя излиза на страницата, когато екипът одобри промяната\.$/],
+  ] as const)("чака без точка („%s“): казва се само каквото ще стане", async (waiting, text) => {
+    await show({ ...EMPTY, source: "", afterCheck: true, waiting });
+    expect(screen.getByRole("status")).toHaveTextContent(text);
+  });
+
+  it.each([
+    ["address", true, /одобри новия адрес, мястото ще се потърси по него\. Дотогава на страницата остава досегашното\.$/],
+    ["town", true, /одобри новия град, мястото ще се потърси по адреса в него\./],
+    ["noAddress", true, /^Точката е махната\. Досегашното място остава на страницата, докато екипът одобри промяната\.$/],
+    ["address", false, /^Точката е махната\. Досегашното място остава на страницата, докато екипът одобри промяната\.$/],
+  ] as const)("махната точка, докато чака („%s“, търсене: %s)", async (waiting, byAddress, text) => {
+    const user = userEvent.setup();
+    await show({ ...BASE, source: "manual", afterCheck: true, waiting, byAddress });
+    await user.click(remove());
+    expect(screen.getByRole("status")).toHaveTextContent(text);
+  });
+
+  it("одобрена страница, друг град и махната точка: не се обещава място още при записа", async () => {
+    const user = userEvent.setup();
+    const view = await show({ ...BASE, source: "manual", afterCheck: true });
+    view.rerender(<Form {...BASE} source="manual" afterCheck town={VARNA} />);
+    await user.click(remove());
+    expect(screen.getByRole("status")).toHaveTextContent(t("map.picker.removedWaiting.noAddress"));
+  });
+
+  it("чакащата точка и още един град: не се казва, че тя остава на страницата", async () => {
+    const view = await show({ ...BASE, source: "manual", afterCheck: true, waiting: "town" });
+    view.rerender(<Form {...BASE} source="manual" afterCheck waiting="town" town={VARNA} />);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /^Сменихте града\. Тази точка беше за предишната промяна и ще отпадне, когато запазите\. Поставете нова за избрания град\.$/,
+    );
   });
 });
