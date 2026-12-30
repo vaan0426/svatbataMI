@@ -155,6 +155,13 @@ def plans_elsewhere(user, exclude=None) -> bool:
     return any(wedding.is_active for wedding in weddings.order_by("id"))
 
 
+def has_partner_at_home(own_weddings) -> bool:
+    """Планира ли вече с друг човек в своя действаща сватба."""
+    return any(
+        wedding.is_active and partner_of(wedding) is not None for wedding in own_weddings
+    )
+
+
 def waiting_invitations():
     """Чакащите и неизтекли покани, направени от днешния собственик на сватбата."""
     return PartnerInvitation.objects.filter(
@@ -287,13 +294,11 @@ def blocker(user, target, own_weddings) -> str:
         return AlreadyInWedding.default_code
     if plans_elsewhere(user, exclude=target):
         return PartnerElsewhere.default_code
+    if has_partner_at_home(own_weddings):
+        return OwnWeddingHasPartner.default_code
     for wedding in own_weddings:
-        if not wedding.is_active:
-            continue
-        if partner_of(wedding) is not None:
-            return OwnWeddingHasPartner.default_code
         # Обратните връзки, без да се внася кодът на запитванията и сделките.
-        if wedding.inquiries.exists() or wedding.deals.exists():
+        if wedding.is_active and (wedding.inquiries.exists() or wedding.deals.exists()):
             return OwnWeddingHasFirms.default_code
     return ""
 
@@ -406,7 +411,9 @@ def waiting_for(user) -> str | None:
     """Връзката на поканата, която чака този човек — за бележката в „Моята сватба“."""
     if not (user.is_personal and user.email_verified) or is_demo_account(user):
         return None
-    if plans_elsewhere(user):
+    # Не може да приеме, значи не се и подсказва: иначе бележката стои до края на срока.
+    own = Wedding.objects.filter(owner=user).order_by("id")
+    if plans_elsewhere(user) or has_partner_at_home(own):
         return None
     rows = waiting_invitations().filter(email=clean_email(user.email)).select_related("wedding")
     for invitation in rows.order_by("-id"):

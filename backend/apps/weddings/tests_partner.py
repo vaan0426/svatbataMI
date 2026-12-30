@@ -370,6 +370,17 @@ class LookTests(PartnerTestCase):
         guest.save()
         self.assertEqual(self.client.get(MINE).data, {"token": None})
 
+    def test_mine_is_silent_when_the_own_wedding_already_has_a_partner(self):
+        self.joined()
+        stranger = make_user("chuzhd@example.com")
+        other = Wedding.objects.create(owner=stranger, title="Чужда")
+        token = self.invited(self.owner.email, user=stranger, wedding=other)
+        self.login(self.owner)
+        self.assertEqual(self.client.get(MINE).data, {"token": None})
+        # Щом мястото в своята се освободи, поканата вече може да се приеме.
+        self.client.delete(self.url())
+        self.assertEqual(self.client.get(MINE).data, {"token": token})
+
 
 class AcceptTests(PartnerTestCase):
     def test_accepting(self):
