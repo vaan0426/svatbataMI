@@ -162,6 +162,7 @@ class WaitingChangesAdminTests(OwnerData):
         self.client.force_login(self.moderator)
         response = self.client.get(self.LIST)
         page = response.content.decode()
+        self.assertIn("<h1>Чакащи промени</h1>", page)
         # Две колони една до друга: сега и новото, по ред на поле.
         self.assertIn('<td class="field-on_the_page">име: Зала Липа<br>адрес: ул. Липа 1</td>', page)
         self.assertIn(

@@ -5,6 +5,7 @@ from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
+from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
@@ -495,6 +496,11 @@ class PageChangeAdmin(admin.ModelAdmin):
     list_display_links = None
     ordering = ("waiting_since", "id")
     actions = ["approve_changes", "return_changes"]
+
+    def changelist_view(self, request, extra_context=None):
+        # Готовото заглавие на Django би било „Изберете чакаща промяна за промяна“.
+        title = capfirst(self.opts.verbose_name_plural)
+        return super().changelist_view(request, {"title": title, **(extra_context or {})})
 
     def get_queryset(self, request):
         waiting = super().get_queryset(request).filter(
