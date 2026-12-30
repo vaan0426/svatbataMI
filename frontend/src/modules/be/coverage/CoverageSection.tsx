@@ -42,8 +42,8 @@ export function CoverageSection({
       // Списъкът с градовете не се е заредил: без него изборът би изтрил отметнатите.
       body = <p className="text-16 text-muted">{t("coverage.form.loadFailed")}</p>;
     } else {
-      // Друг свой град (одобрен междувременно): полетата тръгват от новите данни.
-      body = <CoverageForm key={own.slug} firm={firm} initial={coverageValues(result.data)} ownTown={own.name} towns={others} />;
+      // Сменен свой град не започва формата наново: незаписаните отметки и бележката остават.
+      body = <CoverageForm key={firm} firm={firm} initial={coverageValues(result.data)} ownTown={own.name} towns={others} />;
     }
   }
   const travels = result.ok && result.data.can_choose ? result.data : null;

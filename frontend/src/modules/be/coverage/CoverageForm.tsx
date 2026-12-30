@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { t } from "@/i18n";
 import { Checkbox, RadioCards, SubmitButton } from "@/ui";
 
@@ -22,7 +24,9 @@ export function CoverageForm({
   /** Градовете за отмятане, без своя. */
   towns: ReadonlyArray<{ slug: string; name: string }>;
 }) {
-  const { action, formRef, value, note, errors } = useSaveForm(saveCoverageAction, initial);
+  // Данните от отварянето: по-нови от сървъра (сменен свой град) не връщат незаписаното.
+  const [opened] = useState(initial);
+  const { action, formRef, value, note, errors } = useSaveForm(saveCoverageAction, opened);
   const scope = value("scope");
   const chosen = value("towns").split(",");
   const errorId = errors.towns ? "coverage-towns-error" : undefined;

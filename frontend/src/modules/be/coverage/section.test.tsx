@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { t } from "@/i18n";
@@ -6,6 +7,7 @@ import type { OwnerCoverage } from "@/lib/api/coverage";
 
 vi.mock("./actions", () => ({ saveCoverageAction: vi.fn() }));
 
+import { saveCoverageAction } from "./actions";
 import { CoverageSection } from "./CoverageSection";
 
 const CITIES = [
@@ -57,6 +59,47 @@ describe("„Къде работите“", () => {
     expect(screen.getByText(words)).toBeInTheDocument();
     waits({ can_choose: false }, true);
     expect(screen.getAllByText(words)).toHaveLength(1);
+  });
+
+  describe("своят град се сменя, докато формата е отворена", () => {
+    const section = (data: Partial<OwnerCoverage>) => (
+      <CoverageSection firm={5} writes cities={CITIES} result={{ ok: true, data: { ...SAVED, ...data } }} />
+    );
+    const moved = { slug: "varna", name: "Варна" };
+    const scope = (name: string) => screen.getByRole("radio", { name: new RegExp(name) });
+
+    it("незаписаните отметки остават", async () => {
+      const user = userEvent.setup();
+      // Записан е само новият град: сървърът вече връща „само в моя град“.
+      const view = render(section({ scope: "towns", towns: ["varna"] }));
+      await user.click(box("Пловдив"));
+      view.rerender(section({ own_town: moved }));
+      expect(box("Пловдив")).toBeChecked();
+      expect(box("София")).not.toBeChecked();
+      expect(screen.queryByRole("checkbox", { name: "Варна", hidden: true })).toBeNull();
+      expect(scope(t("coverage.form.towns"))).toBeChecked();
+    });
+
+    it("записът казва, че е минал", async () => {
+      const user = userEvent.setup();
+      let finish = () => {};
+      vi.mocked(saveCoverageAction).mockReturnValue(
+        new Promise((resolve) => {
+          finish = () => resolve({ ok: true, message: t("coverage.form.saved"), values: { scope: "towns", towns: "plovdiv" } });
+        }),
+      );
+      const view = render(section({}));
+      await user.click(scope(t("coverage.form.towns")));
+      await user.click(box("Пловдив"));
+      await user.click(screen.getByRole("button", { name: t("coverage.form.submit") }));
+      // Отговорът носи и страницата с одобрения междувременно град.
+      await act(async () => {
+        finish();
+        view.rerender(section({ scope: "towns", towns: ["plovdiv"], own_town: moved }));
+      });
+      expect(await screen.findByText(t("coverage.form.saved"))).toBeInTheDocument();
+      expect(box("Пловдив")).toBeChecked();
+    });
   });
 
   it("не се зареди (и без градове): казва се и няма форма", () => {
