@@ -366,7 +366,7 @@ class BusinessCoverage(models.Model):
         verbose_name_plural = _("coverage")
 
     def __str__(self):
-        return f"{self.business}: {self.scope}"
+        return f"{self.business}: {self.get_scope_display()}"
 
 
 class BusinessPhoto(models.Model):
