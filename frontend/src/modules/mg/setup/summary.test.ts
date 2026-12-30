@@ -40,7 +40,7 @@ describe("отговорите с думи", () => {
     [{ kind: "seasons", seasons: ["spring", "autumn", "winter"], year: 2027 }, "Пролет, есен 2027 или зима 2027/2028"],
     [{ kind: "seasons", seasons: ["winter"], year: null }, "Зима (годината още не е ясна)"],
   ])("кога: %o", (when, words) => {
-    expect(whenText(answers({ when }), today)).toBe(words);
+    expect(plain(whenText(answers({ when }), today))).toBe(words);
   });
 
   it("зимата свършва в края на февруари на следващата година", () => {

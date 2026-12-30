@@ -153,7 +153,7 @@ describe("изпращането", () => {
   it("видът и текстът стигат до сървъра; отговорът дава номер, дата по часа в България и писмото", async () => {
     const state = await reportFirmAction({}, form());
     expect(api.fileFirmReport).toHaveBeenCalledWith("token", { firm: 12, kind: "rights", text: "Чужда снимка.\nМоя е." });
-    expect(state).toEqual({ ok: true, sent: { number: 41, date: "2 януари 2027 г.", mail: true } });
+    expect(state).toEqual({ ok: true, sent: { number: 41, date: "2 януари 2027\u00a0г.", mail: true } });
   });
 
   it("без писма — не се обещава писмо", async () => {

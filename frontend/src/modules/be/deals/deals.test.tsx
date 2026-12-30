@@ -196,7 +196,7 @@ describe("„Сделки“ на двойката — списъкът", () => 
     await showList();
     expect(page()).toContain(`1${NBSP}850${NBSP}€`);
     expect(page()).toContain(`200${NBSP}€`);
-    expect(page()).toContain("17 юли 2027 г.");
+    expect(page()).toContain("17 юли 2027\u00a0г.");
     expect(page()).toContain(t("deals.summary.nextLeft", { amount: `700${NBSP}€` }));
     expect(api.getDealTotals).toHaveBeenCalledWith("at", 7);
   });
@@ -295,7 +295,7 @@ describe("картонът на сделката", () => {
     });
     await showDeal();
     expect(page()).toContain("Осем часа снимане, версия 3.");
-    expect(page()).toContain(t("deals.card.locked", { date: "29 декември 2026 г." }));
+    expect(page()).toContain(t("deals.card.locked", { date: "29 декември 2026\u00a0г." }));
     expect(page()).toContain(t("deals.card.hash", { hash: "hash-3" }));
     // The code of the text stands folded, with a sentence what it is for.
     const code = screen.getAllByText(t("deals.card.hashTitle"))[0]!.closest("details")!;
@@ -373,8 +373,8 @@ describe("картонът на сделката", () => {
     expect(page()).toContain(t("deals.mark.bothSides"));
     expect(page()).toContain(t("deals.mark.waitsYou"));
     expect(page()).toContain(t("deals.mark.waitsFirm"));
-    expect(page()).toContain(t("deals.mark.markedByCouple", { date: "20 декември 2026 г." }));
-    expect(page()).toContain(t("deals.mark.confirmedByFirm", { date: "21 декември 2026 г." }));
+    expect(page()).toContain(t("deals.mark.markedByCouple", { date: "20 декември 2026\u00a0г." }));
+    expect(page()).toContain(t("deals.mark.confirmedByFirm", { date: "21 декември 2026\u00a0г." }));
     expect(page()).toContain(t("deals.instalments.ownNotes"));
     expect(page()).not.toMatch(/платен[аио]?(?![а-я])|получено плащане/i);
   });
@@ -431,7 +431,7 @@ describe("картонът на сделката", () => {
       document.body.innerHTML = "";
       await showDeal(query);
       expectReadOnly();
-      expect(page()).toContain(t("deals.cancelled.byFirm", { date: "29 декември 2026 г." }));
+      expect(page()).toContain(t("deals.cancelled.byFirm", { date: "29 декември 2026\u00a0г." }));
       expect(page()).toContain("Имам операция.");
       expect(page()).not.toContain(t("deals.mark.waitsYou"));
       expect(page()).not.toContain(t("deals.mark.waitsFirm"));

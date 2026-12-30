@@ -421,9 +421,9 @@ describe("изречението за общата част", () => {
 
   it.each([
     [{ ...STARTED, ...OPEN }, t("tasks.plan.common.open")],
-    [STARTED, t("tasks.plan.common.waitsGroomUntil", { date: "5 януари 2027 г." })],
+    [STARTED, t("tasks.plan.common.waitsGroomUntil", { date: "5 януари 2027\u00a0г." })],
     [{ ...STARTED, common_opens_at: null }, t("tasks.plan.common.waitsGroom")],
-    [{ ...onlyOther, common_opens_at: "2027-01-05T22:30:00Z" }, t("tasks.plan.common.waitsYouUntil", { date: "6 януари 2027 г." })],
+    [{ ...onlyOther, common_opens_at: "2027-01-05T22:30:00Z" }, t("tasks.plan.common.waitsYouUntil", { date: "6 януари 2027\u00a0г." })],
     [onlyOther, t("tasks.plan.common.waitsYou")],
     [FRESH, t("tasks.plan.common.waitsBoth")],
     [{ ...FRESH, two_logins: false }, t("tasks.plan.common.opensWithMine")],

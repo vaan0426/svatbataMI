@@ -46,8 +46,8 @@ describe("пари", () => {
 
 describe("дати", () => {
   it('"2027-06-14" → "14 юни 2027 г."', () => {
-    expect(formatDate("2027-06-14")).toBe("14 юни 2027 г.");
-    expect(formatDate("2027-01-01")).toBe("1 януари 2027 г.");
+    expect(formatDate("2027-06-14")).toBe("14 юни 2027\u00a0г.");
+    expect(formatDate("2027-01-01")).toBe("1 януари 2027\u00a0г.");
     expect(formatDayMonth("2027-12-31")).toBe("31 декември");
     expect(formatDate("2027-02-30")).toBeNull();
     expect(formatDate("14.06.2027")).toBeNull();
@@ -57,10 +57,10 @@ describe("дати", () => {
 
   it("дата и час в UTC → датата в България", () => {
     // 22:30 UTC на 13 юни е вече 14 юни в София (лятно време, +3).
-    expect(formatDateTime("2027-06-13T22:30:00Z")).toBe("14 юни 2027 г.");
+    expect(formatDateTime("2027-06-13T22:30:00Z")).toBe("14 юни 2027\u00a0г.");
     expect(formatDateTime("nope")).toBeNull();
-    expect(formatDateAndTime("2027-06-13T22:05:00Z")).toBe("14 юни 2027 г., 01:05 ч.");
-    expect(formatDateAndTime("2027-01-13T22:05:00Z")).toBe("14 януари 2027 г., 00:05 ч.");
+    expect(formatDateAndTime("2027-06-13T22:05:00Z")).toBe("14 юни 2027\u00a0г., 01:05 ч.");
+    expect(formatDateAndTime("2027-01-13T22:05:00Z")).toBe("14 януари 2027\u00a0г., 00:05 ч.");
     expect(formatDateAndTime("nope")).toBeNull();
     expect(formatDateAndTime(null)).toBeNull();
   });
