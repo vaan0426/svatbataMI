@@ -93,6 +93,17 @@ class PackageTests(OwnerData):
         public = self.client.get(f"/api/businesses/{self.firm.pk}/").json()["packages"]
         self.assertEqual([(p["price"], p["unit"]) for p in public], [(None, "")])
 
+    def test_the_list_says_whether_a_shown_service_has_a_price(self):
+        def said() -> bool:
+            rows = self.client.get("/api/businesses/", {"q": self.firm.name}).json()["results"]
+            return next(row for row in rows if row["id"] == self.firm.pk)["has_service_price"]
+
+        self.add("Без цена", price=None)
+        self.add("Скрита", is_active=False)
+        self.assertIs(said(), False)
+        self.add("С цена")
+        self.assertIs(said(), True)
+
     def test_switching_to_on_request_and_back(self):
         pk = self.add("А", price="500", unit="hour").json()["id"]
         url = self.url(f"packages/{pk}/")

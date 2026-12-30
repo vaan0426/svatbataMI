@@ -87,6 +87,7 @@ PUBLIC_DETAIL_KEYS = {
     "distance_km",
     "is_demo",
     "venue_facts",
+    "has_service_price",
     "photos",
     "packages",
     "coverage",

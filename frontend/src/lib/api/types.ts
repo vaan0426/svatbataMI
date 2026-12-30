@@ -282,6 +282,8 @@ export interface BusinessListItem {
   is_demo: boolean;
   /** Фактите за един ресторант; null, когато няма нищо въведено. По-стар сървър не го праща. */
   venue_facts?: PublicVenueFacts | null;
+  /** Има ли видима услуга с цена. По-стар сървър не го праща. */
+  has_service_price?: boolean;
 }
 
 /** Каквото търсачката знае за залите и менютата на един ресторант (venue_facts). */
