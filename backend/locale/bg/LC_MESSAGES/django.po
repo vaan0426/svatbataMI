@@ -2192,3 +2192,31 @@ msgstr "Причината се записва в дневника на дейс
 #: apps/core/templates/admin/action_with_reason.html
 msgid "Confirm"
 msgstr "Потвърждаване"
+
+#: apps/directory/admin.py
+msgid "price as shown"
+msgstr "как се показва цената"
+
+#: apps/directory/admin.py
+msgid "On request (no price)"
+msgstr "При запитване (без цена)"
+
+#: apps/directory/admin.py
+msgid "Leave empty for a service priced on request."
+msgstr "Оставете празно за услуга „при запитване“."
+
+#: apps/directory/models.py
+msgid "per event"
+msgstr "за събитието"
+
+#: apps/directory/models.py
+msgid "per hour"
+msgstr "на час"
+
+#: apps/directory/models.py
+msgid "per person"
+msgstr "на човек"
+
+#: apps/directory/models.py
+msgid "per item"
+msgstr "за брой"

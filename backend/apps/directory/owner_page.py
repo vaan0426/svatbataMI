@@ -70,7 +70,7 @@ def missing_for_approval(business: Business) -> list[str]:
     Това е единственото място, което знае правилото — сайтът само показва
     кодовете. Адрес се иска само от ресторант: другите фирми може да показват
     само града, защото някои работят от дома си. Цената е или „от“ на фирмата,
-    или видима услуга с цена, или меню на ресторанта.
+    или видима услуга с цена („при запитване“ не се брои), или меню на ресторанта.
     """
     missing = []
     if not business.description.strip():
@@ -81,7 +81,7 @@ def missing_for_approval(business: Business) -> list[str]:
         missing.append("address")
     if (
         business.price_from is None
-        and not business.packages.filter(is_active=True).exists()
+        and not business.packages.filter(is_active=True, price__isnull=False).exists()
         and menu_price_from(business) is None
     ):
         missing.append("price")

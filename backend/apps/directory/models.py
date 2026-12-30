@@ -393,13 +393,22 @@ class PriceUnit(models.TextChoices):
 
 
 class ServicePackage(TimeStamped):
-    """Готова услуга с цена, например „фотограф — 8 часа“."""
+    """Готова услуга, например „фотограф — 8 часа“: с цена или „при запитване“.
+
+    „При запитване“ е празна цена (NULL) и празна мярка — друга отметка няма, за да
+    не може услуга да е „при запитване“ и да пази цена. Където се смята или сравнява
+    по цена, такава услуга не участва.
+    """
 
     business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="packages")
     name = models.CharField(max_length=160)
     description = models.TextField(blank=True)
-    price = money_field()
-    unit = models.CharField(max_length=8, choices=PriceUnit.choices, default=PriceUnit.EVENT)
+    # NULL — „при запитване“. Старият код (докато се качва новата версия) чете празна
+    # цена без грешка и сам винаги записва цена.
+    price = money_field(null=True, blank=True)
+    unit = models.CharField(
+        max_length=8, choices=PriceUnit.choices, default=PriceUnit.EVENT, blank=True
+    )
     is_active = models.BooleanField(default=True)
     # Мястото в списъка — фирмата го мести с „По-напред“ и „По-назад“. Старите
     # редове са с 0 и пазят реда си по номер. Има стойност и в самата база
@@ -413,6 +422,16 @@ class ServicePackage(TimeStamped):
 
     def __str__(self):
         return f"{self.business}: {self.name}"
+
+    def save(self, *args, **kwargs):
+        # Мярка има само при цена: без цена се изчиства, а с цена и без мярка е „за събитието“.
+        unit = "" if self.price is None else self.unit or PriceUnit.EVENT
+        if unit != self.unit:
+            self.unit = unit
+        fields = kwargs.get("update_fields")
+        if fields is not None and {"price", "unit"} & set(fields):
+            kwargs["update_fields"] = {*fields, "price", "unit"}
+        super().save(*args, **kwargs)
 
 
 class BusyDate(models.Model):

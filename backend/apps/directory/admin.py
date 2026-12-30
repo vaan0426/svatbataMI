@@ -46,6 +46,22 @@ class BusinessPhotoInline(admin.TabularInline):
 class ServicePackageInline(admin.TabularInline):
     model = ServicePackage
     extra = 0
+    readonly_fields = ("price_shown",)
+
+    @admin.display(description=_("price as shown"))
+    def price_shown(self, obj):
+        """Как стои цената на страницата — празно поле само по себе си не казва нищо."""
+        if obj.pk is None:
+            return "—"
+        if obj.price is None:
+            return _("On request (no price)")
+        return f"{obj.price} {obj.business.currency} {obj.get_unit_display()}"
+
+    def get_formset(self, request, obj=None, **kwargs):
+        kwargs.setdefault("help_texts", {})["price"] = _(
+            "Leave empty for a service priced on request."
+        )
+        return super().get_formset(request, obj, **kwargs)
 
 
 @admin.register(BusyDate)

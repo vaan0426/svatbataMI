@@ -83,6 +83,54 @@ class PackageTests(OwnerData):
         self.assertEqual(set(empty.json()), {"name", "price"})
         self.assertFalse(ServicePackage.objects.filter(business=self.firm).exists())
 
+    def test_a_service_on_request(self):
+        """price: null — „при запитване“: без цена и без мярка, каквото и да е пратено."""
+        response = self.add("Извън града", price=None, unit="hour")
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual((response.json()["price"], response.json()["unit"]), (None, ""))
+        row = ServicePackage.objects.get(business=self.firm)
+        self.assertEqual((row.price, row.unit), (None, ""))
+        public = self.client.get(f"/api/businesses/{self.firm.pk}/").json()["packages"]
+        self.assertEqual([(p["price"], p["unit"]) for p in public], [(None, "")])
+
+    def test_switching_to_on_request_and_back(self):
+        pk = self.add("А", price="500", unit="hour").json()["id"]
+        url = self.url(f"packages/{pk}/")
+        response = self.client.patch(url, {"price": None}, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+        row = ServicePackage.objects.get(pk=pk)
+        self.assertEqual((row.price, row.unit), (None, ""))
+        # Скриването не пипа цената; мярка без цена не се запомня.
+        self.client.patch(url, {"is_active": False, "unit": "item"}, format="json")
+        row.refresh_from_db()
+        self.assertEqual((row.price, row.unit, row.is_active), (None, "", False))
+        response = self.client.patch(url, {"price": "200.00"}, format="json")
+        self.assertEqual((response.json()["price"], response.json()["unit"]), ("200.00", "event"))
+        row.refresh_from_db()
+        self.assertEqual((row.price, row.unit), (Decimal("200.00"), "event"))
+        # Смяна само на цената не пипа мярката.
+        self.client.patch(url, {"unit": "hour"}, format="json")
+        self.client.patch(url, {"price": "210"}, format="json")
+        self.assertEqual(ServicePackage.objects.get(pk=pk).unit, "hour")
+
+    def test_on_request_is_said_with_null_not_with_an_empty_value(self):
+        pk = self.add("А").json()["id"]
+        for value in ("", "  ", [], {}):
+            with self.subTest(value=value):
+                response = self.client.patch(
+                    self.url(f"packages/{pk}/"), {"price": value}, format="json"
+                )
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(set(response.json()), {"price"})
+        for body in ({"name": "Без цена"}, {"name": "Без цена", "price": ""}):
+            with self.subTest(body=body):
+                response = self.client.post(self.url("packages/"), body, format="json")
+                self.assertEqual(response.status_code, 400, response.content)
+        as_form = self.client.post(self.url("packages/"), {"name": "Форма"}, format="multipart")
+        self.assertEqual(as_form.status_code, 400, as_form.content)
+        self.assertEqual(self.client.patch(self.url(f"packages/{pk}/"), {"unit": ""}, format="json").status_code, 400)
+        self.assertEqual(ServicePackage.objects.get(pk=pk).price, Decimal("100.00"))
+
     def test_change_hide_and_delete(self):
         first, second, _third = self.three()
         response = self.client.patch(
@@ -248,3 +296,32 @@ class OwnerPageMigrationTests(TransactionTestCase):
         self.assertEqual(list(rows.values_list("name", "order")), [("Първа", 0), ("Втора", 0)])
         kept = new.get_model("directory", "Business").objects.get(pk=firm.pk)
         self.assertEqual((kept.name, kept.submitted_at), ("Стара фирма", None))
+
+
+class OnRequestMigrationTests(TransactionTestCase):
+    """0020 върху база с услуги: цените и мерките остават каквито са."""
+
+    BEFORE = [("directory", "0019_page_change")]
+    AFTER = [("directory", "0020_package_price_on_request")]
+
+    migrate = OwnerPageMigrationTests.migrate
+    to_latest = OwnerPageMigrationTests.to_latest
+
+    def test_old_prices_stay_and_a_price_may_then_be_empty(self):
+        self.addCleanup(self.to_latest)
+        owner = User.objects.create_user(email="stara2@example.com")
+        old = self.migrate(self.BEFORE)
+        town, _created = old.get_model("directory", "City").objects.get_or_create(
+            slug="sofia", defaults={"name": "София", "latitude": 42.7, "longitude": 23.3}
+        )
+        firm = old.get_model("directory", "Business").objects.create(
+            owner_id=owner.pk, city=town, category="photo", name="Стара фирма"
+        )
+        old.get_model("directory", "ServicePackage").objects.create(
+            business=firm, name="Репортаж", price=Decimal("800"), unit="hour"
+        )
+        new = self.migrate(self.AFTER)
+        rows = new.get_model("directory", "ServicePackage").objects
+        self.assertEqual(list(rows.values_list("name", "price", "unit")), [("Репортаж", Decimal("800.00"), "hour")])
+        rows.create(business_id=firm.pk, name="По запитване", price=None, unit="")
+        self.assertEqual(rows.filter(price__isnull=True).count(), 1)

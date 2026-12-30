@@ -695,6 +695,14 @@ class SubmitTests(OwnerData):
         Business.objects.filter(pk=self.firm.pk).update(**COMPLETE)
         self.assertMissing([])
 
+    def test_a_service_on_request_is_not_a_price(self):
+        self.package.delete()
+        Business.objects.filter(pk=self.firm.pk).update(price_from=None, price_to=None)
+        on_request = ServicePackage.objects.create(business=self.firm, name="По договаряне", price=None)
+        self.assertMissing(["price"])
+        ServicePackage.objects.filter(pk=on_request.pk).update(price=Decimal("1"))
+        self.assertMissing([])
+
     def test_only_a_restaurant_must_give_an_address(self):
         Business.objects.filter(pk=self.firm.pk).update(category="photo", address="")
         self.assertMissing([])
