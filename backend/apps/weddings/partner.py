@@ -36,6 +36,8 @@ from .partner_tokens import find_by_token, link_of, token_of
 
 # Числата от core.Setting и стойностите, ако редът го няма.
 DAYS_KEY, DAYS = "partner_invitation_days", 14
+# Колкото и да е написано в таблото: дата извън календара би спряла всяка покана.
+DAYS_MOST = 365
 DAILY_KEY, DAILY = "partner_invitations_per_day", 3
 # Страницата от писмото за приета покана.
 COUPLE_PAGE = "/moyata-svatba"
@@ -127,7 +129,7 @@ class OwnWeddingHasFirms(Denied):
 
 
 def days_valid() -> int:
-    return max(1, get_setting(DAYS_KEY, DAYS))
+    return min(DAYS_MOST, max(1, get_setting(DAYS_KEY, DAYS)))
 
 
 def sends_left(user) -> int:

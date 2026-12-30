@@ -11,7 +11,8 @@ SETTINGS = [
     (
         "partner_invitation_days",
         14,
-        "Provisional. How many days an invitation to the other of the couple can be accepted.",
+        "Provisional. How many days an invitation to the other of the couple can be accepted. "
+        "From 1 to 365: any other number is brought back to the nearest of the two.",
     ),
     (
         "partner_invitations_per_day",

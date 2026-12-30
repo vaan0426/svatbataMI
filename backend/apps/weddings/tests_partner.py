@@ -190,6 +190,21 @@ class InviteTests(PartnerTestCase):
         self.assertEqual((data["sends_left"], data["days"]), (0, 2))
         self.assertIn("до 2 дни", django_mail.outbox[0].body)
 
+    def test_a_mistyped_number_of_days_does_not_stop_the_inviting(self):
+        from apps.core.services import clear_settings_cache
+
+        self.addCleanup(clear_settings_cache)
+        for typed in (3_000_000, 2_000_000_000):
+            with self.subTest(typed=typed):
+                Setting.objects.filter(key="partner_invitation_days").update(value_int=typed)
+                clear_settings_cache()
+                self.invited()
+                self.assertEqual(self.state()["days"], partner.DAYS_MOST)
+                again = self.client.post(self.url("invitation/again/"))
+                self.assertEqual(again.status_code, 200, again.data)
+                self.client.delete(self.url("invitation/"))
+                PartnerInvitationSend.objects.all().delete()
+
     def test_sending_again_keeps_the_link_and_renews_the_days(self):
         token = self.invited()
         PartnerInvitation.objects.update(expires_at=timezone.now() + timedelta(days=1))
@@ -398,7 +413,6 @@ class AcceptTests(PartnerTestCase):
         self.assertEqual(self.client.post(ACCEPT, {"token": token}).status_code, 401)
         self.assertFalse(WeddingMember.objects.exists())
         self.assertEqual(PartnerInvitation.objects.get().state, "waiting")
-
     def test_waiting_answers_stay_and_no_wedding_is_made(self):
         token = self.invited()
         guest = make_user(GUEST_EMAIL, terms_accepted_at=timezone.now())
@@ -504,7 +518,6 @@ class EndingTests(PartnerTestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(base + path).status_code, 404)
         self.assertEqual(self.client.get("/api/weddings/").data["results"], [])
-
     def test_leaving_does_not_remove_a_newer_partner(self):
         guest = make_user(GUEST_EMAIL)
         newer = make_user("nov@example.com")
