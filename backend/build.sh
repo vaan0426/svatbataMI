@@ -8,12 +8,12 @@ python manage.py collectstatic --no-input
 # е библиотеката на сървъра, а по-старите отказват дълбоко вложена заявка
 # (apps/core/sql_depth.py). При база в Neon редът не значи нищо.
 python -c "import sqlite3; print('SQLite library', sqlite3.sqlite_version)" || true
-# Един ред в дневника: истинската база (DATABASE_URL) ли се ползва, или малкият
-# временен файл, в който нищо не се пази. Показва само вида на базата.
-python manage.py show_database
 # Няколко реда в дневника: може ли сървърът да праща писма и коя настройка
 # липсва. Само имената — входът, ключът и адресът не се показват.
 python manage.py show_mail || echo "show_mail failed (the reason is above); the deploy goes on without it."
+# Един ред в дневника: истинската база (DATABASE_URL) ли се ползва, или малкият
+# временен файл, в който нищо не се пази. Показва само вида на базата.
+python manage.py show_database
 python manage.py migrate --no-input
 # Трите стъпки по-долу не са нужни, за да тръгне сървърът. Ако някоя не успее
 # (например сгрешен ADMIN_EMAIL или слаба ADMIN_PASSWORD), в дневника на Render
