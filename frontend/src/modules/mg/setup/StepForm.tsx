@@ -38,6 +38,7 @@ export function StepForm({
   today,
   fromReview,
   labelledBy,
+  sent = false,
 }: {
   step: QuestionStep;
   initial: SetupFields;
@@ -47,6 +48,8 @@ export function StepForm({
   fromReview: boolean;
   /** id на въпроса над формата. */
   labelledBy: string;
+  /** Пращани са отговори с регистрация: те вече не са само на това устройство. */
+  sent?: boolean;
 }) {
   const [state, action] = useActionState<SetupFormState, FormData>(saveStepAction, {});
   const formRef = useRef<HTMLFormElement>(null);
@@ -144,7 +147,7 @@ export function StepForm({
                 <Input name="groom" autoComplete="off" maxLength={LIMITS.name} defaultValue={fields.groom} />
               </Field>
             </div>
-            <p className="text-13 text-muted">{t("setup.names.hint")}</p>
+            <p className="text-13 text-muted">{sent ? t("setup.names.optional") : `${t("setup.names.optional")} ${t("setup.names.kept")}`}</p>
           </div>
         ) : null}
       </div>

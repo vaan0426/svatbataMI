@@ -11,7 +11,7 @@ function texts(node: unknown): string[] {
 }
 
 describe("обещанията", () => {
-  it.each(["setup.names.hint", "setup.keptLong", "setup.review.lead"] as const)("%s казва „докато не“", (key) => {
+  it.each(["setup.names.kept", "setup.keptLong", "setup.review.lead"] as const)("%s казва „докато не“", (key) => {
     expect(t(key)).toMatch(/докато не/i);
   });
 

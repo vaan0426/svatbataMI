@@ -228,6 +228,17 @@ describe("/zapochnete: прегледът", () => {
     }
   });
 
+  it("въпросът за имената: след изпращането вече не твърди, че са само на това устройство", async () => {
+    saved();
+    expect(await html({ step: "imena" })).toContain(`${t("setup.names.optional")} ${t("setup.names.kept")}`);
+    for (const mark of [true, "old"] as const) {
+      jar.values.sm_su = encodeDraft(FULL, Date.now(), undefined, mark);
+      const source = await html({ step: "imena" });
+      expect(source).toContain(`>${t("setup.names.optional")}<`);
+      expect(source).not.toContain(t("setup.names.kept"));
+    }
+  });
+
   it("след изпращането златен е „Вижте ресторантите“, а не втора регистрация", async () => {
     for (const mark of [true, "old"] as const) {
       jar.values.sm_su = encodeDraft(FULL, Date.now(), undefined, mark);
