@@ -54,6 +54,8 @@ export function FirmView({
   const packages = menusBelow
     ? firm.packages.filter((pkg) => !menusBelow.repeatedPackageIds.includes(pkg.id))
     : firm.packages;
+  // Без ценови диапазон и куверт цените може да са само при пакетите — тогава „не е посочила цени“ не е вярно.
+  const noRange = packages.some((pkg) => pkg.price !== null) ? t("firm.priceInPackages") : t("firm.noPrice");
   return (
     <Container className="flex flex-col gap-6 pb-12 pt-4">
       {firm.is_demo ? <DemoNotice /> : null}
@@ -145,7 +147,7 @@ export function FirmView({
               <div className="flex flex-col gap-0.5">
                 <dt className="font-bold text-muted">{t("firm.price")}</dt>
                 <dd className="text-16 font-bold">
-                  {price ?? (venue?.price ? t("firm.menuPrice", { price: venue.price }) : t("firm.noPrice"))}
+                  {price ?? (venue?.price ? t("firm.menuPrice", { price: venue.price }) : noRange)}
                 </dd>
               </div>
               <div className="flex flex-col gap-0.5">

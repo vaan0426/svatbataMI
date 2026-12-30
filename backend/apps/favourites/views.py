@@ -80,7 +80,7 @@ class FavouriteViewSet(WeddingScopedViewSet, mixins.ListModelMixin):
 
     def with_firm(self, rows):
         return rows.select_related("business__city", "business__venue_facts").prefetch_related(
-            "business__photos"
+            "business__photos", "business__packages"
         )
 
     def answer(self, rows, *, many: bool, code=status.HTTP_200_OK) -> Response:

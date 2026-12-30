@@ -42,7 +42,8 @@ export function FirmCard({
   const km = formatKm(firm.distance_km);
   const freeDate = formatDate(freeOn);
   const venue = shownVenueFacts(firm);
-  // Ресторант с „куверт от …“ не е „без посочена цена“ — тогава значката за цената не се показва.
+  // Фирма с „куверт от …“ или с услуга с цена не е „без посочена цена“ — без диапазон значка за цената тогава няма.
+  const priceElsewhere = Boolean(venue?.price) || firm.has_service_price === true;
   const where = [fullAddress(firm.address, firm.city.name), km ? t("search.card.distance", { km }) : null].filter(Boolean);
   return (
     <article className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4 shadow-card sm:flex-row">
@@ -65,7 +66,7 @@ export function FirmCard({
         {venue ? <VenueLine facts={venue} /> : null}
         <div className="flex flex-wrap items-center gap-2">
           <KindChip kind={firm.category} />
-          {price || !venue?.price ? (
+          {price || !priceElsewhere ? (
             <Badge tone="tint" shape="box">
               {price ? t("search.card.price", { range: price }) : t("search.card.noPrice")}
             </Badge>

@@ -41,6 +41,13 @@ describe("repeatedPackageIds", () => {
   });
 });
 
+describe("repeatedPackageIds и услуга „при запитване“", () => {
+  it("не повтаря меню, дори то да е безплатно", () => {
+    const packages = [{ id: 9, name: "Меню „Класика“", price: null }];
+    expect(repeatedPackageIds(packages, [{ name: "Меню „Класика“", price_per_person: "0.00" }])).toEqual([]);
+  });
+});
+
 describe("menusBelow", () => {
   it("ресторант с менюта: номерата на повторените пакети, по публичните менюта", async () => {
     await expect(menusBelow("5")).resolves.toEqual({ repeatedPackageIds: [1, 2] });

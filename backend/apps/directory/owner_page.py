@@ -70,7 +70,7 @@ def missing_for_approval(business: Business) -> list[str]:
     Това е единственото място, което знае правилото — сайтът само показва
     кодовете. Адрес се иска само от ресторант: другите фирми може да показват
     само града, защото някои работят от дома си. Цената е или „от“ на фирмата,
-    или видима услуга с цена, или меню на ресторанта.
+    или видима услуга с цена („при запитване“ не се брои), или меню на ресторанта.
     """
     missing = []
     if not business.description.strip():
@@ -81,7 +81,7 @@ def missing_for_approval(business: Business) -> list[str]:
         missing.append("address")
     if (
         business.price_from is None
-        and not business.packages.filter(is_active=True).exists()
+        and not business.packages.filter(is_active=True, price__isnull=False).exists()
         and menu_price_from(business) is None
     ):
         missing.append("price")
@@ -239,14 +239,17 @@ def add_package(user, business_id, values: dict) -> ServicePackage:
 
 def change_package(user, business_id, package_id: int, values: dict) -> ServicePackage:
     """Променя услугата. Изтрита междувременно (втори раздел или втори човек) е
-    просто липсваща."""
+    просто липсваща. price_removed: точно този запис е изтрил цена — познава се под
+    заключването, не по това, което формата е видяла, когато е отворена."""
     with transaction.atomic():
         business = lock_firm(user, business_id)
         package = find_or_404(packages_of(business), package_id)
+        had_price = package.price is not None
         for name, value in values.items():
             setattr(package, name, value)
         # Само сменените полета: мястото в списъка не се пипа.
         package.save(update_fields=[*values, "updated_at"])
+    package.price_removed = had_price and package.price is None
     return package
 
 

@@ -5,9 +5,12 @@
 приемат отникъде тук — пратени в заявката, те се пренебрегват.
 """
 
+from decimal import Decimal
+
 from django.core.validators import URLValidator
 from django.db.models import Q
 from rest_framework import serializers
+from rest_framework.fields import empty
 
 from . import approval, owner_page, page_changes, places
 from .models import (
@@ -15,6 +18,7 @@ from .models import (
     BusyDate,
     City,
     PageChangeState,
+    PriceUnit,
     ServiceCategory,
     ServicePackage,
 )
@@ -258,8 +262,28 @@ class OwnerPageSerializer(serializers.ModelSerializer):
         return self.context.get("change_withdrawn", False)
 
 
+class PriceOrOnRequestField(serializers.DecimalField):
+    """Цена или изрично null („при запитване“). Празен текст е грешка, а не null:
+    иначе недописана цена мълчаливо би станала „при запитване“."""
+
+    def get_value(self, dictionary):
+        return dictionary.get(self.field_name, empty)
+
+    def validate_empty_values(self, data):
+        if isinstance(data, str) and not data.strip():
+            self.fail("invalid")
+        return super().validate_empty_values(data)
+
+
 class OwnerPackageSerializer(serializers.ModelSerializer):
-    """Услуга с цена, както я държи фирмата — и скритата."""
+    """Услуга, както я държи фирмата — и скритата. price: null — „при запитване“."""
+
+    # Задължителна при нова услуга: „при запитване“ се казва изрично.
+    price = PriceOrOnRequestField(
+        max_digits=12, decimal_places=2, min_value=Decimal("0"), allow_null=True
+    )
+    # Само при цена; без нея се изчиства (ServicePackage.save).
+    unit = serializers.ChoiceField(choices=PriceUnit.choices, required=False)
 
     description = serializers.CharField(
         max_length=DESCRIPTION_MAX, allow_blank=True, required=False
@@ -268,6 +292,13 @@ class OwnerPackageSerializer(serializers.ModelSerializer):
     class Meta:
         model = ServicePackage
         fields = ["id", "name", "description", "price", "unit", "is_active"]
+
+    def to_representation(self, package):
+        data = super().to_representation(package)
+        # Само в отговора на записа, който е изтрил цена (owner_page.change_package).
+        if getattr(package, "price_removed", False):
+            data["price_removed"] = True
+        return data
 
 
 class MoveSerializer(serializers.Serializer):

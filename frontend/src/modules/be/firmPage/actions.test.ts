@@ -235,6 +235,20 @@ describe("след успех", () => {
     expect(cache.updateTag).toHaveBeenCalledTimes(3);
   });
 
+  it("услугата остава без цена: бележката казва, че старата е изтрита — само ако е имала", async () => {
+    const request = { ...PACKAGE, pricing: "request" };
+    api.updateOwnerPackage.mockResolvedValueOnce({ ok: true, data: { price_removed: true } });
+    // Формата е отворена, когато услугата още не е имала цена — сървърът казва, че е изтрил.
+    expect(await run(updatePackageAction, request)).toBe("/moyata-firma/5/uslugi?gotovo=po-zapitvane");
+    expect(api.updateOwnerPackage).toHaveBeenLastCalledWith("at", 5, 3, {
+      name: "Репортаж",
+      description: "",
+      price: null,
+      is_active: true,
+    });
+    expect(await run(updatePackageAction, request)).toBe("/moyata-firma/5/uslugi?gotovo=zapazena");
+  });
+
   it.each([
     ["earlier", "moveOwnerPackage", "earlier", "moved"],
     ["later", "moveOwnerPackage", "later", "moved"],

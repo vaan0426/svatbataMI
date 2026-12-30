@@ -85,6 +85,8 @@ class BusinessSerializer(serializers.ModelSerializer):
     distance_km = serializers.SerializerMethodField()
     # null, когато за фирмата няма факти.
     venue_facts = VenueFactsSerializer(read_only=True)
+    # Има ли видима услуга с цена: без диапазон картата не пише „Без посочена цена“.
+    has_service_price = serializers.SerializerMethodField()
 
     class Meta:
         model = Business
@@ -107,8 +109,15 @@ class BusinessSerializer(serializers.ModelSerializer):
             # Примерна фирма от пробните данни: сайтът я показва със знак.
             "is_demo",
             "venue_facts",
+            "has_service_price",
         ]
         read_only_fields = fields
+
+    def get_has_service_price(self, business):
+        # Услугите идват наготово (prefetch_related), за да няма заявка на фирма.
+        return any(
+            package.is_active and package.price is not None for package in business.packages.all()
+        )
 
     def get_cover_photo(self, business):
         photos = list(business.photos.all())

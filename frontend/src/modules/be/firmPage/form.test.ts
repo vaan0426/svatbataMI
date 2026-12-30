@@ -119,6 +119,13 @@ describe("формите на страницата", () => {
     expect(shown.ok && shown.input.is_active).toBe(true);
   });
 
+  it("услуга „при запитване“: цената и мярката не се четат и не се пращат", () => {
+    const parsed = parsePackageForm(form({ name: "Извън града", pricing: "request", price: "боклук", unit: "year" }));
+    expect(parsed.ok && parsed.input).toEqual({ name: "Извън града", description: "", price: null, is_active: false });
+    // Без избора формата е „с цена“, както досега.
+    expect(errorsOf(parsePackageForm(form({ name: "А", pricing: "priced", price: "", unit: "event" })))).toEqual(["price"]);
+  });
+
   it("заети дни: минал, твърде далечен и обърнат период не тръгват", () => {
     const window = { today: "2026-12-29", last_day: "2029-12-29" };
     expect(errorsOf(parseRangeForm(form({ ...window })))).toEqual(["date_from"]);

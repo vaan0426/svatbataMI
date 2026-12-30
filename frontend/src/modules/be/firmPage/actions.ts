@@ -159,7 +159,9 @@ export async function updatePackageAction(_prev: FormState, formData: FormData):
   const result = await updateOwnerPackage(auth.token, firm, id, parsed.input);
   if (!result.ok) return failureState(result, "firmPackage", parsed.values);
   firmChanged(firm);
-  redirect(stepHref(firmPackagesHref(firm), DONE_PARAM, DONE.packageSaved));
+  // Казва го сървърът: цената може да е добавена, след като формата е отворена.
+  const removedPrice = result.data.price_removed === true;
+  redirect(stepHref(firmPackagesHref(firm), DONE_PARAM, removedPrice ? DONE.packageOnRequest : DONE.packageSaved));
 }
 
 const ROW_STEPS = ["earlier", "later", "hide", "show"] as const;

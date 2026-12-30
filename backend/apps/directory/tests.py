@@ -593,6 +593,7 @@ class DemoMarkTests(APITestCase):
         "distance_km",
         "is_demo",
         "venue_facts",
+        "has_service_price",
     }
 
     @classmethod

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { t } from "@/i18n";
 import type { BusinessListItem } from "@/lib/api/types";
 
 import { FirmCard } from "./FirmCard";
@@ -40,6 +41,14 @@ function firm(overrides: Partial<BusinessListItem> = {}): BusinessListItem {
 }
 
 describe("FirmCard", () => {
+  it("фирма без диапазон, но с услуга с цена, не е „без посочена цена“", () => {
+    const bare = { price_from: null, price_to: null };
+    const { rerender } = render(<FirmCard firm={firm({ ...bare, has_service_price: true })} />);
+    expect(screen.queryByText(t("search.card.noPrice"))).not.toBeInTheDocument();
+    rerender(<FirmCard firm={firm({ ...bare, has_service_price: false })} />);
+    expect(screen.getByText(t("search.card.noPrice"))).toBeInTheDocument();
+  });
+
   it("връзката не зарежда предварително страницата — търсенето не изчерпва заявките на посетителя", () => {
     render(<FirmCard firm={firm()} />);
     expect(screen.getByRole("link", { name: "Липите" })).toHaveAttribute("data-prefetch", "false");

@@ -13,7 +13,7 @@ from apps.core.models import AdminAction
 from apps.core.templatetags.team_home import waiting_for
 
 from . import approval, owner_page
-from .models import Business, BusyDate, PageChange
+from .models import Business, BusyDate, PageChange, ServicePackage
 from .testing import make_business
 from .tests_owner_page import OwnerData
 
@@ -106,6 +106,36 @@ class TeamAdminTests(OwnerData):
         self.assertEqual(listed.status_code, 200)
         self.assertEqual(listed.context["cl"].result_count, marked.json()["added"])
         self.assertEqual(len(listed.context["cl"].result_list), 100)
+
+    def test_the_team_reads_and_keeps_a_service_on_request(self):
+        row = ServicePackage.objects.create(business=self.firm, name="Изнесена", price=None)
+        self.client.force_login(make_staff("shef@example.com", is_superuser=True))
+        page = self.client.get(self.change_page()).content.decode()
+        self.assertIn("При запитване (без цена)", page)
+        self.assertIn("40.00 EUR на човек", page)
+        # Цената е веднага след името: широкото описание я изкарваше извън екрана.
+        name, shown, price, about = (
+            page.index(f'class="column-{field}')
+            for field in ("name ", 'price_shown"', 'price"', 'description"')
+        )
+        self.assertTrue(name < shown < price < about)
+        body = AdminForm(page).body()
+        body["phone"] = ["02 111 111"]
+        saved = self.client.post(self.change_page(), body, format="multipart")
+        self.assertEqual(saved.status_code, 302, saved.content[:2000])
+        row.refresh_from_db()
+        self.assertEqual((row.price, row.unit), (None, ""))
+        # Екипът също може да махне цената: остава „при запитване“, без мярка.
+        prefix = next(
+            name.removesuffix("-name")
+            for name, values in body.items()
+            if name.startswith("packages-") and name.endswith("-name") and values == ["Меню"]
+        )
+        body[f"{prefix}-price"] = [""]
+        saved = self.client.post(self.change_page(), body, format="multipart")
+        self.assertEqual(saved.status_code, 302, saved.content[:2000])
+        self.package.refresh_from_db()
+        self.assertEqual((self.package.price, self.package.unit), (None, ""))
 
     def test_the_team_sees_when_the_page_was_sent(self):
         self.put("draft")

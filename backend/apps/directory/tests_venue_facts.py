@@ -118,7 +118,8 @@ class SearchByVenueFactsTests(APITestCase):
         self.assertIsNone(self.client.get(f"{SEARCH}{self.blank.pk}/").json()["venue_facts"])
 
     def test_one_query_for_the_facts_of_all(self):
-        with self.assertNumQueries(3):
+        # Брой, фирми, снимки и услуги — колкото и да са фирмите.
+        with self.assertNumQueries(4):
             self.client.get(SEARCH)
 
     def test_near_a_point_too(self):
